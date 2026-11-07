@@ -33,14 +33,14 @@ const linkedin: LinkedinReport = {
 		},
 	],
 	answers: { "timeline-match": { consistent: 0.9, "minor-differences": 0.1 } },
-	prompt: "prompts/0b6f/linkedin.txt",
+	prompt: "applications/0b6f/analysis/prompts/linkedin/prompt.txt",
 };
 
 /** A CV read, with Clef's answers. */
 const cv: CvReport = {
 	skipped: null,
 	answers: { seniority: { senior: 0.8, mid: 0.2 } },
-	prompt: "prompts/0b6f/cv.txt",
+	prompt: "applications/0b6f/analysis/prompts/cv/prompt.txt",
 };
 
 /** A GitHub read: weekly activity, one repository read closely, and one merged fix. */
@@ -56,7 +56,7 @@ const github: GithubReport = {
 			"pick-1": { skip: 0.1, relevant: 0.9 },
 			"pick-2": { skip: 0.95, interesting: 0.05 },
 		},
-		prompt: "prompts/0b6f/github/pick.txt",
+		prompt: "applications/0b6f/analysis/prompts/github/pick/prompt.txt",
 	},
 	repositories: [
 		{
@@ -76,7 +76,7 @@ const github: GithubReport = {
 			conventional: { level: "most", commits: 30, conventional: 21 },
 			commits: 64,
 			answers: { complexity: { application: 0.8, library: 0.2 }, security: { basic: 1 } },
-			prompt: "prompts/0b6f/github/repositories/ledger.txt",
+			prompt: "applications/0b6f/analysis/prompts/github/repositories/ledger/prompt.txt",
 		},
 	],
 	openSource: {
@@ -106,7 +106,7 @@ const github: GithubReport = {
 			},
 		],
 		answers: { "kind-1": { fix: 0.9, feature: 0.1 } },
-		prompt: "prompts/0b6f/github/pull-requests.txt",
+		prompt: "applications/0b6f/analysis/prompts/github/pull-requests/prompt.txt",
 	},
 };
 

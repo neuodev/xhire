@@ -18,12 +18,10 @@ import {
 	canJudgeReview,
 	renderCodingState,
 	renderReviewState,
-	splitIntoHalves,
 	type TechnicalEvidence,
 } from "@/interview/technical/state";
-import { type Halves, splitAtHandover } from "@/interview/transcript";
+import { type Halves, splitAtHandover, splitCalls } from "@/interview/transcript";
 import { type Judgement, judge } from "@/shared/judge";
-import { promptKey, schemaKey } from "@/shared/prompts";
 
 /**
  * The technical interview's activities, each one step of inviting the candidate or of evaluating the
@@ -99,22 +97,25 @@ export async function readTechnicalPlanSources(
 }
 
 /**
- * Keeps the text Sonnet reads in the bucket, under the key the workflow names, and the JSON schema
- * it answers in next to it (shared/prompts.ts, `schemaKey`).
+ * Keeps the text Sonnet reads in the bucket, and the JSON schema it answers in beside it, under the keys
+ * the workflow names (storage.applications.interviews.technical.prompts.plan, @xhire/common).
  */
 export async function storeTechnicalPlanPrompt({
-	key,
+	prompt,
+	schema,
 	text,
 }: {
-	/** Where the text goes in the bucket: prompts/<application>/interviews/<interview>/plan.txt. */
-	key: string;
+	/** Where the text goes: …/interviews/technical/prompts/plan/prompt.txt. */
+	prompt: string;
+	/** Where the schema goes: …/interviews/technical/prompts/plan/schema.json. */
+	schema: string;
 	/** The text Sonnet reads. */
 	text: string;
 }): Promise<void> {
-	const schema = JSON.stringify(PLAN_FORMAT.schema, null, JSON_INDENT);
+	const format = JSON.stringify(PLAN_FORMAT.schema, null, JSON_INDENT);
 	await Promise.all([
-		putObject({ key, bytes: encoder.encode(text), contentType: TEXT_TYPE }),
-		putObject({ key: schemaKey(key), bytes: encoder.encode(schema), contentType: JSON_TYPE }),
+		putObject({ key: prompt, bytes: encoder.encode(text), contentType: TEXT_TYPE }),
+		putObject({ key: schema, bytes: encoder.encode(format), contentType: JSON_TYPE }),
 	]);
 }
 
@@ -198,10 +199,10 @@ async function readCalls(
 	applicationId: ApplicationId,
 	sessions: readonly InterviewSession[],
 ): Promise<(Halves | null)[]> {
-	const folder = storage.calls.folder(applicationId, "technical");
+	const calls = storage.applications.interviews.technical.calls;
 	return Promise.all(
 		sessions.map(async (session) => {
-			const key = storage.calls.record({ folder, record: "transcript", room: session.roomSid });
+			const key = calls.record(applicationId, "transcript", session.roomSid);
 			const bytes = await getObject(key);
 			if (bytes === null) return null;
 			return splitAtHandover(decoder.decode(bytes));
@@ -226,7 +227,7 @@ async function readShownFiles(
 		),
 	);
 	if (shown.size === 0) return {};
-	const tarball = await getObject(storage.assessment.head(applicationId));
+	const tarball = await getObject(storage.applications.assessment.head(applicationId));
 	if (tarball === null) return {};
 	return Object.fromEntries(
 		readTarball(new Uint8Array(gunzipSync(tarball)))
@@ -277,7 +278,7 @@ export async function readTechnicalEvidence(applicationId: ApplicationId): Promi
 			notes: notes.map((note) => note.text),
 			question,
 			solutions,
-			calls: splitIntoHalves({ calls: kept, sections }),
+			calls: splitCalls(kept),
 			handover: kept.some((call) => call.handover),
 			transcripts: { read: kept.length, lost: calls.length - kept.length },
 			/**
@@ -289,20 +290,21 @@ export async function readTechnicalEvidence(applicationId: ApplicationId): Promi
 	};
 }
 
-/** The interview to judge, and what it left. */
+/** The interview to judge, by its application, and what it left. */
 type Judged = {
 	/** The application the interview belongs to. */
 	applicationId: ApplicationId;
-	/** The interview. */
-	interviewId: InterviewId;
 	/** What it left. */
 	evidence: TechnicalEvidence;
 };
 
+/** What evaluating the technical interview sends Clef, a text per half. */
+const EVALUATION = storage.applications.interviews.technical.prompts.evaluation;
+
 /**
  * Asks Clef about each half in its own request (interview/technical/questions.ts), at once, keeping what
- * each is sent under prompts/<application>/interviews/<interview>/evaluation/<half>.txt first, so a request
- * it refuses is kept as well as one it answers. A half that cannot be judged is asked nothing.
+ * each is sent under applications/<application>/interviews/technical/prompts/evaluation/<half>.txt first,
+ * so a request it refuses is kept as well as one it answers. A half that cannot be judged is asked nothing.
  */
 export async function judgeTechnical(judged: Judged): Promise<TechnicalJudgement> {
 	const [review, coding] = await Promise.all([judgeReview(judged), judgeCoding(judged)]);
@@ -310,20 +312,20 @@ export async function judgeTechnical(judged: Judged): Promise<TechnicalJudgement
 }
 
 /** Asks Clef about the review, or nothing when it cannot be judged. */
-async function judgeReview({ applicationId, interviewId, evidence }: Judged): Promise<Judgement> {
+async function judgeReview({ applicationId, evidence }: Judged): Promise<Judgement> {
 	if (!canJudgeReview(evidence)) return NOT_ASKED;
 	return judge({
-		prompt: promptKey(applicationId, "interviews", interviewId, "evaluation", "review"),
+		files: EVALUATION.review.files(applicationId),
 		state: renderReviewState(evidence),
 		questions: renderReviewQuestions(evidence),
 	});
 }
 
 /** Asks Clef about the coding question, or nothing when it cannot be judged. */
-async function judgeCoding({ applicationId, interviewId, evidence }: Judged): Promise<Judgement> {
+async function judgeCoding({ applicationId, evidence }: Judged): Promise<Judgement> {
 	if (!canJudgeCoding(evidence)) return NOT_ASKED;
 	return judge({
-		prompt: promptKey(applicationId, "interviews", interviewId, "evaluation", "coding"),
+		files: EVALUATION.coding.files(applicationId),
 		state: renderCodingState(evidence),
 		questions: renderCodingQuestions(),
 	});

@@ -1,11 +1,16 @@
 import { ActivityFailure, ApplicationFailure, log } from "@temporalio/workflow";
-import { type InterviewId, type RequestMode, safe } from "@xhire/common";
+import {
+	type InterviewId,
+	type InterviewKind,
+	type RequestMode,
+	safe,
+	storage,
+} from "@xhire/common";
 
 import type { Applicant } from "@/activities/application";
 import type { Spent } from "@/analysis/analyzed";
 import { type Asked, chooseNextStep, type Feedback, type PlanAnswer } from "@/interview/attempts";
 import { PLAN_MODEL } from "@/interview/shared";
-import { promptKey, requestKey } from "@/shared/prompts";
 import { recordUsage } from "@/workflows/application/activities";
 import { usageRows } from "@/workflows/application/usage";
 
@@ -34,17 +39,20 @@ const NO_PLAN = new Set([
 
 /**
  * What drafting one interview's plan works from, attempt after attempt: the application, the
- * interview, the text Sonnet reads, the key that text is kept under (prompts/…/plan.txt), and the
- * interview's own way to ask for its plan and to collect a batched answer.
+ * interview and its kind, the text Sonnet reads, the key that text is kept under
+ * (…/interviews/<kind>/prompts/plan/prompt.txt), and the interview's own way to ask for its plan and to
+ * collect a batched answer.
  */
 export type Drafting<P> = {
 	/** The application the plan is for. */
 	applicant: Applicant;
 	/** The interview the plan is for. */
 	interviewId: InterviewId;
+	/** Its kind, whose folder each attempt's request is kept in. */
+	kind: InterviewKind;
 	/** The text Sonnet reads. */
 	message: string;
-	/** The key that text is kept under: prompts/…/plan.txt. */
+	/** The key that text is kept under: …/interviews/<kind>/prompts/plan/prompt.txt. */
 	prompt: string;
 	/** Asks for the interview's own plan. */
 	askForPlan: (args: {
@@ -120,10 +128,10 @@ export async function draftPlan<P>(
  * One answer from Sonnet: at once (development), or batched and collected once its batch has
  * ended (production). Null when the batch ended without answering, which is worth asking again;
  * any other failure is thrown. The attempt's whole request is kept first, under its own key:
- *   attempt 2 → prompts/<application>/interviews/<id>/plan-attempt-2.request.json
+ *   attempt 2 → applications/<application>/interviews/<kind>/prompts/plan/attempt-2.json
  */
 async function askSonnet<P>(
-	{ applicant, interviewId, message, askForPlan, collectPlan }: Drafting<P>,
+	{ applicant, interviewId, kind, message, askForPlan, collectPlan }: Drafting<P>,
 	{
 		attempt,
 		feedback,
@@ -134,9 +142,11 @@ async function askSonnet<P>(
 		feedback: Feedback<P>;
 	},
 ): Promise<Answered<P> | null> {
-	/** The attempt's own key: attempt 2 → plan-attempt-2.request.json. */
-	const name = `plan-attempt-${attempt}`;
-	const kept = requestKey(promptKey(applicant.applicationId, "interviews", interviewId, name));
+	/** The attempt's own key: attempt 2 → …/prompts/plan/attempt-2.json. */
+	const kept = storage.applications.interviews[kind].prompts.plan.attempt(
+		applicant.applicationId,
+		attempt,
+	);
 
 	/** Answered at once in development. */
 	const asked = await askForPlan({ interviewId, message, feedback, requestKey: kept });

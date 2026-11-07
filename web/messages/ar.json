@@ -891,6 +891,7 @@
 		"rewindPreTechnicalPlan": "أرجِع الطلب إلى ما قبل خطة المقابلة التقنية",
 		"rewindPostTechnicalInterviewInvitation": "أرجِع الطلب إلى ما بعد الدعوة إلى المقابلة التقنية",
 		"rewindPreCodingQuestion": "أرجِع الطلب إلى ما قبل سؤال الكود",
+		"rewindPreTechnicalEvaluation": "أرجِع الطلب إلى ما قبل تقييم المقابلة التقنية",
 		"highlightNextLines": "حدّد سطور السؤال التالي",
 		"endAssessmentReview": "أنهِ مراجعة الاختبار العملي",
 		"confirm": {

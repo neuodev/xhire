@@ -15,7 +15,6 @@ import {
 	cancelInterviewCharge,
 	evaluateScreening,
 	inviteToScreening,
-	recordInterviewEnd,
 } from "@/workflows/application/interview";
 import { isIdle, isSamePhase } from "@/workflows/application/phase";
 import { probeInterview } from "@/workflows/application/probe";
@@ -25,7 +24,7 @@ import {
 	ApplicationRunStateSchema,
 	ApplicationState,
 } from "@/workflows/application/state";
-import { inviteToTechnical } from "@/workflows/application/technical";
+import { evaluateTechnical, inviteToTechnical } from "@/workflows/application/technical";
 
 /**
  * The application workflow: one run per application, from the moment the candidate applies to
@@ -152,7 +151,7 @@ const WORK: {
 	technical: {
 		inviting: inviteToTechnical,
 		probing: probeInterview,
-		settling: recordInterviewEnd,
+		evaluating: evaluateTechnical,
 		cancelling: cancelInterviewCharge,
 	},
 };

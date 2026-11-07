@@ -1,5 +1,5 @@
 import { ActivityFailure, ApplicationFailure, log, sleep } from "@temporalio/workflow";
-import { type ApplicationId, safe } from "@xhire/common";
+import { type ApplicationId, safe, storage } from "@xhire/common";
 import type { GithubReport } from "@xhire/db/schemas";
 
 import type { Applicant } from "@/activities/application";
@@ -9,7 +9,6 @@ import { activities, conventionalCommits, openSourceLevel } from "@/github/measu
 import type { GithubProfile, Repository } from "@/github/profile";
 import { picked } from "@/github/questions";
 import type { RepositoryCode } from "@/github/repository";
-import { promptKey } from "@/shared/prompts";
 import {
 	judgeGithubPullRequests,
 	judgeGithubRepository,
@@ -47,11 +46,11 @@ export async function analyzeGithub({
 		pickGithubRepositories({
 			brief,
 			repositories: profile.repositories,
-			prompt: promptKey(applicationId, "github", "pick"),
+			files: storage.applications.analysis.prompts.github.pick.files(applicationId),
 		}),
 		judgeGithubPullRequests({
 			pullRequests,
-			prompt: promptKey(applicationId, "github", "pull-requests"),
+			files: storage.applications.analysis.prompts.github.pullRequests.files(applicationId),
 		}),
 	]);
 	const read = await Promise.all(
@@ -175,7 +174,10 @@ async function judge({
 	const judgement = await judgeGithubRepository({
 		repository,
 		code,
-		prompt: promptKey(applicationId, "github", "repositories", repository.name),
+		files: storage.applications.analysis.prompts.github.repositories.repository.files(
+			applicationId,
+			repository.name,
+		),
 	});
 	const report: RepositoryReport = {
 		name: repository.name,

@@ -5,16 +5,15 @@ import type {
 	StoredCharge,
 	StoredInterview,
 } from "@xhire/db/node";
-import { determineScreeningRest } from "@xhire/db/schemas";
+import { determineInterviewRest } from "@xhire/db/schemas";
 
 import { countFollowUpsDue, countRemindersDue } from "@/interview/decide";
 import {
 	type ApplicationRunState,
 	type ApplicationStageState,
 	type AssessmentRunState,
+	type InterviewRunState,
 	MAX_REMINDERS,
-	type ScreeningRunState,
-	type TechnicalRunState,
 } from "@/workflows/application/state";
 
 /**
@@ -100,61 +99,41 @@ function rebuildOpenInterview({
 }
 
 /**
- * The screening interview from its row and its charge still pending. The row is written before the
- * evaluation and the charge, so a row over with the charge still pending is one interrupted on its way
- * out, or one Clef failed for good on, which is asked again here. With none, the report says where it rests:
+ * An interview from its row and its stage's charge still pending, screening or technical. The row is
+ * written before the evaluation and the charge, so a row over with the charge still pending is one
+ * interrupted on its way out, or one Clef failed for good on, which is asked again here. With none, the
+ * report says where it rests:
  *
  *   completed, pending                         → evaluating: asking Clef again
  *   completed, none, evaluated, covered        → evaluated
  *   completed, none, evaluated, candidate-left → abandoned
  *   completed, none, not evaluated             → completed
+ *
+ * A technical interview an older build settled with no evaluation has no charge pending and no report,
+ * so it rests at completed, as it did.
  */
-function rebuildScreeningFromRow({
+function rebuildFromRow({
 	dbState,
+	stage,
 	interview,
 	now,
 }: {
 	/** What D1 holds. */
 	dbState: ApplicationFullState;
+	/** The interview's stage. */
+	stage: "screening" | "technical";
 	/** The row. */
 	interview: StoredInterview;
 	/** The workflow's clock, in ms since the epoch. */
 	now: number;
-}): ScreeningRunState | null {
-	const pending = findPendingCharge(dbState.charges, "screening");
+}): InterviewRunState | null {
+	const pending = findPendingCharge(dbState.charges, stage);
 	if (interview.status !== "completed") return rebuildOpenInterview({ interview, pending, now });
 	const ended = { id: interview.id, reason: interview.endReason };
 	if (pending !== null) return { status: "evaluating", chargeId: pending.id, ...ended };
-	const rest = determineScreeningRest({
-		evaluated: dbState.screeningEvaluated,
-		reason: interview.endReason,
-	});
+	const evaluated = stage === "screening" ? dbState.screeningEvaluated : dbState.technicalEvaluated;
+	const rest = determineInterviewRest({ evaluated, reason: interview.endReason });
 	return { status: rest, ...ended };
-}
-
-/**
- * The technical interview from its row and its charge still pending. It has no evaluation yet:
- *
- *   completed, pending  → settling: its charge is still to settle
- *   completed, none     → completed
- */
-function rebuildTechnicalFromRow({
-	dbState,
-	interview,
-	now,
-}: {
-	/** What D1 holds. */
-	dbState: ApplicationFullState;
-	/** The row. */
-	interview: StoredInterview;
-	/** The workflow's clock, in ms since the epoch. */
-	now: number;
-}): TechnicalRunState | null {
-	const pending = findPendingCharge(dbState.charges, "technical");
-	if (interview.status !== "completed") return rebuildOpenInterview({ interview, pending, now });
-	const ended = { id: interview.id, reason: interview.endReason };
-	if (pending === null) return { status: "completed", ...ended };
-	return { status: "settling", chargeId: pending.id, ...ended };
 }
 
 /**
@@ -184,10 +163,15 @@ function rebuildScreeningInterview({
 	dbState: ApplicationFullState;
 	/** The workflow's clock, in ms since the epoch. */
 	now: number;
-}): ScreeningRunState {
+}): InterviewRunState {
 	const stage = "screening";
 	if (dbState.screening !== null) {
-		const interview = rebuildScreeningFromRow({ dbState, interview: dbState.screening, now });
+		const interview = rebuildFromRow({
+			dbState,
+			stage,
+			interview: dbState.screening,
+			now,
+		});
 		if (interview !== null) return interview;
 	}
 	if (hasOnlyCancelledCharges(dbState.charges, stage)) return { status: "uninvited" };
@@ -210,10 +194,10 @@ function rebuildTechnicalInterview({
 	dbState: ApplicationFullState;
 	/** The workflow's clock, in ms since the epoch. */
 	now: number;
-}): TechnicalRunState | null {
+}): InterviewRunState | null {
 	const stage = "technical";
 	if (dbState.technical !== null)
-		return rebuildTechnicalFromRow({ dbState, interview: dbState.technical, now });
+		return rebuildFromRow({ dbState, stage, interview: dbState.technical, now });
 	if (findLiveCharge(dbState.charges, stage) !== null) return { status: "inviting" };
 	if (hasOnlyCancelledCharges(dbState.charges, stage)) return { status: "uninvited" };
 	return null;

@@ -43,7 +43,7 @@ async function invite() {
 		id: interviewId,
 		applicationId,
 		kind: "screening",
-		plan: storage.plans.plan(applicationId, interviewId),
+		plan: storage.applications.interviews.screening.plan(applicationId),
 		invitedAt: INVITED_AT,
 		expiresAt: EXPIRES_AT,
 		sections: [
@@ -92,10 +92,9 @@ async function holdCall({
 		closeReason: null,
 	});
 	if (lines === null) return;
-	const folder = storage.calls.folder(applicationId, "screening");
 	const items = lines.map((line) => ({ type: "message", role: line.role, content: [line.text] }));
 	bucket.put(
-		storage.calls.record({ folder, record: "transcript", room }),
+		storage.applications.interviews.screening.calls.record(applicationId, "transcript", room),
 		new TextEncoder().encode(JSON.stringify({ items })),
 	);
 }
@@ -295,11 +294,10 @@ describe("judgeScreening", () => {
 
 		const judgement = await judgeScreening({
 			applicationId: seeded.applicationId,
-			interviewId: seeded.interviewId,
 			evidence: read.evidence,
 		});
 
-		const key = `prompts/${seeded.applicationId}/interviews/${seeded.interviewId}/evaluation.txt`;
+		const key = `applications/${seeded.applicationId}/interviews/screening/prompts/evaluation/prompt.txt`;
 		expect(judgement.prompt).toBe(key);
 		expect(bucket.text(key)).toContain("Candidate: It kept up.");
 		expect(requests.at(0)?.state).toContain("Candidate: It kept up.");

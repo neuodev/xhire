@@ -45,10 +45,20 @@ export type Archive = {
 	storeEditorMoves(moves: readonly object[]): void;
 };
 
+/** The keys of an interview's calls' folder, its application's already given. */
+export type CallFolder = {
+	/** A record written again as the call goes on, by its room's sid: …/calls/transcript-RM_9kFi.json */
+	record: (record: CallRecord, room: string) => string;
+	/** Both voices, mixed, as Egress names them: …/calls/audio-{utc} */
+	audio: () => string;
+	/** The candidate's camera, as Egress names it: …/calls/camera-TR_1-{utc} */
+	camera: (track: string) => string;
+};
+
 /**
- * The folder of an interview's calls:
- *   buildCallFolder({ applicationId: "0b6f…", task: "screening-interview" })
- *   → applications/0b6f…/interviews/screening
+ * The folder of an interview's calls, by the task the call is (storage in @xhire/common):
+ *   buildCallFolder({ applicationId: "0b6f…", task: "screening-interview" }).record("transcript", "RM_9kFi")
+ *   → applications/0b6f…/interviews/screening/calls/transcript-RM_9kFi.json
  */
 export function buildCallFolder({
 	applicationId,
@@ -56,8 +66,13 @@ export function buildCallFolder({
 }: {
 	applicationId: ApplicationId;
 	task: CallTask;
-}): string {
-	return storage.calls.folder(applicationId, KINDS[task]);
+}): CallFolder {
+	const calls = storage.applications.interviews[KINDS[task]].calls;
+	return {
+		record: (record, room) => calls.record(applicationId, record, room),
+		audio: () => calls.audio(applicationId),
+		camera: (track) => calls.camera(applicationId, track),
+	};
 }
 
 /**
@@ -70,7 +85,7 @@ type Slot = { uploading: boolean; waiting: string | null };
  * The archive of the call in `room`, an instance of the interview's room by its sid, in the
  * interview's `folder` (buildCallFolder).
  */
-export function buildCallArchive({ folder, room }: { folder: string; room: string }): Archive {
+export function buildCallArchive({ folder, room }: { folder: CallFolder; room: string }): Archive {
 	/** Each file's uploads, by key. */
 	const slots = new Map<string, Slot>();
 
@@ -101,10 +116,10 @@ export function buildCallArchive({ folder, room }: { folder: string; room: strin
 	/**
 	 * Stores `body` in the folder as the room's `name` file: now, or next if an upload of it is in
 	 * flight.
-	 *   "transcript" in room RM_9kFi → applications/0b6f…/interviews/screening/transcript-RM_9kFi.json
+	 *   "transcript" in room RM_9kFi → applications/0b6f…/interviews/screening/calls/transcript-RM_9kFi.json
 	 */
 	function store(name: CallRecord, body: string): void {
-		const key = storage.calls.record({ folder, record: name, room });
+		const key = folder.record(name, room);
 		const slot = ensureSlot(key);
 		slot.waiting = body;
 		if (!slot.uploading) void upload(key, slot);

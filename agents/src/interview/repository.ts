@@ -189,7 +189,7 @@ export class Repository {
 
 /** The application's repository, read from the bucket; null when its archive holds none. */
 export async function loadRepository(applicationId: ApplicationId): Promise<Repository | null> {
-	const tarball = await getObject(storage.assessment.head(applicationId));
+	const tarball = await getObject(storage.applications.assessment.head(applicationId));
 	if (tarball === null) return null;
 	return Repository.readFromTarball(tarball);
 }

@@ -4,6 +4,7 @@ import { ClefRequestSchema, clefResponse, isClef, tokens } from "@test/clef";
 import { document } from "@test/cv/fixtures";
 import { application, memoryDb } from "@test/db";
 import { brief, NOW, profile, recommendation } from "@test/linkedin/fixtures";
+import { ApplicationIdSchema, storage } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -24,8 +25,18 @@ const cv = document("Sara Ahmed\nSenior Backend Engineer at Paymob, 2022 to pres
 /** The local bucket the text Clef reads is kept in. */
 const { text, stubEnv } = await localBucket("xhire");
 
-/** Where judgeLinkedin is told to keep the text Clef reads. */
-const PROMPT = "prompts/0b6f/linkedin.txt";
+/** Where judgeLinkedin is told to keep its request, of an application's analysis. */
+const FILES = storage.applications.analysis.prompts.linkedin.files(
+	ApplicationIdSchema.parse("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90"),
+);
+
+/** The key of the text Clef reads, in that request's folder. */
+const PROMPT = FILES.prompt;
+
+/** Where a request with nothing to ask would be kept, of an application asked nothing. */
+const UNASKED = storage.applications.analysis.prompts.linkedin.files(
+	ApplicationIdSchema.parse("1c7a3d9f-5e2b-4d4c-8b8f-3a6e9d2c7b51"),
+);
 
 /** A request the activities sent: where, and its JSON body. */
 type Sent = { url: string; body: unknown };
@@ -212,10 +223,11 @@ describe("judgeLinkedin", () => {
 			posts: [],
 			comments: [],
 			cv,
-			prompt: PROMPT,
+			files: FILES,
 		});
 
 		const read = text(PROMPT);
+		expect(text(FILES.questions)).not.toBeNull();
 		if (read === null) throw new Error("the text Clef read should be kept");
 		expect(judged).toEqual({
 			answers,
@@ -245,7 +257,7 @@ describe("judgeLinkedin", () => {
 			posts: [],
 			comments: [],
 			cv,
-			prompt: PROMPT,
+			files: FILES,
 		});
 
 		expect(judged.answers).not.toHaveProperty("photo");
@@ -263,11 +275,11 @@ describe("judgeLinkedin", () => {
 			posts: [],
 			comments: [],
 			cv: null,
-			prompt: "prompts/0b6f/unasked.txt",
+			files: UNASKED,
 		});
 
 		expect(judged).toEqual({ answers: {}, prompt: null, request: null });
-		expect(text("prompts/0b6f/unasked.txt")).toBeNull();
+		expect(text(UNASKED.prompt)).toBeNull();
 		expect(sent).toEqual([]);
 	});
 });

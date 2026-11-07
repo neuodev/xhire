@@ -12,6 +12,7 @@ import { moveToTechnicalInterview } from "@/server/technical/move";
 import {
 	rewindPostTechnicalInterviewInvitation,
 	rewindPreCodingQuestion,
+	rewindPreTechnicalEvaluation,
 	rewindPreTechnicalPlan,
 } from "@/server/technical/rewind";
 
@@ -54,6 +55,26 @@ export function RewindPreTechnicalPlanCommand({ target }: { target: DevTarget })
 		dangerous: true,
 		run: async () => {
 			await rewindPreTechnicalPlan(target);
+			router.refresh();
+		},
+	});
+	return null;
+}
+
+/**
+ * "Rewind the application to before the technical interview's evaluation", keeping the call and
+ * evaluating it again (server/technical/rewind.ts), then reading the page again where it is.
+ */
+export function RewindPreTechnicalEvaluationCommand({ target }: { target: DevTarget }) {
+	const t = useTranslations("commands");
+	const router = useRouter();
+	useCommand({
+		id: "rewind-pre-technical-evaluation",
+		section: "move",
+		label: t("rewindPreTechnicalEvaluation"),
+		dangerous: true,
+		run: async () => {
+			await rewindPreTechnicalEvaluation(target);
 			router.refresh();
 		},
 	});

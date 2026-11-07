@@ -82,8 +82,7 @@ candidate is never invited (`uninvited`).
 | `inviting` | Holds the charge, writes the plan, emails the invitation |
 | `probing` | Reads D1 and LiveKit, decides what comes next, and emails any reminder or follow-up due |
 | `cancelling` | Going dormant: D1 says so, and it cancels the charge |
-| `settling` | Technical, over: settles the charge, or cancels it with no question answered |
-| `evaluating` | Screening, over: evaluates, then settles the charge, or cancels it with nothing to read |
+| `evaluating` | Over: evaluates, then settles the charge, or cancels it with nothing to read |
 
 ## The timeline
 
@@ -142,8 +141,7 @@ works out the rest. What it cannot say is accepted as today: a restart may skip 
 | --- | --- | --- |
 | `invited` | pending | `probing` |
 | `invited` | none | Left alone, as development's rewinds write it |
-| `completed` | pending, screening | `evaluating` |
-| `completed` | pending, technical | `settling` |
+| `completed` | pending | `evaluating` |
 | `completed` | none | By its report and reason: `evaluated`, `abandoned` or `completed` |
 | `dormant` | pending | `cancelling` |
 | `dormant` | none | `dormant` |
@@ -176,7 +174,6 @@ Each is one commit, verified and reviewed before the next.
 
 ## Not here
 
-- **Evaluating the technical interview.** Its place is kept: `settling` becomes `evaluating` when it comes.
 - **Duplicate emails.** `sent_emails` ([idempotency.md](../../job/idempotency.md)) stays its own work.
   Until then a timed-out send may repeat, as today.
 

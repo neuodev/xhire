@@ -1,6 +1,6 @@
 "use server";
 
-import { type ApplicationId, type InterviewId, isReviewPending, storage } from "@xhire/common";
+import { type InterviewId, isReviewPending, storage } from "@xhire/common";
 import { models } from "@xhire/db/worker";
 
 import { deleteAll } from "@/server/bucket";
@@ -8,7 +8,7 @@ import { type DevTarget, devApplication } from "@/server/scope";
 import { workflows } from "@/server/workflows";
 
 /**
- * Development only: the command palette's three rewinds of the technical interview
+ * Development only: the command palette's four rewinds of the technical interview
  * (components/dev/technical.tsx). A server action is an endpoint anyone can call, so each refuses
  * outside `next dev`, and acts only on an application to the recruiter's own organization's job, or
  * the candidate's own application (devApplication).
@@ -26,8 +26,8 @@ const REWIND_PRE_TECHNICAL_REASON =
  *   1. one whose assessment was never evaluated is refused, before anything changes;
  *   2. its open run is ended, so nothing writes while the rest is deleted;
  *   3. the interview's rows are deleted from D1 (models.dev.rewindPreTechnicalPlan);
- *   4. its calls, its plan and the prompts it was written from, and the HEAD packed for it, are
- *      deleted from the bucket;
+ *   4. the interview's folder (its plan, its calls, and what was sent to write the plan and evaluate
+ *      the call), and the HEAD packed for it, are deleted from the bucket;
  *   5. `advance` is sent, which starts a fresh run, finding the assessment evaluated.
  *
  * Screening, the screening interview and the assessment stay, and so do the application, the
@@ -37,30 +37,19 @@ export async function rewindPreTechnicalPlan(target: DevTarget): Promise<void> {
 	const { applicationId } = await devApplication(target);
 	const evaluation = await models.assessments.evaluations.get(applicationId);
 	if (evaluation === null) throw new Error("This candidate's assessment was never evaluated");
-	const interview = await models.interviews.readByKind({ applicationId, kind: "technical" });
 	await workflows().application.terminate(applicationId, REWIND_PRE_TECHNICAL_REASON);
 	await models.dev.rewindPreTechnicalPlan(applicationId);
 	await deleteAll([
-		storage.calls.folder(applicationId, "technical"),
-		storage.assessment.head(applicationId),
-		...buildPlanFolders(applicationId, interview?.id),
+		TECHNICAL.folder(applicationId),
+		storage.applications.assessment.head(applicationId),
 	]);
 	await workflows().application.signal(applicationId, "advance", {
 		from: { name: "assessment", sub: "evaluated" },
 	});
 }
 
-/** Where this interview's plan and the prompts it was written from are; none for no interview. */
-function buildPlanFolders(
-	applicationId: ApplicationId,
-	interviewId: InterviewId | undefined,
-): string[] {
-	if (interviewId === undefined) return [];
-	return [
-		storage.prompts.interview(applicationId, interviewId),
-		storage.plans.folder(applicationId, interviewId),
-	];
-}
+/** The technical interview's folder (storage in @xhire/common). */
+const TECHNICAL = storage.applications.interviews.technical;
 
 /** Why an application reopened at its technical interview's invitation had its run ended. */
 const REOPEN_TECHNICAL_REASON =
@@ -77,7 +66,8 @@ const REOPEN_TECHNICAL_REASON =
  *   2. its open run is ended, so nothing writes while the rest is wiped;
  *   3. D1 takes the interview back to just invited, its plan kept and all its calls wrote gone, its
  *      charge held again (models.dev.reopenTechnicalInterview);
- *   4. its calls are deleted from the bucket; its plan, and the HEAD packed for it, stay;
+ *   4. its calls, and what evaluating them sent Clef, are deleted from the bucket; its plan, and the
+ *      HEAD packed for it, stay;
  *   5. a `resume` is sent, which starts a fresh run, finding the candidate invited: it waits for
  *      the call.
  */
@@ -91,7 +81,10 @@ export async function rewindPostTechnicalInterviewInvitation(target: DevTarget):
 		);
 	await workflows().application.terminate(applicationId, REOPEN_TECHNICAL_REASON);
 	await models.dev.reopenTechnicalInterview({ applicationId, now: Date.now() });
-	await deleteAll([storage.calls.folder(applicationId, "technical")]);
+	await deleteAll([
+		TECHNICAL.calls.folder(applicationId),
+		TECHNICAL.prompts.evaluation.folder(applicationId),
+	]);
 	await workflows().application.signal(applicationId, "resume", {});
 }
 
@@ -124,6 +117,36 @@ export async function rewindPreCodingQuestion(target: DevTarget): Promise<void> 
 		);
 	await workflows().application.terminate(applicationId, REWIND_PRE_CODING_QUESTION_REASON);
 	await models.dev.rewindPreCodingQuestion({ applicationId, now: Date.now() });
+	await workflows().application.signal(applicationId, "resume", {});
+}
+
+/** Why an application rewound to just before its technical interview's evaluation had its run ended. */
+const REWIND_PRE_TECHNICAL_EVALUATION_REASON =
+	"Rewound to just before the technical interview's evaluation in development: the call kept, its evaluation deleted, to evaluate it again";
+
+/**
+ * Takes the application back to the moment its technical interview ended, before it was evaluated, and
+ * runs its workflow again from there, so it evaluates the same call again, as a change to the evaluation
+ * is tried, as rewindPreScreeningEvaluation (server/inspect.ts) does for the screening interview:
+ *
+ *   1. one whose technical interview has not ended is refused, before anything changes;
+ *   2. its open run is ended, so nothing writes while the rest is deleted;
+ *   3. its evaluation, score and what it cost are deleted from D1, its charge held again
+ *      (models.dev.rewindPreTechnicalEvaluation);
+ *   4. the evaluation's prompts are deleted from the bucket; the calls, the plan and the HEAD stay;
+ *   5. a `resume` is sent, which starts a fresh run, finding the interview ended and its charge held:
+ *      it evaluates it again.
+ */
+export async function rewindPreTechnicalEvaluation(target: DevTarget): Promise<void> {
+	const { applicationId } = await devApplication(target);
+	const interview = await models.interviews.readByKind({ applicationId, kind: "technical" });
+	if (interview?.status !== "completed")
+		throw new Error(
+			"The technical interview has not ended yet: there is nothing to evaluate again",
+		);
+	await workflows().application.terminate(applicationId, REWIND_PRE_TECHNICAL_EVALUATION_REASON);
+	await models.dev.rewindPreTechnicalEvaluation(applicationId);
+	await deleteAll([TECHNICAL.prompts.evaluation.folder(applicationId)]);
 	await workflows().application.signal(applicationId, "resume", {});
 }
 

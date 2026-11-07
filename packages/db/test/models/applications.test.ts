@@ -30,7 +30,8 @@ import {
 import type {
 	InterviewEvaluation,
 	InterviewReport,
-	InterviewSkipReason,
+	ScreeningSkipReason,
+	TechnicalSummary,
 } from "@/schemas/interviews";
 import type { Page } from "@/schemas/page";
 
@@ -560,6 +561,7 @@ describe("Applications.getFullState", () => {
 			submission: null,
 			assessmentEvaluated: false,
 			screeningEvaluated: false,
+			technicalEvaluated: false,
 			flagged: false,
 		});
 	});
@@ -608,6 +610,7 @@ describe("Applications.getFullState", () => {
 			},
 			assessmentEvaluated: true,
 			screeningEvaluated: false,
+			technicalEvaluated: false,
 			flagged: false,
 		});
 	});
@@ -623,7 +626,7 @@ describe("Applications.getFullState", () => {
 	});
 
 	/** The report of an evaluation, with nothing to judge when `skipped` says why. */
-	function buildReport(skipped: InterviewSkipReason | null): InterviewReport {
+	function buildReport(skipped: ScreeningSkipReason | null): InterviewReport {
 		return {
 			skipped,
 			summary: {
@@ -645,7 +648,7 @@ describe("Applications.getFullState", () => {
 		/** The interview it is of. */
 		interviewId: InterviewId;
 		/** Why it was skipped; null when Clef answered. */
-		skipped: InterviewSkipReason | null;
+		skipped: ScreeningSkipReason | null;
 	}): InterviewEvaluation {
 		return { interviewId, version: 1, report: buildReport(skipped), createdAt: 2 };
 	}
@@ -682,9 +685,41 @@ describe("Applications.getFullState", () => {
 
 		expect(await applications.getFullState(applicationId)).toMatchObject({
 			screeningEvaluated: false,
+			technicalEvaluated: true,
 		});
 		expect(await applications.getFullState(other.applicationId)).toMatchObject({
 			screeningEvaluated: true,
+			technicalEvaluated: false,
+		});
+	});
+
+	it("says the technical interview was evaluated only once a report that was not skipped is saved", async () => {
+		const applied = await applyToFreshJob();
+		const applicationId = applied.applicationId;
+		const interviewId = await inviteTo(applicationId, "technical");
+		const summary: TechnicalSummary = {
+			reason: "covered",
+			must: { done: 0, total: 1 },
+			handover: false,
+			approaches: [],
+			talkedMs: 0,
+			transcripts: { read: 0, lost: 1 },
+		};
+
+		await interviews.saveEvaluation({
+			interviewId,
+			version: 1,
+			report: {
+				skipped: "no-half-judged",
+				summary,
+				answers: {},
+				prompts: { review: null, coding: null },
+			},
+			createdAt: 2,
+		});
+
+		expect(await applications.getFullState(applicationId)).toMatchObject({
+			technicalEvaluated: false,
 		});
 	});
 });

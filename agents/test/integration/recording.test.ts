@@ -1,8 +1,8 @@
 /**
  * Recording a real call: a room on the local LiveKit, a candidate publishing a camera and a mic,
  * another agent publishing a camera, and the containers Worker waking a real Egress, which uploads
- * to the local bucket under applications/integration-test-<room>/interviews/screening/, an
- * application apart each run. Needs the local stack running.
+ * to the local bucket under applications/<id>/interviews/screening/calls/, an application apart
+ * each run. Needs the local stack running.
  */
 import { randomUUID } from "node:crypto";
 import { log } from "@livekit/agents";
@@ -21,9 +21,11 @@ import {
 	VideoSource,
 } from "@livekit/rtc-node";
 import { jobOf, participant, publication } from "@test/livekit";
+import { ApplicationIdSchema } from "@xhire/common";
 import { AccessToken, EgressClient, type EgressInfo } from "livekit-server-sdk";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { buildCallFolder } from "@/archive";
 import { config } from "@/config";
 
 /** A camera's frames: 160 × 120 RGBA, 4 bytes a pixel, 10 a second. */
@@ -46,8 +48,11 @@ const POLL_EVERY_MS = 2_000;
 /** The room every test here records, fresh each run. */
 const ROOM = `integration-${randomUUID()}`;
 
-/** The call's folder the recordings go in, under an application apart from real ones and runs. */
-const FOLDER = `applications/integration-test-${ROOM}/interviews/screening`;
+/** The call's folder the recordings go in, under an application of its own each run. */
+const FOLDER = buildCallFolder({
+	applicationId: ApplicationIdSchema.parse(randomUUID()),
+	task: "screening-interview",
+});
 
 /** Timers pushing frames, stopped at the end. */
 const pumps: NodeJS.Timeout[] = [];

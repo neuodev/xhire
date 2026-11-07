@@ -4,6 +4,7 @@ import { mockClef } from "@test/clef";
 import { document } from "@test/cv/fixtures";
 import { brief } from "@test/linkedin/fixtures";
 import { pdf } from "@test/pdf";
+import { ApplicationIdSchema, storage } from "@xhire/common";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { judgeCv, readCv } from "@/activities/cv";
@@ -11,6 +12,9 @@ import { cvQuestions, QUESTION } from "@/cv/questions";
 
 /** The local bucket the engine reads from, as `pnpm web dev` keeps it, set before the first read. */
 const { put, text, stubEnv } = await localBucket("xhire");
+
+/** The application the CV was sent with, whose folder its request is kept in. */
+const APPLICATION = ApplicationIdSchema.parse("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90");
 
 beforeAll(() => {
 	stubEnv();
@@ -59,15 +63,17 @@ describe("judgeCv", () => {
 	it("asks Clef every question about the CV, with the job, and keeps the text in the bucket", async () => {
 		const requests = mockClef({ [QUESTION.seniority]: { senior: 0.8, mid: 0.2 } });
 
+		const files = storage.applications.analysis.prompts.cv.files(APPLICATION);
 		const { answers, prompt } = await judgeCv({
 			brief,
 			document: cv,
 			now: Date.UTC(2026, 9, 16),
-			prompt: "prompts/0b6f/cv.txt",
+			files,
 		});
 
-		const read = text("prompts/0b6f/cv.txt");
-		expect(prompt).toBe("prompts/0b6f/cv.txt");
+		const read = text(files.prompt);
+		expect(prompt).toBe(files.prompt);
+		expect(text(files.questions)).not.toBeNull();
 		expect(requests).toEqual([
 			{ model: "clef", state: read, questions: cvQuestions.render(), images: [] },
 		]);

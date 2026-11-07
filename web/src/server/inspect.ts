@@ -3,7 +3,6 @@
 import {
 	type ApplicationId,
 	INTERVIEW_KINDS,
-	type InterviewId,
 	type InterviewKind,
 	type Stage,
 	safe,
@@ -122,12 +121,15 @@ export type FileContent =
 	| { kind: "media"; url: string }
 	| { kind: "binary"; size: number };
 
-/** The endings a file's part is read from, the longest first, as `.json` ends the others too. */
+/**
+ * The endings a file's part is read from, the longest first, as `.json` ends the others too: a request's
+ * own files by their names in its folder (storage in @xhire/common), anything else by its extension.
+ */
 const PARTS: [string, FilePart][] = [
-	["/transcript.json", "transcript"],
-	["/request.json", "request"],
-	[".schema.json", "schema"],
-	[".request.json", "request"],
+	["/prompt.txt", "prompt"],
+	["/questions.json", "schema"],
+	["/schema.json", "schema"],
+	["/answer.json", "answer"],
 	[".json", "answer"],
 	[".txt", "prompt"],
 	[".ogg", "audio"],
@@ -166,8 +168,8 @@ export async function inspectApplication(target: DevTarget): Promise<Inspection>
  *
  *   1. its open run is ended, so nothing writes while the rest is deleted;
  *   2. every row that run wrote is deleted from D1 (models.dev.rewindToCandidateAnalysis);
- *   3. every file kept in the bucket for it is deleted: the prompts, the interviews' plans, the
- *      assessment's archive and the calls;
+ *   3. its folder in the bucket is deleted, with every file kept for it: what each model was sent,
+ *      the interviews' plans and calls, and the assessment's archive;
  *   4. a `resume` is sent, which starts a fresh run, finding nothing done: analysis, then the
  *      invitation.
  *
@@ -177,7 +179,7 @@ export async function rewindToCandidateAnalysis(target: DevTarget): Promise<void
 	const checked = await devApplication(target);
 	await workflows().application.terminate(checked.applicationId, REWIND_CANDIDATE_ANALYSIS_REASON);
 	await models.dev.rewindToCandidateAnalysis(checked.applicationId);
-	await deleteAll(folders(checked.applicationId));
+	await deleteAll([storage.applications.folder(checked.applicationId)]);
 	await workflows().application.signal(checked.applicationId, "resume", {});
 }
 
@@ -217,9 +219,9 @@ export async function rewindPreScreeningPlan(target: DevTarget): Promise<void> {
  *   3. D1 takes the interview back to just invited, for as long as it first was from now, its
  *      answers, notes, calls' cost, and the stages after it gone, its charge held again
  *      (models.dev.rewindPostScreeningInterviewInvitation);
- *   4. every file since the invitation is deleted from the bucket: both interviews' calls, the
- *      technical interview's plan, and the assessment's archive; the screening interview's plan
- *      and its prompt stay;
+ *   4. every file since the invitation is deleted from the bucket: the screening interview's calls
+ *      and what evaluating it sent Clef, the technical interview's folder, and the assessment's; the
+ *      screening interview's plan and its prompt stay;
  *   5. a `resume` is sent, which starts a fresh run, finding the candidate invited: it waits for
  *      the call.
  *
@@ -227,10 +229,8 @@ export async function rewindPreScreeningPlan(target: DevTarget): Promise<void> {
  */
 export async function rewindPostScreeningInterviewInvitation(target: DevTarget): Promise<void> {
 	const checked = await devApplication(target);
-	const [screening, technical] = await Promise.all([
-		models.interviews.readByKind({ applicationId: checked.applicationId, kind: "screening" }),
-		models.interviews.readByKind({ applicationId: checked.applicationId, kind: "technical" }),
-	]);
+	const applicationId = checked.applicationId;
+	const screening = await models.interviews.readByKind({ applicationId, kind: "screening" });
 	if (screening === null)
 		throw new Error(
 			"No screening interview yet: rewind to before the screening interview's plan instead",
@@ -244,11 +244,12 @@ export async function rewindPostScreeningInterviewInvitation(target: DevTarget):
 		now: Date.now(),
 	});
 	await deleteAll([
-		storage.calls.root(checked.applicationId),
-		...planFolders({ applicationId: checked.applicationId, interview: technical }),
-		...assessmentFolders(checked.applicationId),
+		INTERVIEWS.screening.calls.folder(applicationId),
+		INTERVIEWS.screening.prompts.evaluation.folder(applicationId),
+		INTERVIEWS.technical.folder(applicationId),
+		storage.applications.assessment.folder(applicationId),
 	]);
-	await workflows().application.signal(checked.applicationId, "resume", {});
+	await workflows().application.signal(applicationId, "resume", {});
 }
 
 /**
@@ -260,9 +261,9 @@ export async function rewindPostScreeningInterviewInvitation(target: DevTarget):
  *   2. its open run is ended, so nothing writes while the rest is deleted;
  *   3. its evaluation, and every stage after it, are deleted from D1, its charge held again
  *      (models.dev.rewindPreScreeningEvaluation);
- *   4. the files after it are deleted from the bucket: the evaluation's prompt, the technical
- *      interview's calls and plan, and the assessment's archive; the screening interview's calls,
- *      transcript included, and its plan stay;
+ *   4. the files after it are deleted from the bucket: what evaluating it sent Clef, the technical
+ *      interview's folder, and the assessment's; the screening interview's calls, transcript
+ *      included, and its plan stay;
  *   5. a `resume` is sent, which starts a fresh run, finding the interview ended and its charge
  *      held: it evaluates it again.
  *
@@ -271,10 +272,7 @@ export async function rewindPostScreeningInterviewInvitation(target: DevTarget):
 export async function rewindPreScreeningEvaluation(target: DevTarget): Promise<void> {
 	const checked = await devApplication(target);
 	const applicationId = checked.applicationId;
-	const [screening, technical] = await Promise.all([
-		models.interviews.readByKind({ applicationId, kind: "screening" }),
-		models.interviews.readByKind({ applicationId, kind: "technical" }),
-	]);
+	const screening = await models.interviews.readByKind({ applicationId, kind: "screening" });
 	if (screening?.status !== "completed")
 		throw new Error(
 			"The screening interview has not ended yet: there is nothing to evaluate again",
@@ -282,39 +280,22 @@ export async function rewindPreScreeningEvaluation(target: DevTarget): Promise<v
 	await workflows().application.terminate(applicationId, REWIND_PRE_SCREENING_EVALUATION_REASON);
 	await models.dev.rewindPreScreeningEvaluation(applicationId);
 	await deleteAll([
-		`${storage.prompts.interview(applicationId, screening.id)}evaluation`,
-		storage.calls.folder(applicationId, "technical"),
-		...planFolders({ applicationId, interview: technical }),
-		...assessmentFolders(applicationId),
+		INTERVIEWS.screening.prompts.evaluation.folder(applicationId),
+		INTERVIEWS.technical.folder(applicationId),
+		storage.applications.assessment.folder(applicationId),
 	]);
 	await workflows().application.signal(applicationId, "resume", {});
 }
 
-/**
- * The folders of an interview's plan: the prompt it was written from, and the plan itself
- * (engine/src/interview/screening/plan.ts, planKey); none for no interview.
- *   prompts/<application>/interviews/<id>/,  interviews/<application>/<id>/
- */
-function planFolders({
-	applicationId,
-	interview,
-}: {
-	applicationId: ApplicationId;
-	interview: { id: InterviewId } | null;
-}): string[] {
-	if (interview === null) return [];
-	return [
-		storage.prompts.interview(applicationId, interview.id),
-		storage.plans.folder(applicationId, interview.id),
-	];
-}
+/** Each interview's folder, by its kind (storage in @xhire/common). */
+const INTERVIEWS = storage.applications.interviews;
 
 /** One of the application's files in the bucket; a key outside its folders is refused. */
 export async function inspectFile(target: DevTarget & { key: string }): Promise<FileContent> {
 	const checked = await devApplication(target);
 	const key = z.string().parse(target.key);
-	/** Only a key inside one of its folders, and with no way out of it. */
-	const inside = folders(checked.applicationId).some((folder) => key.startsWith(folder));
+	/** Only a key inside its folder, and with no way out of it. */
+	const inside = isInside(key, storage.applications.folder(checked.applicationId));
 	if (!inside || key.split("/").includes(".."))
 		throw new Error(`Not the application's file: ${key}`);
 	/** A call's audio or camera is played from its address, not read here. */
@@ -333,48 +314,28 @@ export async function inspectFile(target: DevTarget & { key: string }): Promise<
 }
 
 /**
- * The folders the application's files are kept in: the engine's prompts and interviews' plans,
- * and the application's own folder, which holds the assessment's archive and the agent's calls,
- * each with its request, transcript and recordings (agents/src/archive.ts). listGroups reads
- * them in this order.
+ * Whether a key is inside a folder, its own name included, and never one that only starts the same:
+ *   ("applications/0b6f/assessment/repo.bundle", "applications/0b6f") → true
+ *   ("applications/0b6f-other/cv.txt", "applications/0b6f")            → false
  */
-function folders(applicationId: ApplicationId): string[] {
-	return [
-		storage.prompts.folder(applicationId),
-		storage.plans.root(applicationId),
-		storage.applications.folder(applicationId),
-	];
+function isInside(key: string, folder: string): boolean {
+	if (!key.startsWith(folder)) return false;
+	const after = key.slice(folder.length);
+	return after === "" || after.startsWith("/");
 }
 
 /**
- * The application's folders written from the screening interview on: its interviews', screening
- * and technical alike, each under its own id (their plans' prompts, and their plans:
- * engine/src/interview/screening/plan.ts, planKey), their calls, each interview's in its kind's folder, and
- * the assessment's archive and evaluation.
- *   prompts/<application>/interviews/<id>/plan.txt
- *   interviews/<application>/<id>/plan.json
- *   applications/<application>/interviews/screening/transcript-<room sid>.json
- *   applications/<application>/assessment/
- *   prompts/<application>/assessment.txt
+ * The application's folders written from the screening interview on, all in its own folder: both
+ * interviews' (their plans, calls and prompts), and the assessment's (its archive, and what evaluating
+ * it sent Clef). What analysis sent Clef stays.
+ *   applications/<application>/interviews
+ *   applications/<application>/assessment
  */
 function analyzedFolders(applicationId: ApplicationId): string[] {
 	return [
-		storage.prompts.interviews(applicationId),
-		storage.plans.root(applicationId),
-		storage.calls.root(applicationId),
-		...assessmentFolders(applicationId),
+		storage.applications.interviews.folder(applicationId),
+		storage.applications.assessment.folder(applicationId),
 	];
-}
-
-/**
- * The application's files written from the assessment on: the submitted repository's archive,
- * and Clef's evaluation of it, each attempt's prompt, schema and response
- * (engine/src/activities/assessment).
- *   applications/<application>/assessment/
- *   prompts/<application>/assessment.txt, assessment.schema.json, assessment.json, …
- */
-function assessmentFolders(applicationId: ApplicationId): string[] {
-	return [storage.assessment.folder(applicationId), storage.prompts.assessment(applicationId)];
 }
 
 /**
@@ -474,27 +435,19 @@ async function readInterview(applicationId: ApplicationId, kind: (typeof INTERVI
 const EGRESS_MANIFEST = /\/EG_[^/]+\.json$/u;
 
 /**
- * Every file in the application's folders but Egress's manifests, listed by the entry it goes
+ * Every file in the application's folder but Egress's manifests, listed by the entry it goes
  * under in the inspector's side list, the files of one entry together, in name order.
  */
 async function listGroups(applicationId: ApplicationId): Promise<FileGroup[]> {
-	const [[prompts, plans, own], kinds] = await Promise.all([
-		Promise.all(folders(applicationId).map((folder) => listAll(folder))),
-		interviewKinds(applicationId),
-	]);
-	const files = [
-		...prompts.map((object) => promptEntry(object, applicationId)),
-		...plans.map((object) => planEntry(object, applicationId)),
-		...own
-			.filter((object) => !EGRESS_MANIFEST.test(object.key))
-			.map((object) => ownEntry(object, applicationId)),
-	];
+	const objects = await listAll(storage.applications.folder(applicationId));
+	const files = objects
+		.filter((object) => !EGRESS_MANIFEST.test(object.key))
+		.map((object) => findEntry(object, applicationId));
 	/** The files grouped by name, each group's files in fileOrder, the groups in name order. */
-	const byName = Map.groupBy(files, ({ name }) => name);
-	return [...byName.entries()]
-		.map(([name, members]) => ({
+	return [...groupByEntry(files).entries()]
+		.map(([name, { section, members }]) => ({
 			name,
-			section: sectionOf(name, kinds),
+			section,
 			updated: Math.max(...members.map(({ object }) => object.uploaded.getTime())),
 			files: members
 				.map(({ object }) => ({
@@ -519,114 +472,90 @@ function fileOrder(a: InspectedFile, b: InspectedFile): number {
 	return a.uploaded - b.uploaded;
 }
 
-/** The kind of each of the application's interviews, by its id: 5e1a… → screening. */
-async function interviewKinds(applicationId: ApplicationId): Promise<Map<string, InterviewKind>> {
-	const interviews = await Promise.all(
-		INTERVIEW_KINDS.map((kind) => models.interviews.readByKind({ applicationId, kind })),
+/** A file, the entry of the side list it goes under, and the section that entry is listed in. */
+type Entry = { object: R2Object; name: string; section: Section };
+
+/** An entry's files, and the section it is listed in. */
+type EntryGroup = { section: Section; members: Entry[] };
+
+/**
+ * The files by the entry they go under, each entry with the section its files say, in the order first met:
+ *   [github/pick.txt, cv.txt, github/pick.schema.json] → { github/pick: 2 files, cv: 1 }
+ */
+function groupByEntry(files: readonly Entry[]): Map<string, EntryGroup> {
+	return files.reduce((groups, entry) => {
+		const group = groups.get(entry.name);
+		if (group === undefined) groups.set(entry.name, { section: entry.section, members: [entry] });
+		else group.members.push(entry);
+		return groups;
+	}, new Map<string, EntryGroup>());
+}
+
+/**
+ * The entry a file of the application's folder goes under, by the folder it is in (storage in
+ * @xhire/common), so a request's files (its text, questions or schema, whole requests and answer) share
+ * one, its folder's, and an interview's calls one however many times the candidate joined:
+ *   …/analysis/prompts/github/pick/questions.json         → github/pick                 analysis
+ *   …/assessment/prompts/evaluation/prompt.txt            → assessment                  assessment
+ *   …/assessment/issues.json                              → assessment/issues           assessment
+ *   …/interviews/screening/plan.json                      → interviews/screening/plan   screening
+ *   …/interviews/screening/prompts/plan/attempt-2.json    → interviews/screening/plan   screening
+ *   …/interviews/technical/calls/audio-2026….ogg          → calls/technical             technical
+ *   anything else                                         → its path in the folder      application
+ */
+function findEntry(object: R2Object, applicationId: ApplicationId): Entry {
+	const key = object.key;
+	const application = storage.applications;
+	if (isInside(key, application.analysis.prompts.folder(applicationId)))
+		return {
+			object,
+			name: requestOf(key, application.analysis.prompts.folder(applicationId)),
+			section: ANALYSIS,
+		};
+	if (isInside(key, application.assessment.prompts.folder(applicationId)))
+		return { object, name: ASSESSMENT, section: ASSESSMENT };
+	if (isInside(key, application.assessment.folder(applicationId)))
+		return {
+			object,
+			name: `assessment/${nameOf(key, application.assessment.folder(applicationId))}`,
+			section: ASSESSMENT,
+		};
+	const kind = INTERVIEW_KINDS.find((each) =>
+		isInside(key, application.interviews[each].folder(applicationId)),
 	);
-	return new Map(
-		interviews
-			.filter((interview) => interview !== null)
-			.map((interview) => [interview.id, interview.kind]),
-	);
+	if (kind === undefined)
+		return { object, name: nameOf(key, application.folder(applicationId)), section: "application" };
+	return { object, name: interviewEntry(key, applicationId, kind), section: kind };
 }
 
 /**
- * The first part of an entry's name of the assessment's files: its evaluation's requests
- * (assessment, assessment-attempt-2), or its archive (assessment/repo.bundle).
+ * The entry of a file in an interview's folder: its calls together, each request's files together, and
+ * its plan beside the request that wrote it:
+ *   …/screening/calls/transcript-RM_9kFi.json          → calls/screening
+ *   …/screening/plan.json                              → interviews/screening/plan
+ *   …/screening/prompts/plan/prompt.txt                → interviews/screening/plan
+ *   …/technical/prompts/evaluation/review/answer.json  → interviews/technical/evaluation/review
  */
-const ASSESSMENT_ENTRY = /^assessment(-|\/|$)/u;
-
-/**
- * The section an entry of files is listed under, from its name: the assessment's archive and
- * evaluation under the assessment, an interview's plan by the interview's kind, its calls by
- * theirs, anything else candidate analysis's prompts. A plan of an interview no longer there, or
- * calls of no kind we hold, are listed under the application.
- *   github/pick                                   → analysis
- *   assessment, assessment-attempt-2              → assessment
- *   assessment/repo.bundle                        → assessment
- *   interviews/5e1a/plan, 5e1a the screening one  → screening
- *   interviews/9f9f/plan, no such interview       → application
- *   calls/technical                               → technical
- */
-function sectionOf(name: string, kinds: Map<string, InterviewKind>): Section {
-	if (ASSESSMENT_ENTRY.test(name)) return ASSESSMENT;
-	const [folder, interview] = name.split("/");
-	if (interview === undefined) return ANALYSIS;
-	if (folder === "calls") return callsSection(interview);
-	if (folder !== "interviews") return ANALYSIS;
-	const kind = kinds.get(interview);
-	if (kind === undefined) return "application";
-	return kind;
-}
-
-/** The section an interview's calls are listed under, by its kind; the application's for another. */
-function callsSection(kind: string): Section {
-	const named = z.enum(INTERVIEW_KINDS).safeParse(kind);
-	if (!named.success) return "application";
-	return named.data;
-}
-
-/** A file, and the entry of the side list it goes under. */
-type Entry = { object: R2Object; name: string };
-
-/**
- * A model request's file, under the request: its path in the prompts folder without the ending,
- * so a request's text, schema and whole request share one entry.
- *   prompts/7d3d/github/pick.txt           → github/pick
- *   prompts/7d3d/github/pick.schema.json   → github/pick
- */
-function promptEntry(object: R2Object, applicationId: ApplicationId): Entry {
-	return { object, name: nameOf(object.key, storage.prompts.folder(applicationId)) };
+function interviewEntry(key: string, applicationId: ApplicationId, kind: InterviewKind): string {
+	const interview = storage.applications.interviews[kind];
+	if (isInside(key, interview.calls.folder(applicationId))) return `calls/${kind}`;
+	const prompts = interview.prompts.folder(applicationId);
+	if (isInside(key, prompts)) return `interviews/${kind}/${requestOf(key, prompts)}`;
+	return `interviews/${kind}/${nameOf(key, interview.folder(applicationId))}`;
 }
 
 /**
- * An interview's plan, under the same entry as the prompt it was written from.
- *   interviews/7d3d/5e1a/plan.json         → interviews/5e1a/plan
- *   prompts/7d3d/interviews/5e1a/plan.txt  → interviews/5e1a/plan (promptEntry)
+ * The request a file in a prompts folder belongs to: the folder it is in, under the prompts folder:
+ *   (…/analysis/prompts/github/pick/questions.json, …/analysis/prompts) → github/pick
  */
-function planEntry(object: R2Object, applicationId: ApplicationId): Entry {
-	return { object, name: `interviews/${nameOf(object.key, storage.plans.root(applicationId))}` };
+function requestOf(key: string, prompts: string): string {
+	const path = key.slice(prompts.length + 1);
+	return path.slice(0, path.lastIndexOf("/"));
 }
 
-/**
- * A file of the application's own folder: one of the assessment's archive, each under its own
- * entry, as they are not one request's; any other, a call's, under its interview.
- */
-function ownEntry(object: R2Object, applicationId: ApplicationId): Entry {
-	if (object.key.startsWith(storage.assessment.folder(applicationId)))
-		return archiveEntry(object, applicationId);
-	return callEntry(object);
-}
-
-/**
- * A file of the assessment's archive, under its own name in the archive, without its ending.
- *   applications/7d3d/assessment/repo.bundle  → assessment/repo.bundle
- *   applications/7d3d/assessment/issues.json  → assessment/issues
- */
-function archiveEntry(object: R2Object, applicationId: ApplicationId): Entry {
-	return {
-		object,
-		name: `assessment/${nameOf(object.key, storage.assessment.folder(applicationId))}`,
-	};
-}
-
-/**
- * A call's file, under its interview's calls: `calls/` and the kind its folder is named for, so
- * an interview's transcript, request, audio and cameras share one entry, however many times the
- * candidate joined, apart from the interview's row (`interview/<kind>`).
- *   applications/7d3d/interviews/screening/transcript-RM_9kFi.json  → calls/screening
- *   applications/7d3d/interviews/technical/audio-2026….ogg          → calls/technical
- */
-function callEntry(object: R2Object): Entry {
-	const folder = object.key.slice(0, object.key.lastIndexOf("/"));
-	const kind = folder.slice(folder.lastIndexOf("/") + 1);
-	return { object, name: `calls/${kind}` };
-}
-
-/** A file's group name: its key under the folder, without its part's ending. */
+/** A file's group name: its key under the folder, without the slash after it or its part's ending. */
 function nameOf(key: string, folder: string): string {
-	const path = key.slice(folder.length);
+	const path = key.slice(folder.length + 1);
 	const ending = PARTS.find(([suffix]) => path.endsWith(suffix));
 	if (ending === undefined) return path;
 	const [suffix] = ending;
@@ -634,13 +563,15 @@ function nameOf(key: string, folder: string): string {
 }
 
 /**
- * A call's own files, by how their name starts: each instance of the interview's room keeps its
- * transcript and last request apart, by its sid (agents/src/archive.ts):
- *   transcript-RM_9kFi.json → transcript;  request-RM_9kFi.json → request
+ * The files named for what they are of, by how their name starts: each instance of a call's room keeps
+ * its transcript and last request apart, by its sid (agents/src/archive.ts), and the plan's request keeps
+ * each attempt's whole request apart, by its number:
+ *   transcript-RM_9kFi.json → transcript;  request-RM_9kFi.json → request;  attempt-2.json → request
  */
 const CALL_FILES: [string, FilePart][] = [
 	["transcript-", "transcript"],
 	["request-", "request"],
+	["attempt-", "request"],
 ];
 
 /**

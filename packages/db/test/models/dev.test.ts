@@ -9,8 +9,12 @@ import {
 	newTransactionId,
 	newUsageId,
 	STAGE_PRICES,
+	storage,
 } from "@xhire/common";
 import { describe, expect, it } from "vitest";
+
+/** Each interview's folder, whose prompts tell one interview's plan requests from the other's. */
+const INTERVIEWS = storage.applications.interviews;
 
 import { db } from "@/db";
 import { Analyses } from "@/models/analyses";
@@ -224,7 +228,7 @@ async function planned({ orgId, jobId, applicationId }: Applied): Promise<void> 
 			audioPrice: 0,
 			characterPrice: 0,
 			costUsd: 0.003,
-			prompt: `prompts/${applicationId}/interviews/plan.txt`,
+			prompt: INTERVIEWS.screening.prompts.plan.prompt(applicationId),
 			createdAt: 1,
 		},
 	]);
@@ -470,7 +474,7 @@ async function recordSpending({
 	prompt,
 }: {
 	applied: Applied;
-	task: "interview-plan" | "technical-interview";
+	task: "interview-plan" | "technical-interview" | "technical-evaluation";
 	prompt: string;
 }): Promise<void> {
 	await usage.record([
@@ -605,7 +609,7 @@ async function heldToTheEnd(applied: Applied) {
 			audioPrice: 0,
 			characterPrice: 0,
 			costUsd: 0.003,
-			prompt: `prompts/${applicationId}/interviews/${screening.id}/plan.txt`,
+			prompt: INTERVIEWS.screening.prompts.plan.prompt(applicationId),
 			createdAt: 1,
 		},
 	]);
@@ -751,7 +755,7 @@ describe("Dev.rewindPreScreeningEvaluation", () => {
 					transcripts: { read: 1, lost: 0 },
 				},
 				answers: { experience: { concrete: 1 } },
-				prompt: `prompts/${applicationId}/interviews/${held.screening.id}/evaluation.txt`,
+				prompt: INTERVIEWS.screening.prompts.evaluation.prompt(applicationId),
 			},
 			createdAt: 31,
 		});
@@ -827,8 +831,9 @@ describe("Dev.rewindPreScreeningEvaluation", () => {
 describe("Dev.reopenTechnicalInterview", () => {
 	/**
 	 * A technical interview held to the end: its plan's cost and its call's, its one question asked
-	 * and answered, a note, a session, the candidate's code and a snapshot of it, an evaluation and
-	 * a score, the interview ended and its charge settled. Gives the interview and its charge.
+	 * and answered, a note, a session, the candidate's code and a snapshot of it, an evaluation with
+	 * its cost and a score, the interview ended and its charge settled. Gives the interview and its
+	 * charge.
 	 */
 	async function heldTechnical(applied: Applied) {
 		const { applicationId } = applied;
@@ -870,7 +875,7 @@ describe("Dev.reopenTechnicalInterview", () => {
 		await recordSpending({
 			applied,
 			task: "interview-plan",
-			prompt: `prompts/${applicationId}/interviews/${id}/plan.txt`,
+			prompt: INTERVIEWS.technical.prompts.plan.prompt(applicationId),
 		});
 		await recordSpending({ applied, task: "technical-interview", prompt: "calls/1.txt" });
 		await interviews.join({ id, now: 10 });
@@ -916,6 +921,32 @@ describe("Dev.reopenTechnicalInterview", () => {
 			savedAt: 25,
 		});
 		await interviews.end({ id, reason: "covered", endedAt: 30 });
+		await interviews.saveEvaluation({
+			interviewId: id,
+			version: 1,
+			report: {
+				skipped: null,
+				summary: {
+					reason: "covered",
+					must: { done: 1, total: 1 },
+					handover: true,
+					approaches: ["naive"],
+					talkedMs: 20,
+					transcripts: { read: 1, lost: 0 },
+				},
+				answers: { deliberateness: { deliberate: 1 } },
+				prompts: {
+					review: INTERVIEWS.technical.prompts.evaluation.review.prompt(applicationId),
+					coding: null,
+				},
+			},
+			createdAt: 30,
+		});
+		await recordSpending({
+			applied,
+			task: "technical-evaluation",
+			prompt: INTERVIEWS.technical.prompts.evaluation.review.prompt(applicationId),
+		});
 		await scores.save({
 			applicationId,
 			stage: "technical",
@@ -966,11 +997,13 @@ describe("Dev.reopenTechnicalInterview", () => {
 		expect(await interviews.readCode(id)).toBeNull();
 		expect(await interviews.readSnapshots(id)).toEqual([]);
 		expect(await interviews.readSolutions(id)).toEqual([]);
+		expect(await interviews.readEvaluation(id)).toBeNull();
 		expect(await scores.get(applied.applicationId, "technical")).toBeNull();
-		// The plan's request stays; the call's goes.
+		// The plan's request stays; the call's and the evaluation's go.
 		const kept = await usage.ofApplication(applied.applicationId);
 		expect(kept.map(({ task }) => task)).toContain("interview-plan");
 		expect(kept.map(({ task }) => task)).not.toContain("technical-interview");
+		expect(kept.map(({ task }) => task)).not.toContain("technical-evaluation");
 		const charges = await transactions.ofApplication(applied.applicationId);
 		expect(charges.find(({ id: each }) => each === charge.id)).toMatchObject({
 			status: "pending",
@@ -1019,6 +1052,10 @@ describe("Dev.reopenTechnicalInterview", () => {
 			expect(await interviews.readSolutions(id)).toEqual([]);
 			expect(await interviews.readEvaluation(id)).toBeNull();
 			expect(await scores.get(applicationId, "technical")).toBeNull();
+			/** The review's call request, at 1, stays; the evaluation's goes. */
+			const tasks = (await usage.ofApplication(applicationId)).map(({ task }) => task);
+			expect(tasks).toContain("technical-interview");
+			expect(tasks).not.toContain("technical-evaluation");
 			const charges = await transactions.ofApplication(applicationId);
 			expect(charges.find(({ id: chargeId }) => chargeId === charge.id)).toMatchObject({
 				status: "pending",
@@ -1042,6 +1079,52 @@ describe("Dev.reopenTechnicalInterview", () => {
 			await expect(
 				dev.rewindPreCodingQuestion({ applicationId: MALFORMED_APPLICATION, now: 1 }),
 			).rejects.toThrow();
+		});
+	});
+
+	describe("Dev.rewindPreTechnicalEvaluation", () => {
+		it("keeps the ended interview and its call, and deletes its evaluation, score and cost", async () => {
+			const applied = await application();
+			const { applicationId } = applied;
+			const { id, charge } = await heldTechnical(applied);
+
+			await dev.rewindPreTechnicalEvaluation(applicationId);
+
+			expect(await interviews.get(id)).toMatchObject({
+				status: "completed",
+				endReason: "covered",
+				endedAt: 30,
+			});
+			expect(await interviews.readSessions(id)).toHaveLength(1);
+			expect(await interviews.readSolutions(id)).toHaveLength(1);
+			expect(await interviews.readEvaluation(id)).toBeNull();
+			expect(await scores.get(applicationId, "technical")).toBeNull();
+			/** The plan's and the call's costs stay; the evaluation's goes. */
+			const tasks = (await usage.ofApplication(applicationId)).map(({ task }) => task);
+			expect(tasks).toContain("interview-plan");
+			expect(tasks).toContain("technical-interview");
+			expect(tasks).not.toContain("technical-evaluation");
+			/** Its charge is held again, so a fresh run evaluates it. */
+			const charges = await transactions.ofApplication(applicationId);
+			expect(charges.find(({ id: chargeId }) => chargeId === charge.id)).toMatchObject({
+				status: "pending",
+				resolvedAt: null,
+			});
+		});
+
+		it("refuses a technical interview not ended, none at all, and an id no uuid", async () => {
+			const applied = await application();
+			await heldTechnical(applied);
+			await dev.reopenTechnicalInterview({ applicationId: applied.applicationId, now: 1 });
+			const { applicationId } = await application();
+
+			await expect(dev.rewindPreTechnicalEvaluation(applied.applicationId)).rejects.toThrow(
+				"No technical interview has ended",
+			);
+			await expect(dev.rewindPreTechnicalEvaluation(applicationId)).rejects.toThrow(
+				"No technical interview has ended",
+			);
+			await expect(dev.rewindPreTechnicalEvaluation(MALFORMED_APPLICATION)).rejects.toThrow();
 		});
 	});
 });
@@ -1136,7 +1219,7 @@ describe("Dev.rewindPreTechnicalPlan", () => {
 		await recordSpending({
 			applied,
 			task: "interview-plan",
-			prompt: `prompts/${applicationId}/interviews/${invited.id}/plan.txt`,
+			prompt: INTERVIEWS.technical.prompts.plan.prompt(applicationId),
 		});
 		await recordSpending({ applied, task: "technical-interview", prompt: "calls/1.txt" });
 

@@ -52,6 +52,23 @@ function selectStoredInterview(kind: InterviewKind) {
 }
 
 /**
+ * Whether the application's interview of this kind was evaluated, for getFullState: it has a report, and
+ * the report was not skipped:
+ *   a report, skipped null             → 1
+ *   a report, skipped "no-transcript"  → 0
+ *   no report                          → 0
+ */
+function selectInterviewEvaluated(kind: InterviewKind) {
+	return sql<number>`exists(
+		select 1 from interview_evaluations
+		join interviews on interviews.id = interview_evaluations.interview_id
+		where interviews.application_id = applications.id
+			and interviews.kind = ${kind}
+			and json_extract(interview_evaluations.report, '$.skipped') is null
+	)`;
+}
+
+/**
  * The application's interview of this kind, whole, as JSON in InterviewSchema's fields, for the
  * candidate's list (Applications.list); null before an invitation.
  */
@@ -101,13 +118,8 @@ export function selectFullStateColumns() {
 		sql<number>`exists(
 			select 1 from assessment_evaluations where application_id = applications.id
 		)`.as("assessmentEvaluated"),
-		sql<number>`exists(
-			select 1 from interview_evaluations
-			join interviews on interviews.id = interview_evaluations.interview_id
-			where interviews.application_id = applications.id
-				and interviews.kind = 'screening'
-				and json_extract(interview_evaluations.report, '$.skipped') is null
-		)`.as("screeningEvaluated"),
+		selectInterviewEvaluated("screening").as("screeningEvaluated"),
+		selectInterviewEvaluated("technical").as("technicalEvaluated"),
 		sql<number>`exists(
 			select 1 from stage_scores
 			where application_id = applications.id and stage = 'analysis' and json_array_length(flags) > 0

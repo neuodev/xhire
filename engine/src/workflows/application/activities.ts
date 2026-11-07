@@ -220,9 +220,17 @@ export const {
 export const { sendAssessmentEmail, sendInterviewInvitation, sendInterviewReminder } =
 	proxyActivities<typeof activities>(EMAIL);
 
-/** Moving a repository in and out of the bucket. */
-export const { archiveRepository, readSubmission, archiveHead, readTechnicalPlanSources } =
-	proxyActivities<typeof activities>(ARCHIVING);
+/**
+ * Moving a repository in and out of the bucket, or reading it back with what else the technical
+ * interview's plan is written from, or what its evaluation reads.
+ */
+export const {
+	archiveRepository,
+	readSubmission,
+	archiveHead,
+	readTechnicalPlanSources,
+	readTechnicalEvidence,
+} = proxyActivities<typeof activities>(ARCHIVING);
 
 /** Asking Sonnet for an interview's plan. */
 export const { askForPlan, askForTechnicalPlan } = proxyActivities<typeof activities>(PLANNING);
@@ -253,5 +261,6 @@ export const {
 	judgeGithubRepository,
 	judgeGithubPullRequests,
 	judgeScreening,
+	judgeTechnical,
 	judgeSubmission,
 } = proxyActivities<typeof activities>(JUDGING);

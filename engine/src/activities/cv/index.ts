@@ -1,4 +1,5 @@
 import { ApplicationFailure } from "@temporalio/activity";
+import type { ClefFiles } from "@xhire/common";
 import { readPdf } from "@/activities/cv/pdf";
 import { getObject } from "@/clients/r2";
 import type { CvDocument } from "@/cv/document";
@@ -31,21 +32,21 @@ export async function readCv(key: string): Promise<CvDocument | null> {
 
 /**
  * Asks Clef everything there is to ask about the CV (cv/questions.ts), with the job next to it,
- * reading the text state.ts builds, which is kept in the bucket under `prompt`. Every question
- * is asked, and the report keeps every answer.
+ * reading the text state.ts builds, which is kept in the bucket with the questions in `files`. Every
+ * question is asked, and the report keeps every answer.
  */
 export async function judgeCv({
 	brief,
 	document,
 	now,
-	prompt,
+	files,
 }: {
 	brief: JobBrief;
 	document: CvDocument;
 	/** Today, in ms since the epoch, from the workflow's clock. */
 	now: number;
-	/** The key to keep the text Clef reads under (shared/prompts.ts). */
-	prompt: string;
+	/** Where the request's files are kept (storage in @xhire/common). */
+	files: ClefFiles;
 }): Promise<Judgement> {
-	return judge({ prompt, state: state({ brief, document, now }), questions: cvQuestions.render() });
+	return judge({ files, state: state({ brief, document, now }), questions: cvQuestions.render() });
 }

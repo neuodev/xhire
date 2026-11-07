@@ -93,8 +93,8 @@ describe("the application's phases", () => {
 	it.each([
 		["screening", "evaluating", true],
 		["screening", "settling", false],
-		["technical", "settling", true],
-		["technical", "evaluating", false],
+		["technical", "evaluating", true],
+		["technical", "settling", false],
 	])("has %s, %s as work to run: %s", (name, sub, known) => {
 		const phase = { name, sub };
 
@@ -107,8 +107,9 @@ describe("the application's phases", () => {
 		["screening", "abandoned", true],
 		["screening", "completed", true],
 		["technical", "completed", true],
-		["technical", "evaluated", false],
-		["technical", "abandoned", false],
+		["technical", "evaluated", true],
+		["technical", "abandoned", true],
+		["analysis", "evaluated", false],
 	])("has %s, %s as a rest: %s", (name, sub, known) => {
 		const phase = { name, sub };
 

@@ -182,6 +182,7 @@ describe("Jobs.getFullState", () => {
 			submission: null,
 			assessmentEvaluated: false,
 			screeningEvaluated: false,
+			technicalEvaluated: false,
 			flagged: false,
 		});
 	});

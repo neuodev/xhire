@@ -6,7 +6,7 @@
  * after it:
  *   analysis/cv                        → analysis { source: "cv" }        "CV analysis: result"
  *   github/repositories/ecart          → repositoryRequest { repo }      "GitHub analysis: reading ecart"
- *   interviews/5e1a/plan-attempt-2     → plan, attempt 2                 "Plan, attempt 2"
+ *   interviews/screening/plan-attempt-2 → plan, attempt 2                "Plan, attempt 2"
  *   calls/screening                    → calls                           "Calls: transcripts and recordings"
  * A name none of them matches is shown as it is.
  */

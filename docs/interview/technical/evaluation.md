@@ -22,8 +22,9 @@ the numbers are trusted.
 over ──▶ read ──▶ ask Clef: review, coding ──▶ save the report and score ──▶ settle or cancel ──▶ evaluated
 ```
 
-The technical interview's `settling` sub-phase becomes `evaluating`, as the screening's is
-(`engine/src/workflows/application/transitions.ts`). Each step is a small activity that is safe to repeat,
+The technical interview's `settling` sub-phase became `evaluating`, as the screening's is
+(`engine/src/workflows/application/transitions.ts`); a run an older build handed on `settling` is rebuilt
+from D1, which finds the charge pending and evaluates it. Each step is a small activity that is safe to repeat,
 the charge comes last, and a failure never fails the run, as for screening. The charge follows the
 screening's too: settled once a report is saved, cancelled when neither half is judged, so a call with nothing
 in it costs nothing.
@@ -37,15 +38,19 @@ in it costs nothing.
 
 **A half is judged** when it left something to judge:
 
-- the review, when one of its questions is `done`;
+- the review, when one of its questions was asked (it started), and something was said in it;
 - the coding question, when a solution is saved or the candidate spoke after the handover.
+
+**A skipped question lowers the score.** The call always opens on the review, so a question the candidate
+asked to skip, or gave up on, is evidence: Clef judges it as their worst answer to it. One the interviewer cut
+as time ran short counts neither way, and one never started is shown as `not asked`.
 
 ## Two requests, one per half
 
 The call's transcript is split where the agent's `end-assessment-review` says it ended the review; a refusal
 does not count (`engine/src/interview/transcript.ts`). The sessions before it are the review, and those after
-it are the coding question. With no handover, all of it is the review, unless no review question was ever
-started: then the call held the coding question alone, and all of it is the coding question's.
+it are the coding question. With no handover, all of it is the review: the call left before the coding
+question.
 
 Each half is its own Clef request: each reads less, so each stays focused, and each fits Clef's 64K tokens
 (`CONTEXT_CHARACTERS` = 140,000) with every part at its limit, at the fewest characters a token. So nothing
@@ -100,7 +105,7 @@ measures how often a "correct" is wrong.
 
 ## The rubric
 
-Each question is asked only when its section has a question `done`, and the coding ones only when that half
+Each question is asked only when its section has a question asked, and the coding ones only when that half
 is judged. Each also has `unclear`, worth `SAYS_NOTHING`. Options are listed worst first.
 
 **The review, 50:**
@@ -149,8 +154,9 @@ Left after decisions, no coding: 0.8, 0.5, the rest not asked
     approaches were saved, time talked, and transcripts read and lost;
   - `prompt` becomes `prompts: { review, coding }`, each null when that half was not asked.
 - **`stage_scores`:** stage `technical`, with its own `VERSION` (`engine/src/scoring/technical.ts`).
-- **What Clef was sent**, before it is sent, under `prompts/<application>/interviews/<id>/evaluation/`:
-  `review.txt` and `coding.txt`, each with its `.schema.json`.
+- **What Clef was sent**, before it is sent, a folder per half under
+  `applications/<application>/interviews/technical/prompts/evaluation/`: `review/` and `coding/`, each with
+  its `prompt.txt`, `questions.json` and, once Clef answers, `answer.json`.
 - **What it cost**, as `recordUsage` does, as `technical-evaluation`.
 
 ## Code
@@ -165,8 +171,10 @@ Mirrors the screening's, by kind rather than copied:
   `end-assessment-review` falls.
 - `engine/src/scoring/technical.ts`: the rubric above.
 - `engine/src/activities/interview/technical.ts`: `readTechnicalEvidence`, `judgeTechnical`.
-- `engine/src/workflows/application/technical.ts`: `evaluateTechnical`, sharing `saveInterviewEvaluation`, the
-  retries and the rests with screening's.
+- `engine/src/workflows/application/technical.ts`: `evaluateTechnical`, sharing `evaluateInterview` (the
+  retries) and `resolveEvaluatedCharge` (the score, the cost, the charge and the rest) with screening's.
+- `Dev.rewindPreTechnicalEvaluation` (`packages/db`), behind the palette's "Rewind the application to before
+  the technical interview's evaluation": the call kept, evaluated again.
 - `engine/scripts/technical.ts`: `pnpm engine dev:technical -- <application id>` runs reading and judging over
   a real interview and writes `report.md`.
 

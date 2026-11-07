@@ -1,6 +1,5 @@
 import { buildCallIds, countedId } from "@test/ids";
 import { plan, question } from "@test/interview/fixtures";
-import { ApplicationIdSchema, InterviewIdSchema } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { outputFormat } from "@/clients/anthropic";
@@ -12,7 +11,6 @@ import {
 	PLAN_MUST_MINUTES,
 	PLANNED_SECTIONS,
 	PlanSchema,
-	planKey,
 	review,
 } from "@/interview/screening/plan";
 
@@ -74,17 +72,6 @@ describe("PlanSchema", () => {
 	it("leaves Sonnet what our fixed sections leave of the call's must minutes: 13 − 7 = 6", () => {
 		expect(FIXED_MUST_MINUTES).toBe(7);
 		expect(PLAN_MUST_MINUTES).toBe(MUST_MINUTES - FIXED_MUST_MINUTES);
-	});
-});
-
-describe("planKey", () => {
-	it("keeps the plan under the application and the interview", () => {
-		const applicationId = ApplicationIdSchema.parse("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90");
-		const interviewId = InterviewIdSchema.parse("7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c");
-
-		expect(planKey(applicationId, interviewId)).toBe(
-			`interviews/${applicationId}/${interviewId}/plan.json`,
-		);
 	});
 });
 

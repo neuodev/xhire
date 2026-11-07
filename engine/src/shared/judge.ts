@@ -1,13 +1,12 @@
-import type { ClefQuestions, Model, RequestMode, Tokens } from "@xhire/common";
+import type { ClefFiles, ClefQuestions, Model, RequestMode, Tokens } from "@xhire/common";
 import { type Answers, ask, CLEF } from "@/clients/clef";
 import { putObject } from "@/clients/r2";
-import { answerKey, schemaKey } from "@/shared/prompts";
 
 /**
- * Asking Clef for an analysis, as every judging activity does: the questions over the text,
- * and the text kept in the bucket, under the key the workflow names (shared/prompts.ts),
- * so a report holds the key, not the text. The questions, Clef's schema, are kept next to it
- * (`schemaKey`), and so is Clef's response once it answers (`answerKey`).
+ * Asking Clef for an analysis, as every judging activity does: the questions over the text, each request
+ * kept in the bucket in a folder of its own the workflow names (storage in @xhire/common), so a report
+ * holds the key, not the text: the text Clef read (prompt.txt), the questions it answered
+ * (questions.json), and its response once it answers (answer.json).
  */
 
 /**
@@ -45,19 +44,18 @@ const JSON_INDENT = 2;
 const encoder = new TextEncoder();
 
 /**
- * Stores the text (`state`) under `prompt` and the questions next to it, then asks Clef the
- * questions over the text: stored first, so a request Clef refuses or fails is kept for
- * debugging too; its response follows once it answers. With no question, the answers are empty,
- * and nothing is stored or spent.
+ * Stores the text (`state`) and the questions in the request's folder, then asks Clef the questions over
+ * the text: stored first, so a request Clef refuses or fails is kept for debugging too; its response
+ * follows once it answers. With no question, the answers are empty, and nothing is stored or spent.
  */
 export async function judge({
-	prompt,
+	files,
 	state,
 	questions,
 	images = [],
 }: {
-	/** The key to keep the text under: prompts/<application id>/…/<part>.txt. */
-	prompt: string;
+	/** Where the request's files go: …/prompts/cv/prompt.txt, questions.json, answer.json. */
+	files: ClefFiles;
 	state: string;
 	questions: ClefQuestions;
 	/** Images Clef reads with the text, as data URLs: a profile photo. */
@@ -66,14 +64,11 @@ export async function judge({
 	if (Object.keys(questions).length === 0) return { answers: {}, prompt: null, request: null };
 	const schema = JSON.stringify(questions, null, JSON_INDENT);
 	await Promise.all([
-		putObject({ key: prompt, bytes: encoder.encode(state), contentType: TEXT_TYPE }),
-		putObject({ key: schemaKey(prompt), bytes: encoder.encode(schema), contentType: JSON_TYPE }),
+		putObject({ key: files.prompt, bytes: encoder.encode(state), contentType: TEXT_TYPE }),
+		putObject({ key: files.questions, bytes: encoder.encode(schema), contentType: JSON_TYPE }),
 	]);
 	const { answers, tokens, response } = await ask({ state, questions, images });
-	await putObject({
-		key: answerKey(prompt),
-		bytes: encoder.encode(response),
-		contentType: JSON_TYPE,
-	});
+	await putObject({ key: files.answer, bytes: encoder.encode(response), contentType: JSON_TYPE });
+	const prompt = files.prompt;
 	return { answers, prompt, request: { model: CLEF, mode: "direct", prompt, ...tokens } };
 }

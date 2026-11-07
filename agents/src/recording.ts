@@ -6,7 +6,7 @@ import {
 	RoomEvent,
 	TrackSource,
 } from "@livekit/rtc-node";
-import { once, type RetryPolicy, safe, storage } from "@xhire/common";
+import { once, type RetryPolicy, safe } from "@xhire/common";
 import {
 	DirectFileOutput,
 	EgressClient,
@@ -15,6 +15,7 @@ import {
 	EncodedFileType,
 } from "livekit-server-sdk";
 
+import type { CallFolder } from "@/archive";
 import { config } from "@/config";
 
 /**
@@ -22,8 +23,8 @@ import { config } from "@/config";
  * `xhire` bucket, web's local one through r2dev in development (docker-compose.yml), R2's in
  * production. The files go in the call's folder (archive.ts), beside its request and transcript:
  *
- *   applications/<application id>/interviews/<kind>/audio-<start>.ogg               both voices, mixed
- *   applications/<application id>/interviews/<kind>/camera-<track id>-<start>.webm  the candidate's camera
+ *   applications/<application id>/interviews/<kind>/calls/audio-<start>.ogg               both voices, mixed
+ *   applications/<application id>/interviews/<kind>/calls/camera-<track id>-<start>.webm  the candidate's camera
  *
  * <start> is when Egress started the file, in UTC to the millisecond (Egress's `{utc}`):
  * 20261017153012345 for 2026-10-17 15:30:12.345. It keeps every file apart, as each time the
@@ -98,7 +99,7 @@ function readRoomName(ctx: JobContext): string {
  * from now on, and every camera the candidate publishes, already or later. Every recording is
  * stopped when the job shuts down; Egress also ends them by itself when the room closes.
  */
-export function record(ctx: JobContext, folder: string): void {
+export function record(ctx: JobContext, folder: CallFolder): void {
 	const room = readRoomName(ctx);
 	/** The egresses started, to stop on shutdown. */
 	const started = new Set<string>();
@@ -119,14 +120,14 @@ export function record(ctx: JobContext, folder: string): void {
 		const track = publication.sid;
 		if (participant.kind !== ParticipantKind.STANDARD) return;
 		if (publication.source !== TrackSource.SOURCE_CAMERA || track === undefined) return;
-		const output = new DirectFileOutput({ filepath: storage.calls.camera(folder, track) });
+		const output = new DirectFileOutput({ filepath: folder.camera(track) });
 		void start("the camera", () => egress().startTrackEgress(room, output, track));
 	}
 
 	/** Both voices, mixed into one Ogg file from now on. */
 	const audio = new EncodedFileOutput({
 		fileType: EncodedFileType.OGG,
-		filepath: storage.calls.audio(folder),
+		filepath: folder.audio(),
 	});
 	void start("the audio", () =>
 		egress().startRoomCompositeEgress(room, audio, { audioOnly: true }),

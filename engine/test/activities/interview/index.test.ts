@@ -5,10 +5,12 @@ import { application, memoryDb } from "@test/db";
 import { cvReport, githubReport, linkedinReport, plan } from "@test/interview/fixtures";
 import { pdf } from "@test/pdf";
 import {
+	ApplicationIdSchema,
 	InterviewIdSchema,
 	newInterviewId,
 	newInterviewQuestionId,
 	newSectionId,
+	storage,
 } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import type { NewInterview } from "@xhire/db/schemas";
@@ -37,9 +39,15 @@ const NOW = Date.UTC(2026, 9, 18);
 
 const INTERVIEW = InterviewIdSchema.parse("7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c");
 
-/** Where the plan's first and second requests are kept, as the workflow names them. */
-const REQUEST = "prompts/0b6f/interviews/7c1e/plan-attempt-1.request.json";
-const REQUEST_AGAIN = "prompts/0b6f/interviews/7c1e/plan-attempt-2.request.json";
+/** The request for an application's screening plan, as the workflow names its files. */
+const PLAN = storage.applications.interviews.screening.prompts.plan;
+
+/** The application the plan is for. */
+const PLANNED = ApplicationIdSchema.parse("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90");
+
+/** Where the plan's first and second requests are kept. */
+const REQUEST = PLAN.attempt(PLANNED, 1);
+const REQUEST_AGAIN = PLAN.attempt(PLANNED, 2);
 
 /** What the bucket keeps under the key, which must be there. */
 function kept(key: string): string {
@@ -143,8 +151,14 @@ async function analyze({ applicationId }: Applicant): Promise<void> {
 	await models.analyses.save({ ...base, source: "cv", report: cvReport });
 	await models.analyses.save({ ...base, source: "linkedin", report: linkedinReport });
 	await models.analyses.save({ ...base, source: "github", report: githubReport });
-	put("prompts/0b6f/linkedin.txt", new TextEncoder().encode("Headline: Payments engineer"));
-	put("prompts/0b6f/github/pick.txt", new TextEncoder().encode("## Repository 1: ledger"));
+	put(
+		"applications/0b6f/analysis/prompts/linkedin/prompt.txt",
+		new TextEncoder().encode("Headline: Payments engineer"),
+	);
+	put(
+		"applications/0b6f/analysis/prompts/github/pick/prompt.txt",
+		new TextEncoder().encode("## Repository 1: ledger"),
+	);
 }
 
 beforeAll(() => {
@@ -188,11 +202,15 @@ describe("readPlanSources", () => {
 });
 
 describe("storePlanPrompt", () => {
-	it("keeps the text Sonnet reads under the key the workflow names, and the schema it answers in next to it", async () => {
-		await storePlanPrompt({ key: "prompts/0b6f/interviews/7c1e/plan.txt", text: "# Job" });
+	it("keeps the text Sonnet reads under the key the workflow names, and the schema it answers in beside it", async () => {
+		await storePlanPrompt({
+			prompt: PLAN.prompt(PLANNED),
+			schema: PLAN.schema(PLANNED),
+			text: "# Job",
+		});
 
-		expect(text("prompts/0b6f/interviews/7c1e/plan.txt")).toBe("# Job");
-		const schema = text("prompts/0b6f/interviews/7c1e/plan.schema.json");
+		expect(text(PLAN.prompt(PLANNED))).toBe("# Job");
+		const schema = text(PLAN.schema(PLANNED));
 		if (schema === null) throw new Error("The schema was not kept");
 		expect(JSON.parse(schema)).toEqual(outputFormat(PlanSchema).schema);
 	});
@@ -319,15 +337,16 @@ describe("storePlan", () => {
 		const stored = {
 			version: 1,
 			model: "claude-sonnet-5-5",
-			prompt: "prompts/0b6f/interviews/7c1e/plan.txt",
+			prompt: PLAN.prompt(PLANNED),
 			createdAt: NOW,
 			sections: callPlan(plan()),
 			plan: plan(),
 		};
+		const key = storage.applications.interviews.screening.plan(PLANNED);
 
-		await storePlan({ key: "interviews/0b6f/7c1e/plan.json", plan: stored });
+		await storePlan({ key, plan: stored });
 
-		const kept = text("interviews/0b6f/7c1e/plan.json");
+		const kept = text(key);
 		if (kept === null) throw new Error("the plan should be kept");
 		expect(StoredPlanSchema.parse(JSON.parse(kept))).toEqual(stored);
 	});

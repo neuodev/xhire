@@ -4,6 +4,7 @@ import { mockClef, tokens } from "@test/clef";
 import { type GithubVariables, mockGithub } from "@test/github";
 import { code, pullRequest, repository } from "@test/github/fixtures";
 import { brief } from "@test/linkedin/fixtures";
+import { ApplicationIdSchema, storage } from "@xhire/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
@@ -15,6 +16,15 @@ import {
 } from "@/activities/github";
 import { README_BATCH } from "@/activities/github/queries";
 import { PICK, README_OPENING_CHARACTERS } from "@/github/criteria";
+
+/** The application whose GitHub is read, whose folder each request is kept in. */
+const APPLICATION = ApplicationIdSchema.parse("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90");
+
+/** An application asked nothing about, whose folder nothing is kept in. */
+const EMPTY = ApplicationIdSchema.parse("1c7a3d9f-5e2b-4d4c-8b8f-3a6e9d2c7b51");
+
+/** Where analysing a GitHub keeps its requests. */
+const GITHUB = storage.applications.analysis.prompts.github;
 
 /** A repository's node id, as these tests make them: R_ledger. */
 function nodeId(name: string): string {
@@ -359,15 +369,13 @@ describe("pickGithubRepositories", () => {
 		const requests = mockClef({ "pick-2": { skip: 0.2, relevant: 0.8 } });
 		const repositories = [repository({ name: "dotfiles" }), repository({ name: "ledger" })];
 
-		const { answers, prompt } = await pickGithubRepositories({
-			brief,
-			repositories,
-			prompt: "prompts/0b6f/github/pick.txt",
-		});
+		const files = GITHUB.pick.files(APPLICATION);
+		const { answers, prompt } = await pickGithubRepositories({ brief, repositories, files });
 
 		expect(answers).toEqual({ "pick-1": { skip: 1 }, "pick-2": { skip: 0.2, relevant: 0.8 } });
-		expect(prompt).toBe("prompts/0b6f/github/pick.txt");
-		const read = text("prompts/0b6f/github/pick.txt");
+		expect(prompt).toBe(files.prompt);
+		expect(text(files.questions)).not.toBeNull();
+		const read = text(files.prompt);
 		const request = requests.at(0);
 		if (request === undefined) throw new Error("Clef was not asked");
 		expect(request.state).toBe(read);
@@ -379,15 +387,14 @@ describe("pickGithubRepositories", () => {
 	it("asks nothing of Clef with no repository", async () => {
 		const requests = mockClef();
 
-		expect(
-			await pickGithubRepositories({
-				brief,
-				repositories: [],
-				prompt: "prompts/0b6f/github/none.txt",
-			}),
-		).toEqual({ answers: {}, prompt: null, request: null });
+		const files = GITHUB.pick.files(EMPTY);
+		expect(await pickGithubRepositories({ brief, repositories: [], files })).toEqual({
+			answers: {},
+			prompt: null,
+			request: null,
+		});
 		expect(requests).toHaveLength(0);
-		expect(text("prompts/0b6f/github/none.txt")).toBeNull();
+		expect(text(files.prompt)).toBeNull();
 	});
 });
 
@@ -395,15 +402,16 @@ describe("judgeGithubRepository", () => {
 	it("asks Clef how the repository is built, over its text, and keeps what it read", async () => {
 		const requests = mockClef({ complexity: { application: 0.7, library: 0.3 } });
 
+		const files = GITHUB.repositories.repository.files(APPLICATION, "ledger");
 		const { answers, prompt } = await judgeGithubRepository({
 			repository: repository(),
 			code: code(),
-			prompt: "prompts/0b6f/github/repositories/ledger.txt",
+			files,
 		});
 
 		expect(answers).toMatchObject({ complexity: { application: 0.7, library: 0.3 } });
-		expect(prompt).toBe("prompts/0b6f/github/repositories/ledger.txt");
-		const read = text("prompts/0b6f/github/repositories/ledger.txt");
+		expect(prompt).toBe(files.prompt);
+		const read = text(files.prompt);
 		const request = requests.at(0);
 		if (request === undefined) throw new Error("Clef was not asked");
 		expect(request.state).toBe(read);
@@ -424,8 +432,9 @@ describe("judgeGithubPullRequests", () => {
 	it("asks Clef the kind of each pull request, over their text, and keeps what it read", async () => {
 		const requests = mockClef({ "kind-1": { fix: 0.9, feature: 0.1 } });
 
-		const prompt = "prompts/0b6f/github/pull-requests.txt";
-		const judged = await judgeGithubPullRequests({ pullRequests: [pullRequest()], prompt });
+		const files = GITHUB.pullRequests.files(APPLICATION);
+		const prompt = files.prompt;
+		const judged = await judgeGithubPullRequests({ pullRequests: [pullRequest()], files });
 
 		const read = text(prompt);
 		if (read === null) throw new Error("the text Clef read should be kept");
@@ -442,7 +451,7 @@ describe("judgeGithubPullRequests", () => {
 		const requests = mockClef();
 
 		expect(
-			await judgeGithubPullRequests({ pullRequests: [], prompt: "prompts/0b6f/github/none.txt" }),
+			await judgeGithubPullRequests({ pullRequests: [], files: GITHUB.pullRequests.files(EMPTY) }),
 		).toEqual({ answers: {}, prompt: null, request: null });
 		expect(requests).toHaveLength(0);
 	});

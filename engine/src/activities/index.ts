@@ -62,6 +62,8 @@ export {
 export {
 	askForTechnicalPlan,
 	collectTechnicalPlan,
+	judgeTechnical,
+	readTechnicalEvidence,
 	readTechnicalPlanSources,
 	storeTechnicalPlan,
 	storeTechnicalPlanPrompt,

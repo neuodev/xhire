@@ -13,10 +13,10 @@ import {
 	canJudgeCoding,
 	canJudgeReview,
 	findSkipReason,
+	isAsked,
 	listWeighed,
 	renderCodingState,
 	renderReviewState,
-	splitIntoHalves,
 } from "@/interview/technical/state";
 
 /** A review in which no question was ever started. */
@@ -25,26 +25,12 @@ const UNSTARTED = [buildSection({ name: "code-reading", questions: [buildPending
 /** Calls with nothing said in either half. */
 const SILENT = { review: [[]], coding: [] };
 
-describe("splitIntoHalves", () => {
-	it("splits the calls at the handover once a review question was started", () => {
-		const halves = splitIntoHalves({
-			calls: [{ review: ["a"], coding: ["b"], handover: true }],
-			sections: buildEvidence().sections,
-		});
-
-		expect(halves).toEqual({ review: [["a"]], coding: [["b"]] });
-	});
-
-	it("gives every call to the coding question when no review question was started", () => {
-		const halves = splitIntoHalves({
-			calls: [
-				{ review: ["a"], coding: [], handover: false },
-				{ review: ["b"], coding: ["c"], handover: true },
-			],
-			sections: UNSTARTED,
-		});
-
-		expect(halves).toEqual({ review: [], coding: [["a"], ["b", "c"]] });
+describe("isAsked", () => {
+	it("counts a question once it started, done or skipped, and not one that never began", () => {
+		expect(isAsked(buildAskedQuestion())).toBe(true);
+		expect(isAsked(buildAskedQuestion({ status: "skipped" }))).toBe(true);
+		expect(isAsked(buildPendingQuestion())).toBe(false);
+		expect(isAsked(buildPendingQuestion({ status: "skipped" }))).toBe(false);
 	});
 });
 
@@ -73,7 +59,18 @@ describe("canJudgeReview", () => {
 		expect(canJudgeReview(buildEvidence())).toBe(true);
 	});
 
-	it("does not judge a review with nothing said, or no question done", () => {
+	it("judges a review whose every question the candidate skipped, so skipping scores low", () => {
+		const skipped = [
+			buildSection({
+				name: "code-reading",
+				questions: [buildAskedQuestion({ status: "skipped" })],
+			}),
+		];
+
+		expect(canJudgeReview(buildEvidence({ sections: skipped }))).toBe(true);
+	});
+
+	it("does not judge a review with nothing said, or no question asked", () => {
 		expect(canJudgeReview(buildEvidence({ calls: SILENT }))).toBe(false);
 		expect(canJudgeReview(buildEvidence({ sections: UNSTARTED }))).toBe(false);
 	});

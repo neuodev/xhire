@@ -10,7 +10,7 @@ import { notFound } from "@/server/cvs";
  * the way, so the browser unpacks it itself. Not found when the archive holds none.
  */
 export async function respondWithHead(applicationId: ApplicationId): Promise<Response> {
-	const file = await bucket().get(storage.assessment.head(applicationId));
+	const file = await bucket().get(storage.applications.assessment.head(applicationId));
 	if (file === null) return notFound();
 	return new Response(file.body, {
 		headers: {

@@ -18,8 +18,11 @@ vi.mock("@aws-sdk/client-s3", async (importOriginal) => {
 	return { ...sdk, S3Client };
 });
 
-/** The folder of application 0b6f's screening interview's calls. */
-const FOLDER = "applications/0b6f/interviews/screening";
+/** The folder of the application's screening interview's calls. */
+const FOLDER = buildCallFolder({ applicationId: APPLICATION, task: "screening-interview" });
+
+/** Its key, as the files below are named in it. */
+const CALLS = `applications/${APPLICATION}/interviews/screening/calls`;
 
 /** The instance of the interview's room the call is in, by its sid. */
 const ROOM = "RM_9kFi";
@@ -45,9 +48,12 @@ describe("buildCallFolder", () => {
 		["screening-interview", "screening"],
 		["technical-interview", "technical"],
 	] as const)("files a %s's calls in its application's %s folder", (task, kind) => {
-		expect(buildCallFolder({ applicationId: APPLICATION, task })).toBe(
-			`applications/${APPLICATION}/interviews/${kind}`,
-		);
+		const folder = buildCallFolder({ applicationId: APPLICATION, task });
+		const calls = `applications/${APPLICATION}/interviews/${kind}/calls`;
+
+		expect(folder.record("transcript", ROOM)).toBe(`${calls}/transcript-${ROOM}.json`);
+		expect(folder.audio()).toBe(`${calls}/audio-{utc}`);
+		expect(folder.camera("TR_1")).toBe(`${calls}/camera-TR_1-{utc}`);
 	});
 });
 
@@ -59,15 +65,15 @@ describe("buildCallArchive", () => {
 		});
 		await vi.waitFor(() => expect(s3.send).toHaveBeenCalledTimes(2));
 		expect(storedKeys()).toEqual([
-			`${FOLDER}/transcript-${ROOM}.json`,
-			`${FOLDER}/transcript-RM_2nd.json`,
+			`${CALLS}/transcript-${ROOM}.json`,
+			`${CALLS}/transcript-RM_2nd.json`,
 		]);
 	});
 
 	it("stores where the candidate went, under the call's own file", async () => {
 		buildCallArchive(CALL).storeEditorMoves([{ path: "a.ts", at: 1 }]);
 		await vi.waitFor(() => expect(s3.send).toHaveBeenCalledTimes(1));
-		expect(storedKeys()).toEqual([`${FOLDER}/editor-${ROOM}.json`]);
+		expect(storedKeys()).toEqual([`${CALLS}/editor-${ROOM}.json`]);
 	});
 
 	it("stores each request as it is sent, over the one before", async () => {
@@ -76,8 +82,8 @@ describe("buildCallArchive", () => {
 		archive.storeRequest('{"model":"claude-haiku-5-5","messages":[{"role":"user"}]}');
 		await vi.waitFor(() => expect(s3.send).toHaveBeenCalledTimes(2));
 		expect(storedKeys()).toEqual([
-			`${FOLDER}/request-${ROOM}.json`,
-			`${FOLDER}/request-${ROOM}.json`,
+			`${CALLS}/request-${ROOM}.json`,
+			`${CALLS}/request-${ROOM}.json`,
 		]);
 		expect(s3.send).toHaveBeenLastCalledWith(
 			expect.objectContaining({
@@ -121,8 +127,8 @@ describe("buildCallArchive", () => {
 		archive.storeRequest('{"turn":1}');
 		await vi.waitFor(() => expect(s3.send).toHaveBeenCalledTimes(2));
 		expect(storedKeys()).toEqual([
-			`${FOLDER}/transcript-${ROOM}.json`,
-			`${FOLDER}/request-${ROOM}.json`,
+			`${CALLS}/transcript-${ROOM}.json`,
+			`${CALLS}/request-${ROOM}.json`,
 		]);
 	});
 
@@ -156,7 +162,7 @@ describe("buildCallArchive", () => {
 		expect(s3.send).toHaveBeenCalledWith(
 			expect.objectContaining({
 				input: expect.objectContaining({
-					Key: `${FOLDER}/transcript-${ROOM}.json`,
+					Key: `${CALLS}/transcript-${ROOM}.json`,
 					Body: JSON.stringify({ items: [{ role: "assistant", content: ["Hi"] }] }, null, 2),
 				}),
 			}),
@@ -169,7 +175,7 @@ describe("buildCallArchive", () => {
 		buildCallArchive(CALL).storeRequest("{}");
 		await vi.waitFor(() => expect(error).toHaveBeenCalled());
 		expect(error).toHaveBeenCalledWith(
-			{ err: new Error("AccessDenied"), key: `${FOLDER}/request-${ROOM}.json` },
+			{ err: new Error("AccessDenied"), key: `${CALLS}/request-${ROOM}.json` },
 			"could not archive the call",
 		);
 	});

@@ -1,11 +1,16 @@
 import {
 	type ApplicationId,
 	ApplicationIdSchema,
-	type InterviewId,
-	InterviewIdSchema,
+	type InterviewKind,
+	storage,
 } from "@xhire/common";
 
+import { sql } from "kysely";
+
 import { batch, db } from "@/db";
+
+/** What the technical interview's requests are for, after its plan: its calls, and its evaluation. */
+const TECHNICAL_TASKS = ["technical-interview", "technical-evaluation"] as const;
 
 /**
  * Development's destructive tools, kept apart from the models the product runs on, so nothing
@@ -13,10 +18,11 @@ import { batch, db } from "@/db";
  * and is named for it (rewindToCandidateAnalysis: when it was made; rewindPreScreeningPlan:
  * once analyzed; rewindToAssessment: once moved on to it; rewindPreTechnicalPlan: once the
  * assessment is evaluated; reopenTechnicalInterview: once invited to it, its plan kept;
- * rewindPreScreeningEvaluation: once the screening interview ended, before its evaluation), deleting what
- * happened since; its caller checks first that it runs in development (web/src/server/inspect.ts,
- * web/src/server/assessments/rewind.ts, web/src/server/technical/rewind.ts), and does what D1 does
- * not hold itself (the workflow's run, ended before and started again after, and the bucket's files).
+ * rewindPreScreeningEvaluation and rewindPreTechnicalEvaluation: once that interview ended, before its
+ * evaluation), deleting what happened since; its caller checks first that it runs in development
+ * (web/src/server/inspect.ts, web/src/server/assessments/rewind.ts, web/src/server/technical/rewind.ts),
+ * and does what D1 does not hold itself (the workflow's run, ended before and started again after, and
+ * the bucket's files).
  */
 export class Dev {
 	/**
@@ -175,7 +181,7 @@ export class Dev {
 					usage.not(
 						usage.and([
 							usage("task", "=", "interview-plan"),
-							usage("prompt", "like", `%/${interview.id}/%`),
+							usage(findPromptsFolder(id, "screening"), "=", 1),
 						]),
 					),
 				),
@@ -203,8 +209,8 @@ export class Dev {
 	 *   assessment_evaluations  deleted
 	 *   stage_scores            every score but analysis's, deleted
 	 *   model_usage             the screening interview's evaluation, the assessment's and the
-	 *                           technical interview's, deleted; analysis's, the screening
-	 *                           interview's plan's and its call's stay
+	 *                           technical interview's and its evaluation's, deleted; analysis's,
+	 *                           the screening interview's plan's and its call's stay
 	 *   transactions            the screening interview's charge held again (pending, unresolved);
 	 *                           the assessment's and the technical interview's deleted, their
 	 *                           credit free again
@@ -245,10 +251,10 @@ export class Dev {
 				.where("applicationId", "=", id)
 				.where((usage) =>
 					usage.or([
-						usage("task", "in", ["screening-evaluation", "assessment", "technical-interview"]),
+						usage("task", "in", ["screening-evaluation", "assessment", ...TECHNICAL_TASKS]),
 						usage.and([
 							usage("task", "=", "interview-plan"),
-							usage("prompt", "not like", `%/${interview.id}/%`),
+							usage(findPromptsFolder(id, "screening"), "!=", 1),
 						]),
 					]),
 				),
@@ -286,8 +292,9 @@ export class Dev {
 	 *   interviews              the technical one (its code, snapshots and solutions go with it)
 	 *   assessment_submissions  the assignment, opening and submission
 	 *   assessment_evaluations  what evaluating the submission found
-	 *   stage_scores            its score
-	 *   model_usage             what evaluating it cost (phase "assessment")
+	 *   stage_scores            its score, and the technical interview's
+	 *   model_usage             what evaluating it cost (phase "assessment"), and the technical
+	 *                           interview's calls and evaluation
 	 *   transactions            the assessment's and the technical interview's charges, whose
 	 *                           credit is free again
 	 */
@@ -300,8 +307,13 @@ export class Dev {
 			db
 				.deleteFrom("stageScores")
 				.where("applicationId", "=", id)
-				.where("stage", "=", "assessment"),
-			db.deleteFrom("modelUsage").where("applicationId", "=", id).where("phase", "=", "assessment"),
+				.where("stage", "in", ["assessment", "technical"]),
+			db
+				.deleteFrom("modelUsage")
+				.where("applicationId", "=", id)
+				.where((usage) =>
+					usage.or([usage("phase", "=", "assessment"), usage("task", "in", TECHNICAL_TASKS)]),
+				),
 			db
 				.deleteFrom("transactions")
 				.where("applicationId", "=", id)
@@ -325,7 +337,7 @@ export class Dev {
 	 *   interview_solutions    deleted
 	 *   interview_evaluations  deleted
 	 *   stage_scores           the technical interview's, deleted
-	 *   model_usage            its calls' requests, deleted; its plan's stay
+	 *   model_usage            its calls' requests and its evaluation's, deleted; its plan's stay
 	 *   transactions           its charge held again (pending, unresolved)
 	 *
 	 * The stages before stay. Throws for an application with no technical interview, or none
@@ -394,7 +406,7 @@ export class Dev {
 			db
 				.deleteFrom("modelUsage")
 				.where("applicationId", "=", id)
-				.where("task", "=", "technical-interview"),
+				.where("task", "in", TECHNICAL_TASKS),
 			db
 				.updateTable("transactions")
 				.set({ status: "pending", resolvedAt: null })
@@ -419,7 +431,8 @@ export class Dev {
 	 *   interviews             the technical one open again: invited, never left or ended, for as
 	 *                          long as its first invitation was, from `now`; started as it was
 	 *   stage_scores           the technical interview's, deleted
-	 *   model_usage            its calls' requests after the review's end, deleted
+	 *   model_usage            its calls' requests after the review's end, and its evaluation's,
+	 *                          deleted
 	 *   transactions           its charge held again (pending, unresolved)
 	 *
 	 * Throws for an application with no technical interview, none charged, or one whose review has
@@ -492,8 +505,65 @@ export class Dev {
 			db
 				.deleteFrom("modelUsage")
 				.where("applicationId", "=", id)
-				.where("task", "=", "technical-interview")
-				.where("createdAt", ">", reviewEnd),
+				.where((usage) =>
+					usage.or([
+						usage.and([
+							usage("task", "=", "technical-interview"),
+							usage("createdAt", ">", reviewEnd),
+						]),
+						usage("task", "=", "technical-evaluation"),
+					]),
+				),
+			db
+				.updateTable("transactions")
+				.set({ status: "pending", resolvedAt: null })
+				.where("id", "=", charge.id),
+		]);
+	}
+
+	/**
+	 * Takes an application back to the moment its technical interview ended, before it was evaluated:
+	 * the interview, its calls and what they wrote stay, and what evaluating it found goes, in one
+	 * atomic batch. A fresh run, reading the interview ended with its charge held, evaluates it again,
+	 * so a change to the evaluation can be tried on the same call, with no call held again:
+	 *
+	 *   interview_evaluations  the technical interview's, deleted
+	 *   stage_scores           the technical interview's, deleted
+	 *   model_usage            its evaluation's requests, deleted; its plan's and its calls' stay
+	 *   transactions           its charge held again (pending, unresolved)
+	 *
+	 * Throws for an application whose technical interview has not ended, or was never charged: there
+	 * is nothing to evaluate again.
+	 */
+	async rewindPreTechnicalEvaluation(applicationId: ApplicationId): Promise<void> {
+		const id = ApplicationIdSchema.parse(applicationId);
+
+		/** The interview to evaluate again, and its charge: both there, or nothing to rewind. */
+		const [interview, charge] = await Promise.all([
+			db
+				.selectFrom("interviews")
+				.select(["id", "status"])
+				.where("applicationId", "=", id)
+				.where("kind", "=", "technical")
+				.executeTakeFirst(),
+			db
+				.selectFrom("transactions")
+				.select("id")
+				.where("applicationId", "=", id)
+				.where("stage", "=", "technical")
+				.executeTakeFirst(),
+		]);
+		if (interview?.status !== "completed" || charge === undefined)
+			throw new Error("No technical interview has ended to evaluate again");
+
+		/** Everything its evaluation wrote, gone at once. */
+		await batch([
+			db.deleteFrom("interviewEvaluations").where("interviewId", "=", interview.id),
+			db.deleteFrom("stageScores").where("applicationId", "=", id).where("stage", "=", "technical"),
+			db
+				.deleteFrom("modelUsage")
+				.where("applicationId", "=", id)
+				.where("task", "=", "technical-evaluation"),
 			db
 				.updateTable("transactions")
 				.set({ status: "pending", resolvedAt: null })
@@ -507,25 +577,26 @@ export class Dev {
 	 * plan. Deleted in one atomic batch; the assessment and what evaluating it found stay. With no
 	 * invitation yet, there is nothing but its charge to delete.
 	 *
-	 *   interviews    the technical one (its sections, questions and notes go with it)
-	 *   model_usage   its plan's requests, by the interview's id in their prompts, and its calls'
+	 *   interviews    the technical one (its sections, questions, notes and evaluation go with it)
+	 *   stage_scores  its score
+	 *   model_usage   its plan's requests, by its prompts' folder in their keys, its calls' and its
+	 *                 evaluation's
 	 *   transactions  its charge; the credit it took is free again
 	 */
 	async rewindPreTechnicalPlan(applicationId: ApplicationId): Promise<void> {
 		const id = ApplicationIdSchema.parse(applicationId);
-		const interview = await db
-			.selectFrom("interviews")
-			.select("id")
-			.where("applicationId", "=", id)
-			.where("kind", "=", "technical")
-			.executeTakeFirst();
 		await batch([
 			db.deleteFrom("interviews").where("applicationId", "=", id).where("kind", "=", "technical"),
+			db.deleteFrom("stageScores").where("applicationId", "=", id).where("stage", "=", "technical"),
 			db
 				.deleteFrom("modelUsage")
 				.where("applicationId", "=", id)
-				.where("task", "=", "technical-interview"),
-			...deletePlanUsage(id, readInterviewId(interview)),
+				.where("task", "in", TECHNICAL_TASKS),
+			db
+				.deleteFrom("modelUsage")
+				.where("applicationId", "=", id)
+				.where("task", "=", "interview-plan")
+				.where(findPromptsFolder(id, "technical"), "=", 1),
 			db
 				.deleteFrom("transactions")
 				.where("applicationId", "=", id)
@@ -551,20 +622,14 @@ function findReviewEnd(
 	return Math.max(...ends);
 }
 
-/** The id of a row read from the interviews table; undefined for no row. */
-function readInterviewId(interview: { id: string } | undefined): InterviewId | undefined {
-	if (interview === undefined) return undefined;
-	return InterviewIdSchema.parse(interview.id);
-}
-
-/** Deletes what writing this interview's plan cost, by its id in the prompts; none for no interview. */
-function deletePlanUsage(applicationId: ApplicationId, interviewId: InterviewId | undefined) {
-	if (interviewId === undefined) return [];
-	return [
-		db
-			.deleteFrom("modelUsage")
-			.where("applicationId", "=", applicationId)
-			.where("task", "=", "interview-plan")
-			.where("prompt", "like", `%/${interviewId}/%`),
-	];
+/**
+ * Where an interview's prompts folder (storage in @xhire/common) starts in a request's prompt key: 1 for a
+ * key inside it, which tells one interview's plan requests from the other's; 0, or null with no prompt,
+ * otherwise. `instr`, as D1 refuses a LIKE pattern as long as a folder's key:
+ *   ("0b6f…", "technical"), applications/0b6f…/interviews/technical/prompts/plan.txt  → 1
+ *   ("0b6f…", "technical"), applications/0b6f…/interviews/screening/prompts/plan.txt  → 0
+ */
+function findPromptsFolder(applicationId: ApplicationId, kind: InterviewKind) {
+	const folder = storage.applications.interviews[kind].prompts.folder(applicationId);
+	return sql<number | null>`instr(prompt, ${folder})`;
 }
