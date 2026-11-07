@@ -31,9 +31,9 @@ const REWIND_ASSESSMENT_REASON =
  *   2. its open run is ended, so nothing writes while the rest is deleted;
  *   3. the assessment's rows, and the technical interview's after it, are deleted from D1
  *      (models.dev.rewindToAssessment);
- *   4. the repository's archive (applications/<application>/assessment/) and Clef's evaluation
- *      of it are deleted from the bucket, each attempt's prompt, schema and response
- *      (engine/src/activities/assessment, archiveKey and promptKey);
+ *   4. the assessment's folder is deleted from the bucket (applications/<application>/assessment):
+ *      the repository's archive, and what evaluating it sent Clef; and so is the technical
+ *      interview's, which followed it;
  *   5. `advance` is sent, which starts a fresh run, finding the interview over: it assigns the
  *      assessment and emails the invitation again.
  *
@@ -47,8 +47,8 @@ export async function rewindToAssessment(target: DevTarget): Promise<void> {
 	await workflows().application.terminate(checked.applicationId, REWIND_ASSESSMENT_REASON);
 	await models.dev.rewindToAssessment(checked.applicationId);
 	await deleteAll([
-		storage.assessment.folder(checked.applicationId),
-		storage.prompts.assessment(checked.applicationId),
+		storage.applications.assessment.folder(checked.applicationId),
+		storage.applications.interviews.technical.folder(checked.applicationId),
 	]);
 	const from = await readScreeningPhase(checked.applicationId);
 	await workflows().application.signal(checked.applicationId, "advance", { from });

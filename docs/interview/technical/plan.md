@@ -142,7 +142,7 @@ In `engine/src/workflows/application/`, following the screening interview's shap
   then solve a problem.
 - An archive with no repository gives no `head.tar.gz`, so no plan: not invited, charge cancelled.
 - `interview-changed` applies to the interview its id names, which the run then looks at
-  ([the probe](../lifecycle/probe.md)), settling its charge once it finds it over.
+  ([the probe](../lifecycle/probe.md)), evaluating it once it finds it over ([evaluation.md](evaluation.md)).
 - `APPLICATION_RESETS` gains `technical-interview`, and `web/src/server/technical/rewind.ts` its rewind.
 - `connectTechnical` (`web/src/server/calls.ts`) gains the screening's checks: `interviewStanding`
   open, and `models.interviews.start`.

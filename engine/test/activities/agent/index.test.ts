@@ -181,7 +181,7 @@ describe("askAgent", () => {
 		});
 		expect(body.tools.map((tool: { name: string }) => tool.name)).toContain("publish-job");
 		// Kept before it was sent, named by the one event the turn was asked after.
-		const stored = text(`prompts/agent/${args.sessionId}/turn-1.request.json`);
+		const stored = text(`agent/${args.sessionId}/prompts/turn-1.json`);
 		if (stored === null) throw new Error("The turn's request was not kept");
 		// What was sent, all of it but the `stream: true` the SDK adds.
 		expect({ ...JSON.parse(stored), stream: true }).toEqual(body);
@@ -199,7 +199,7 @@ describe("askAgent", () => {
 		);
 
 		await expect(askAgent(args)).rejects.toMatchObject({ type: "ClaudeRequestRejected" });
-		expect(text(`prompts/agent/${args.sessionId}/turn-1.request.json`)).not.toBeNull();
+		expect(text(`agent/${args.sessionId}/prompts/turn-1.json`)).not.toBeNull();
 	});
 
 	it("streams the turn to the session's pages as it is written, before it returns", async () => {

@@ -56,6 +56,7 @@ const NOTHING_DONE: ApplicationFullState = {
 	submission: null,
 	assessmentEvaluated: false,
 	screeningEvaluated: false,
+	technicalEvaluated: false,
 	flagged: false,
 };
 
@@ -196,7 +197,7 @@ describe("rebuildState", () => {
 		},
 	);
 
-	it("rebuilds a technical interview that ended by its charge alone: it has no evaluation", () => {
+	it("evaluates a technical interview ended with its charge pending, and rests one by its report", () => {
 		const technical = {
 			status: "completed",
 			id: interviewId,
@@ -208,8 +209,13 @@ describe("rebuildState", () => {
 
 		expect(rebuildStage({ charges: pending, technical })).toEqual({
 			name: "technical",
-			interview: { status: "settling", id: interviewId, chargeId, reason },
+			interview: { status: "evaluating", id: interviewId, chargeId, reason },
 		});
+		expect(rebuildStage({ charges: settled, technical, technicalEvaluated: true })).toEqual({
+			name: "technical",
+			interview: { status: "abandoned", id: interviewId, reason },
+		});
+		// Settled with no report, as an older build left it: it rests where it did.
 		expect(rebuildStage({ charges: settled, technical })).toEqual({
 			name: "technical",
 			interview: { status: "completed", id: interviewId, reason },

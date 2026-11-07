@@ -23,12 +23,14 @@ const AnswersSchema = z.record(z.string(), AnswerSchema);
 
 /**
  * The key, in the bucket, of the text Clef read: kept there, not in the report, as it can run to
- * hundreds of thousands of characters. prompts/<application id>/github/pick.txt. Null when Clef
- * was asked nothing.
+ * hundreds of thousands of characters, in the prompts folder of the part of the application it is about:
+ *   applications/<application id>/analysis/prompts/github/pick.txt
+ *   applications/<application id>/assessment/prompts/evaluation.txt
+ * Null when Clef was asked nothing.
  */
 const PromptSchema = z
 	.string()
-	.regex(/^prompts\/.+\.txt$/u)
+	.regex(/^applications\/[^/]+\/(.+\/)?prompts\/.+\.txt$/u)
 	.nullable();
 
 /**

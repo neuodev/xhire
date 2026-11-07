@@ -112,11 +112,12 @@ workspace needs its own entry in the root `package.json` scripts.
 
 ## Models
 
-- Every request to a model (Claude, Clef) keeps what it sends in R2, under `prompts/`, before
-  it is sent, so a request that fails or is refused is kept as well as one that answers: they
-  are what we debug from. Next to the text (`.txt`), its schema (`.schema.json`), and for
-  Claude the whole request as sent (`.request.json`), one per attempt or turn
-  (`engine/src/screening/prompts.ts`). A new call to a model does the same.
+- Every request to a model (Claude, Clef) keeps what it sends in R2, in a folder of its own in
+  the `prompts/` of the part of the application it is about, before it is sent, so a request that
+  fails or is refused is kept as well as one that answers: they are what we debug from. For Clef,
+  the text (`prompt.txt`), the questions (`questions.json`) and its answer (`answer.json`); for
+  Claude, the text, its schema (`schema.json`) and the whole request as sent, one per attempt or
+  turn. Every key is named in `packages/common/src/storage.ts`. A new call to a model does the same.
 
 ## Editing files
 

@@ -1,7 +1,6 @@
 import { choice, each, questions, render, when } from "@xhire/common";
 import type { InterviewSection } from "@xhire/db/schemas";
 
-import { isDone } from "@/interview/screening/state";
 import {
 	CHANGE,
 	COMPLEXITY,
@@ -17,6 +16,7 @@ import {
 } from "@/interview/technical/criteria";
 import {
 	codingPrompt,
+	isAsked,
 	listWeighed,
 	reviewPrompt,
 	type TechnicalEvidence,
@@ -34,15 +34,17 @@ import {
  */
 
 /**
- * Whether one of the sections has a question done, which is what asks about them:
+ * Whether one of the sections has a question asked, which is what asks about them. A question the
+ * candidate asked to skip counts, so skipping lowers the score rather than leaving the section out:
  *
- *   code-reading, one question done                  → true
- *   assessment-walkthrough and code-reading, all pending → false
- *   sections the plan does not have                   → false
+ *   code-reading, one question done                       → true
+ *   code-reading, one question skipped once asked         → true
+ *   assessment-walkthrough and code-reading, all pending  → false
+ *   sections the plan does not have                       → false
  */
-function hasDone(...names: string[]) {
+function hasAsked(...names: string[]) {
 	return ({ sections }: { sections: readonly InterviewSection[] }) =>
-		sections.some((section) => names.includes(section.name) && section.questions.some(isDone));
+		sections.some((section) => names.includes(section.name) && section.questions.some(isAsked));
 }
 
 /** How well they understand what their code does. */
@@ -91,10 +93,10 @@ const matchesTruth = each(
 
 /** The review's questions, as renderReviewQuestions fills them. */
 const REVIEW = questions(
-	when(hasDone("assessment-walkthrough", "code-reading"), understanding),
-	when(hasDone("decisions"), deliberateness),
-	when(hasDone("weak-spots", "ownership"), responsibility),
-	when(hasDone("change"), change),
+	when(hasAsked("assessment-walkthrough", "code-reading"), understanding),
+	when(hasAsked("decisions"), deliberateness),
+	when(hasAsked("weak-spots", "ownership"), responsibility),
+	when(hasAsked("change"), change),
 	matchesTruth,
 ).about(reviewPrompt);
 

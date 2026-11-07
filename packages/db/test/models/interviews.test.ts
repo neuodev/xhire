@@ -1172,11 +1172,37 @@ describe("Interviews' evaluation", () => {
 		await expect(
 			interviews.saveEvaluation({
 				...saved,
-				report: { ...saved.report, summary: { ...SUMMARY, talkedMs: -1 } },
+				report: {
+					skipped: null,
+					summary: { ...SUMMARY, talkedMs: -1 },
+					answers: {},
+					prompt: null,
+				},
 			}),
 		).rejects.toThrow();
 
 		expect(await interviews.readEvaluation(interview.id)).toBeNull();
+	});
+
+	it("saves a technical interview's report, with a prompt per half", async () => {
+		const applied = await application();
+		const interview: NewInterview = { ...invitation(applied.applicationId), kind: "technical" };
+		await interviews.invite(interview);
+		const evaluation: InterviewEvaluation = {
+			interviewId: interview.id,
+			version: 1,
+			report: {
+				skipped: null,
+				summary: { ...SUMMARY, handover: false, approaches: [] },
+				answers: { understanding: { accurate: 0.75, partial: 0.25 } },
+				prompts: { review: "applications/…/evaluation/review/prompt.txt", coding: null },
+			},
+			createdAt: HOUR_MS,
+		};
+
+		await interviews.saveEvaluation(evaluation);
+
+		expect(await interviews.readEvaluation(interview.id)).toEqual(evaluation);
 	});
 
 	it("goes with its interview", async () => {

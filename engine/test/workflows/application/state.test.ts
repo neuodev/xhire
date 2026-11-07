@@ -118,22 +118,21 @@ describe("ApplicationRunStateSchema", () => {
 			.success;
 	}
 
-	it("takes what is the screening interview's alone only there", () => {
+	it("takes an evaluation's states for either interview", () => {
 		const ending = { id: interviewId, chargeId, reason: "covered" };
 		const ended = { id: interviewId, reason: "covered" };
 
-		expect(readsInterview("screening", { status: "evaluating", ...ending })).toBe(true);
-		expect(readsInterview("screening", { status: "evaluated", ...ended })).toBe(true);
-		expect(readsInterview("screening", { status: "abandoned", ...ended })).toBe(true);
-		expect(readsInterview("technical", { status: "evaluating", ...ending })).toBe(false);
-		expect(readsInterview("technical", { status: "evaluated", ...ended })).toBe(false);
-		expect(readsInterview("technical", { status: "abandoned", ...ended })).toBe(false);
+		for (const name of ["screening", "technical"] as const) {
+			expect(readsInterview(name, { status: "evaluating", ...ending })).toBe(true);
+			expect(readsInterview(name, { status: "evaluated", ...ended })).toBe(true);
+			expect(readsInterview(name, { status: "abandoned", ...ended })).toBe(true);
+		}
 	});
 
-	it("takes settling only for the technical interview, as an older build's screening fails to read", () => {
+	it("refuses settling for either interview, so an older build's technical one is rebuilt from D1", () => {
 		const ending = { id: interviewId, chargeId, reason: "covered" };
 
-		expect(readsInterview("technical", { status: "settling", ...ending })).toBe(true);
+		expect(readsInterview("technical", { status: "settling", ...ending })).toBe(false);
 		expect(readsInterview("screening", { status: "settling", ...ending })).toBe(false);
 	});
 });
@@ -370,7 +369,7 @@ describe("ApplicationState's interview", () => {
 		expect(uninvited.apply("interview-changed", { interviewId })).toBe(false);
 	});
 
-	it("looks only at an interview not over, and closes only one settling or cancelling", () => {
+	it("looks only at an interview not over, and closes only one cancelling", () => {
 		const state = buildInvitedState();
 		state.record("interview-ended", { reason: "out-of-time" });
 
@@ -627,17 +626,23 @@ describe("ApplicationState's technical interview", () => {
 		expect(state.deadline).toBe(TECHNICAL_LOOK_AT);
 	});
 
-	it("takes no evaluation: it settles, and an evaluation changes nothing", () => {
+	it("rests where its evaluation says, and only once it is evaluating", () => {
 		const state = buildStateInvitedToTechnical();
-		state.record("interview-ended", { reason: "candidate-left" });
 		const before = state.toObject();
+		state.record("interview-evaluated", { rest: "evaluated" });
+		expect(state.toObject()).toEqual(before);
 
+		state.record("interview-ended", { reason: "candidate-left" });
 		state.record("interview-evaluated", { rest: "abandoned" });
 
-		expect(state.toObject()).toEqual(before);
+		expect(state.stage).toEqual({
+			name: "technical",
+			interview: { status: "abandoned", id: TECHNICAL_ID, reason: "candidate-left" },
+		});
+		expect(state.determinePhase()).toEqual({ name: "technical", sub: "abandoned" });
 	});
 
-	it("probes when told to, then settles and closes completed", () => {
+	it("probes when told to, then evaluates, and is not closed while evaluating", () => {
 		const state = buildStateInvitedToTechnical();
 
 		expect(state.apply("interview-changed", { interviewId: TECHNICAL_ID })).toBe(true);
@@ -645,16 +650,20 @@ describe("ApplicationState's technical interview", () => {
 
 		state.record("interview-ended", { reason: "covered" });
 		expect(state.interview).toEqual({
-			status: "settling",
+			status: "evaluating",
 			id: TECHNICAL_ID,
 			chargeId: TECHNICAL_CHARGE,
 			reason: "covered",
 		});
+		expect(state.determinePhase()).toEqual({ name: "technical", sub: "evaluating" });
 
 		state.record("interview-closed", {});
+		expect(state.interview?.status).toBe("evaluating");
+
+		state.record("interview-evaluated", { rest: "evaluated" });
 		expect(state.stage).toEqual({
 			name: "technical",
-			interview: { status: "completed", id: TECHNICAL_ID, reason: "covered" },
+			interview: { status: "evaluated", id: TECHNICAL_ID, reason: "covered" },
 		});
 	});
 

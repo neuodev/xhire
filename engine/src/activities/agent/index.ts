@@ -3,7 +3,7 @@ import type {
 	MessageParam,
 	StopReason,
 } from "@anthropic-ai/sdk/resources/messages";
-import { type SessionId, safe, type Tokens } from "@xhire/common";
+import { type SessionId, safe, storage, type Tokens } from "@xhire/common";
 import { CursorError, models } from "@xhire/db/node";
 import type { AgentBlock, AgentEvent, ViewedPage } from "@xhire/db/schemas";
 import type { AgentArgs, AgentPage } from "@xhire/workflows";
@@ -19,7 +19,6 @@ import { type Reply, ToolError, toClaude } from "@/agent/tools/tool";
 import { type ClaudeRequest, streamed, tokensOf } from "@/clients/anthropic";
 import { putObject } from "@/clients/r2";
 import { publish } from "@/clients/stream";
-import { promptKey, requestKey } from "@/shared/prompts";
 
 /**
  * The agent workflow's activities, each one retry-safe step: opening the session in D1, asking
@@ -117,7 +116,7 @@ export type AgentAnswer = { blocks: AgentBlock[]; stopReason: StopReason | null;
  *
  * The whole request is kept in the bucket first, for debugging, a turn that fails too: under the
  * session, named by the events it was asked after, so a retried turn writes over its own file.
- *   12 events so far → prompts/agent/<session id>/turn-12.request.json
+ *   12 events so far → agent/<session id>/prompts/turn-12.json
  */
 export async function askAgent(args: AgentArgs): Promise<AgentAnswer> {
 	const events = await models.agents.events({ sessionId: args.sessionId, after: 0 });
@@ -137,7 +136,7 @@ export async function askAgent(args: AgentArgs): Promise<AgentAnswer> {
 		messages: cachedUpToHere(historyOf(events)),
 	};
 	await putObject({
-		key: requestKey(promptKey("agent", args.sessionId, `turn-${events.length}`)),
+		key: storage.agent.prompts.turn(args.sessionId, events.length),
 		bytes: encoder.encode(JSON.stringify(request, null, JSON_INDENT)),
 		contentType: JSON_TYPE,
 	});

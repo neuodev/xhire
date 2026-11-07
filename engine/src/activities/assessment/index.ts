@@ -21,7 +21,6 @@ import type { FileText } from "@/github/repository";
 import { listing, summarizeTree } from "@/github/tree";
 import { readPlanFiles } from "@/interview/technical/source";
 import { type Judgement, judge } from "@/shared/judge";
-import { promptKey } from "@/shared/prompts";
 import { truncateText } from "@/shared/text";
 
 /**
@@ -118,7 +117,7 @@ export async function archiveBundle({
 	const bytes = await bundle(url, signal);
 	if (bytes === null) return;
 	await putObject({
-		key: storage.assessment.bundle(applicationId),
+		key: storage.applications.assessment.bundle(applicationId),
 		bytes,
 		contentType: BUNDLE_TYPE,
 	});
@@ -165,12 +164,12 @@ export async function archiveItems({
 	const json = (items: unknown[]) => encoder.encode(JSON.stringify(items));
 	await Promise.all([
 		putObject({
-			key: storage.assessment.issues(applicationId),
+			key: storage.applications.assessment.issues(applicationId),
 			bytes: json(issues.filter((issue) => issue.pull_request === undefined)),
 			contentType: JSON_TYPE,
 		}),
 		putObject({
-			key: storage.assessment.pulls(applicationId),
+			key: storage.applications.assessment.pulls(applicationId),
 			bytes: json(pulls),
 			contentType: JSON_TYPE,
 		}),
@@ -179,16 +178,20 @@ export async function archiveItems({
 
 /**
  * Packs the archived repository's HEAD as one .tar.gz, for the candidate's call and the agent to
- * download once, before the call (@xhire/common, storage.assessment.head): every file on its default branch, the
+ * download once, before the call (@xhire/common, storage.applications.assessment.head): every file on its default branch, the
  * largest left out when they do not fit (assessment/head.ts). Says whether it did: not when the archive
  * holds no repository, as of one gone private before it was archived. A retry writes the same key.
  */
 export async function archiveHead(applicationId: ApplicationId): Promise<boolean> {
-	const key = storage.assessment.bundle(applicationId);
+	const key = storage.applications.assessment.bundle(applicationId);
 	const signal = Context.current().cancellationSignal;
 	const archived = await withBundle({ key, signal }, async (repository) => {
 		const bytes = await repository.packHead(chooseFilesToLeaveOut(await repository.tree()));
-		await putObject({ key: storage.assessment.head(applicationId), bytes, contentType: HEAD_TYPE });
+		await putObject({
+			key: storage.applications.assessment.head(applicationId),
+			bytes,
+			contentType: HEAD_TYPE,
+		});
 		return true;
 	});
 	return archived === true;
@@ -201,7 +204,7 @@ export async function archiveHead(applicationId: ApplicationId): Promise<boolean
 export async function readArchivedPlanFiles(
 	applicationId: ApplicationId,
 ): Promise<FileText[] | null> {
-	const key = storage.assessment.bundle(applicationId);
+	const key = storage.applications.assessment.bundle(applicationId);
 	const signal = Context.current().cancellationSignal;
 	return withBundle({ key, signal }, readPlanFiles);
 }
@@ -264,10 +267,10 @@ export async function readArchive({
 	signal?: AbortSignal;
 }): Promise<Submission | null> {
 	const [pullRequests, issues] = await Promise.all([
-		readArchived(storage.assessment.pulls(applicationId), PullRequestSchema),
-		readArchived(storage.assessment.issues(applicationId), IssueSchema),
+		readArchived(storage.applications.assessment.pulls(applicationId), PullRequestSchema),
+		readArchived(storage.applications.assessment.issues(applicationId), IssueSchema),
 	]);
-	const key = storage.assessment.bundle(applicationId);
+	const key = storage.applications.assessment.bundle(applicationId);
 	return withBundle({ key, signal }, async (repository) => {
 		const [entries, commits] = await Promise.all([repository.tree(), repository.history()]);
 
@@ -298,7 +301,7 @@ export async function readArchive({
 
 /**
  * Asks Clef about the submission in one request (assessment/questions.ts), its text kept under
- * prompts/<application>/assessment.txt.
+ * applications/<application>/assessment/prompts/evaluation/prompt.txt, beside its questions and answer.
  */
 export async function judgeSubmission({
 	applicationId,
@@ -308,7 +311,7 @@ export async function judgeSubmission({
 	submission: Submission;
 }): Promise<Judgement> {
 	return judge({
-		prompt: promptKey(applicationId, "assessment"),
+		files: storage.applications.assessment.prompts.evaluation.files(applicationId),
 		state: submissionState(submission),
 		questions: QUESTIONS.render(submission),
 	});

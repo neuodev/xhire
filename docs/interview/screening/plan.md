@@ -78,9 +78,9 @@ truncated, unreadable) ends it at once, as asking again gets the same.
 Giving up cancels the charge and the candidate is not invited, and the application goes on. Any other
 failure cancels the charge, then fails the run.
 
-**What is kept:** the plan in `interviews/<application>/<id>/plan.json`; the text, schema and each
-attempt's request under `prompts/<application>/interviews/<id>/`; and the call's sections and questions
-in D1, which the agent holds the call from.
+**What is kept:** the plan in `applications/<application>/interviews/screening/plan.json`; the text,
+schema and each attempt's request in `…/screening/prompts/plan/` (`prompt.txt`, `schema.json`,
+`attempt-1.json`); and the call's sections and questions in D1, which the agent holds the call from.
 
 ## The invitation
 

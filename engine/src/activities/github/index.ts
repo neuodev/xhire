@@ -1,4 +1,4 @@
-import { batch } from "@xhire/common";
+import { batch, type ClefFiles } from "@xhire/common";
 import { OPEN_SOURCE, PROFILE, README_BATCH, READMES, searches } from "@/activities/github/queries";
 import {
 	type Listed,
@@ -71,21 +71,21 @@ function opening(found: { upper: string | null; lower: string | null } | undefin
 
 /**
  * Asks Clef which of their repositories are worth reading closely (github/questions.ts), with
- * the job next to them, the text kept in the bucket under `prompt`. The workflow picks from the
+ * the job next to them, the request kept in the bucket in `files`. The workflow picks from the
  * answers (`picked`). With no repository, Clef is not called, and the answers are empty.
  */
 export async function pickGithubRepositories({
 	brief,
 	repositories,
-	prompt,
+	files,
 }: {
 	brief: JobBrief;
 	repositories: Repository[];
-	/** The key to keep the text Clef reads under (shared/prompts.ts). */
-	prompt: string;
+	/** Where the request's files are kept (storage in @xhire/common). */
+	files: ClefFiles;
 }): Promise<Judgement> {
 	return judge({
-		prompt,
+		files,
 		state: pickState({ brief, repositories }),
 		questions: pickQuestions.render({ repositories }),
 	});
@@ -93,22 +93,22 @@ export async function pickGithubRepositories({
 
 /**
  * Asks Clef how a repository read closely is built (github/questions.ts,
- * repositoryQuestions), over its text (repositoryState), kept in the bucket under `prompt`:
+ * repositoryQuestions), over its text (repositoryState), the request kept in the bucket in `files`:
  * complexity, docs, structure, testing and security always; their commits when they made some
  * there; error handling when there is source code to read. No job: these judge craft, not fit.
  */
 export async function judgeGithubRepository({
 	repository,
 	code,
-	prompt,
+	files,
 }: {
 	repository: Repository;
 	code: RepositoryCode;
-	/** The key to keep the text Clef reads under (shared/prompts.ts). */
-	prompt: string;
+	/** Where the request's files are kept (storage in @xhire/common). */
+	files: ClefFiles;
 }): Promise<Judgement> {
 	return judge({
-		prompt,
+		files,
 		state: repositoryState({ repository, code }),
 		questions: repositoryQuestions.render({ code }),
 	});
@@ -117,19 +117,19 @@ export async function judgeGithubRepository({
 /**
  * Asks Clef what kind of change each of their latest pull requests to others' repositories
  * makes (github/questions.ts, pullRequestQuestions): docs, maintenance, a fix or a feature, the
- * text kept in the bucket under `prompt`. With none, Clef is not called, and the answers are
+ * request kept in the bucket in `files`. With none, Clef is not called, and the answers are
  * empty.
  */
 export async function judgeGithubPullRequests({
 	pullRequests,
-	prompt,
+	files,
 }: {
 	pullRequests: PullRequest[];
-	/** The key to keep the text Clef reads under (shared/prompts.ts). */
-	prompt: string;
+	/** Where the request's files are kept (storage in @xhire/common). */
+	files: ClefFiles;
 }): Promise<Judgement> {
 	return judge({
-		prompt,
+		files,
 		state: pullRequestsState({ pullRequests }),
 		questions: pullRequestQuestions.render({ pullRequests }),
 	});

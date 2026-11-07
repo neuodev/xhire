@@ -25,14 +25,11 @@ export const ApplicationArgsSchema = z.strictObject({ applicationId: Application
 
 export type ApplicationArgs = z.infer<typeof ApplicationArgsSchema>;
 
-/** What the screening interview's run has left to do. */
-const ScreeningWorkSchema = z.enum(["inviting", "probing", "evaluating", "cancelling"]);
+/** What an interview's run has left to do, screening or technical. */
+const InterviewWorkSchema = z.enum(["inviting", "probing", "evaluating", "cancelling"]);
 
-/** What the technical interview's run has left to do. */
-const TechnicalWorkSchema = z.enum(["inviting", "probing", "settling", "cancelling"]);
-
-/** What the screening interview's run waits in. */
-const ScreeningIdleSchema = z.enum([
+/** What an interview's run waits in, screening or technical. */
+const InterviewIdleSchema = z.enum([
 	"uninvited",
 	"invited",
 	"started",
@@ -41,9 +38,6 @@ const ScreeningIdleSchema = z.enum([
 	"completed",
 	"dormant",
 ]);
-
-/** What the technical interview's run waits in: it has no evaluation yet. */
-const TechnicalIdleSchema = z.enum(["uninvited", "invited", "started", "completed", "dormant"]);
 
 /** What the assessment's run has left to do. */
 const AssessmentWorkSchema = z.enum([
@@ -61,9 +55,9 @@ const AssessmentIdleSchema = z.enum(["invited", "dormant", "evaluated"]);
 /** The phases with work to run. */
 const ApplicationWorkPhaseSchema = z.discriminatedUnion("name", [
 	z.strictObject({ name: z.literal("analysis"), sub: z.literal("reading") }),
-	z.strictObject({ name: z.literal("screening"), sub: ScreeningWorkSchema }),
+	z.strictObject({ name: z.literal("screening"), sub: InterviewWorkSchema }),
 	z.strictObject({ name: z.literal("assessment"), sub: AssessmentWorkSchema }),
-	z.strictObject({ name: z.literal("technical"), sub: TechnicalWorkSchema }),
+	z.strictObject({ name: z.literal("technical"), sub: InterviewWorkSchema }),
 ]);
 
 export type ApplicationWorkPhase = z.infer<typeof ApplicationWorkPhaseSchema>;
@@ -75,9 +69,9 @@ export type ApplicationWorkPhase = z.infer<typeof ApplicationWorkPhaseSchema>;
  */
 export const ApplicationIdlePhaseSchema = z.discriminatedUnion("name", [
 	z.strictObject({ name: z.literal("analysis"), sub: z.enum(["analyzed", "flagged"]) }),
-	z.strictObject({ name: z.literal("screening"), sub: ScreeningIdleSchema }),
+	z.strictObject({ name: z.literal("screening"), sub: InterviewIdleSchema }),
 	z.strictObject({ name: z.literal("assessment"), sub: AssessmentIdleSchema }),
-	z.strictObject({ name: z.literal("technical"), sub: TechnicalIdleSchema }),
+	z.strictObject({ name: z.literal("technical"), sub: InterviewIdleSchema }),
 ]);
 
 export type ApplicationIdlePhase = z.infer<typeof ApplicationIdlePhaseSchema>;
@@ -95,12 +89,11 @@ export type ApplicationIdlePhase = z.infer<typeof ApplicationIdlePhaseSchema>;
  *               invited     idle  no question yet; the candidate may join until the invitation runs out
  *               started     idle  the first question began, and it is not over
  *               probing     work  reading D1 and LiveKit, and deciding what comes next
- *               settling    work  technical: it ended; recording that, and settling the charge
- *               evaluating  work  screening: it ended; asking Clef, saving the report, and settling the charge
+ *               evaluating  work  it ended; asking Clef, saving the report, and settling the charge
  *               cancelling  work  they never reached a question in time; cancelling the charge
- *               evaluated   idle  screening: over, with a report; the job moves them on
- *               abandoned   idle  screening: cut short, with a report; only a person moves them on
- *               completed   idle  over: technical, paid for; screening, with no report to judge them by
+ *               evaluated   idle  over, with a report; the job moves them on from screening
+ *               abandoned   idle  cut short, with a report; only a person moves them on
+ *               completed   idle  over, with no report to judge them by
  *               dormant     idle  over, and not paid for
  *
  *   assessment  inviting    work  assigning it, and emailing the candidate

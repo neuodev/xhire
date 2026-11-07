@@ -45,11 +45,11 @@ describe("JobRunStateSchema", () => {
 		expect(read({ name: "screening", sub: "evaluated" })).toBe(true);
 		expect(read({ name: "screening", sub: "abandoned" })).toBe(true);
 		expect(read({ name: "screening", sub: "dormant" })).toBe(true);
-		expect(read({ name: "technical", sub: "settling" })).toBe(true);
+		expect(read({ name: "technical", sub: "evaluating" })).toBe(true);
+		expect(read({ name: "technical", sub: "abandoned" })).toBe(true);
 		expect(read({ name: "assessment", sub: "dormant" })).toBe(true);
 		expect(read({ name: "screening", sub: "settling" })).toBe(false);
-		expect(read({ name: "technical", sub: "evaluating" })).toBe(false);
-		expect(read({ name: "technical", sub: "abandoned" })).toBe(false);
+		expect(read({ name: "technical", sub: "settling" })).toBe(false);
 		expect(read({ name: "assessment", sub: "expired" })).toBe(false);
 		expect(read({ name: "analysis", sub: "invited" })).toBe(false);
 		expect(read("screening")).toBe(false);

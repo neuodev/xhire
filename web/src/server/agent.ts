@@ -132,11 +132,11 @@ export type AgentInspection = {
 };
 
 /**
- * The turn a request's key is of: turn-12.request.json → 12; null for a key of another file.
- *   prompts/agent/0b6f…/turn-12.request.json → 12
+ * The turn a request's key is of: turn-12.json → 12; null for a key of another file.
+ *   agent/0b6f…/prompts/turn-12.json → 12
  */
 function turnOf(key: string): number | null {
-	const turn = key.match(/\/turn-(\d+)\.request\.json$/)?.at(1);
+	const turn = key.match(/\/turn-(\d+)\.json$/)?.at(1);
 	if (turn === undefined) return null;
 	return Number(turn);
 }
@@ -149,7 +149,7 @@ export async function inspectAgent(sessionId: string): Promise<AgentInspection> 
 	await findSession(recruiter, id);
 	const [events, files] = await Promise.all([
 		models.agents.events({ sessionId: id, after: 0 }),
-		listAll(storage.prompts.agent(id)),
+		listAll(storage.agent.prompts.folder(id)),
 	]);
 
 	/** The latest turn's request: the file whose turn is the highest. */

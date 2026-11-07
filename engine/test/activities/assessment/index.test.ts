@@ -333,8 +333,9 @@ describe("judgeSubmission", () => {
 		if (request === undefined) throw new Error("Clef should be asked");
 		expect(rest).toEqual([]);
 		expect(judged.answers["rubric-1"]).toEqual({ met: 0.9, "partly-met": 0.1 });
-		expect(judged.prompt).toBe(`prompts/${applicationId}/assessment.txt`);
-		expect(text(`prompts/${applicationId}/assessment.txt`)).toBe(request.state);
+		const prompt = `applications/${applicationId}/assessment/prompts/evaluation/prompt.txt`;
+		expect(judged.prompt).toBe(prompt);
+		expect(text(prompt)).toBe(request.state);
 		expect(Object.keys(request.questions)).toEqual(expect.arrayContaining(["rubric-1", "issues"]));
 	});
 });

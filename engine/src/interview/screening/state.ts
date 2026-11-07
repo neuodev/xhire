@@ -2,8 +2,8 @@ import { type InterviewEndReason, prompt, render, section } from "@xhire/common"
 import type {
 	InterviewQuestion,
 	InterviewSection,
-	InterviewSkipReason,
 	InterviewSummary,
+	ScreeningSkipReason,
 } from "@xhire/db/schemas";
 
 import { MAX_CV_CHARACTERS } from "@/cv/criteria";
@@ -71,7 +71,7 @@ export function buildSummary(
 export function findSkipReason({
 	sections,
 	calls,
-}: Pick<ScreeningEvidence, "sections" | "calls">): InterviewSkipReason | null {
+}: Pick<ScreeningEvidence, "sections" | "calls">): ScreeningSkipReason | null {
 	const done = sections.some(({ questions }) => questions.some(isDone));
 	if (!done) return "no-question-done";
 	const said = calls.some((lines) => lines.length > 0);

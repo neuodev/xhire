@@ -48,7 +48,7 @@ export type StoredCharge = z.infer<typeof StoredChargeSchema>;
  * Everything in D1 the application workflow needs to rebuild its Temporal state after a restart, as
  * Applications.getFullState reads it in one query: the application and its job; the charges, oldest
  * first; both interviews, null until invited; the assessment's submission, null until assigned;
- * whether the assessment and the screening interview were evaluated, a skipped report not counting; and
+ * whether the assessment and each interview were evaluated, a skipped report not counting; and
  * whether candidate analysis's score raised a flag:
  *
  *   assessmentEvaluated column 1 → assessmentEvaluated: true
@@ -63,6 +63,7 @@ export const ApplicationFullStateSchema = z.strictObject({
 	submission: jsonColumn(AssessmentSubmissionSchema).nullable(),
 	assessmentEvaluated: z.union([z.literal(0), z.literal(1)]).transform((exists) => exists === 1),
 	screeningEvaluated: z.union([z.literal(0), z.literal(1)]).transform((exists) => exists === 1),
+	technicalEvaluated: z.union([z.literal(0), z.literal(1)]).transform((exists) => exists === 1),
 	flagged: z.union([z.literal(0), z.literal(1)]).transform((exists) => exists === 1),
 });
 

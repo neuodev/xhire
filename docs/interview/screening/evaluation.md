@@ -111,8 +111,8 @@ Left after technical-skills: 0.8, 0.7, 0.6, and 0.75 for the CV, the rest not as
   measured it, never the model: the end reason, must questions done of how many, time talked, and transcripts
   read and lost.
 - **`stage_scores`:** stage `screening`, with its own `VERSION` (`engine/src/scoring/screening.ts`).
-- **What Clef was sent,** as every model request is, kept before it is sent: the text, schema and answer under
-  `prompts/<application>/interviews/<id>/evaluation`.
+- **What Clef was sent,** as every model request is, kept before it is sent: `prompt.txt`, `questions.json`
+  and `answer.json` in `applications/<application>/interviews/screening/prompts/evaluation/`.
 - **What it cost,** as `recordUsage` does for every other request.
 
 ## Code

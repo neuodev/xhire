@@ -1,21 +1,16 @@
-import {
-	type InterviewEndReason,
-	numberLines,
-	prompt,
-	render,
-	type SolutionApproach,
-	section,
-} from "@xhire/common";
+import { type InterviewEndReason, numberLines, prompt, render, section } from "@xhire/common";
 import type {
 	InterviewQuestion,
 	InterviewSection,
 	InterviewSolution,
 	JudgedQuestion,
+	TechnicalSkipReason,
+	TechnicalSummary,
 } from "@xhire/db/schemas";
 
 import { isDone } from "@/interview/screening/state";
 import { readReference } from "@/interview/technical/reference";
-import { type Halves, isCandidateLine, splitCalls } from "@/interview/transcript";
+import { isCandidateLine } from "@/interview/transcript";
 import { buildJobValues, type JobBrief, jobSection } from "@/shared/job";
 
 /**
@@ -58,49 +53,15 @@ export type TechnicalEvidence = {
 };
 
 /**
- * Why a technical interview's evaluation is skipped, so Clef is not asked and its charge is cancelled:
- * neither half reached, or a half reached with nothing said in it to read.
- */
-export type TechnicalSkipReason = "no-half-judged" | "no-transcript";
-
-/** How a technical interview went, as our code measured it, never a model. */
-export type TechnicalSummary = {
-	/** Why it ended. */
-	reason: InterviewEndReason;
-	/** The review's must questions: how many were done, of how many. */
-	must: { done: number; total: number };
-	/** Whether the call moved on to the coding question. */
-	handover: boolean;
-	/** The solutions the interviewer saved, in the order they were asked for. */
-	approaches: SolutionApproach[];
-	/** The time talked across its sessions, in ms. */
-	talkedMs: number;
-	/** Its calls' transcripts: how many were read, and how many were lost. */
-	transcripts: { read: number; lost: number };
-};
-
-/**
- * Each call's lines in each half. A call that never started a review question held the coding question
- * alone, as the agent does with no repository to review, so all of it is the coding question's; otherwise
- * the calls split at the handover (interview/transcript.ts, `splitCalls`):
+ * Whether a question was asked: it started, whatever it came to since. A question skipped once asked
+ * counts, as what they did not answer is evidence; one skipped before it began, as time ran out, does
+ * not:
  *
- *   a review question started, the handover in call 2 → split there
- *   no review question started, two calls             → review [];  coding [call 1, call 2]
+ *   done, or skipped after it started  → true
+ *   pending, or skipped never started  → false
  */
-export function splitIntoHalves({
-	calls,
-	sections,
-}: {
-	/** Each call read, split at its handover, the first first. */
-	calls: readonly Halves[];
-	/** The plan's sections, as the call left them. */
-	sections: readonly InterviewSection[];
-}): TechnicalEvidence["calls"] {
-	const reviewed = sections.some((section) =>
-		section.questions.some((question) => question.startedAt !== null),
-	);
-	if (reviewed) return splitCalls(calls);
-	return { review: [], coding: calls.map((call) => [...call.review, ...call.coding]) };
+export function isAsked(question: InterviewQuestion): boolean {
+	return question.startedAt !== null;
 }
 
 /**
@@ -113,23 +74,24 @@ export function splitIntoHalves({
 export function listWeighed(sections: readonly InterviewSection[]): InterviewQuestion[] {
 	return sections
 		.flatMap((section) => section.questions)
-		.filter((question) => question.startedAt !== null && question.truth !== null);
+		.filter((question) => isAsked(question) && question.truth !== null);
 }
 
 /**
- * Whether the review can be judged: a question of it done, and something said in it:
+ * Whether the review can be judged: a question of it asked, and something said in it. A review whose
+ * every question the candidate asked to skip is judged, and scores low:
  *
- *   a question done, the review's calls hold lines → true
- *   a question done, nothing said                   → false
- *   no question done                                → false
+ *   a question asked, the review's calls hold lines → true
+ *   a question asked, nothing said                  → false
+ *   no question asked                               → false
  */
 export function canJudgeReview({
 	sections,
 	calls,
 }: Pick<TechnicalEvidence, "sections" | "calls">): boolean {
-	const done = sections.some((section) => section.questions.some(isDone));
+	const asked = sections.some((section) => section.questions.some(isAsked));
 	const said = calls.review.some((lines) => lines.length > 0);
-	return done && said;
+	return asked && said;
 }
 
 /**
@@ -151,12 +113,12 @@ export function canJudgeCoding<
 /**
  * Why this interview's evaluation is skipped, so Clef is not asked; null when a half can be judged:
  *
- *   a half can be judged                           → null
- *   a review question done, but nothing said in it → no-transcript
- *   nothing reached                                → no-half-judged
+ *   a half can be judged                            → null
+ *   a review question asked, but nothing said in it → no-transcript
+ *   nothing reached                                 → no-half-judged
  */
 export function findSkipReason(evidence: TechnicalEvidence): TechnicalSkipReason | null {
-	const reached = evidence.sections.some((section) => section.questions.some(isDone));
+	const reached = evidence.sections.some((section) => section.questions.some(isAsked));
 	const judged = canJudgeReview(evidence) || canJudgeCoding(evidence);
 	if (judged) return null;
 	if (reached) return "no-transcript";
@@ -274,7 +236,9 @@ const plan = section({
 		What the interviewer set out to ask, section by section, and how far each question got. A question's
 		lines were highlighted on the candidate's screen as it was asked. What its lines really do was never
 		said to the candidate: it is what their answer is judged against. When they argued a coherent case
-		against it, the plan may be wrong.
+		against it, the plan may be wrong. A question skipped was left unanswered: when the candidate asked
+		to skip it, or gave up on it, judge it as their worst answer to it; when the interviewer moved on as
+		time ran short, judge it neither way. A question not asked is no evidence at all.
 
 		{sections}
 	`,
@@ -412,6 +376,20 @@ function renderShown(question: InterviewQuestion, files: TechnicalEvidence["file
 	return [where, ...lines].join("\n");
 }
 
+/**
+ * How far a question got, as the plan shows it: its status once asked, and "not asked" before, so a
+ * question skipped as time ran out is never read as one the candidate skipped:
+ *
+ *   done                      → "done"
+ *   skipped after it started  → "skipped"
+ *   skipped never started     → "not asked"
+ *   pending                   → "not asked"
+ */
+function describeStatus(question: InterviewQuestion): string {
+	if (!isAsked(question)) return "not asked";
+	return question.status;
+}
+
 /** The review's text: the job's values, then the evidence, each call numbered from 1. */
 export function renderReviewState(evidence: TechnicalEvidence): string {
 	return reviewPrompt.render({
@@ -420,7 +398,7 @@ export function renderReviewState(evidence: TechnicalEvidence): string {
 		sections: evidence.sections.map((planned) => ({
 			name: planned.name,
 			questions: planned.questions.map((asked) => ({
-				status: asked.status,
+				status: describeStatus(asked),
 				question: asked.question,
 				listenFor: asked.listenFor,
 				truth: asked.truth,

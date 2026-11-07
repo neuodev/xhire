@@ -24,8 +24,8 @@ import {
  * `decideInterview` says what to do. A step that fails never fails the run: it stays as it was, and
  * looks again in 5 minutes.
  *
- *   D1 says completed                  → settling
- *   nobody there, past its time        → settling, or cancelling if no question began
+ *   D1 says completed                  → evaluating
+ *   nobody there, past its time        → evaluating, or cancelling if no question began
  *   occupied                           → as it was, looking again in 5 minutes
  *   nobody there, a reminder due       → as it was, the email sent, looking again at the next one due
  *   nobody there, time left            → as it was, looking again when the next thing is due
@@ -194,11 +194,11 @@ async function emailReminder(type: InterviewReminderType, context: DecisionConte
 
 /**
  * Ends the interview, the agent never having said so. Only one the candidate left waits on the write,
- * as they may be joining as it closes; the others have nothing left to join for, and the settling
+ * as they may be joining as it closes; the others have nothing left to join for, and the evaluating
  * phase writes their end:
  *
- *   covered, out-of-time                 → settling
- *   candidate-left, still past its time  → settling
+ *   covered, out-of-time                 → evaluating
+ *   candidate-left, still past its time  → evaluating
  *   candidate-left, a join moved it      → as it was, looking again in 5 minutes
  */
 async function endInterview(

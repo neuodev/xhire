@@ -74,11 +74,7 @@ async function evaluate(given: string): Promise<void> {
 		writeReviewInputs(folder, read.evidence),
 		writeCodingInputs(folder, read.evidence),
 	]);
-	const judgement = await judgeTechnical({
-		applicationId,
-		interviewId: read.interviewId,
-		evidence: read.evidence,
-	});
+	const judgement = await judgeTechnical({ applicationId, evidence: read.evidence });
 
 	/** Both halves' answers in one, as their questions' ids never meet. */
 	const answers = { ...judgement.review.answers, ...judgement.coding.answers };

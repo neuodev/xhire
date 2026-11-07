@@ -1,5 +1,5 @@
 import type { InterviewEndReason, InterviewId, TransactionId } from "@xhire/common";
-import type { ScreeningRest } from "@xhire/db/schemas";
+import type { InterviewRest } from "@xhire/db/schemas";
 import type { ReminderType } from "@xhire/email";
 import type { ApplicationSignal, SignalPayload } from "@xhire/workflows";
 
@@ -60,13 +60,13 @@ export type StepPayloads = {
 		/** When the room first could not be read; null if it could. */
 		unknownSince: number | null;
 	};
-	/** A look found it over: the end is to record, then screening's to evaluate, technical's to settle. */
+	/** A look found it over: the end is to record, then it is to evaluate. */
 	"interview-ended": { reason: InterviewEndReason };
-	/** The screening interview's evaluation is done, or could not be, and this is where it rests. */
-	"interview-evaluated": { rest: ScreeningRest };
+	/** The interview's evaluation is done, or could not be, and this is where it rests. */
+	"interview-evaluated": { rest: InterviewRest };
 	/** A look found they never reached a question in time: its charge is to cancel. */
 	"interview-lapsed": Nothing;
-	/** The interview's end is recorded and its charge settled, or its charge cancelled. */
+	/** The charge of an interview they never reached a question in is cancelled. */
 	"interview-closed": Nothing;
 	/** The state's deadline passed: a look at the interview, or a reminder, is due. */
 	"deadline-passed": Nothing;
@@ -318,13 +318,11 @@ export const ON_SIGNAL: SignalTransitions = {
  * past, by opening the assessment while it was sent, does not fit:
  *   due, start, "start"           → one more reminder
  *   not due, submit, "start"      → does not fit
- * An interview that ended goes by its kind, as only screening is evaluated yet:
- *   screening → evaluating
- *   technical → settling
- * Closing an interview goes by how it was going:
- *   settling, covered → completed, covered
+ * An interview that ended, of either kind, is to evaluate:
+ *   started, covered  → evaluating, covered
+ * Closing one they never reached a question in leaves it dormant:
  *   cancelling        → dormant
- * The evaluation says where screening rests (determineScreeningRest in @xhire/db):
+ * The evaluation says where it rests (determineInterviewRest in @xhire/db):
  *   evaluating, covered, rest evaluated → evaluated, covered
  *   invited, rest evaluated             → does not fit
  * A look found the interview not over, so the next is set; the one after, at once, if something said to
@@ -391,17 +389,20 @@ export const ON_STEP: StepTransitions = {
 	}),
 	"interview-ended": buildLiveInterviewRow({
 		change: ({ stage, interview, payload }) => {
-			const ended = { id: interview.id, chargeId: interview.chargeId, reason: payload.reason };
-			if (stage.name === "screening") stage.interview = { status: "evaluating", ...ended };
-			else stage.interview = { status: "settling", ...ended };
+			stage.interview = {
+				status: "evaluating",
+				id: interview.id,
+				chargeId: interview.chargeId,
+				reason: payload.reason,
+			};
 		},
 	}),
-	"interview-evaluated": (data, { rest }) => {
-		const stage = data.stage;
-		if (stage.name !== "screening" || stage.interview.status !== "evaluating") return false;
-		stage.interview = { status: rest, id: stage.interview.id, reason: stage.interview.reason };
-		return true;
-	},
+	"interview-evaluated": buildInterviewRow({
+		from: "evaluating",
+		change: ({ stage, interview, payload }) => {
+			stage.interview = { status: payload.rest, id: interview.id, reason: interview.reason };
+		},
+	}),
 	"interview-lapsed": buildLiveInterviewRow({
 		change: ({ stage, interview }) => {
 			stage.interview = {
@@ -411,20 +412,12 @@ export const ON_STEP: StepTransitions = {
 			};
 		},
 	}),
-	"interview-closed": applyFirstFit(
-		buildInterviewRow({
-			from: "settling",
-			change: ({ stage, interview }) => {
-				stage.interview = { status: "completed", id: interview.id, reason: interview.reason };
-			},
-		}),
-		buildInterviewRow({
-			from: "cancelling",
-			change: ({ stage, interview }) => {
-				stage.interview = { status: "dormant", id: interview.id };
-			},
-		}),
-	),
+	"interview-closed": buildInterviewRow({
+		from: "cancelling",
+		change: ({ stage, interview }) => {
+			stage.interview = { status: "dormant", id: interview.id };
+		},
+	}),
 	"deadline-passed": applyFirstFit(
 		buildLiveInterviewRow({
 			change: ({ interview }) => {

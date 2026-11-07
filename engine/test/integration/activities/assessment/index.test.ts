@@ -41,7 +41,7 @@ describe("archiveHead", () => {
 
 		const done = await runArchiveHead(APPLICATION);
 
-		const kept = bytes(storage.assessment.head(APPLICATION));
+		const kept = bytes(storage.applications.assessment.head(APPLICATION));
 		if (kept === null) throw new Error("the archive should be kept");
 		expect(done).toBe(true);
 		expect(readTarball(kept)).toEqual(files);
@@ -51,7 +51,7 @@ describe("archiveHead", () => {
 		const done = await runArchiveHead(EMPTY);
 
 		expect(done).toBe(false);
-		expect(bytes(storage.assessment.head(EMPTY))).toBeNull();
+		expect(bytes(storage.applications.assessment.head(EMPTY))).toBeNull();
 	});
 });
 

@@ -2,7 +2,7 @@ import { ApplicationIdSchema, InterviewIdSchema, SectionIdSchema } from "@xhire/
 import { describe, expect, it } from "vitest";
 
 import {
-	determineScreeningRest,
+	determineInterviewRest,
 	type Interview,
 	InterviewEvaluationSchema,
 	InterviewQuestionSchema,
@@ -123,7 +123,7 @@ describe("interviewStanding", () => {
 	});
 });
 
-describe("determineScreeningRest", () => {
+describe("determineInterviewRest", () => {
 	it.each([
 		[true, "covered", "evaluated"],
 		[true, "out-of-time", "evaluated"],
@@ -134,7 +134,7 @@ describe("determineScreeningRest", () => {
 		[false, "candidate-left", "completed"],
 		[false, "candidate-asked", "completed"],
 	] as const)("evaluated %s, ended %s: rests at %s", (evaluated, reason, rest) => {
-		expect(determineScreeningRest({ evaluated, reason })).toBe(rest);
+		expect(determineInterviewRest({ evaluated, reason })).toBe(rest);
 	});
 });
 

@@ -1,4 +1,5 @@
 import { ApplicationFailure } from "@temporalio/activity";
+import type { ClefFiles } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { z } from "zod";
 import { dataUrl } from "@/activities/linkedin/image";
@@ -144,7 +145,7 @@ export async function judgeLinkedin({
 	posts,
 	comments,
 	cv,
-	prompt,
+	files,
 }: {
 	brief: JobBrief;
 	profile: Profile;
@@ -152,8 +153,8 @@ export async function judgeLinkedin({
 	comments: Comment[];
 	/** The CV they applied with, which the timeline and titles are compared with. */
 	cv: CvDocument | null;
-	/** The key to keep the text Clef reads under (shared/prompts.ts). */
-	prompt: string;
+	/** Where the request's files are kept (storage in @xhire/common). */
+	files: ClefFiles;
 }): Promise<Judgement> {
 	const recommendations = readRecommendations(profile);
 	const image = await photo(profile);
@@ -167,5 +168,5 @@ export async function judgeLinkedin({
 		comments,
 	});
 	const images = image === null ? [] : [image];
-	return judge({ prompt, state: read, questions, images });
+	return judge({ files, state: read, questions, images });
 }

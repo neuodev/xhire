@@ -8,7 +8,6 @@ import { renderScreeningQuestions } from "@/interview/screening/questions";
 import { renderScreeningState, type ScreeningEvidence } from "@/interview/screening/state";
 import { readTranscript } from "@/interview/transcript";
 import { type Judgement, judge } from "@/shared/judge";
-import { promptKey } from "@/shared/prompts";
 
 /**
  * Evaluating a screening interview: reading what it left, asking Clef about it, and keeping what that found
@@ -28,10 +27,10 @@ async function readCalls(
 	applicationId: ApplicationId,
 	sessions: readonly InterviewSession[],
 ): Promise<(string[] | null)[]> {
-	const folder = storage.calls.folder(applicationId, "screening");
+	const calls = storage.applications.interviews.screening.calls;
 	return Promise.all(
 		sessions.map(async (session) => {
-			const key = storage.calls.record({ folder, record: "transcript", room: session.roomSid });
+			const key = calls.record(applicationId, "transcript", session.roomSid);
 			const bytes = await getObject(key);
 			if (bytes === null) return null;
 			return readTranscript(new TextDecoder().decode(bytes));
@@ -92,23 +91,20 @@ export async function saveInterviewEvaluation(evaluation: InterviewEvaluation): 
 
 /**
  * Asks Clef about the interview in one request (interview/screening/questions.ts), keeping what it was sent
- * under prompts/<application>/interviews/<interview>/evaluation.txt first, so a request it refuses is kept
- * as well as one it answers.
+ * in applications/<application>/interviews/screening/prompts/evaluation first, so a request it refuses is
+ * kept as well as one it answers.
  */
 export async function judgeScreening({
 	applicationId,
-	interviewId,
 	evidence,
 }: {
 	/** The application the interview belongs to. */
 	applicationId: ApplicationId;
-	/** The interview. */
-	interviewId: InterviewId;
 	/** What it left. */
 	evidence: ScreeningEvidence;
 }): Promise<Judgement> {
 	return judge({
-		prompt: promptKey(applicationId, "interviews", interviewId, "evaluation"),
+		files: storage.applications.interviews.screening.prompts.evaluation.files(applicationId),
 		state: renderScreeningState(evidence),
 		questions: renderScreeningQuestions(evidence),
 	});

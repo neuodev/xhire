@@ -1,3 +1,4 @@
+import { storage } from "@xhire/common";
 import type { LinkedinReport } from "@xhire/db/schemas";
 
 import type { Applicant } from "@/activities/application";
@@ -5,7 +6,6 @@ import { type Analyzed, spentOn } from "@/analysis/analyzed";
 import type { CvDocument } from "@/cv/document";
 import { flags } from "@/linkedin/flags";
 import { answeredRecommendations, readRecommendations } from "@/linkedin/questions";
-import { promptKey } from "@/shared/prompts";
 import {
 	judgeLinkedin,
 	keepLinkedin,
@@ -55,7 +55,7 @@ export async function analyzeLinkedin(
 		posts,
 		comments,
 		cv,
-		prompt: promptKey(applicationId, "linkedin"),
+		files: storage.applications.analysis.prompts.linkedin.files(applicationId),
 	});
 	// The workflow's clock, which replays the same.
 	const now = Date.now();

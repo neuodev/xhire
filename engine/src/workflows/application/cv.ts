@@ -1,9 +1,9 @@
+import { storage } from "@xhire/common";
 import type { CvReport } from "@xhire/db/schemas";
 
 import type { Applicant } from "@/activities/application";
 import { type Analyzed, spentOn } from "@/analysis/analyzed";
 import type { CvDocument } from "@/cv/document";
-import { promptKey } from "@/shared/prompts";
 import { judgeCv } from "@/workflows/application/activities";
 
 /**
@@ -26,7 +26,7 @@ export async function analyzeCv(
 		brief,
 		document,
 		now: Date.now(),
-		prompt: promptKey(applicationId, "cv"),
+		files: storage.applications.analysis.prompts.cv.files(applicationId),
 	});
 	const { answers, prompt } = judgement;
 	return { report: { skipped: null, answers, prompt }, spent: spentOn("cv", judgement) };

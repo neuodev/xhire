@@ -6,7 +6,7 @@ import type { Plan, PlanQuestion } from "@/interview/screening/plan";
 export const cvReport: CvReport = {
 	skipped: null,
 	answers: { seniority: { senior: 0.8, mid: 0.2 } },
-	prompt: "prompts/0b6f/cv.txt",
+	prompt: "applications/0b6f/analysis/prompts/cv/prompt.txt",
 };
 
 /**
@@ -33,7 +33,7 @@ export const linkedinReport: LinkedinReport = {
 		},
 	],
 	answers: { "timeline-match": { consistent: 0.3, conflicting: 0.7 } },
-	prompt: "prompts/0b6f/linkedin.txt",
+	prompt: "applications/0b6f/analysis/prompts/linkedin/prompt.txt",
 };
 
 /** What screening her GitHub found: weekly work on one repository, a pull request merged. */
@@ -43,7 +43,11 @@ export const githubReport: GithubReport = {
 		year: { level: "weekly", activeDays: 120, contributions: 480 },
 		halfYear: { level: "weekly", activeDays: 70, contributions: 260 },
 	},
-	pick: { repositories: ["ledger"], answers: {}, prompt: "prompts/0b6f/github/pick.txt" },
+	pick: {
+		repositories: ["ledger"],
+		answers: {},
+		prompt: "applications/0b6f/analysis/prompts/github/pick/prompt.txt",
+	},
 	repositories: [
 		{
 			name: "ledger",
@@ -62,7 +66,7 @@ export const githubReport: GithubReport = {
 			conventional: { level: "most", commits: 200, conventional: 170 },
 			commits: 200,
 			answers: { tests: { thorough: 0.6, some: 0.4 } },
-			prompt: "prompts/0b6f/github/repositories/ledger.txt",
+			prompt: "applications/0b6f/analysis/prompts/github/repositories/ledger/prompt.txt",
 		},
 	],
 	openSource: {
@@ -85,7 +89,7 @@ export const githubReport: GithubReport = {
 		],
 		issues: [],
 		answers: {},
-		prompt: "prompts/0b6f/github/pull-requests.txt",
+		prompt: "applications/0b6f/analysis/prompts/github/pull-requests/prompt.txt",
 	},
 };
 

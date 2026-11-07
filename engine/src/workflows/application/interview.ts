@@ -1,14 +1,14 @@
 import { log, sleep } from "@temporalio/workflow";
-import { type ApplicationId, type InterviewId, safe } from "@xhire/common";
+import { type ApplicationId, type InterviewId, safe, storage } from "@xhire/common";
 import {
-	determineScreeningRest,
-	type InterviewSkipReason,
-	type ScreeningRest,
+	determineInterviewRest,
+	type InterviewRest,
+	type ScreeningSkipReason,
 } from "@xhire/db/schemas";
 
 import type { Applicant } from "@/activities/application";
 import type { ReadScreening } from "@/activities/interview/screening";
-import { spentOn } from "@/analysis/analyzed";
+import { type Spent, spentOn } from "@/analysis/analyzed";
 import { LOOK_AGAIN_MS } from "@/interview/decide";
 import { EVALUATE_AGAIN_MS, VERSION as EVALUATION_VERSION } from "@/interview/screening/criteria";
 import type { CallSection } from "@/interview/screening/fixed";
@@ -17,14 +17,13 @@ import {
 	callSections,
 	PLAN_VERSION,
 	type Plan,
-	planKey,
 	type StoredPlan,
 } from "@/interview/screening/plan";
 import { buildSummary, findSkipReason } from "@/interview/screening/state";
 import { PLAN_MODEL } from "@/interview/shared";
+import type { RubricScore } from "@/scoring/rubric";
 import { VERSION as SCORE_VERSION, scoreScreening } from "@/scoring/screening";
 import type { Judgement } from "@/shared/judge";
-import { promptKey } from "@/shared/prompts";
 import {
 	askForPlan,
 	cancelCharge,
@@ -55,7 +54,8 @@ import { usageRows } from "@/workflows/application/usage";
 import { CALL_IDS, newInterviewId, newTxId } from "@/workflows/ids";
 
 /**
- * The screening interview's phases. Every candidate advanced is invited while the job's budget
+ * The screening interview's phases, and the closing ones both interviews share: evaluating, and
+ * cancelling. Every candidate advanced is invited while the job's budget
  * for the stage allows: the charge is held first, and holding waits, retried without end, while
  * the budget or the organisation's credit falls short (activities.ts, CREDIT). Then Sonnet
  * writes the plan, and the candidate is invited for INVITATION_DAYS and emailed. The charge is held
@@ -156,14 +156,16 @@ type Written = {
 async function writePlan(applicant: Applicant, interviewId: InterviewId): Promise<Written | null> {
 	/** Step 1: what Sonnet reads, kept before it is sent. */
 	const message = await readPlanSources({ applicant, now: Date.now() });
-	const prompt = promptKey(applicant.applicationId, "interviews", interviewId, "plan");
-	await storePlanPrompt({ key: prompt, text: message });
+	const request = storage.applications.interviews.screening.prompts.plan;
+	const prompt = request.prompt(applicant.applicationId);
+	await storePlanPrompt({ prompt, schema: request.schema(applicant.applicationId), text: message });
 
 	/** Step 2: the plan, or null once no attempt kept every rule. */
 	const plan = await draftPlan<Plan>(
 		{
 			applicant,
 			interviewId,
+			kind: "screening",
 			message,
 			prompt,
 			askForPlan,
@@ -174,7 +176,7 @@ async function writePlan(applicant: Applicant, interviewId: InterviewId): Promis
 	if (plan === null) return null;
 
 	/** Step 3: the plan, with the call it makes. */
-	return await storeScreeningPlan({ applicant, interviewId, prompt }, plan);
+	return await storeScreeningPlan({ applicant, prompt }, plan);
 }
 
 /**
@@ -184,19 +186,16 @@ async function writePlan(applicant: Applicant, interviewId: InterviewId): Promis
 async function storeScreeningPlan(
 	{
 		applicant,
-		interviewId,
 		prompt,
 	}: {
 		/** The candidate the plan is for. */
 		applicant: Applicant;
-		/** The interview the plan is for. */
-		interviewId: InterviewId;
 		/** The key of the text Sonnet read. */
 		prompt: string;
 	},
 	plan: Plan,
 ): Promise<Written> {
-	const key = planKey(applicant.applicationId, interviewId);
+	const key = storage.applications.interviews.screening.plan(applicant.applicationId);
 	const sections = callPlan(plan);
 	const stored: StoredPlan = {
 		version: PLAN_VERSION,
@@ -222,49 +221,156 @@ async function closeInterview(state: ApplicationState, step: () => Promise<void>
 	state.record("interview-closed", {});
 }
 
-/** What a finished evaluation has to save: the evidence, and what Clef answered about it. */
-type Judged = {
+/** An interview over, as the run follows it while it is evaluated. */
+export type EvaluatingInterview = Extract<InterviewRunState, { status: "evaluating" }>;
+
+/** What saving an interview's evaluation is handed: the interview, and what judging it found, a `J`. */
+export type Saving<J> = {
+	/** The application. */
+	applicationId: ApplicationId;
+	/** The interview, as the run follows it. */
+	interview: EvaluatingInterview;
+	/** What judging it found. */
+	judged: J;
+};
+
+/** How an interview of one kind is evaluated, once it is over, by what judging it finds, a `J`. */
+export type Evaluation<J> = {
+	/** Reads what the interview left and asks Clef about it, or says why there is nothing to ask. */
+	judge: (applicationId: ApplicationId) => Promise<J>;
+	/** Saves what judging found and resolves the charge, saying where the interview rests. */
+	save: (saving: Saving<J>) => Promise<InterviewRest>;
+};
+
+/**
+ * The evaluating sub-phase, of either interview: records its end, judges it, saves what that found, and
+ * resolves its charge (docs/interview/screening/evaluation.md, docs/interview/technical/evaluation.md). A
+ * call cannot be held again, so no failure fails the run or cancels the charge:
+ *
+ *   the end or the save fails  → logged, and this phase tried again in 5 minutes
+ *   reading or Clef fails      → logged as an error, the charge left pending, and this phase tried again
+ *                                in an hour, so it recovers by itself once Clef or a fix is back
+ */
+export async function evaluateInterview<J>(
+	state: ApplicationState,
+	evaluation: Evaluation<J>,
+): Promise<void> {
+	const interview = state.interview;
+	if (interview?.status !== "evaluating") throw new Error("No interview is evaluating");
+	const applicationId = state.applicationId;
+
+	/** Written first, so the row says it is over whatever happens next. */
+	const ended = await safe(
+		endInterview({ id: interview.id, reason: interview.reason, endedAt: Date.now() }),
+	);
+	if (ended.errored()) return await waitToTryAgain(ended.error());
+
+	const judged = await safe(evaluation.judge(applicationId));
+	if (judged.errored()) {
+		log.error("Could not evaluate the interview", { id: interview.id, error: judged.error() });
+		await sleep(EVALUATE_AGAIN_MS);
+		return;
+	}
+
+	const saved = await safe(evaluation.save({ applicationId, interview, judged: judged.unwrap() }));
+	if (saved.errored()) return await waitToTryAgain(saved.error());
+	state.record("interview-evaluated", { rest: saved.unwrap() });
+}
+
+/** What a judged interview scored, by its stage's rubric, and what judging it cost. */
+export type Scored = {
+	/** The rubric's version (scoring/screening.ts, scoring/technical.ts). */
+	version: number;
+	/** What it came to. */
+	score: RubricScore;
+	/** What each request to Clef cost. */
+	spent: Spent[];
+};
+
+/**
+ * Resolves the charge of an interview whose report is saved, its score and what judging it cost saved
+ * first, so a charge settled always has a score behind it. Says where the interview rests:
+ *
+ *   scored, covered          → settled, evaluated
+ *   scored, candidate-left   → settled, abandoned
+ *   not scored (skipped)     → cancelled, completed
+ */
+export async function resolveEvaluatedCharge({
+	applicationId,
+	stage,
+	interview,
+	scored,
+	now,
+}: {
+	/** The application. */
+	applicationId: ApplicationId;
+	/** The interview's stage, which its score is saved under. */
+	stage: "screening" | "technical";
+	/** The interview, as the run follows it. */
+	interview: EvaluatingInterview;
+	/** What it scored; null when Clef was not asked. */
+	scored: Scored | null;
+	/** The workflow's clock, in ms since the epoch. */
+	now: number;
+}): Promise<InterviewRest> {
+	if (scored === null) {
+		await cancelCharge(interview.chargeId);
+		return "completed";
+	}
+	const applicant = await loadApplication(applicationId);
+	await Promise.all([
+		saveScore({
+			applicationId,
+			stage,
+			version: scored.version,
+			...scored.score,
+			flags: [],
+			createdAt: now,
+		}),
+		recordUsage(usageRows({ applicant, phase: "interview", spent: scored.spent, now })),
+	]);
+	await settleCharge(interview.chargeId);
+	return determineInterviewRest({ evaluated: true, reason: interview.reason });
+}
+
+/** What a finished screening evaluation has to save: the evidence, and what Clef answered about it. */
+type JudgedScreening = {
 	/** The interview, the application's evidence of it. */
 	read: ReadScreening;
 	/** Why its evaluation was skipped; null when it was not. */
-	skipped: InterviewSkipReason | null;
+	skipped: ScreeningSkipReason | null;
 	/** What Clef answered; null when it was not asked. */
 	judgement: Judgement | null;
 };
 
-/** Reads what the interview left and asks Clef about it, or says why there is nothing to ask. */
-async function judgeEndedScreening(applicationId: ApplicationId): Promise<Judged> {
+/** Reads what the screening interview left and asks Clef about it, or says why there is nothing to ask. */
+async function judgeEndedScreening(applicationId: ApplicationId): Promise<JudgedScreening> {
 	const read = await readScreeningEvidence(applicationId);
 	const skipped = findSkipReason(read.evidence);
 	if (skipped !== null) return { read, skipped, judgement: null };
-	const judgement = await judgeScreening({
-		applicationId,
-		interviewId: read.interviewId,
-		evidence: read.evidence,
-	});
+	const judgement = await judgeScreening({ applicationId, evidence: read.evidence });
 	return { read, skipped, judgement };
 }
 
+/** What Clef's answers about a screening interview score, and what asking cost; null when not asked. */
+function scoreScreeningJudgement(judgement: Judgement | null): Scored | null {
+	if (judgement === null) return null;
+	return {
+		version: SCORE_VERSION,
+		score: scoreScreening(judgement.answers),
+		spent: spentOn("screening-evaluation", judgement),
+	};
+}
+
 /**
- * Saves the report, then its score and what it cost when Clef answered, and resolves the charge last, so a
- * charge settled always has a report behind it. Says where the interview rests:
- *
- *   Clef answered, covered          → settled, evaluated
- *   Clef answered, candidate-left   → settled, abandoned
- *   no question done, or no transcript → cancelled, completed
+ * Saves the screening interview's report, then resolves its charge (`resolveEvaluatedCharge`), so a
+ * charge settled always has a report behind it.
  */
 async function saveScreeningEvaluation({
 	applicationId,
 	interview,
 	judged,
-}: {
-	/** The application. */
-	applicationId: ApplicationId;
-	/** The interview, as the run follows it. */
-	interview: Extract<InterviewRunState, { status: "evaluating" }>;
-	/** What judging it found. */
-	judged: Judged;
-}): Promise<ScreeningRest> {
+}: Saving<JudgedScreening>): Promise<InterviewRest> {
 	// The workflow's clock, which replays the same.
 	const now = Date.now();
 	const judgement = judged.judgement;
@@ -279,81 +385,24 @@ async function saveScreeningEvaluation({
 		},
 		createdAt: now,
 	});
-	if (judgement === null) {
-		await cancelCharge(interview.chargeId);
-		return "completed";
-	}
-	const applicant = await loadApplication(applicationId);
-	await Promise.all([
-		saveScore({
-			applicationId,
-			stage: "screening",
-			version: SCORE_VERSION,
-			...scoreScreening(judgement.answers),
-			flags: [],
-			createdAt: now,
-		}),
-		recordUsage(
-			usageRows({
-				applicant,
-				phase: "interview",
-				spent: spentOn("screening-evaluation", judgement),
-				now,
-			}),
-		),
-	]);
-	await settleCharge(interview.chargeId);
-	return determineScreeningRest({ evaluated: true, reason: interview.reason });
+	return await resolveEvaluatedCharge({
+		applicationId,
+		stage: "screening",
+		interview,
+		scored: scoreScreeningJudgement(judgement),
+		now,
+	});
 }
 
-/**
- * The evaluating sub-phase, of the screening interview: records its end, judges it, saves what that found,
- * and resolves its charge (docs/interview/screening/evaluation.md). A call cannot be held again, so no
- * failure fails the run or cancels the charge:
- *
- *   the end or the save fails  → logged, and this phase tried again in 5 minutes
- *   reading or Clef fails      → logged as an error, the charge left pending, and this phase tried again
- *                                in an hour, so it recovers by itself once Clef or a fix is back
- */
+/** The evaluating sub-phase, of the screening interview (`evaluateInterview`). */
 export async function evaluateScreening(state: ApplicationState): Promise<void> {
-	const interview = state.interview;
-	if (interview?.status !== "evaluating") throw new Error("No interview is evaluating");
-	const applicationId = state.applicationId;
-
-	/** Written first, so the row says it is over whatever happens next. */
-	const ended = await safe(
-		endInterview({ id: interview.id, reason: interview.reason, endedAt: Date.now() }),
-	);
-	if (ended.errored()) return await waitToTryAgain(ended.error());
-
-	const judged = await safe(judgeEndedScreening(applicationId));
-	if (judged.errored()) {
-		log.error("Could not evaluate the interview", { id: interview.id, error: judged.error() });
-		await sleep(EVALUATE_AGAIN_MS);
-		return;
-	}
-
-	const saved = await safe(
-		saveScreeningEvaluation({ applicationId, interview, judged: judged.unwrap() }),
-	);
-	if (saved.errored()) return await waitToTryAgain(saved.error());
-	state.record("interview-evaluated", { rest: saved.unwrap() });
+	await evaluateInterview(state, { judge: judgeEndedScreening, save: saveScreeningEvaluation });
 }
 
 /** Logs what failed and waits, so the run comes back to the same phase to try again. */
 async function waitToTryAgain(error: Error): Promise<void> {
 	log.warn("Could not close the interview", { error });
 	await sleep(LOOK_AGAIN_MS);
-}
-
-/** The settling sub-phase, of the technical interview: records the end, and settles its charge. */
-export async function recordInterviewEnd(state: ApplicationState): Promise<void> {
-	const interview = state.interview;
-	if (interview?.status !== "settling") throw new Error("No interview is settling");
-	await closeInterview(state, async () => {
-		await endInterview({ id: interview.id, reason: interview.reason, endedAt: Date.now() });
-		await settleCharge(interview.chargeId);
-	});
 }
 
 /**

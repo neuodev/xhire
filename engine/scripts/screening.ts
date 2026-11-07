@@ -42,11 +42,7 @@ async function evaluate(given: string): Promise<void> {
 		writeFile(join(folder, "input.txt"), renderScreeningState(read.evidence)),
 		writeFile(join(folder, "questions.json"), json(renderScreeningQuestions(read.evidence))),
 	]);
-	const judgement = await judgeScreening({
-		applicationId,
-		interviewId: read.interviewId,
-		evidence: read.evidence,
-	});
+	const judgement = await judgeScreening({ applicationId, evidence: read.evidence });
 	await Promise.all([
 		writeFile(join(folder, "output.json"), json(judgement.answers)),
 		writeFile(join(folder, "report.md"), buildReport(judgement.answers, read.evidence).print()),

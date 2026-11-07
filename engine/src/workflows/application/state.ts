@@ -68,48 +68,35 @@ const LiveInterviewFields = {
 
 /**
  * An interview, screening or technical, as the workflow follows it, with the charge for the stage it
- * holds until the interview is over, up to where the two part:
+ * holds until the interview is over and evaluated (docs/interview/screening/evaluation.md,
+ * docs/interview/technical/evaluation.md):
  *
  *   inviting    its charge is to hold, and its plan to write
  *   uninvited   no plan could be written; the charge was cancelled
  *   invited     no question yet; looked at when `lookAt` passes, or when something says to
  *   started     the first question began, as the last look found; looked at as `invited` is
+ *   evaluating  it ended (reason); the end is to record, it is to evaluate, and the charge to resolve
  *   cancelling  they never reached a question in time; the charge is to cancel
- *   completed   ended: for screening, with nothing to judge them by
+ *   evaluated   a report, and it ended as it should: the job moves them on from screening
+ *   abandoned   a report, and it was cut short: only a person moves them on
+ *   completed   ended, with nothing to judge them by
  *   dormant     never reached a question, the charge cancelled
  */
-const SHARED_INTERVIEW_STATES = [
+const InterviewRunStateSchema = z.discriminatedUnion("status", [
 	z.strictObject({ status: z.literal("inviting") }),
 	z.strictObject({ status: z.literal("uninvited") }),
 	z.strictObject({ status: z.literal("invited"), ...LiveInterviewFields }),
 	z.strictObject({ status: z.literal("started"), ...LiveInterviewFields }),
 	z.strictObject({
-		status: z.literal("cancelling"),
-		id: InterviewIdSchema,
-		chargeId: TransactionIdSchema,
-	}),
-	z.strictObject({
-		status: z.literal("completed"),
-		id: InterviewIdSchema,
-		reason: z.enum(INTERVIEW_END_REASONS),
-	}),
-	z.strictObject({ status: z.literal("dormant"), id: InterviewIdSchema }),
-] as const;
-
-/**
- * The screening interview, which is evaluated once it ends:
- *
- *   evaluating  it ended (reason); the end is to record, it is to evaluate, and the charge to resolve
- *   evaluated   a report, and it ended as it should: the job moves them on
- *   abandoned   a report, and it was cut short: only a person moves them on
- */
-const ScreeningRunStateSchema = z.discriminatedUnion("status", [
-	...SHARED_INTERVIEW_STATES,
-	z.strictObject({
 		status: z.literal("evaluating"),
 		id: InterviewIdSchema,
 		chargeId: TransactionIdSchema,
 		reason: z.enum(INTERVIEW_END_REASONS),
+	}),
+	z.strictObject({
+		status: z.literal("cancelling"),
+		id: InterviewIdSchema,
+		chargeId: TransactionIdSchema,
 	}),
 	z.strictObject({
 		status: z.literal("evaluated"),
@@ -121,31 +108,16 @@ const ScreeningRunStateSchema = z.discriminatedUnion("status", [
 		id: InterviewIdSchema,
 		reason: z.enum(INTERVIEW_END_REASONS),
 	}),
-]);
-
-/**
- * The technical interview, which has no evaluation yet (docs/interview/lifecycle/plan.md):
- *
- *   settling    it ended (reason); the end is to record, and the charge to settle
- */
-const TechnicalRunStateSchema = z.discriminatedUnion("status", [
-	...SHARED_INTERVIEW_STATES,
 	z.strictObject({
-		status: z.literal("settling"),
+		status: z.literal("completed"),
 		id: InterviewIdSchema,
-		chargeId: TransactionIdSchema,
 		reason: z.enum(INTERVIEW_END_REASONS),
 	}),
+	z.strictObject({ status: z.literal("dormant"), id: InterviewIdSchema }),
 ]);
 
-/** See ScreeningRunStateSchema. */
-export type ScreeningRunState = z.infer<typeof ScreeningRunStateSchema>;
-
-/** See TechnicalRunStateSchema. */
-export type TechnicalRunState = z.infer<typeof TechnicalRunStateSchema>;
-
-/** An interview of either kind. */
-export type InterviewRunState = ScreeningRunState | TechnicalRunState;
+/** See InterviewRunStateSchema. */
+export type InterviewRunState = z.infer<typeof InterviewRunStateSchema>;
 
 /** An interview not over, which the run looks at. */
 export type LiveInterview = Extract<InterviewRunState, { status: "invited" | "started" }>;
@@ -211,9 +183,9 @@ const ApplicationStageStateSchema = z.discriminatedUnion("name", [
 		name: z.literal("analysis"),
 		status: z.enum(["reading", "analyzed", "flagged"]),
 	}),
-	z.strictObject({ name: z.literal("screening"), interview: ScreeningRunStateSchema }),
+	z.strictObject({ name: z.literal("screening"), interview: InterviewRunStateSchema }),
 	z.strictObject({ name: z.literal("assessment"), assessment: AssessmentRunStateSchema }),
-	z.strictObject({ name: z.literal("technical"), interview: TechnicalRunStateSchema }),
+	z.strictObject({ name: z.literal("technical"), interview: InterviewRunStateSchema }),
 ]);
 
 export type ApplicationStageState = z.infer<typeof ApplicationStageStateSchema>;

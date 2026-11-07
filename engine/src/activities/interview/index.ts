@@ -19,7 +19,6 @@ import {
 } from "@/interview/screening/plan";
 import { type Analyzed, instructions, sources } from "@/interview/screening/prompt";
 import { PLAN_MODEL, revision } from "@/interview/shared";
-import { schemaKey } from "@/shared/prompts";
 
 /**
  * The interview activities, each one step the workflow (workflows/application/interview.ts)
@@ -136,22 +135,25 @@ async function readText(key: string | null | undefined): Promise<string | null> 
 }
 
 /**
- * Keeps the text Sonnet reads in the bucket, under the key the workflow names, and the JSON
- * schema it answers in next to it (shared/prompts.ts, `schemaKey`).
+ * Keeps the text Sonnet reads in the bucket, and the JSON schema it answers in beside it, under the keys
+ * the workflow names (storage.applications.interviews.screening.prompts.plan, @xhire/common).
  */
 export async function storePlanPrompt({
-	key,
+	prompt,
+	schema,
 	text,
 }: {
-	/** Where the text goes: prompts/<application>/interviews/<id>/plan.txt. */
-	key: string;
+	/** Where the text goes: …/interviews/screening/prompts/plan/prompt.txt. */
+	prompt: string;
+	/** Where the schema goes: …/interviews/screening/prompts/plan/schema.json. */
+	schema: string;
 	/** What Sonnet reads. */
 	text: string;
 }): Promise<void> {
-	const schema = JSON.stringify(PLAN_FORMAT.schema, null, JSON_INDENT);
+	const format = JSON.stringify(PLAN_FORMAT.schema, null, JSON_INDENT);
 	await Promise.all([
-		putObject({ key, bytes: encoder.encode(text), contentType: TEXT_TYPE }),
-		putObject({ key: schemaKey(key), bytes: encoder.encode(schema), contentType: JSON_TYPE }),
+		putObject({ key: prompt, bytes: encoder.encode(text), contentType: TEXT_TYPE }),
+		putObject({ key: schema, bytes: encoder.encode(format), contentType: JSON_TYPE }),
 	]);
 }
 
@@ -166,8 +168,7 @@ export type Asked = { kind: "answered"; answer: PlanAnswer } | { kind: "batched"
  * (`planRequest`).
  *
  * The whole request, as sent (the instructions, the conversation and the schema), is kept under
- * `requestKey` first (shared/prompts.ts), one per attempt, so a request Claude refuses is kept
- * for debugging too.
+ * `requestKey` first, one per attempt, so a request Claude refuses is kept for debugging too.
  */
 export async function askForPlan({
 	interviewId,
@@ -181,7 +182,7 @@ export async function askForPlan({
 	message: string;
 	/** The last plan and the rules it broke; null the first time. */
 	feedback: Feedback;
-	/** Where to keep the request: prompts/<application>/interviews/<id>/plan-attempt-<n>.request.json. */
+	/** Where to keep the request: …/interviews/screening/prompts/plan/attempt-<n>.json. */
 	requestKey: string;
 }): Promise<Asked> {
 	const request = planRequest(message, feedback);

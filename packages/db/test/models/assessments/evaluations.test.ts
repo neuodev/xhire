@@ -30,7 +30,7 @@ function evaluated(applicationId: ApplicationId): AssessmentEvaluation {
 			issues: { total: 0, closed: 0 },
 		},
 		answers: { "rubric-1": { met: 0.9, "partly-met": 0.1 }, security: { basic: 1 } },
-		prompt: `prompts/${applicationId}/assessment.txt`,
+		prompt: `applications/${applicationId}/assessment/prompts/evaluation/prompt.txt`,
 	};
 	return { applicationId, version: 1, report, createdAt: 1 };
 }

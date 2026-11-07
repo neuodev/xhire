@@ -19,7 +19,7 @@ describe("saveAnalysis", () => {
 			report: {
 				skipped: null,
 				answers: { seniority: { senior: 1 } },
-				prompt: `prompts/${applicationId}/cv.txt`,
+				prompt: `applications/${applicationId}/analysis/prompts/cv/prompt.txt`,
 			},
 		};
 

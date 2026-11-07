@@ -443,7 +443,7 @@ export type Tables = {
 		 * 90,000 ms of audio at 0.0065 a minute → 90,000 / 60,000 × 0.0065 = 0.00975.
 		 */
 		costUsd: number;
-		/** The key, in the bucket, of the text the model read: "prompts/<application id>/….txt". */
+		/** The key, in the bucket, of the text the model read: "applications/<application id>/…/prompts/….txt". */
 		prompt: string | null;
 		/** When the request was made, in milliseconds. */
 		createdAt: number;
@@ -458,7 +458,7 @@ export type Tables = {
 		kind: Interview["kind"];
 		/** "invited", then "completed" or "dormant". */
 		status: Interview["status"];
-		/** The plan's key in the bucket: "interviews/<application id>/<id>/plan.json". */
+		/** The plan's key in the bucket: "applications/<application id>/interviews/<kind>/plan.json". */
 		plan: string;
 		/** When the engine invited them, in milliseconds. */
 		invitedAt: number;

@@ -1,5 +1,5 @@
 import type { ApplicationId } from "@xhire/common";
-import { determineScreeningRest } from "@xhire/db/schemas";
+import { determineInterviewRest } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import type { ApplicationIdlePhase } from "@xhire/workflows";
 
@@ -23,6 +23,6 @@ export async function readScreeningPhase(
 		return { name: "screening", sub: interview.status };
 	const evaluation = await models.interviews.readEvaluation(interview.id);
 	const evaluated = evaluation !== null && evaluation.report.skipped === null;
-	const sub = determineScreeningRest({ evaluated, reason: interview.endReason });
+	const sub = determineInterviewRest({ evaluated, reason: interview.endReason });
 	return { name: "screening", sub };
 }

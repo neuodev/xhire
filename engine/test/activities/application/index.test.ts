@@ -91,6 +91,7 @@ describe("readApplicationDbState", () => {
 			submission: null,
 			assessmentEvaluated: false,
 			screeningEvaluated: false,
+			technicalEvaluated: false,
 			flagged: false,
 		});
 	});
@@ -178,6 +179,7 @@ describe("readApplicationDbState", () => {
 			submission: expect.objectContaining({ assignedAt: 3, openedAt: null }),
 			assessmentEvaluated: false,
 			screeningEvaluated: false,
+			technicalEvaluated: false,
 			flagged: false,
 		});
 	});

@@ -7,6 +7,8 @@ import { readObject } from "@test/r2";
 import { newApplicationId } from "@xhire/common";
 import { describe, expect, it, vi } from "vitest";
 
+import type { CallFolder } from "@/archive";
+
 /** archive.ts imported anew, so its bucket client is made from the environment now. */
 async function freshArchive() {
 	vi.resetModules();
@@ -14,7 +16,7 @@ async function freshArchive() {
 }
 
 /** A fresh call's folder, as buildCallFolder names a screening interview's, of an application apart. */
-async function freshFolder(): Promise<string> {
+async function freshFolder(): Promise<CallFolder> {
 	const { buildCallFolder } = await freshArchive();
 	return buildCallFolder({
 		applicationId: newApplicationId(),
@@ -32,7 +34,7 @@ describe("a call's record", () => {
 		const archive = buildCallArchive({ folder, room: ROOM });
 		for (const turn of [1, 2, 3, 4, 5]) archive.storeRequest(`{"turn":${turn}}`);
 		await vi.waitFor(async () =>
-			expect(await readObject(`${folder}/request-${ROOM}.json`)).toEqual({
+			expect(await readObject(folder.record("request", ROOM))).toEqual({
 				body: '{"turn":5}',
 				type: "application/json",
 			}),
@@ -45,7 +47,7 @@ describe("a call's record", () => {
 		const archive = buildCallArchive({ folder, room: ROOM });
 		archive.storeTranscript({ items: [{ role: "assistant", content: ["Hi"] }] });
 		await vi.waitFor(async () =>
-			expect(JSON.parse((await readObject(`${folder}/transcript-${ROOM}.json`)).body)).toEqual({
+			expect(JSON.parse((await readObject(folder.record("transcript", ROOM))).body)).toEqual({
 				items: [{ role: "assistant", content: ["Hi"] }],
 			}),
 		);
@@ -57,7 +59,7 @@ describe("a call's record", () => {
 		});
 		await vi.waitFor(async () =>
 			expect(
-				JSON.parse((await readObject(`${folder}/transcript-${ROOM}.json`)).body).items,
+				JSON.parse((await readObject(folder.record("transcript", ROOM))).body).items,
 			).toHaveLength(2),
 		);
 	});
@@ -74,7 +76,7 @@ it("logs a file it cannot store when the bucket does not answer, and the call go
 	expect(buildCallArchive({ folder, room: ROOM }).storeRequest("{}")).toBeUndefined();
 	await vi.waitFor(() =>
 		expect(error).toHaveBeenCalledWith(
-			{ err: expect.any(Error), key: `${folder}/request-${ROOM}.json` },
+			{ err: expect.any(Error), key: folder.record("request", ROOM) },
 			"could not archive the call",
 		),
 	);

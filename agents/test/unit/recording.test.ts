@@ -4,6 +4,8 @@ import { job, type Later, participant, publication } from "@test/livekit";
 import { DirectFileOutput, EgressInfo, EncodedFileOutput } from "livekit-server-sdk";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { CallFolder } from "@/archive";
+
 /** LiveKit's Egress API, faked: what each recording asks of it. */
 const egress = vi.hoisted(() => ({
 	made: vi.fn(),
@@ -31,8 +33,15 @@ const RETRY_WAIT_MS = 2_000;
 /** The room every test records. */
 const ROOM = "screening-interview-9c1e";
 
-/** The call's folder its files go in, beside its request and transcript (archive.ts). */
-const FOLDER = "applications/0b6f/interviews/screening";
+/** The key of the call's folder its files go in, beside its request and transcript (archive.ts). */
+const CALLS = "applications/0b6f/interviews/screening/calls";
+
+/** That folder's keys, as buildCallFolder gives them (archive.ts). */
+const FOLDER: CallFolder = {
+	record: (record, room) => `${CALLS}/${record}-${room}.json`,
+	audio: () => `${CALLS}/audio-{utc}`,
+	camera: (track) => `${CALLS}/camera-${track}-{utc}`,
+};
 
 /** The one listener a job registered of `kind`, which a test then calls: it fails if none was. */
 function only<T>(registered: T[]): T {
@@ -93,7 +102,7 @@ describe("the audio", () => {
 		);
 		expect(egress.startRoomCompositeEgress).toHaveBeenCalledWith(
 			ROOM,
-			expect.objectContaining({ filepath: `${FOLDER}/audio-{utc}` }),
+			expect.objectContaining({ filepath: `${CALLS}/audio-{utc}` }),
 			{ audioOnly: true },
 		);
 	});
@@ -167,7 +176,7 @@ describe("the cameras", () => {
 		);
 		expect(egress.startTrackEgress).toHaveBeenCalledWith(
 			ROOM,
-			expect.objectContaining({ filepath: `${FOLDER}/camera-TR_cam-{utc}` }),
+			expect.objectContaining({ filepath: `${CALLS}/camera-TR_cam-{utc}` }),
 			"TR_cam",
 		);
 	});

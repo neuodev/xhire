@@ -14,7 +14,7 @@ import { code, githubProfile, pullRequest, repository, treeSummary } from "@test
 import { buildCallIds } from "@test/ids";
 import { plan } from "@test/interview/fixtures";
 import { brief, profile } from "@test/linkedin/fixtures";
-import { buildPlan, FILES } from "@test/technical";
+import { buildPlan, buildEvidence as buildTechnicalEvidence, FILES } from "@test/technical";
 import {
 	type ApplicationId,
 	ApplicationIdSchema,
@@ -32,6 +32,7 @@ import {
 	STAGE_PRICES,
 	type Stage,
 	safe,
+	storage,
 } from "@xhire/common";
 import type {
 	Analysis,
@@ -45,7 +46,7 @@ import type {
 	StoredCharge,
 	Transaction,
 } from "@xhire/db/node";
-import type { InterviewQuestion, InterviewSection, InterviewSkipReason } from "@xhire/db/schemas";
+import type { InterviewQuestion, InterviewSection, ScreeningSkipReason } from "@xhire/db/schemas";
 import type { ReminderType } from "@xhire/email";
 import {
 	APPLICATION_WORKFLOW,
@@ -57,6 +58,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import * as real from "@/activities";
 import type { Applicant } from "@/activities/application";
 import type { AssessmentEmail } from "@/activities/assessment";
+import type { TechnicalJudgement } from "@/activities/interview/technical";
 import { VERSION as ASSESSMENT_VERSION } from "@/assessment/criteria";
 import { bundlerOptions } from "@/bundler";
 import type { Answers } from "@/clients/clef";
@@ -71,10 +73,12 @@ import {
 	type StoredPlan,
 } from "@/interview/screening/plan";
 import type { ScreeningEvidence } from "@/interview/screening/state";
+import { VERSION as TECHNICAL_EVALUATION_VERSION } from "@/interview/technical/criteria";
 import type { PlanAnswer as TechnicalAnswer } from "@/interview/technical/plan";
 import { VERSION as SCORE_VERSION } from "@/scoring/analysis";
 import { VERSION as ASSESSMENT_SCORE_VERSION } from "@/scoring/assessment";
 import { VERSION as SCREENING_SCORE_VERSION } from "@/scoring/screening";
+import { VERSION as TECHNICAL_SCORE_VERSION } from "@/scoring/technical";
 import type { Judgement, ModelRequest } from "@/shared/judge";
 import { MAX_REMINDERS, REMINDER_INTERVAL_MS } from "@/workflows/application/state";
 import { selectAdvancing } from "@/workflows/job/selection";
@@ -269,11 +273,12 @@ function report(saved: readonly Analysis[], source: Analysis["source"]) {
 }
 
 /**
- * The key the workflow names for a text Clef read, under the application:
- * promptAt("github/pick") matches prompts/<application id>/github/pick.txt.
+ * The key the workflow names for a text Clef read, under the application's folder:
+ * promptAt("analysis/prompts/github/pick") matches
+ * applications/<application id>/analysis/prompts/github/pick/prompt.txt.
  */
 function promptAt(path: string) {
-	return expect.stringMatching(new RegExp(`^prompts/[0-9a-f-]{36}/${path}\\.txt$`));
+	return expect.stringMatching(new RegExp(`^applications/[0-9a-f-]{36}/${path}/prompt\\.txt$`));
 }
 
 /** The input tokens each stubbed judge reports Clef read. */
@@ -317,6 +322,7 @@ const NOTHING_DONE: ApplicationFullState = {
 	submission: null,
 	assessmentEvaluated: false,
 	screeningEvaluated: false,
+	technicalEvaluated: false,
 	flagged: false,
 };
 
@@ -449,22 +455,56 @@ function signal(): { promise: Promise<void>; resolve: () => void } {
 	return { promise, resolve };
 }
 
-/** The key of what Clef read about a call. */
-function evaluationPrompt({
+/** Clef's answer about a screening call, as the stubbed judgeScreening gives it. */
+async function answerAboutCall({
 	applicationId,
-	interviewId,
-}: {
-	/** The application the call belongs to. */
-	applicationId: ApplicationId;
-	/** The interview it was of. */
-	interviewId: InterviewId;
-}): string {
-	return `prompts/${applicationId}/interviews/${interviewId}/evaluation.txt`;
+}: Parameters<Activities["judgeScreening"]>[0]): Promise<Judgement> {
+	const prompt = storage.applications.interviews.screening.prompts.evaluation.prompt(applicationId);
+	return judged(screeningAnswers, prompt, TOKENS.screening);
 }
 
-/** Clef's answer about a call, as the stubbed judgeScreening gives it. */
-async function answerAboutCall(call: Parameters<typeof evaluationPrompt>[0]): Promise<Judgement> {
-	return judged(screeningAnswers, evaluationPrompt(call), TOKENS.screening);
+/**
+ * What Clef answers about each half of a technical interview: the best option of every question, so it
+ * scores 100 at confidence 1 (scoring/technical.ts).
+ */
+const TECHNICAL_ANSWERS = {
+	review: {
+		understanding: { accurate: 1 },
+		deliberateness: { deliberate: 1 },
+		responsibility: { owns: 1 },
+		change: { pinpoints: 1 },
+	},
+	coding: {
+		correctness: { correct: 1 },
+		efficiency: { optimal: 1 },
+		complexity: { accurate: 1 },
+		explanation: { clear: 1 },
+		"edge-cases": { raised: 1 },
+	},
+};
+
+/** The input tokens the stubbed judgeTechnical reports Clef read about each half. */
+const TECHNICAL_TOKENS = { review: 21_000, coding: 24_000 };
+
+/** What evaluating the technical interview sends Clef, a text per half. */
+const TECHNICAL_EVALUATION = storage.applications.interviews.technical.prompts.evaluation;
+
+/** Clef's answers about both halves of a technical interview, as the stubbed judgeTechnical gives them. */
+async function answerAboutTechnical({
+	applicationId,
+}: Parameters<Activities["judgeTechnical"]>[0]): Promise<TechnicalJudgement> {
+	return {
+		review: judged(
+			TECHNICAL_ANSWERS.review,
+			TECHNICAL_EVALUATION.review.prompt(applicationId),
+			TECHNICAL_TOKENS.review,
+		),
+		coding: judged(
+			TECHNICAL_ANSWERS.coding,
+			TECHNICAL_EVALUATION.coding.prompt(applicationId),
+			TECHNICAL_TOKENS.coding,
+		),
+	};
 }
 
 /**
@@ -490,7 +530,7 @@ function stub(overrides: Partial<Activities> = {}) {
 		cancelled: [],
 	};
 	const interviews: {
-		prompts: { key: string; text: string }[];
+		prompts: Parameters<Activities["storePlanPrompt"]>[0][];
 		plans: { key: string; plan: StoredPlan }[];
 		saved: NewInterview[];
 		emailed: string[];
@@ -523,7 +563,7 @@ function stub(overrides: Partial<Activities> = {}) {
 		evaluations: AssessmentEvaluation[];
 	} = { assigned: [], emails: [], dormant: [], evaluations: [] };
 	const technical: {
-		prompts: { key: string; text: string }[];
+		prompts: Parameters<Activities["storePlanPrompt"]>[0][];
 		plans: Parameters<Activities["storeTechnicalPlan"]>[0][];
 		emailed: string[];
 	} = { prompts: [], plans: [], emailed: [] };
@@ -552,7 +592,7 @@ function stub(overrides: Partial<Activities> = {}) {
 		},
 		loadApplication: async (applicationId) => applicant(applicationId),
 		readCv: async () => cv,
-		judgeCv: async ({ prompt }) => judged(cvAnswers, prompt, TOKENS.cv),
+		judgeCv: async ({ files }) => judged(cvAnswers, files.prompt, TOKENS.cv),
 		scrapeLinkedinProfile: async () => PROFILE_ITEM,
 		scrapeLinkedinPosts: async () => [POST_ITEM],
 		scrapeLinkedinComments: async () => [],
@@ -564,15 +604,15 @@ function stub(overrides: Partial<Activities> = {}) {
 				comments: [],
 			};
 		},
-		judgeLinkedin: async ({ prompt }) => judged(answers, prompt, TOKENS.linkedin),
+		judgeLinkedin: async ({ files }) => judged(answers, files.prompt, TOKENS.linkedin),
 		readGithubProfile: async () => githubProfile(),
-		pickGithubRepositories: async ({ prompt }) =>
-			judged({ "pick-1": { skip: 0.1, relevant: 0.9 } }, prompt, TOKENS.pick),
-		judgeGithubPullRequests: async ({ prompt }) =>
-			judged({ "kind-1": { fix: 1 } }, prompt, TOKENS.pullRequests),
+		pickGithubRepositories: async ({ files }) =>
+			judged({ "pick-1": { skip: 0.1, relevant: 0.9 } }, files.prompt, TOKENS.pick),
+		judgeGithubPullRequests: async ({ files }) =>
+			judged({ "kind-1": { fix: 1 } }, files.prompt, TOKENS.pullRequests),
 		readGithubRepository: async () => code(),
-		judgeGithubRepository: async ({ prompt }) =>
-			judged(repositoryAnswers, prompt, TOKENS.repository),
+		judgeGithubRepository: async ({ files }) =>
+			judged(repositoryAnswers, files.prompt, TOKENS.repository),
 		saveAnalysis: async (analysis) => {
 			saved.push(analysis);
 		},
@@ -663,7 +703,11 @@ function stub(overrides: Partial<Activities> = {}) {
 		archiveIssues: async () => {},
 		readSubmission: async () => submission(),
 		judgeSubmission: async ({ applicationId }) =>
-			judged(assessmentAnswers, `prompts/${applicationId}/assessment.txt`, TOKENS.assessment),
+			judged(
+				assessmentAnswers,
+				storage.applications.assessment.prompts.evaluation.prompt(applicationId),
+				TOKENS.assessment,
+			),
 		saveEvaluation: async (evaluation) => {
 			assessment.evaluations.push(evaluation);
 		},
@@ -677,6 +721,12 @@ function stub(overrides: Partial<Activities> = {}) {
 		storeTechnicalPlan: async (stored) => {
 			technical.plans.push(stored);
 		},
+		readTechnicalEvidence: async () => {
+			const invitation = interviews.saved.find(({ kind }) => kind === "technical");
+			const interviewId = invitation === undefined ? INTERVIEW_ID : invitation.id;
+			return { interviewId, evidence: buildTechnicalEvidence() };
+		},
+		judgeTechnical: answerAboutTechnical,
 		...overrides,
 	};
 	const recorded = Object.fromEntries(
@@ -951,12 +1001,12 @@ describe("the application workflow", () => {
 		expect(report(saved, "linkedin")).toMatchObject({
 			skipped: null,
 			answers,
-			prompt: promptAt("linkedin"),
+			prompt: promptAt("analysis/prompts/linkedin"),
 		});
 		expect(report(saved, "cv")).toEqual({
 			skipped: null,
 			answers: cvAnswers,
-			prompt: promptAt("cv"),
+			prompt: promptAt("analysis/prompts/cv"),
 		});
 		expect(report(saved, "github")).toMatchObject({ skipped: null });
 		// Candidate analysis is held first, then the application and the CV are read. The CV and
@@ -987,7 +1037,7 @@ describe("the application workflow", () => {
 		const { activities, allSaved } = stub({
 			judgeLinkedin: async (input) => {
 				compared.push(input.cv);
-				return judged(answers, input.prompt, TOKENS.linkedin);
+				return judged(answers, input.files.prompt, TOKENS.linkedin);
 			},
 		});
 
@@ -1123,7 +1173,7 @@ describe("the application workflow", () => {
 			pick: {
 				repositories: ["ledger"],
 				answers: { "pick-1": { skip: 0.1, relevant: 0.9 } },
-				prompt: promptAt("github/pick"),
+				prompt: promptAt("analysis/prompts/github/pick"),
 			},
 			repositories: [
 				{
@@ -1133,7 +1183,7 @@ describe("the application workflow", () => {
 					conventional: { level: "too-few", commits: 2, conventional: 2 },
 					commits: 12,
 					answers: repositoryAnswers,
-					prompt: promptAt("github/repositories/ledger"),
+					prompt: promptAt("analysis/prompts/github/repositories/ledger"),
 				},
 			],
 			openSource: {
@@ -1144,7 +1194,7 @@ describe("the application workflow", () => {
 				pullRequests: [merged],
 				issues: [],
 				answers: { "kind-1": { fix: 1 } },
-				prompt: promptAt("github/pull-requests"),
+				prompt: promptAt("analysis/prompts/github/pull-requests"),
 			},
 		});
 		expect(saved).toContainEqual(
@@ -1163,14 +1213,14 @@ describe("the application workflow", () => {
 						repository({ name: "gone" }),
 					],
 				}),
-			pickGithubRepositories: async ({ prompt }) =>
+			pickGithubRepositories: async ({ files }) =>
 				judged(
 					{
 						"pick-1": { skip: 0.9, interesting: 0.1 },
 						"pick-2": { skip: 0.1, relevant: 0.9 },
 						"pick-3": { skip: 0.2, interesting: 0.8 },
 					},
-					prompt,
+					files.prompt,
 					TOKENS.pick,
 				),
 			readGithubRepository: async ({ name }) => {
@@ -1195,10 +1245,10 @@ describe("the application workflow", () => {
 				githubProfile({
 					repositories: [repository({ name: "ledger" }), repository({ name: "payouts" })],
 				}),
-			pickGithubRepositories: async ({ prompt }) =>
+			pickGithubRepositories: async ({ files }) =>
 				judged(
 					{ "pick-1": { relevant: 0.9, skip: 0.1 }, "pick-2": { relevant: 0.8, skip: 0.2 } },
-					prompt,
+					files.prompt,
 					TOKENS.pick,
 				),
 			readGithubRepository: async ({ name }) => {
@@ -1306,7 +1356,7 @@ describe("the application workflow", () => {
 			audioPrice: 0,
 			characterPrice: 0,
 			costUsd: (inputTokens * pricesFor("clef").input) / 1_000_000,
-			prompt: promptAt(path),
+			prompt: promptAt(`analysis/prompts/${path}`),
 			createdAt: expect.any(Number),
 		});
 		const analysis = usage.filter(({ phase }) => phase === "analysis");
@@ -1500,9 +1550,12 @@ describe("the screening interview", () => {
 
 		const [interview] = interviews.saved;
 		if (interview === undefined) throw new Error("the candidate should be invited");
-		const prompt = `prompts/${held?.applicationId}/interviews/${interview.id}/plan.txt`;
-		const key = `interviews/${held?.applicationId}/${interview.id}/plan.json`;
-		expect(interviews.prompts).toEqual([{ key: prompt, text: PLAN_SOURCES }]);
+		const request = storage.applications.interviews.screening.prompts.plan;
+		const prompt = request.prompt(interview.applicationId);
+		const key = storage.applications.interviews.screening.plan(interview.applicationId);
+		expect(interviews.prompts).toEqual([
+			{ prompt, schema: request.schema(interview.applicationId), text: PLAN_SOURCES },
+		]);
 		expect(interviews.plans).toEqual([
 			{
 				key,
@@ -2223,6 +2276,39 @@ describe("a run handed a state at continue-as-new", () => {
 		});
 	});
 
+	it("evaluates a technical interview an older build handed on settling, rebuilt from D1", async () => {
+		let reads = 0;
+		const stubbed = stub({
+			readApplicationDbState: async (applicationId) => {
+				reads += 1;
+				return {
+					...EVALUATED,
+					applicationId,
+					charges: [...EVALUATED.charges, { id: CHARGE_ID, stage: "technical", status: "pending" }],
+					technical: { status: "completed", id: INTERVIEW_ID, endReason: "covered" },
+				};
+			},
+		});
+		const interview = {
+			status: "settling",
+			id: INTERVIEW_ID,
+			chargeId: CHARGE_ID,
+			reason: "covered",
+		};
+		const handed = {
+			applicationId: crypto.randomUUID(),
+			jobId: JOB,
+			stage: { name: "technical", interview },
+			reported: null,
+		};
+
+		await runHanded(handed, stubbed.activities, async () => {
+			expect(reads).toBe(1);
+			expect(stubbed.interviews.evaluations).toHaveLength(1);
+			expect(stubbed.charges.settled).toEqual([CHARGE_ID]);
+		});
+	});
+
 	it("rebuilds from D1 when an older build handed on another shape", async () => {
 		let reads = 0;
 		const { activities, calls } = stub({
@@ -2287,8 +2373,8 @@ describe("reporting where the application came to rest to the job", () => {
 	it("rests a candidate with an empty GitHub at its own phase, and an advance does not move them", async () => {
 		const scores: StageScore[] = [];
 		const { activities, reports, charges, interviews } = stub({
-			pickGithubRepositories: async ({ prompt }) =>
-				judged({ "pick-1": { skip: 1 } }, prompt, TOKENS.pick),
+			pickGithubRepositories: async ({ files }) =>
+				judged({ "pick-1": { skip: 1 } }, files.prompt, TOKENS.pick),
 			saveScore: async (score) => {
 				scores.push(score);
 			},
@@ -2686,7 +2772,7 @@ describe("the assessment", () => {
 		});
 
 		expect(calls.filter((name) => name === "judgeSubmission")).toHaveLength(1);
-		const prompt = promptAt("assessment");
+		const prompt = promptAt("assessment/prompts/evaluation");
 		expect(assessment.evaluations).toEqual([
 			{
 				applicationId: expect.any(String),
@@ -2994,9 +3080,9 @@ describe("the technical interview", () => {
 		expect(charges.cancelled).toEqual([]);
 	});
 
-	it("settles the charge when the agent ends it", async () => {
+	it("evaluates both halves once the agent ends it, saves the report, score and cost, then settles", async () => {
 		const stubbed = stub();
-		const { activities, charges, interviews } = stubbed;
+		const { activities, charges, interviews, scores, usage } = stubbed;
 
 		await runMovedToTechnical(activities, async (handle) => {
 			await idle(handle);
@@ -3004,18 +3090,106 @@ describe("the technical interview", () => {
 			expect(await idle(handle)).toBe(true);
 		});
 
+		const saved = findSavedTechnical(stubbed);
+		const review = TECHNICAL_EVALUATION.review.prompt(saved.applicationId);
+		const coding = TECHNICAL_EVALUATION.coding.prompt(saved.applicationId);
 		expect(interviews.ended).toEqual([
-			{ id: findSavedTechnical(stubbed).id, reason: "covered", endedAt: expect.any(Number) },
+			{ id: saved.id, reason: "covered", endedAt: expect.any(Number) },
 		]);
+		expect(interviews.evaluations).toEqual([
+			{
+				interviewId: saved.id,
+				version: TECHNICAL_EVALUATION_VERSION,
+				report: {
+					skipped: null,
+					summary: expect.objectContaining({ reason: "covered" }),
+					answers: { ...TECHNICAL_ANSWERS.review, ...TECHNICAL_ANSWERS.coding },
+					prompts: { review, coding },
+				},
+				createdAt: expect.any(Number),
+			},
+		]);
+		expect(scores).toEqual([
+			expect.objectContaining({
+				stage: "technical",
+				version: TECHNICAL_SCORE_VERSION,
+				score: 100,
+				confidence: 1,
+				flags: [],
+			}),
+		]);
+		const evaluation = usage.filter(({ task }) => task === "technical-evaluation");
+		expect(evaluation.map(({ prompt }) => prompt)).toEqual([review, coding]);
 		expect(charges.settled).toEqual([findTechnicalCharge(stubbed).id]);
 		expect(charges.cancelled).toEqual([]);
-		expect(interviews.evaluations).toEqual([]);
-		expect(stubbed.calls).not.toContain("readScreeningEvidence");
 		expect(stubbed.calls).not.toContain("judgeScreening");
+		expect(stubbed.reports.at(-1)?.phase).toEqual({ name: "technical", sub: "evaluated" });
+	});
+
+	it("skips a call that reached neither half: a report with no score, the charge cancelled", async () => {
+		const stubbed = stub({
+			readTechnicalEvidence: async () => ({
+				interviewId: INTERVIEW_ID,
+				evidence: buildTechnicalEvidence({
+					sections: [],
+					solutions: [],
+					calls: { review: [], coding: [] },
+				}),
+			}),
+		});
+		const { activities, charges, interviews, scores } = stubbed;
+
+		await runMovedToTechnical(activities, async (handle) => {
+			await idle(handle);
+			await endAsAgent(handle, stubbed, findSavedTechnical(stubbed).id);
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(stubbed.calls).not.toContain("judgeTechnical");
+		expect(interviews.evaluations.map(({ report }) => report)).toEqual([
+			expect.objectContaining({
+				skipped: "no-half-judged",
+				answers: {},
+				prompts: { review: null, coding: null },
+			}),
+		]);
+		expect(scores).toEqual([]);
+		expect(charges.settled).toEqual([]);
+		expect(charges.cancelled).toEqual([findTechnicalCharge(stubbed).id]);
 		expect(stubbed.reports.at(-1)?.phase).toEqual({ name: "technical", sub: "completed" });
 	});
 
-	it("survives a failure while settling, and tries again in 5 minutes", async () => {
+	it("leaves the charge pending while Clef fails, and asks again an hour later", async () => {
+		let failures = 1;
+		const stubbed = stub({
+			judgeTechnical: async (judged) => {
+				if (failures === 0) return answerAboutTechnical(judged);
+				failures -= 1;
+				throw ApplicationFailure.nonRetryable("Clef is down", "ClefDown");
+			},
+		});
+		const { activities, charges, interviews } = stubbed;
+
+		await runMovedToTechnical(activities, async (handle) => {
+			await idle(handle);
+			await endAsAgent(handle, stubbed, findSavedTechnical(stubbed).id);
+			expect(await idle(handle)).toBe(true);
+			expect((await handle.describe()).status.name).toBe("RUNNING");
+			expect(interviews.evaluations).toEqual([]);
+			expect(charges.settled).toEqual([]);
+			expect(charges.cancelled).toEqual([]);
+
+			await env.sleep(EVALUATE_AGAIN_MS);
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(failures).toBe(0);
+		expect(interviews.evaluations).toHaveLength(1);
+		expect(charges.settled).toEqual([findTechnicalCharge(stubbed).id]);
+		expect(stubbed.reports.at(-1)?.phase).toEqual({ name: "technical", sub: "evaluated" });
+	});
+
+	it("survives a failure while saving, and tries again in 5 minutes", async () => {
 		let failures = 1;
 		const stubbed = stub({
 			settleCharge: async () => {
@@ -3039,10 +3213,11 @@ describe("the technical interview", () => {
 
 		expect(failures).toBe(0);
 		expect(stubbed.interviews.ended).toHaveLength(2);
-		expect(stubbed.reports.at(-1)?.phase).toEqual({ name: "technical", sub: "completed" });
+		expect(stubbed.interviews.evaluations).toHaveLength(2);
+		expect(stubbed.reports.at(-1)?.phase).toEqual({ name: "technical", sub: "evaluated" });
 	});
 
-	it("settles and rests a fresh run's ended interview by its charge, asking Clef nothing", async () => {
+	it("evaluates a fresh run's ended interview with its charge pending, and rests it cut short", async () => {
 		const stubbed = stub();
 		const dbState: ApplicationFullState = {
 			...EVALUATED,
@@ -3054,10 +3229,19 @@ describe("the technical interview", () => {
 			expect(await idle(handle)).toBe(true);
 		});
 
-		expect(stubbed.calls).toEqual(["endInterview", "settleCharge"]);
+		expect(sortSideBySide(stubbed.calls)).toEqual([
+			"endInterview",
+			"readTechnicalEvidence",
+			"judgeTechnical",
+			"saveInterviewEvaluation",
+			"loadApplication",
+			"recordUsage",
+			"saveScore",
+			"settleCharge",
+		]);
 		expect(stubbed.charges.settled).toEqual([CHARGE_ID]);
 		expect(stubbed.reports.map(({ phase }) => phase)).toEqual([
-			{ name: "technical", sub: "completed" },
+			{ name: "technical", sub: "abandoned" },
 		]);
 	});
 
@@ -3210,10 +3394,9 @@ describe("the screening interview's evaluation", () => {
 			});
 
 			const saved = findSaved(stubbed);
-			const prompt = evaluationPrompt({
-				applicationId: saved.applicationId,
-				interviewId: saved.id,
-			});
+			const prompt = storage.applications.interviews.screening.prompts.evaluation.prompt(
+				saved.applicationId,
+			);
 			expect(stubbed.interviews.evaluations).toEqual([
 				{
 					interviewId: saved.id,
@@ -3287,7 +3470,7 @@ describe("the screening interview's evaluation", () => {
 		},
 	);
 
-	it.each<[string, () => Partial<ScreeningEvidence>, InterviewEndReason, InterviewSkipReason]>([
+	it.each<[string, () => Partial<ScreeningEvidence>, InterviewEndReason, ScreeningSkipReason]>([
 		[
 			"no question done",
 			() => ({ sections: [buildSection([buildQuestion()])] }),

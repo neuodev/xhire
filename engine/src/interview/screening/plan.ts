@@ -1,13 +1,10 @@
 import {
-	type ApplicationId,
 	type Check,
 	check,
 	type FailedCheck,
 	failedChecks,
-	type InterviewId,
 	QUESTION_PRIORITIES,
 	SCREENING_MINUTES,
-	storage,
 } from "@xhire/common";
 import type { NewInterviewSection } from "@xhire/db/schemas";
 import { z } from "zod";
@@ -45,14 +42,6 @@ import { type CallIds, MAX_QUESTION_MINUTES } from "@/interview/shared";
  * a check of the model's.
  */
 export const PLAN_VERSION = 2;
-
-/**
- * Where an interview's plan is kept in the bucket, for the agent to read during the call:
- *   planKey("0b6f…", "7c1e…") → interviews/0b6f…/7c1e…/plan.json
- */
-export function planKey(applicationId: ApplicationId, interviewId: InterviewId): string {
-	return storage.plans.plan(applicationId, interviewId);
-}
 
 /** Minutes kept for greeting the candidate and closing the call, out of SCREENING_MINUTES. */
 const GREETING_AND_CLOSING_MINUTES = 2;
@@ -267,7 +256,8 @@ export type Feedback = Attempts.Feedback<Plan>;
 export type PlanAnswer = Attempts.PlanAnswer<Plan>;
 
 /**
- * A plan as it is kept in the bucket, under planKey, for the agent to hold the call by: the
+ * A plan as it is kept in the bucket (storage.applications.interviews.screening.plan, @xhire/common), for
+ * the agent to hold the call by: the
  * call's sections (`callPlan`: Sonnet's, then ours), Sonnet's whole answer, and how it was made.
  */
 export const StoredPlanSchema = z.strictObject({
