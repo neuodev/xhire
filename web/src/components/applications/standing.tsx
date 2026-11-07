@@ -2,7 +2,6 @@
 
 import { route } from "@xhire/common";
 import type { ListedApplication } from "@xhire/db/schemas";
-import { ClipboardCheck, CodeXml, type LucideIcon, ScanSearch, Video } from "lucide-react";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 
@@ -29,23 +28,6 @@ export type GroupStage = Exclude<Stage, "applied">;
 
 /** An application with where it stands, read once for both views (applications/progress.ts). */
 export type Placed = { application: ListedApplication; journey: Journey; stage: GroupStage };
-
-/**
- * Each stage's icon, heading its section in the list and its column on the board, as Linear heads
- * a group with its status: reading the CV, a video call, a task to hand in, code.
- */
-const STAGE_ICONS: Record<GroupStage, LucideIcon> = {
-	analysis: ScanSearch,
-	screening: Video,
-	assessment: ClipboardCheck,
-	technical: CodeXml,
-};
-
-/** A stage's icon (STAGE_ICONS), decorative: its name is beside it. */
-export function StageIcon({ stage }: { stage: GroupStage }) {
-	const Icon = STAGE_ICONS[stage];
-	return <Icon className="size-3.5 shrink-0 text-mute" aria-hidden />;
-}
 
 /** The applications with where each stands at `now`, the moment the server drew the page. */
 export function placeApplications(applications: ListedApplication[], now: number): Placed[] {

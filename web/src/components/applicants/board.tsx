@@ -2,15 +2,16 @@
 
 /**
  * A job's applicants as a board, as Linear's: a column per stage, the earliest at the start, its
- * mark, name and count over a card per applicant, each opening their application. Each column
- * scrolls on its own and reads its next page as its end scrolls into view; the page itself never
- * scrolls, and the board scrolls sideways once its columns overflow it. A stage no one is at is
- * listed under "Hidden columns" at the board's end, or with `empty` stays a column saying so. No
- * card is dragged: the engine moves applicants between stages.
+ * icon (the candidate's applications' too, common/stage.tsx), name and count over a card per
+ * applicant, each opening their application. Each column scrolls on its own and reads its next
+ * page as its end scrolls into view; the page itself never scrolls, and the board scrolls sideways
+ * once its columns overflow it. A stage no one is at is listed under "Hidden columns" at the
+ * board's end, or with `empty` stays a column saying so. No card is dragged: the engine moves
+ * applicants between stages.
  *
- *   ◔ Candidate analysis  4    ◑ Screening interview  6    Hidden columns
- *   ┌──────────────────────┐   ┌──────────────────────┐    ◕ Assessment          0
- *   │ ◉ Khaled Said        │   │ ◉ Waleed Ezzat       │    ● Technical interview 0
+ *   ⌕ Candidate analysis  4    ▶ Screening interview  6    Hidden columns
+ *   ┌──────────────────────┐   ┌──────────────────────┐    ✓ Assessment          0
+ *   │ ◉ Khaled Said        │   │ ◉ Waleed Ezzat       │    </> Technical interview 0
  *   │ ◐ Analysing          │   │ ◐ Inviting           │
  *   │ New Cairo, 6 yrs     │   │ New Cairo, 4 yrs     │
  *   │ Applied 4 Nov        │   │ Applied 30 Oct       │
@@ -30,13 +31,13 @@ import {
 	AVATAR_SIZE,
 	Name,
 	type Shown,
-	StageMark,
 	StateMark,
 	useDetails,
 } from "@/components/applicants/properties";
 import { useAmount } from "@/components/applications/salary";
 import { MoreRows } from "@/components/common/more";
 import { Skeleton, varied } from "@/components/common/skeleton";
+import { StageIcon } from "@/components/common/stage";
 import { type Pages, usePages } from "@/hooks/pages";
 import { pageApplicants } from "@/server/applicants";
 
@@ -103,7 +104,7 @@ function Column({
 	return (
 		<section className="flex w-68 shrink-0 flex-col">
 			<h3 className="flex h-8 shrink-0 items-center gap-2 px-0.5">
-				<StageMark stage={stage} />
+				<StageIcon stage={stage} />
 				<span className="truncate text-ui-label leading-5 text-ink">{t(stage)}</span>
 				<span className="text-body-sm text-mute tabular-nums">{amount(count)}</span>
 			</h3>
@@ -123,7 +124,7 @@ const MORE_CARDS = ["one", "two"];
 
 /**
  * A column's cards, scrolling on their own, inset a pixel so their edges stay whole; or its
- * picture saying no one reached the stage yet, in the middle of the column. It is positioned
+ * picture saying no one reached the stage yet, under the column's header. It is positioned
  * (relative) so that the next page's sr-only text is placed and clipped in it: otherwise that text
  * is placed on the panel, as deep as the column's cards run, and stretches the page's scroll.
  */
@@ -226,12 +227,12 @@ function HiddenColumns({ stages }: { stages: Stage[] }) {
 	);
 }
 
-/** A stage no one is at, as a line: its mark, its name, and its 0. */
+/** A stage no one is at, as a line: its icon, its name, and its 0. */
 function HiddenColumn({ stage }: { stage: Stage }) {
 	const t = useTranslations("billing.stages");
 	return (
 		<li className="flex h-7 items-center gap-2 px-0.5 text-body-sm whitespace-nowrap text-body">
-			<StageMark stage={stage} />
+			<StageIcon stage={stage} />
 			<span className="truncate">{t(stage)}</span>
 			<span className="ms-auto text-faint tabular-nums">0</span>
 		</li>

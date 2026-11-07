@@ -105,7 +105,7 @@ export function EntryList({
 			</ListBar>
 			<Body loading={loading}>
 				<ListHeader
-					label={t("count", { count: shown.length })}
+					count={t("count", { count: shown.length })}
 					detail={t("order", { env: t(`envs.${env}`) })}
 				/>
 				<Rows entries={entries} shown={shown} workspaces={workspaces} people={people} />

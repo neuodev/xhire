@@ -61,7 +61,7 @@ export function QuestionList({
 				/>
 				<QuestionNarrowing filters={filters} topics={topics} />
 			</ListBar>
-			<ListHeader label={counted(list.total)} detail={t("order")} />
+			<ListHeader count={counted(list.total)} detail={t("order")} />
 			<Rows questions={list.questions} />
 			<ListPaging
 				page={list.page}

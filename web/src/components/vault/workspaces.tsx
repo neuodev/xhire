@@ -26,7 +26,7 @@ export function WorkspaceList({
 	return (
 		<section className="flex flex-col">
 			<ListHeader
-				label={t("workspaces.count", { count: workspaces.length })}
+				count={t("workspaces.count", { count: workspaces.length })}
 				detail={t("workspaces.description")}
 			/>
 			<Rows workspaces={workspaces} people={people} />

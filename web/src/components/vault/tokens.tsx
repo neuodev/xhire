@@ -41,7 +41,7 @@ export function TokenList({
 	if (tokens.length === 0) return <NoTokens env={env} />;
 	return (
 		<section className="flex flex-col">
-			<ListHeader label={t("count", { count: tokens.length })} detail={t("description")} />
+			<ListHeader count={t("count", { count: tokens.length })} detail={t("description")} />
 			<ListRows>
 				{tokens.map((token) => (
 					<TokenRow key={token.id} token={token} people={people} />

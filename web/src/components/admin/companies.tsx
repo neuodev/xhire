@@ -31,7 +31,7 @@ export function CompanyList({ list, query }: { list: CompanyPage; query: string 
 	const t = useTranslations("admin.companies");
 	return (
 		<section className="flex flex-col">
-			<ListHeader label={t("count", { count: list.total })} detail={t("order")} />
+			<ListHeader count={t("count", { count: list.total })} detail={t("order")} />
 			<Companies companies={list.companies} />
 			<ListPaging
 				page={list.page}

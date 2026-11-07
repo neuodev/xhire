@@ -32,7 +32,6 @@ import { ChevronLeft, ChevronRight, ListFilter, type LucideIcon, Plus, X } from 
 import { useLocale, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
-import { StageMark } from "@/components/applicants/properties";
 import { Button } from "@/components/common/button";
 import { ChipGroup } from "@/components/common/chip";
 import { Summary } from "@/components/common/multiselect";
@@ -43,6 +42,7 @@ import {
 	menuSurface,
 	propertyTrigger,
 } from "@/components/common/select";
+import { StageIcon } from "@/components/common/stage";
 import { StatusIcon } from "@/components/common/status";
 import { Tooltip } from "@/components/common/tooltip";
 import { toLocale } from "@/i18n/config";
@@ -81,7 +81,7 @@ function useChoices(places: readonly ApplicantPlace[]): Record<Field, Choice[]> 
 		stages: STAGES.map((value) => ({
 			value,
 			label: stage(value),
-			mark: <StageMark stage={value} />,
+			mark: <StageIcon stage={value} />,
 		})),
 		statuses: APPLICANT_STATUSES.map((value) => ({
 			value,

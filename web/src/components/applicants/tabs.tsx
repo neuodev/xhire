@@ -107,7 +107,7 @@ function CountSkeleton({ tab }: { tab: JobTab }) {
  * The toolbar, the tabs and their skeleton alike: across the panel, pinned under the navbar as the
  * page scrolls, its hairline under it, its content 24px from the panel's edge as the navbar's and
  * the list's under it. 48px high, a 28px tab with 10px above and below, as a list's bar of chips
- * (common/list.tsx); the applicants' group rows stick under it (ListHeader's `below`), above them.
+ * (common/list.tsx); the applicants' group headers stick under it (GroupHeader's `below`), above them.
  */
 const BAR =
 	"sticky top-11 z-[6] flex h-12 shrink-0 items-center gap-2 border-b-[0.5px] border-panel-edge bg-panel px-6";
