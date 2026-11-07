@@ -31,7 +31,8 @@ import {
 	inspectApplication,
 	inspectFile,
 	rewindPostScreeningInterviewInvitation,
-	rewindPreScreeningInterview,
+	rewindPreScreeningEvaluation,
+	rewindPreScreeningPlan,
 	rewindToCandidateAnalysis,
 	type Section,
 } from "@/server/inspect";
@@ -51,16 +52,19 @@ import type { DevTarget } from "@/server/scope";
  * submitted, and Clef's requests evaluating it). JSON, a call's transcript too, shows raw, as a
  * tree that folds (dev/json.tsx), audio and camera in a player, text as it is. It reads everything again each time it opens, and when refreshed,
  * keeping what is selected, so a call's files show as the call goes on; a file is read when it
- * is shown. The palette's three rewinds are named for the
+ * is shown. The palette's four rewinds are named for the
  * moment they take it back to: "Rewind the application to candidate analysis" deletes everything,
  * back to the moment it was made, and runs its workflow again (rewindToCandidateAnalysis);
- * "Rewind the application to before the screening interview" keeps its analysis, deletes
+ * "Rewind the application to before the screening interview's plan" keeps its analysis, deletes
  * everything after it (both interviews and the assessment), and invites the candidate to the
  * screening interview afresh, a new plan written, for a week from now
- * (rewindPreScreeningInterview); "Rewind the application to after the invitation to the
+ * (rewindPreScreeningPlan); "Rewind the application to after the invitation to the
  * screening interview" keeps the interview and its plan, wipes everything since the invitation
  * (its calls and answers, and the stages after it), and invites the candidate to it again, for a
- * week from now (rewindPostScreeningInterviewInvitation). Each reads the page again once done, so
+ * week from now (rewindPostScreeningInterviewInvitation); "Rewind the application to before the
+ * screening interview's evaluation" keeps the ended interview and its call, deletes its evaluation
+ * and every stage after it, and evaluates the same call again (rewindPreScreeningEvaluation), to
+ * try a change to the evaluation. Each reads the page again once done, so
  * it shows the application where the rewind left it.
  */
 
@@ -123,11 +127,11 @@ function Panel({ target }: { target: Target }) {
 		run: () => rewound(rewindToCandidateAnalysis),
 	});
 	useCommand({
-		id: "rewind-pre-screening-interview",
+		id: "rewind-pre-screening-plan",
 		section: "move",
-		label: t("rewindPreScreeningInterview"),
+		label: t("rewindPreScreeningPlan"),
 		dangerous: true,
-		run: () => rewound(rewindPreScreeningInterview),
+		run: () => rewound(rewindPreScreeningPlan),
 	});
 	useCommand({
 		id: "rewind-post-screening-interview-invitation",
@@ -135,6 +139,13 @@ function Panel({ target }: { target: Target }) {
 		label: t("rewindPostScreeningInterviewInvitation"),
 		dangerous: true,
 		run: () => rewound(rewindPostScreeningInterviewInvitation),
+	});
+	useCommand({
+		id: "rewind-pre-screening-evaluation",
+		section: "move",
+		label: t("rewindPreScreeningEvaluation"),
+		dangerous: true,
+		run: () => rewound(rewindPreScreeningEvaluation),
 	});
 
 	/** Rewinds the application, then reads the page again, so it shows where the rewind left it. */

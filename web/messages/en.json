@@ -853,6 +853,7 @@
 	"commands": {
 		"title": "Commands",
 		"sections": {
+			"starred": "Starred",
 			"interview": "Interview",
 			"inspect": "Inspect",
 			"move": "Move the application",
@@ -889,6 +890,7 @@
 		"moveToTechnicalInterview": "Move to the technical interview",
 		"rewindPreTechnicalPlan": "Rewind the application to before the technical interview's plan",
 		"rewindPostTechnicalInterviewInvitation": "Rewind the application to after the invitation to the technical interview",
+		"rewindPreCodingQuestion": "Rewind the application to before the coding question",
 		"highlightNextLines": "Highlight the next question's lines",
 		"endAssessmentReview": "End the assessment review",
 		"confirm": {
@@ -903,8 +905,9 @@
 		"command": "Inspect the application",
 		"refresh": "Refresh",
 		"rewindToCandidateAnalysis": "Rewind the application to candidate analysis",
-		"rewindPreScreeningInterview": "Rewind the application to before the screening interview",
+		"rewindPreScreeningPlan": "Rewind the application to before the screening interview's plan",
 		"rewindPostScreeningInterviewInvitation": "Rewind the application to after the invitation to the screening interview",
+		"rewindPreScreeningEvaluation": "Rewind the application to before the screening interview's evaluation",
 		"sections": {
 			"application": "Application",
 			"analysis": "Candidate analysis",
@@ -1440,7 +1443,8 @@
 			},
 			"analysis": {
 				"title": "Candidate analysis",
-				"body": "We read your CV, LinkedIn and GitHub against what the job asks for."
+				"body": "We read your CV, LinkedIn and GitHub against what the job asks for.",
+				"done": "We compared your CV, LinkedIn and GitHub with what the job asks for."
 			},
 			"screening": {
 				"title": "Screening interview",
@@ -1457,6 +1461,7 @@
 				"body": "A task from the job's real work, solved in your own time.",
 				"open": "Your assessment is ready.",
 				"review": "You submitted it on {date}. It's in review now.",
+				"submitted": "You submitted it on {date}.",
 				"start": "Open the assessment"
 			},
 			"technical": {

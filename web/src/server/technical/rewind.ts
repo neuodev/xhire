@@ -1,6 +1,6 @@
 "use server";
 
-import { type ApplicationId, type InterviewId, storage } from "@xhire/common";
+import { type ApplicationId, type InterviewId, isReviewPending, storage } from "@xhire/common";
 import { models } from "@xhire/db/worker";
 
 import { deleteAll } from "@/server/bucket";
@@ -8,7 +8,7 @@ import { type DevTarget, devApplication } from "@/server/scope";
 import { workflows } from "@/server/workflows";
 
 /**
- * Development only: the command palette's two rewinds of the technical interview
+ * Development only: the command palette's three rewinds of the technical interview
  * (components/dev/technical.tsx). A server action is an endpoint anyone can call, so each refuses
  * outside `next dev`, and acts only on an application to the recruiter's own organization's job, or
  * the candidate's own application (devApplication).
@@ -93,6 +93,48 @@ export async function rewindPostTechnicalInterviewInvitation(target: DevTarget):
 	await models.dev.reopenTechnicalInterview({ applicationId, now: Date.now() });
 	await deleteAll([storage.calls.folder(applicationId, "technical")]);
 	await workflows().application.signal(applicationId, "resume", {});
+}
+
+/** Why an application rewound to just before its coding question had its run ended. */
+const REWIND_PRE_CODING_QUESTION_REASON =
+	"Rewound to just before the technical interview's coding question in development: the review kept, what the coding question wrote wiped";
+
+/**
+ * Takes the technical interview back to the moment its assessment review ended, just before its
+ * coding question, so a call joined next opens on the coding question with the minutes it had then:
+ *
+ *   1. one with no review ended to go back to is refused, before anything changes: no planned
+ *      interview, or a question of its plan not done or skipped;
+ *   2. its open run is ended, so nothing writes while the rest is wiped;
+ *   3. D1 keeps the review as held, wipes what the coding question wrote, cuts the calls' time at
+ *      the review's end, reopens the interview and holds its charge again
+ *      (models.dev.rewindPreCodingQuestion);
+ *   4. a `resume` is sent, which starts a fresh run, finding the interview started: it waits for
+ *      the call.
+ *
+ * The calls' files stay in the bucket, as the review's were recorded in them.
+ */
+export async function rewindPreCodingQuestion(target: DevTarget): Promise<void> {
+	const { applicationId } = await devApplication(target);
+	const interview = await models.interviews.readByKind({ applicationId, kind: "technical" });
+	const ended = await isReviewEnded(interview?.id);
+	if (!ended)
+		throw new Error(
+			"The assessment review has not ended: there is no coding question to go back to",
+		);
+	await workflows().application.terminate(applicationId, REWIND_PRE_CODING_QUESTION_REASON);
+	await models.dev.rewindPreCodingQuestion({ applicationId, now: Date.now() });
+	await workflows().application.signal(applicationId, "resume", {});
+}
+
+/**
+ * Whether the interview's assessment review has ended: it has a plan, and none of its questions is
+ * still to finish; false for no interview.
+ */
+async function isReviewEnded(interviewId: InterviewId | undefined): Promise<boolean> {
+	if (interviewId === undefined) return false;
+	const sections = await models.interviews.readSections(interviewId);
+	return sections.length > 0 && !isReviewPending(sections);
 }
 
 /** How many sections the interview's plan has; none for no interview. */

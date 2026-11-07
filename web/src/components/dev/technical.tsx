@@ -1,6 +1,6 @@
 "use client";
 
-import { type ApplicationId, type RepositoryHighlight, route } from "@xhire/common";
+import type { ApplicationId, RepositoryHighlight } from "@xhire/common";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useRef } from "react";
@@ -11,12 +11,14 @@ import { readQuestionLines } from "@/server/technical/lines";
 import { moveToTechnicalInterview } from "@/server/technical/move";
 import {
 	rewindPostTechnicalInterviewInvitation,
+	rewindPreCodingQuestion,
 	rewindPreTechnicalPlan,
 } from "@/server/technical/rewind";
 
 /**
  * The palette's technical interview commands, each registered while its page is there, with nothing
- * to see on it. Development only, as the palette is.
+ * to see on it; those that move or rewind the application read the page again once done, where it
+ * is, so it shows the application where they left it. Development only, as the palette is.
  */
 
 /**
@@ -25,11 +27,15 @@ import {
  */
 export function MoveToTechnicalInterviewCommand({ target }: { target: DevTarget }) {
 	const t = useTranslations("commands");
+	const router = useRouter();
 	useCommand({
 		id: "move-to-technical-interview",
 		section: "move",
 		label: t("moveToTechnicalInterview"),
-		run: () => moveToTechnicalInterview(target),
+		run: async () => {
+			await moveToTechnicalInterview(target);
+			router.refresh();
+		},
 	});
 	return null;
 }
@@ -40,12 +46,16 @@ export function MoveToTechnicalInterviewCommand({ target }: { target: DevTarget 
  */
 export function RewindPreTechnicalPlanCommand({ target }: { target: DevTarget }) {
 	const t = useTranslations("commands");
+	const router = useRouter();
 	useCommand({
 		id: "rewind-pre-technical-plan",
 		section: "move",
 		label: t("rewindPreTechnicalPlan"),
 		dangerous: true,
-		run: () => rewindPreTechnicalPlan(target),
+		run: async () => {
+			await rewindPreTechnicalPlan(target);
+			router.refresh();
+		},
 	});
 	return null;
 }
@@ -92,9 +102,10 @@ export function EndAssessmentReviewCommand({ end }: { end: () => void }) {
 
 /**
  * "Rewind the application to after the invitation to the technical interview", reopening the
- * interview the candidate was invited to with its plan kept, or inviting them afresh with no plan
- * when it has none (server/technical/rewind.ts), then opening it. On the candidate's pages of the
- * application alone (dev/candidate.tsx), as that is whose interview it opens.
+ * interview the candidate was invited to with its plan kept, refused when it has none
+ * (server/technical/rewind.ts), then reading the page again where it is, so it shows the
+ * application as the rewind left it. On the candidate's pages of the application alone
+ * (dev/candidate.tsx), as that is whose interview it reopens.
  */
 export function RewindPostTechnicalInterviewInvitationCommand({
 	applicationId,
@@ -110,7 +121,33 @@ export function RewindPostTechnicalInterviewInvitationCommand({
 		dangerous: true,
 		run: async () => {
 			await rewindPostTechnicalInterviewInvitation({ side: "candidate", applicationId });
-			router.push(route("cTechnicalInterview", { id: applicationId }));
+			router.refresh();
+		},
+	});
+	return null;
+}
+
+/**
+ * "Rewind the application to before the coding question", taking the technical interview back to
+ * the moment its assessment review ended, the review kept as held (server/technical/rewind.ts),
+ * then reading the page again where it is. On the candidate's pages of the application alone, as
+ * the one above.
+ */
+export function RewindPreCodingQuestionCommand({
+	applicationId,
+}: {
+	applicationId: ApplicationId;
+}) {
+	const t = useTranslations("commands");
+	const router = useRouter();
+	useCommand({
+		id: "rewind-pre-coding-question",
+		section: "move",
+		label: t("rewindPreCodingQuestion"),
+		dangerous: true,
+		run: async () => {
+			await rewindPreCodingQuestion({ side: "candidate", applicationId });
+			router.refresh();
 		},
 	});
 	return null;

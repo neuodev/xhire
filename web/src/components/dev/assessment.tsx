@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 
 import { useCommand } from "@/components/dev/commands";
@@ -9,7 +10,8 @@ import type { DevTarget } from "@/server/scope";
 
 /**
  * The palette's assessment commands, each registered while its page is there, with nothing to see
- * on it. Development only, as the palette is.
+ * on it, and reading the page again once done, so it shows the application where the command left
+ * it. Development only, as the palette is.
  */
 
 /**
@@ -18,11 +20,15 @@ import type { DevTarget } from "@/server/scope";
  */
 export function AssessmentCommand({ target }: { target: DevTarget }) {
 	const t = useTranslations("commands");
+	const router = useRouter();
 	useCommand({
 		id: "move-to-assessment",
 		section: "move",
 		label: t("moveToAssessment"),
-		run: () => moveToAssessment(target),
+		run: async () => {
+			await moveToAssessment(target);
+			router.refresh();
+		},
 	});
 	return null;
 }
@@ -33,12 +39,16 @@ export function AssessmentCommand({ target }: { target: DevTarget }) {
  */
 export function RewindAssessmentCommand({ target }: { target: DevTarget }) {
 	const t = useTranslations("commands");
+	const router = useRouter();
 	useCommand({
 		id: "rewind-to-assessment",
 		section: "move",
 		label: t("rewindToAssessment"),
 		dangerous: true,
-		run: () => rewindToAssessment(target),
+		run: async () => {
+			await rewindToAssessment(target);
+			router.refresh();
+		},
 	});
 	return null;
 }
