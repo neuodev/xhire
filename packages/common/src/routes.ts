@@ -1,8 +1,25 @@
 /**
  * Every URL path of the web app, in one place. Code builds paths with route() instead of
  * writing them as strings, so renaming a route is one change here and the compiler finds every
- * use. A pattern's `:name` segments are its parameters; route() requires exactly those.
+ * use. A pattern's `:name` segments are its parameters; route() requires exactly those, and
+ * parseRouteParams reads them back from a page's params, each parsed into what it names
+ * (ROUTE_PARAMS): "/c/applications/:id" → { id: ApplicationId }.
  */
+
+import { z } from "zod";
+
+import {
+	ApplicationIdSchema,
+	AssessmentIdSchema,
+	CvIdSchema,
+	JobIdSchema,
+	OrgIdSchema,
+	PostIdSchema,
+	QuestionIdSchema,
+	SessionIdSchema,
+} from "@/ids";
+
+/** Each route's path pattern, by its name: rJob → "/r/jobs/:id". */
 export const ROUTES = {
 	/** The landing page. */
 	home: "/",
@@ -135,6 +152,66 @@ export type RouteParams<Name extends RouteName> = Record<ParamNames<(typeof ROUT
 export type StaticRouteName = {
 	[Name in RouteName]: [ParamNames<(typeof ROUTES)[Name]>] extends [never] ? Name : never;
 }[RouteName];
+
+/** The routes with parameters: "rJob", never "rJobs". */
+export type ParamRouteName = Exclude<RouteName, StaticRouteName>;
+
+/**
+ * What each route's parameters are: the schema each one's segment is parsed with, a branded id
+ * for an id, a plain string for a name we look up (a job's code, a post's slug, a file's name).
+ * The compiler requires a schema for every parameter of every route, and no other: a route added
+ * to ROUTES with a `:name` fails to build until it is here.
+ *   rApplicant: "/r/jobs/:id/applicants/:applicationId" → { id: JobId, applicationId: ApplicationId }
+ */
+export const ROUTE_PARAMS = {
+	blogPost: { slug: z.string() },
+	rJob: { id: JobIdSchema },
+	rApplicants: { id: JobIdSchema },
+	rApplicant: { id: JobIdSchema, applicationId: ApplicationIdSchema },
+	rApplicantCv: { id: JobIdSchema, applicationId: ApplicationIdSchema },
+	rQuestionImage: { source: z.string(), slug: z.string(), file: z.string() },
+	rAgentSession: { id: SessionIdSchema },
+	cJob: { code: z.string() },
+	cApplication: { id: ApplicationIdSchema },
+	cScreeningInterview: { id: ApplicationIdSchema },
+	cTechnicalInterview: { id: ApplicationIdSchema },
+	cTechnicalHead: { id: ApplicationIdSchema },
+	cAssessment: { id: ApplicationIdSchema },
+	cQuestionImage: { id: ApplicationIdSchema, file: z.string() },
+	cCv: { id: CvIdSchema },
+	adminCompany: { id: OrgIdSchema },
+	adminAssessment: { id: AssessmentIdSchema },
+	adminQuestion: { id: QuestionIdSchema },
+	adminPost: { id: PostIdSchema },
+	posting: { code: z.string() },
+} satisfies {
+	[Name in ParamRouteName]: Record<ParamNames<(typeof ROUTES)[Name]>, z.ZodType<unknown, string>>;
+};
+
+/** The schema of all of a route's parameters together, none missing and none besides. */
+function paramsSchema<Name extends ParamRouteName>(name: Name) {
+	return z.strictObject(ROUTE_PARAMS[name]);
+}
+
+/** A route's parameters, parsed: "rApplicant" → { id: JobId; applicationId: ApplicationId }. */
+export type ParsedRouteParams<Name extends ParamRouteName> = z.output<
+	ReturnType<typeof paramsSchema<Name>>
+>;
+
+/**
+ * A page's params read as the route's parameters, each parsed into what it names; null when one
+ * names no such thing, so the page decides (web's requireParams: not found).
+ *   ("cApplication", { id: "e05283d7-22ab-4605-b0c6-6ad8e727ff55" }) → { id: ApplicationId }
+ *   ("cApplication", { id: "nope" }) → null
+ */
+export function parseRouteParams<Name extends ParamRouteName>(
+	name: Name,
+	params: unknown,
+): ParsedRouteParams<Name> | null {
+	const parsed = paramsSchema(name).safeParse(params);
+	if (!parsed.success) return null;
+	return parsed.data;
+}
 
 /** What a path can carry besides its parameters. */
 export type RouteOptions = {

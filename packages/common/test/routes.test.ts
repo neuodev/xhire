@@ -1,6 +1,37 @@
 import { describe, expect, it } from "vitest";
 
-import { matchRoute, route } from "@/routes";
+import { matchRoute, parseRouteParams, route } from "@/routes";
+
+/** An application's id, as its page's URL carries it. */
+const APPLICATION_ID = "e05283d7-22ab-4605-b0c6-6ad8e727ff55";
+
+/** A job's id, as its page's URL carries it. */
+const JOB_ID = "3f9a2c1e-8b7d-4e6f-9a0b-1c2d3e4f5a6b";
+
+describe("parseRouteParams", () => {
+	it("parses each parameter into what it names", () => {
+		expect(parseRouteParams("cApplication", { id: APPLICATION_ID })).toEqual({
+			id: APPLICATION_ID,
+		});
+		expect(parseRouteParams("rApplicant", { id: JOB_ID, applicationId: APPLICATION_ID })).toEqual({
+			id: JOB_ID,
+			applicationId: APPLICATION_ID,
+		});
+		expect(parseRouteParams("blogPost", { slug: "hiring-in-cairo" })).toEqual({
+			slug: "hiring-in-cairo",
+		});
+	});
+
+	it("gives null for a parameter that names no such thing", () => {
+		expect(parseRouteParams("cApplication", { id: "nope" })).toBeNull();
+		expect(parseRouteParams("adminCompany", { id: APPLICATION_ID })).toBeNull();
+	});
+
+	it("gives null for a parameter missing, or one the route does not have", () => {
+		expect(parseRouteParams("rApplicant", { id: JOB_ID })).toBeNull();
+		expect(parseRouteParams("cApplication", { id: APPLICATION_ID, file: "a.png" })).toBeNull();
+	});
+});
 
 describe("route", () => {
 	it("builds a path without parameters", () => {
