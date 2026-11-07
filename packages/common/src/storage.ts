@@ -303,21 +303,22 @@ export const storage = {
 			folder: (applicationId: ApplicationId): string =>
 				join(storage.applications.folder(applicationId), "interviews"),
 			/**
-			 * An interview's final video and what builds it, by the calls folder it is kept in
-			 * (`calls.folder`), the one thing the activities building it hand on.
+			 * An interview's final video and what builds it, beside its recordings, by the calls folder they
+			 * are kept in (`calls.folder`), the one thing the activities building it hand on. None is named
+			 * as a recording is (audio-<17 digits>, camera-…-<17 digits>), so none is read as one.
 			 */
 			video: {
 				/** <calls>/final.mp4 */
 				final: (folder: string): string => join(folder, "final.mp4"),
-				/** <calls>/video/timeline.json */
-				timeline: (folder: string): string => join(folder, "video", "timeline.json"),
-				/** <calls>/video/audio.m4a */
-				audio: (folder: string): string => join(folder, "video", "audio.m4a"),
-				/** What shows while the camera is off: <calls>/video/slate.svg */
-				slate: (folder: string): string => join(folder, "video", "slate.svg"),
-				/** { folder, index: 7 } → <calls>/video/segment-0007.mp4 */
+				/** <calls>/timeline.json */
+				timeline: (folder: string): string => join(folder, "timeline.json"),
+				/** <calls>/audio.m4a */
+				audio: (folder: string): string => join(folder, "audio.m4a"),
+				/** What shows while the camera is off: <calls>/slate.svg */
+				slate: (folder: string): string => join(folder, "slate.svg"),
+				/** { folder, index: 7 } → <calls>/segment-0007.mp4 */
 				segment: ({ folder, index }: { folder: string; index: number }): string =>
-					join(folder, "video", `segment-${String(index).padStart(SEGMENT_DIGITS, "0")}.mp4`),
+					join(folder, `segment-${String(index).padStart(SEGMENT_DIGITS, "0")}.mp4`),
 			},
 			/** The screening interview's: …/interviews/screening */
 			screening: {

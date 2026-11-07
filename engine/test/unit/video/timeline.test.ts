@@ -60,8 +60,10 @@ describe("parseRecording", () => {
 		"f/transcript-RM_9kFi.json",
 		"f/EG_4dJacpthE27r.json",
 		"f/final.mp4",
-		"f/video/audio.m4a",
-		"f/video/segment-0007.mp4",
+		"f/audio.m4a",
+		"f/segment-0007.mp4",
+		"f/timeline.json",
+		"f/slate.svg",
 	])("is null for %s", (key) => {
 		expect(parseRecording(key)).toBeNull();
 	});

@@ -86,7 +86,7 @@ async function withWorkspace<T>(use: (workspace: Workspace) => Promise<T>): Prom
 	return result.unwrap();
 }
 
-/** Where an object is kept in a workspace's folder: …/video/audio.m4a → <folder>/audio.m4a */
+/** Where an object is kept in a workspace's folder: …/screening/audio.m4a → <folder>/audio.m4a */
 function buildLocalPath(key: string, folder: string): string {
 	return join(folder, basename(key));
 }

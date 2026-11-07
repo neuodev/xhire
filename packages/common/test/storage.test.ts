@@ -124,10 +124,10 @@ describe("storage", () => {
 		const folder = application.interviews.screening.calls.folder(APPLICATION);
 
 		expect(video.final(folder)).toBe(`${folder}/final.mp4`);
-		expect(video.timeline(folder)).toBe(`${folder}/video/timeline.json`);
-		expect(video.audio(folder)).toBe(`${folder}/video/audio.m4a`);
-		expect(video.slate(folder)).toBe(`${folder}/video/slate.svg`);
-		expect(video.segment({ folder, index: 7 })).toBe(`${folder}/video/segment-0007.mp4`);
+		expect(video.timeline(folder)).toBe(`${folder}/timeline.json`);
+		expect(video.audio(folder)).toBe(`${folder}/audio.m4a`);
+		expect(video.slate(folder)).toBe(`${folder}/slate.svg`);
+		expect(video.segment({ folder, index: 7 })).toBe(`${folder}/segment-0007.mp4`);
 	});
 
 	it("keeps what evaluating each interview sent Clef: one request for screening, one per half for technical", () => {
