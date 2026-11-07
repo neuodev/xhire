@@ -6,6 +6,6 @@ describe("Temporal", () => {
 	it("names the namespace and task queues engine workflows run on", () => {
 		expect(TEMPORAL_NAMESPACE).toBe("default");
 		expect(TASK_QUEUE).toBe("main");
-		expect(MEDIA_TASK_QUEUE).toBe("media");
+		expect(MEDIA_TASK_QUEUE).toBe("engine-media");
 	});
 });

@@ -932,7 +932,7 @@ async function run(
 	});
 }
 
-/** Runs `check` with a worker on the workflows' queue and one on the media queue. */
+/** Runs `check` with a worker on the workflows' queue and one on the engine-media queue. */
 async function runWorkers(activities: object, check: () => Promise<void>): Promise<void> {
 	const worker = await Worker.create({
 		connection: env.nativeConnection,

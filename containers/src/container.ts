@@ -83,8 +83,5 @@ export function redisUrl({
  */
 export class EngineV1 extends EngineContainer {}
 
-/** The same image as EngineV1, running the media worker instead of the image's own command. */
-export class MediaV1 extends EngineContainer {
-	/** The command the container runs, from the image's working directory, engine/. */
-	entrypoint = ["node", "dist/media.js"];
-}
+/** The same build's engine-media worker, from its own image (engine-media:v1), with ffmpeg. */
+export class EngineMediaV1 extends EngineContainer {}

@@ -16,8 +16,8 @@
 		"start": "node dist/worker.js",
 		"typecheck": "tsc --noEmit && tsc --noEmit -p test && tsc --noEmit -p scripts",
 		"test": "vitest run",
-		"image:build": "docker build -f Dockerfile -t registry.cloudflare.com/$CLOUDFLARE_ACCOUNT_ID/engine:$(node -p \"require('./build.json').latest\") ..",
-		"image:push": "pnpm --dir ../containers exec wrangler containers push registry.cloudflare.com/$CLOUDFLARE_ACCOUNT_ID/engine:$(node -p \"require('./build.json').latest\")"
+		"image:build": "for image in engine engine-media; do docker build -f Dockerfile --target $image -t registry.cloudflare.com/$CLOUDFLARE_ACCOUNT_ID/$image:$(node -p \"require('./build.json').latest\") .. || exit 1; done",
+		"image:push": "for image in engine engine-media; do pnpm --dir ../containers exec wrangler containers push registry.cloudflare.com/$CLOUDFLARE_ACCOUNT_ID/$image:$(node -p \"require('./build.json').latest\") || exit 1; done"
 	},
 	"dependencies": {
 		"@anthropic-ai/sdk": "0.135.0",

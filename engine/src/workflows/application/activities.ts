@@ -203,10 +203,11 @@ const RECORDINGS: ActivityOptions = {
 };
 
 /**
- * Rendering a final video, on the media queue. Each step's time limit is the 15 minutes a container
- * lives, which a heartbeat cannot stand in for: it shows the process is alive, not that ffmpeg moves.
- * A container that stops mid-step misses its heartbeats, so the step soon runs on another. Each step
- * gives up after 3 hours, even with no media worker to take it, so the candidate is held at most:
+ * Rendering a final video, on the engine-media queue. Each step's time limit is the 15 minutes a
+ * container lives, which a heartbeat cannot stand in for: it shows the process is alive, not that
+ * ffmpeg moves. A container that stops mid-step misses its heartbeats, so the step soon runs on
+ * another. Each step gives up after 3 hours, even with no engine-media worker to take it, so the
+ * candidate is held at most:
  *   1 hour for the recordings + 3 hours × 5 steps (plan, slate, segments, audio, compose) = 16 hours
  */
 const RENDERING: ActivityOptions = {
@@ -231,7 +232,7 @@ export const { readInterviewRoom } = proxyActivities<typeof activities>(LIVEKIT)
 /** Waiting for an interview's recordings to end. */
 export const { awaitRecordings } = proxyActivities<typeof activities>(RECORDINGS);
 
-/** Building an interview's final video, on the media queue. */
+/** Building an interview's final video, on the engine-media queue. */
 export const { storeSlate, planVideo, renderSegment, renderAudio, composeVideo } =
 	proxyActivities<typeof video>(RENDERING);
 

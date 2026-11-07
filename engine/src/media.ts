@@ -1,9 +1,10 @@
 /**
- * The media worker: a Temporal worker running only the activities that render video, on a larger
- * container than the engine's. It runs from the engine's image, with no workflows.
+ * The engine-media worker: a Temporal worker running only the activities that render video, on a
+ * larger container than the engine's, with no workflows. It runs from its own image, the engine's
+ * with ffmpeg (the Dockerfile's engine-media stage), whose command runs this file.
  *
- * In production the Worker Controller notices a backlog on the media queue and asks the containers
- * Worker (containers/) to start a container running this file.
+ * In production the Worker Controller notices a backlog on the engine-media queue and asks the
+ * containers Worker (containers/) to start a container of that image.
  */
 import { MEDIA_TASK_QUEUE } from "@xhire/workflows";
 
