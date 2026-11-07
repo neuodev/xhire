@@ -5,9 +5,11 @@ import { type Renderer, render } from "@/prompt/render";
  * Declarative, typed prompts. A `section` is a body of static text under a Markdown heading,
  * with a renderer for each placeholder; `prompt` composes sections, and its input type is the
  * intersection of theirs; `variant` picks one section by a discriminator; `section.when` renders
- * one only when its values call for it. Declarations fail
- * early: a placeholder without a renderer, a renderer without a placeholder, an invalid
- * title, or two sections sharing a placeholder with different renderers.
+ * one only when its values call for it. A section's text refers to another section of its prompt
+ * by that section's id, "as @coding says", which reads as its heading, "as # Coding says".
+ * Declarations fail early: a placeholder without a renderer, a renderer without a placeholder, an
+ * invalid title, two sections sharing a placeholder with different renderers, or a reference to
+ * an id no section of the prompt has.
  *
  * Markdown headings follow LiveKit's prompting guide for voice agents: `# Output rules`,
  * `# Tools`, ..., opening with an untitled "You are..." identity (a section with no title).
@@ -38,6 +40,11 @@ export type PromptTemplate<I extends object> = {
 	readonly heading: string | null;
 	readonly variables: ReadonlyMap<string, Renderer<unknown, unknown>>;
 	render(values: I): string;
+	/**
+	 * The same section with each @id in its own text read as that section's heading, as `prompt`
+	 * composes it: "as @coding says" → "as # Coding says". Values are never read for references.
+	 */
+	within(headings: Headings): PromptTemplate<I>;
 };
 
 /** A prompt's sections' headings, by their ids: commits → "# Their commits". */
@@ -96,6 +103,27 @@ const PLACEHOLDER = /\{([A-Za-z_]\w*)\}/gu;
 const TITLE = /^[^\s#](?:[^\n]*\S)?$/u;
 /** A section's id, as questions refer to it: lower kebab-case. */
 export const SECTION_ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
+
+/**
+ * A reference in a section's text to another section of its prompt, by its id: "as @coding says".
+ * Never right after a letter, digit or dot, so an address's "@xhire" is no reference.
+ */
+const REFERENCE = new RegExp(`(?<![\\w.])@(${SECTION_ID.source.slice(1, -1)})`, "gu");
+
+/**
+ * The text with each @id read as its section's heading, as Clef's questions read them
+ * (clef/builder.ts); an id no section of the prompt has throws, as the prompt is composed:
+ *   "as @coding says", { coding: "# Coding" } → "as # Coding says"
+ *   "write to team@xhire.com"                 → unchanged: no reference
+ */
+function resolveReferences(text: string, headings: Headings): string {
+	return text.replace(REFERENCE, (_, id: string) => {
+		const heading = headings.get(id);
+		if (heading === undefined)
+			throw new Error(`Prompt refers to @${id}, the id of none of its sections`);
+		return heading;
+	});
+}
 
 /** Every placeholder name, in source order, repetitions included. */
 function placeholderNames(source: string): string[] {
@@ -166,7 +194,20 @@ export function section<const V extends Variables | undefined = undefined>(
 		const rendered = title === null ? null : renderSource(title, variables, values);
 		return renderTitled(rendered, level, renderSource(source, variables, values));
 	};
-	return { title, id, heading, variables, render: fill, value: fill };
+	const declared: Section<Inputs<V>> = {
+		title,
+		id,
+		heading,
+		variables,
+		render: fill,
+		value: fill,
+		within: (headings) => {
+			const resolved = resolveReferences(source, headings);
+			if (resolved === source) return declared;
+			return section({ ...definition, body: resolved });
+		},
+	};
+	return declared;
 }
 
 /**
@@ -206,26 +247,46 @@ export function variant<
 	const D extends string,
 	const C extends Record<string, PromptTemplate<object>>,
 >(definition: VariantDefinition<N, D, C>): PromptTemplate<VariantInput<N, D, C>> {
-	const title = variantTitle(definition.cases);
 	// Registers the variable for composition checks only; the selected case renders the value.
 	const selector: Renderer<unknown, unknown> = render.string();
+	return selectCase(
+		{ variable: definition.variable, discriminator: definition.discriminator, selector },
+		definition.cases,
+	);
+}
+
+/**
+ * The variant over `cases`: their title, and each value rendered by the case its discriminator
+ * names. Read within a prompt's headings, it is the same variant over each case read within them,
+ * under the same selector, so composition checks still match it.
+ */
+function selectCase<I extends object>(
+	select: { variable: string; discriminator: string; selector: Renderer<unknown, unknown> },
+	cases: Record<string, PromptTemplate<object>>,
+): PromptTemplate<I> {
 	return {
-		title,
+		title: variantTitle(cases),
 		id: null,
 		heading: null,
-		variables: new Map([[definition.variable, selector]]),
+		variables: new Map([[select.variable, select.selector]]),
+		within: (headings) =>
+			selectCase(
+				select,
+				Object.fromEntries(
+					Object.entries(cases).map(([key, template]) => [key, template.within(headings)]),
+				),
+			),
 		render(values) {
-			const value = Reflect.get(values, definition.variable);
-			if (!isRecord(value))
-				throw new Error(`Prompt variant ${definition.variable} requires an object`);
-			const discriminator = value[definition.discriminator];
+			const value = Reflect.get(values, select.variable);
+			if (!isRecord(value)) throw new Error(`Prompt variant ${select.variable} requires an object`);
+			const discriminator = value[select.discriminator];
 			if (typeof discriminator !== "string")
 				throw new Error(
-					`Prompt variant ${definition.variable} requires string discriminator ${definition.discriminator}`,
+					`Prompt variant ${select.variable} requires string discriminator ${select.discriminator}`,
 				);
-			const selected = definition.cases[discriminator];
+			const selected = cases[discriminator];
 			if (selected === undefined)
-				throw new Error(`Prompt variant ${definition.variable} has no case ${discriminator}`);
+				throw new Error(`Prompt variant ${select.variable} has no case ${discriminator}`);
 			return selected.render(value);
 		},
 	};
@@ -243,6 +304,7 @@ function whenIncluded<P extends object, I extends object>(
 ): PromptTemplate<P & I> {
 	return {
 		...template,
+		within: (headings) => whenIncluded(included, template.within(headings)),
 		render(values) {
 			if (!included(values)) return LEFT_OUT;
 			return template.render(values);
@@ -272,15 +334,18 @@ export function prompt<const S extends readonly PromptTemplate<object>[]>(
 	...sections: S
 ): Prompt<ComposedInputs<S>> {
 	validateComposition(sections);
+	const ids = headings(sections);
+	/** Each section with its @id references read as headings, once, so a wrong id throws here. */
+	const resolved = sections.map((section) => section.within(ids));
 	return {
 		render: (...args) => {
 			const values = args.at(0) ?? {};
-			return sections
+			return resolved
 				.map((section) => section.render(values))
 				.filter((text) => text !== LEFT_OUT)
 				.join("\n\n");
 		},
-		headings: headings(sections),
+		headings: ids,
 	};
 }
 

@@ -36,11 +36,34 @@ export const codingRules = section({
 	`,
 });
 
+/**
+ * How the agent takes the candidate through the coding question, wherever it comes: a brief of the
+ * question, then the simplest solution that works, then a better one when there is one.
+ */
+export const codingSteps = section({
+	id: "coding",
+	title: "Coding",
+	body: `
+		1. Brief them on the question before they start, in your own words and a few short sentences:
+		   what they are given, what they return, and one of its examples walked through. Never read
+		   the statement out word for word, and never hint at how to solve it. Then ask whether
+		   anything is unclear, and ask them to think aloud as they work.
+		2. The simplest solution first: ask for the most direct solution that works, however slow.
+		   They explain it and its time and space complexity, then write it. When they go straight
+		   for a better one, stop them in one sentence and ask for the simplest one first.
+		3. Then a better one: once the simplest one works, ask whether they can do better. When a
+		   faster or leaner solution exists, they explain it and its complexity, then write it. When
+		   the simplest one is already the best, ask them why nothing beats it.
+		4. Throughout, ask about trade-offs and the cases a solution misses, following up one level
+		   deeper on what they say and write.
+	`,
+});
+
 /** The question the candidate solves, as they read it on their screen. */
 export const codingQuestion = section({
 	title: "The question",
 	body: `
-		The candidate reads this on their screen, so never read it out.
+		It is also on the candidate's screen: never read it out.
 
 		Title: {title}
 		Difficulty: {difficulty}

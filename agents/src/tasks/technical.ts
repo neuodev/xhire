@@ -44,7 +44,7 @@ import {
 } from "@/interview/tools";
 import type { Plan, Task } from "@/tasks";
 import { address, LANGUAGES, language, manner, speech, usesAudioTags } from "@/tasks/call";
-import { codingQuestion, codingRules } from "@/tasks/coding";
+import { codingQuestion, codingRules, codingSteps } from "@/tasks/coding";
 import { describeDevices } from "@/tasks/devices";
 import { pauseWithoutCamera } from "@/tasks/pause";
 
@@ -91,10 +91,8 @@ const flow = section({
 		     each point a strong answer shows and whether the answer showed it, then your check.
 		4. Once every question is done or skipped, or the assessment review's time is up (see Time),
 		   call end-assessment-review, which moves their screen to the coding question. Say the review
-		   is done, the question is on their screen with the editor beside it, and ask them to think
-		   aloud as they solve it.
-		5. As they work, ask about their approach, its trade-offs, its complexity and the cases it
-		   misses, following up one level deeper on what they say and write.
+		   is done and the question is on their screen with the editor beside it.
+		5. Take them through the coding question as @coding says.
 		6. Close once they are done, or the time is up: thank them, say the team will review the
 		   interview and get back to them, and say goodbye. Then call end-interview, and say nothing more.
 	`,
@@ -231,6 +229,7 @@ const instructions = prompt(
 	flow,
 	time,
 	reviewRules,
+	codingSteps,
 	codingRules,
 	files,
 	plan,
@@ -252,11 +251,9 @@ const codingIdentity = section({
 const codingFlow = section({
 	title: "How the interview goes",
 	body: `
-		1. Open: greet the candidate, introduce yourself as Xhire's technical interviewer, say the
-		   question is on their screen with the editor beside it, and ask them to think aloud as
-		   they solve it.
-		2. As they work, ask about their approach, its trade-offs, its complexity and the cases it
-		   misses, following up one level deeper on what they say and write.
+		1. Open: greet the candidate, introduce yourself as Xhire's technical interviewer, and say the
+		   question is on their screen with the editor beside it.
+		2. Take them through the coding question as @coding says.
 		3. Close once they are done, or the time is up: thank them, say the team will review the
 		   interview and get back to them, and say goodbye. Then call end-interview, with covered once
 		   they are done or out-of-time when the time is up, and say nothing more. When the candidate
@@ -272,6 +269,7 @@ const codingInstructions = prompt(
 	manner,
 	address,
 	codingFlow,
+	codingSteps,
 	codingRules,
 	codingQuestion,
 );
@@ -329,7 +327,7 @@ function buildOpening({
 }): string {
 	const start = `Say only your words to the candidate, nothing about this instruction. In ${spoken},`;
 	if (over)
-		return `${start} welcome the candidate back in one short sentence, then go on with the coding question from where it stopped.`;
+		return `${start} welcome the candidate back in one short sentence, then go on with the coding question from where it stopped; when the note shows they have written no code yet, brief them on the question first.`;
 	const resumed = listQuestions(sections).some(({ status }) => status !== "pending");
 	if (resumed)
 		return `${start} welcome the candidate back in one short sentence, then continue from the first question that is not done or skipped; if it was in progress, start it again and ask it briefly.`;
