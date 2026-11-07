@@ -46,7 +46,12 @@ import type {
 	StoredCharge,
 	Transaction,
 } from "@xhire/db/node";
-import type { InterviewQuestion, InterviewSection, InterviewSkipReason } from "@xhire/db/schemas";
+import {
+	ANALYSIS_SOURCES,
+	type InterviewQuestion,
+	type InterviewSection,
+	type InterviewSkipReason,
+} from "@xhire/db/schemas";
 import type { ReminderType } from "@xhire/email";
 import {
 	APPLICATION_WORKFLOW,
@@ -79,6 +84,7 @@ import { VERSION as SCREENING_SCORE_VERSION } from "@/scoring/screening";
 import { MAX_ATTEMPTS, type Reviewed } from "@/shared/attempts";
 import type { Judgement, ModelRequest } from "@/shared/judge";
 import type { SummaryAnswer } from "@/summary/shared";
+import type { SummarySubject } from "@/summary/subjects";
 import { MAX_REMINDERS, REMINDER_INTERVAL_MS } from "@/workflows/application/state";
 import { selectAdvancing } from "@/workflows/job/selection";
 
@@ -471,7 +477,7 @@ const SUMMARY_REJECTED: Reviewed<SummaryAnswer> = {
 	failed: [{ key: "agrees", rationale: "It calls her mid; the analysis, senior." }],
 };
 
-/** The text the stubbed readSummarySources gives Sonnet to read about the CV. */
+/** The text the stubbed readSummarySources gives Sonnet to read about a source. */
 const SUMMARY_SOURCES = "# What the analysis read\n\n<sources>\n# Job\n</sources>";
 
 /** The item the stubbed profile actor returned, whole: kept as it is. */
@@ -1491,33 +1497,44 @@ describe("the application workflow's billing", () => {
 	});
 });
 
-/** The run of the CV's summary, which the application run `handle` runs starts. */
-function summaryRun(handle: Awaited<ReturnType<typeof start>>) {
+/** The run of a source's summary, which the application run `handle` starts. */
+function summaryRun(handle: Awaited<ReturnType<typeof start>>, subject: SummarySubject) {
 	const applicationId = handle.workflowId.slice(`${APPLICATION_WORKFLOW}-`.length);
-	return env.client.workflow.getHandle(`summary-${applicationId}-cv`);
+	return env.client.workflow.getHandle(`summary-${applicationId}-${subject}`);
 }
 
 /**
- * Waits until the CV summary's run has ended, looking again while it has not started: the
- * application starts it once analysis is paid for, and never waits for it.
+ * Waits until every source summary's run has ended, looking again at one while it has not started:
+ * the application starts them once analysis is paid for, and never waits for them. One at a time,
+ * as the time-skipping test server fails on results awaited together.
  */
-async function summaryEnded(handle: Awaited<ReturnType<typeof start>>): Promise<void> {
+async function summariesEnded(handle: Awaited<ReturnType<typeof start>>): Promise<void> {
+	for (const subject of ANALYSIS_SOURCES) await summaryEnded(handle, subject);
+}
+
+/** Waits until the source summary's run has ended. */
+async function summaryEnded(
+	handle: Awaited<ReturnType<typeof start>>,
+	subject: SummarySubject,
+): Promise<void> {
 	for (let poll = 0; poll < POLLS; poll++) {
-		const ended = await safe(summaryRun(handle).result());
+		const ended = await safe(summaryRun(handle, subject).result());
 		if (ended.succeeded()) return;
 		if (!(ended.error() instanceof WorkflowNotFoundError)) throw ended.error();
 		await new Promise((resolve) => setTimeout(resolve, POLL_MS));
 	}
-	throw new Error("The summary never started");
+	throw new Error(`The ${subject} summary never started`);
 }
 
-describe("the CV's summary", () => {
-	it("is written in a run of its own once analysis is paid for, recording what Sonnet took", async () => {
-		const { activities, summaries, usage } = stub({
-			readSummarySources: async () => SUMMARY_SOURCES,
-		});
+/** Something to summarise of the CV alone, so a test follows one summary. */
+const cvSources: Activities["readSummarySources"] = async ({ subject }) =>
+	subject === "cv" ? SUMMARY_SOURCES : null;
 
-		await run(activities, APPLIED, summaryEnded);
+describe("the summaries", () => {
+	it("writes the CV's in a run of its own once analysis is paid for, recording what Sonnet took", async () => {
+		const { activities, summaries, usage } = stub({ readSummarySources: cvSources });
+
+		await run(activities, APPLIED, summariesEnded);
 
 		const prompt = promptAt("summaries/cv");
 		expect(summaries.prompts).toEqual([{ key: prompt, subject: "cv", text: SUMMARY_SOURCES }]);
@@ -1541,17 +1558,29 @@ describe("the CV's summary", () => {
 		]);
 	});
 
+	it("writes one of each source analysis read, each in its own run", async () => {
+		const { activities, summaries } = stub({ readSummarySources: async () => SUMMARY_SOURCES });
+
+		await run(activities, APPLIED, summariesEnded);
+
+		expect(summaries.saved.map(({ subject }) => subject).sort()).toEqual([
+			"cv",
+			"github",
+			"linkedin",
+		]);
+	});
+
 	it("asks Sonnet again, told its last summary and the rules it broke, and saves the second", async () => {
 		const asked: Parameters<Activities["askForSummary"]>[0][] = [];
 		const { activities, summaries } = stub({
-			readSummarySources: async () => SUMMARY_SOURCES,
+			readSummarySources: cvSources,
 			askForSummary: async (args) => {
 				asked.push(args);
 				return { kind: "answered", reviewed: asked.length === 1 ? SUMMARY_REJECTED : SUMMARY_KEPT };
 			},
 		});
 
-		await run(activities, APPLIED, summaryEnded);
+		await run(activities, APPLIED, summariesEnded);
 
 		expect(asked.map(({ feedback }) => feedback)).toEqual([
 			null,
@@ -1563,23 +1592,23 @@ describe("the CV's summary", () => {
 	it("saves nothing once no summary keeps the rules", async () => {
 		const asked: Parameters<Activities["askForSummary"]>[0][] = [];
 		const { activities, summaries } = stub({
-			readSummarySources: async () => SUMMARY_SOURCES,
+			readSummarySources: cvSources,
 			askForSummary: async (args) => {
 				asked.push(args);
 				return { kind: "answered", reviewed: SUMMARY_REJECTED };
 			},
 		});
 
-		await run(activities, APPLIED, summaryEnded);
+		await run(activities, APPLIED, summariesEnded);
 
 		expect(asked).toHaveLength(MAX_ATTEMPTS);
 		expect(summaries.saved).toEqual([]);
 	});
 
-	it("writes nothing, and spends nothing, with nothing to summarise, as of a CV not read", async () => {
+	it("writes nothing, and spends nothing, with nothing to summarise, as of a source not read", async () => {
 		const { activities, summaries, usage } = stub();
 
-		await run(activities, APPLIED, summaryEnded);
+		await run(activities, APPLIED, summariesEnded);
 
 		expect(summaries.prompts).toEqual([]);
 		expect(summaries.saved).toEqual([]);

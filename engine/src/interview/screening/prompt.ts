@@ -175,6 +175,15 @@ export function buildFindings(analyzed: Analyzed) {
 	];
 }
 
+/** The questions Clef was asked, by the key of the text it read (shared/judge.ts). */
+export type QuestionsByPrompt = Record<string, ClefQuestions>;
+
+/** The questions Clef was asked over the text kept under `prompt`; none for no text, or none given. */
+function questionsOver(asked: QuestionsByPrompt, prompt: string | null): ClefQuestions | undefined {
+	if (prompt === null) return undefined;
+	return asked[prompt];
+}
+
 /** Probabilities are shown as whole percents. */
 const PERCENT = 100;
 
@@ -250,34 +259,43 @@ function flagLine({ flag, details }: LinkedinReport["flags"][number]): string {
 	return `${flag}: ${lines.join(", ")}`;
 }
 
-/** What analysing the CV found. */
-function cvFindings(report: CvReport | null): string[] {
+/**
+ * What analysing the CV found. Given the questions Clef was asked (`asked`), each answer says
+ * what it means (`answerLines`), as in every findings function below.
+ */
+export function cvFindings(report: CvReport | null, asked: QuestionsByPrompt = {}): string[] {
 	if (report === null) return ["not analyzed"];
 	if (report.skipped !== null) return [`not read: ${report.skipped}`];
-	return answerLines(report.answers);
+	return answerLines(report.answers, questionsOver(asked, report.prompt));
 }
 
 /**
  * What analysing the LinkedIn found: our code's flags, Clef's answers about the profile, then
  * each recommendation with its own.
  */
-function linkedinFindings(report: LinkedinReport | null): string[] {
+export function linkedinFindings(
+	report: LinkedinReport | null,
+	asked: QuestionsByPrompt = {},
+): string[] {
 	if (report === null) return ["not analyzed"];
 	if (report.skipped !== null) return [`not read: ${report.skipped}`];
 	return [
 		...report.flags.map((flag) => `flag ${flagLine(flag)}`),
-		...answerLines(report.answers),
+		...answerLines(report.answers, questionsOver(asked, report.prompt)),
 		...report.recommendations.map(recommendationLine),
 	];
 }
 
 /** What analysing the GitHub found: activity, each repository read closely, open source. */
-function githubFindings(report: GithubReport | null): string[] {
+export function githubFindings(
+	report: GithubReport | null,
+	asked: QuestionsByPrompt = {},
+): string[] {
 	if (report === null) return ["not analyzed"];
 	if (report.skipped !== null) return [`not read: ${report.skipped}`];
 	return [
 		...activityLines(report.activity),
-		...report.repositories.flatMap(repositoryLines),
+		...report.repositories.flatMap((repository) => repositoryLines(repository, asked)),
 		...openSourceLines(report.openSource),
 	];
 }
@@ -292,10 +310,15 @@ function activityLines(activity: GithubReport["activity"]): string[] {
 }
 
 /** A repository read closely: what our code counted, then Clef's answers about it. */
-function repositoryLines(repository: GithubReport["repositories"][number]): string[] {
+function repositoryLines(
+	repository: GithubReport["repositories"][number],
+	asked: QuestionsByPrompt,
+): string[] {
 	return [
 		`repository ${repository.name} (${repository.url}): ${repository.commits} of their commits, ${repository.summary.sourceFiles} source files, ${repository.summary.testFiles} test files, CI: ${listed(repository.summary.ci)}, conventional commits: ${repository.conventional.level}`,
-		...answerLines(repository.answers).map((line) => `repository ${repository.name}, ${line}`),
+		...answerLines(repository.answers, questionsOver(asked, repository.prompt)).map(
+			(line) => `repository ${repository.name}, ${line}`,
+		),
 	];
 }
 

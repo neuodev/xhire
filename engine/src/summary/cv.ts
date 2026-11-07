@@ -32,7 +32,7 @@ export const CvSummarySchema = summarySchema({
 
 /** Writing the CV's summary, counted under candidate analysis, as the CV's report is. */
 export const cvSummary: Summarizing = {
-	version: 2,
+	version: 4,
 	instructions: summaryInstructions(stage),
 	schema: CvSummarySchema,
 	usage: { model: SUMMARY_MODEL, phase: "analysis", task: "summary" },

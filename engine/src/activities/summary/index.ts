@@ -1,13 +1,22 @@
 import type { Message } from "@anthropic-ai/sdk/resources/messages";
 import { heartbeat } from "@temporalio/activity";
-import { type ApplicationId, failedChecks } from "@xhire/common";
+import {
+	type ApplicationId,
+	type ClefQuestions,
+	ClefQuestionsSchema,
+	failedChecks,
+} from "@xhire/common";
 import { models } from "@xhire/db/node";
 
 import { readAnalyzed, readText } from "@/activities/interview";
 import { answerOf, type ClaudeRequest, outputFormat, received, send } from "@/clients/anthropic";
 import { putObject } from "@/clients/r2";
-import { cvQuestions } from "@/cv/questions";
-import { answerLines } from "@/interview/screening/prompt";
+import {
+	cvFindings,
+	githubFindings,
+	linkedinFindings,
+	type QuestionsByPrompt,
+} from "@/interview/screening/prompt";
 import { type Asked, buildConversation, type Feedback, type Reviewed } from "@/shared/attempts";
 import { answerKey, schemaKey } from "@/shared/prompts";
 import { revision, type SummaryAnswer, summaryMessage } from "@/summary/shared";
@@ -43,7 +52,9 @@ const encoder = new TextEncoder();
 
 /** Each subject's message (summary/shared.ts, `summaryMessage`); null with nothing to summarise. */
 const SOURCES: Record<SummarySubject, (applicationId: ApplicationId) => Promise<string | null>> = {
+	linkedin: readLinkedinSources,
 	cv: readCvSources,
+	github: readGithubSources,
 };
 
 /** What the summary is written from. Reads only, so a retry reads again. */
@@ -55,15 +66,90 @@ export async function readSummarySources({
 }
 
 /**
- * The CV's message: the text Clef read (the job, then the CV), kept in the bucket under its report's
- * key, and what Clef found, each with what it means (cv/criteria.ts). Null for a CV not analyzed or not read (unreadable, or a scan), or whose
- * text the bucket no longer holds.
+ * The CV's message: the text Clef read (the job, then the CV) and what it found. Null for a CV not
+ * analyzed or not read (unreadable, or a scan).
  */
 async function readCvSources(applicationId: ApplicationId): Promise<string | null> {
-	const analyzed = await readAnalyzed(applicationId);
-	const text = await readText(analyzed.cv?.prompt);
-	if (analyzed.cv === null || text === null) return null;
-	return summaryMessage({ text, findings: answerLines(analyzed.cv.answers, cvQuestions.render()) });
+	const report = (await readAnalyzed(applicationId)).cv;
+	if (report === null || report.skipped !== null) return null;
+	return await buildMessage({
+		text: report.prompt,
+		prompts: [report.prompt],
+		findings: (asked) => cvFindings(report, asked),
+	});
+}
+
+/**
+ * The LinkedIn's message: the text Clef read (the job, the profile, the CV, the recommendations, their
+ * posts and comments) and what it and our code found. With nothing to ask Clef, as of an empty
+ * profile, there is no text, and the message is our code's flags. Null for a LinkedIn not analyzed or
+ * not read.
+ */
+async function readLinkedinSources(applicationId: ApplicationId): Promise<string | null> {
+	const report = (await readAnalyzed(applicationId)).linkedin;
+	if (report === null || report.skipped !== null) return null;
+	return await buildMessage({
+		text: report.prompt,
+		prompts: [report.prompt],
+		findings: (asked) => linkedinFindings(report, asked),
+	});
+}
+
+/**
+ * The GitHub's message: the text Clef picked the repositories from (the job, then each repository with
+ * the opening of its README) and what it and our code found, each repository read closely by its
+ * counts and answers. The texts with their code stay out, and so does any secret committed there.
+ * With no repository of their own there is no text, and the message is what our code measured: their
+ * activity and open source. Null for a GitHub not analyzed or not read.
+ */
+async function readGithubSources(applicationId: ApplicationId): Promise<string | null> {
+	const report = (await readAnalyzed(applicationId)).github;
+	if (report === null || report.skipped !== null) return null;
+	return await buildMessage({
+		text: report.pick?.prompt,
+		prompts: report.repositories.map((repository) => repository.prompt),
+		findings: (asked) => githubFindings(report, asked),
+	});
+}
+
+/**
+ * The message, from the text kept under `text` and the findings, each answer with what its option
+ * means, read from the questions Clef was asked over `prompts`. With no text, or one the bucket no
+ * longer holds, the findings are all it has (summary/shared.ts, `summaryMessage`).
+ *   prompts ["prompts/0b6f…/cv.txt"] → asked { "prompts/0b6f…/cv.txt": { seniority: … } }
+ *   → findings ["seniority: senior (80%). Owns large pieces of work end to end, …"]
+ */
+async function buildMessage({
+	text,
+	prompts,
+	findings,
+}: {
+	/** The key of the text Clef read; none when it read nothing. */
+	text: string | null | undefined;
+	/** The keys of the texts Clef answered the findings over. */
+	prompts: (string | null)[];
+	/** The findings, given the questions asked. */
+	findings: (asked: QuestionsByPrompt) => string[];
+}): Promise<string> {
+	const [read, asked] = await Promise.all([readText(text), readQuestions(prompts)]);
+	return summaryMessage({ text: read, findings: findings(asked) });
+}
+
+/**
+ * The questions Clef was asked over each text, kept next to it (shared/judge.ts), by the text's key. A
+ * text not read, or whose questions the bucket no longer holds, has none.
+ */
+async function readQuestions(prompts: (string | null)[]): Promise<QuestionsByPrompt> {
+	const read = await Promise.all(
+		prompts
+			.filter((prompt) => prompt !== null)
+			.map(async (prompt): Promise<[string, ClefQuestions][]> => {
+				const kept = await readText(schemaKey(prompt));
+				if (kept === null) return [];
+				return [[prompt, ClefQuestionsSchema.parse(JSON.parse(kept))]];
+			}),
+	);
+	return Object.fromEntries(read.flat());
 }
 
 /**

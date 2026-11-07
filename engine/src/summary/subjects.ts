@@ -2,12 +2,16 @@ import type { ApplicationId } from "@xhire/common";
 import type { Summary } from "@xhire/db/schemas";
 
 import { cvSummary } from "@/summary/cv";
+import { githubSummary } from "@/summary/github";
+import { linkedinSummary } from "@/summary/linkedin";
 import type { Summarizing } from "@/summary/shared";
 
 /** What writing each subject's summary takes, by the subject D1 keeps it under. */
-export const SUMMARIES = { cv: cvSummary } satisfies Partial<
-	Record<Summary["subject"], Summarizing>
->;
+export const SUMMARIES = {
+	linkedin: linkedinSummary,
+	cv: cvSummary,
+	github: githubSummary,
+} satisfies Partial<Record<Summary["subject"], Summarizing>>;
 
 /** A subject a summary is written of. */
 export type SummarySubject = keyof typeof SUMMARIES;

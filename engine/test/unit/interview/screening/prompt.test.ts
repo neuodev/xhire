@@ -4,7 +4,14 @@ import type { ClefQuestions } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { FIXED_TOPICS_TEXT } from "@/interview/screening/fixed";
-import { answerLines, instructions, sources } from "@/interview/screening/prompt";
+import {
+	answerLines,
+	cvFindings,
+	githubFindings,
+	instructions,
+	linkedinFindings,
+	sources,
+} from "@/interview/screening/prompt";
 
 /** 2026-10-18, as the workflow's clock gives it. */
 const NOW = Date.UTC(2026, 9, 18);
@@ -101,6 +108,41 @@ describe("sources", () => {
 		});
 
 		expect(text).toContain("CI: none");
+	});
+});
+
+describe("findings", () => {
+	/** What each fixture answer's option means, as Clef was asked it. */
+	const questions: ClefQuestions = {
+		seniority: { type: "choice", instructions: "", criteria: { senior: "Owns large work." } },
+		"timeline-match": {
+			type: "choice",
+			instructions: "",
+			criteria: { conflicting: "Dates differ." },
+		},
+		tests: { type: "choice", instructions: "", criteria: { thorough: "Most modules tested." } },
+	};
+
+	it("says what each answer means, given the questions asked over each report's text", () => {
+		const asked = {
+			"prompts/0b6f/cv.txt": questions,
+			"prompts/0b6f/linkedin.txt": questions,
+			"prompts/0b6f/github/repositories/ledger.txt": questions,
+		};
+
+		expect(cvFindings(cvReport, asked)).toEqual(["seniority: senior (80%). Owns large work."]);
+		expect(linkedinFindings(linkedinReport, asked)).toContain(
+			"timeline-match: conflicting (70%). Dates differ.",
+		);
+		expect(githubFindings(githubReport, asked)).toContain(
+			"repository ledger, tests: thorough (60%). Most modules tested.",
+		);
+	});
+
+	it("gives no meanings for a text Clef was asked nothing over", () => {
+		expect(cvFindings({ ...cvReport, prompt: null }, { "prompts/0b6f/cv.txt": questions })).toEqual(
+			["seniority: senior (80%)"],
+		);
 	});
 });
 
