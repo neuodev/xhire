@@ -35,7 +35,7 @@ First match wins. "Time used up" is the limit: 15 or 60 minutes talked across al
 | 1 | D1 says `completed` or `dormant` | Closes as D1 says, whatever the room says | Never |
 | 2 | Room occupied, or connected under 2 minutes ago (default) | Nothing: never remind or close a live call | +5 min (default) |
 | 3 | Room unknown, for under 6 hours (default) | Nothing | +5 min |
-| 4 | `started_at` set, must questions all finished, room empty | Ends `covered`: the agent never said so | Never |
+| 4 | Screening, `started_at` set, must questions all finished, room empty | Ends `covered`: the agent never said so | Never |
 | 5 | `started_at` set, time used up, room empty | Ends `out-of-time` | Never |
 | 6 | Past `expires_at`, `started_at` set, room empty | Ends `candidate-left` | Never |
 | 7 | Past `expires_at`, `started_at` null, room empty | `cancelling`: dormant | Never |
@@ -57,7 +57,8 @@ no call is going on, and a closing cannot wait for ever. Rows 3, 6 and 7 meet th
 
 **Finished means done or skipped, and only must questions count.** A candidate dropped during an
 if-time question has nothing required left, so they get no follow-up. One dropped during their last must
-question has it `in-progress`, so they do.
+question has it `in-progress`, so they do. Row 4 is the screening's alone: the technical interview's
+coding question follows its review's questions with none of its own, so finishing them ends nothing.
 
 ## How often
 
