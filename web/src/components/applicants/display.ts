@@ -1,8 +1,8 @@
 /**
- * How the recruiter shows a job's applicants, from the display menu (menu.tsx): as a list or a
- * board, how they are grouped and ordered, whether stages no one is at still show, and what each
- * applicant shows. Kept in a cookie for every job, as Linear keeps a view's display, so the server
- * draws the next page as they left it.
+ * How the recruiter shows a job's applicants: as a list or a board, from the view switch
+ * (common/views.tsx); how they are grouped and ordered, whether stages no one is at still show,
+ * and what each applicant shows, from the display menu (menu.tsx). Kept in a cookie for every
+ * job, as Linear keeps a view's display, so the server draws the next page as they left it.
  */
 
 import { safe } from "@xhire/common";
@@ -12,8 +12,11 @@ import { z } from "zod";
 /** The cookie keeping the display, as JSON. */
 export const DISPLAY_COOKIE = "applicants-display";
 
-/** How the applicants are laid out: a list, or a board of a column per stage. */
-export const LAYOUTS = ["list", "board"] as const;
+/**
+ * How the applicants are laid out: a list, or a board of a column per stage, named as the
+ * candidate's applications name theirs (applications/view.ts).
+ */
+export const LAYOUTS = ["list", "columns"] as const;
 
 /** See LAYOUTS. */
 export type Layout = (typeof LAYOUTS)[number];
@@ -73,9 +76,9 @@ export function readDisplay(value: string | undefined): Display {
 /**
  * How the applicants are grouped as laid out: the board's columns are its stages, whatever the
  * list's grouping.
- *   { layout: "list", grouping: "none" } → "none";  { layout: "board", grouping: "none" } → "stage"
+ *   { layout: "list", grouping: "none" } → "none";  { layout: "columns", grouping: "none" } → "stage"
  */
 export function groupingOf(display: Pick<Display, "layout" | "grouping">): Display["grouping"] {
-	if (display.layout === "board") return "stage";
+	if (display.layout === "columns") return "stage";
 	return display.grouping;
 }

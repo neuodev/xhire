@@ -221,7 +221,7 @@ describe("ApplicantList", () => {
 				row("Ahmed Ali", { stage: "assessment", state: "evaluated" }),
 				row("Galal Mohamed", { stage: "analysis", state: "analyzed" }),
 			],
-			{ layout: "board", grouping: "none" },
+			{ layout: "columns", grouping: "none" },
 		);
 
 		expect(html.indexOf("Galal Mohamed")).toBeLessThan(html.indexOf("Ahmed Ali"));
@@ -231,8 +231,8 @@ describe("ApplicantList", () => {
 
 	it("lists the stages no one is at under Hidden columns, or as columns when asked", () => {
 		const rows = [row("Ahmed Ali", { stage: "screening", state: "invited" })];
-		const hidden = listOf(rows, { layout: "board" });
-		const shown = listOf(rows, { layout: "board", empty: true });
+		const hidden = listOf(rows, { layout: "columns" });
+		const shown = listOf(rows, { layout: "columns", empty: true });
 
 		expect(hidden.indexOf("Hidden columns")).toBeLessThan(hidden.indexOf("Technical interview"));
 		expect(shown).not.toContain("Hidden columns");
@@ -241,10 +241,10 @@ describe("ApplicantList", () => {
 
 	it("shows on a card its state, place and years, and the day they applied, each while asked", () => {
 		const applied = row("Ahmed Ali", { stage: "analysis", state: "reading" });
-		const all = listOf([applied], { layout: "board", properties: ["salary", "time"] });
-		const none = listOf([applied], { layout: "board", properties: [] });
+		const all = listOf([applied], { layout: "columns", properties: ["salary", "time"] });
+		const none = listOf([applied], { layout: "columns", properties: [] });
 
-		expect(listOf([applied], { layout: "board" })).toContain("Maadi, Cairo, 6 yrs");
+		expect(listOf([applied], { layout: "columns" })).toContain("Maadi, Cairo, 6 yrs");
 		expect(all).not.toContain("EGP/month");
 		expect(all).not.toMatch(/>\d+ (days?|hr|min)</);
 		expect(none).not.toContain("Analysing");

@@ -14,7 +14,7 @@ const DEFAULT = {
 describe("readDisplay", () => {
 	it("reads the display the cookie keeps", () => {
 		const kept = {
-			layout: "board",
+			layout: "columns",
 			grouping: "none",
 			sort: "salary",
 			empty: true,
@@ -39,6 +39,6 @@ describe("groupingOf", () => {
 	});
 
 	it("groups the board by stage", () => {
-		expect(groupingOf({ layout: "board", grouping: "none" })).toBe("stage");
+		expect(groupingOf({ layout: "columns", grouping: "none" })).toBe("stage");
 	});
 });

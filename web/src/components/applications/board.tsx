@@ -125,7 +125,7 @@ function CardStep({ placed }: { placed: Placed }) {
  * holds some.
  */
 function HiddenColumns({ columns }: { columns: Filled[] }) {
-	const t = useTranslations("applications.views");
+	const t = useTranslations("views");
 	if (columns.length === 0) return null;
 	return (
 		<section className="ms-auto flex w-[22rem] shrink-0 flex-col gap-2 px-1">
