@@ -47,7 +47,7 @@ export async function startSummary(args: SummaryArgs): Promise<void> {
  *   2. draft: ask Sonnet, and again with feedback while it breaks a rule (drafting.ts);
  *   3. save it, and Sonnet's whole answer beside the text it read.
  *
- * Nothing to summarise (a CV not read), or no answer that keeps every rule, saves nothing.
+ * Nothing to summarise (a source not read), or no answer that keeps every rule, saves nothing.
  */
 export async function summary(args: SummaryArgs): Promise<void> {
 	/** Step 1: what Sonnet reads, kept before it is sent. */

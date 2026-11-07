@@ -4,7 +4,14 @@ import type { ClefQuestions } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { FIXED_TOPICS_TEXT } from "@/interview/screening/fixed";
-import { answerLines, instructions, renderSourcesMessage } from "@/interview/screening/prompt";
+import {
+	answerLines,
+	cvFindings,
+	githubFindings,
+	instructions,
+	linkedinFindings,
+	renderSourcesMessage,
+} from "@/interview/screening/prompt";
 
 /** 2026-10-18, as the workflow's clock gives it. */
 const NOW = Date.UTC(2026, 9, 18);
@@ -101,6 +108,41 @@ describe("renderSourcesMessage", () => {
 		});
 
 		expect(text).toContain("CI: none");
+	});
+});
+
+describe("findings", () => {
+	/** What each fixture answer's option means, as Clef was asked it. */
+	const questions: ClefQuestions = {
+		seniority: { type: "choice", instructions: "", criteria: { senior: "Owns large work." } },
+		"timeline-match": {
+			type: "choice",
+			instructions: "",
+			criteria: { conflicting: "Dates differ." },
+		},
+		tests: { type: "choice", instructions: "", criteria: { thorough: "Most modules tested." } },
+	};
+
+	it("says what each answer means, given the questions asked over each report's text", () => {
+		const asked = {
+			"applications/0b6f/analysis/prompts/cv/prompt.txt": questions,
+			"applications/0b6f/analysis/prompts/linkedin/prompt.txt": questions,
+			"applications/0b6f/analysis/prompts/github/repositories/ledger/prompt.txt": questions,
+		};
+
+		expect(cvFindings(cvReport, asked)).toEqual(["seniority: senior (80%). Owns large work."]);
+		expect(linkedinFindings(linkedinReport, asked)).toContain(
+			"timeline-match: conflicting (70%). Dates differ.",
+		);
+		expect(githubFindings(githubReport, asked)).toContain(
+			"repository ledger, tests: thorough (60%). Most modules tested.",
+		);
+	});
+
+	it("gives no meanings for a text Clef was asked nothing over", () => {
+		const asked = { "applications/0b6f/analysis/prompts/cv/prompt.txt": questions };
+
+		expect(cvFindings({ ...cvReport, prompt: null }, asked)).toEqual(["seniority: senior (80%)"]);
 	});
 });
 

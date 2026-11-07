@@ -137,6 +137,12 @@ describe("storage", () => {
 		);
 	});
 
+	it("finds the questions Clef answered beside the text it read", () => {
+		const cv = application.analysis.prompts.cv;
+
+		expect(storage.clef.questions(cv.prompt(APPLICATION))).toBe(cv.questions(APPLICATION));
+	});
+
 	it("keeps what writing each summary sent Sonnet in a folder per subject", () => {
 		const summaries = application.summaries;
 		const subject = summaries.prompts.subject;

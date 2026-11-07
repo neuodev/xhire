@@ -376,6 +376,13 @@ export const storage = {
 		},
 	},
 
+	/** Any request to Clef, from the key of what it read, as a report keeps it. */
+	clef: {
+		/** The questions it answered: …/prompts/cv/prompt.txt → …/prompts/cv/questions.json */
+		questions: (prompt: string): string =>
+			join(prompt.slice(0, prompt.lastIndexOf("/")), "questions.json"),
+	},
+
 	/** The recruiter's agent sessions, which belong to no application, in the private bucket. */
 	agent: {
 		/** One session's: agent/8e76… */
