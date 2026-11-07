@@ -289,7 +289,7 @@ export class Dev {
 	 * every row the assessment wrote in one atomic batch. The technical interview goes too, as it
 	 * followed from it. Analysis and the screening interview stay.
 	 *
-	 *   interviews              the technical one (its code, snapshots and solutions go with it)
+	 *   interviews              the technical one (its code and solutions go with it)
 	 *   assessment_submissions  the assignment, opening and submission
 	 *   assessment_evaluations  what evaluating the submission found
 	 *   stage_scores            its score, and the technical interview's
@@ -333,7 +333,6 @@ export class Dev {
 	 *   interview_notes        deleted
 	 *   interview_sessions     deleted
 	 *   interview_code         the candidate's code, deleted (the editor opens on the templates)
-	 *   interview_snapshots    deleted
 	 *   interview_solutions    deleted
 	 *   interview_evaluations  deleted
 	 *   stage_scores           the technical interview's, deleted
@@ -375,7 +374,6 @@ export class Dev {
 			db.deleteFrom("interviewNotes").where("interviewId", "=", interview.id),
 			db.deleteFrom("interviewSessions").where("interviewId", "=", interview.id),
 			db.deleteFrom("interviewCode").where("interviewId", "=", interview.id),
-			db.deleteFrom("interviewSnapshots").where("interviewId", "=", interview.id),
 			db.deleteFrom("interviewSolutions").where("interviewId", "=", interview.id),
 			db.deleteFrom("interviewEvaluations").where("interviewId", "=", interview.id),
 			db
@@ -425,7 +423,6 @@ export class Dev {
 	 *                          it seen last then, so the clock reads the time talked by then
 	 *   interview_notes        those taken after the review's end, deleted
 	 *   interview_code         the candidate's code, deleted (the editor opens on the templates)
-	 *   interview_snapshots    deleted
 	 *   interview_solutions    deleted
 	 *   interview_evaluations  deleted
 	 *   interviews             the technical one open again: invited, never left or ended, for as
@@ -494,7 +491,6 @@ export class Dev {
 				.where("interviewId", "=", interview.id)
 				.where("createdAt", ">", reviewEnd),
 			db.deleteFrom("interviewCode").where("interviewId", "=", interview.id),
-			db.deleteFrom("interviewSnapshots").where("interviewId", "=", interview.id),
 			db.deleteFrom("interviewSolutions").where("interviewId", "=", interview.id),
 			db.deleteFrom("interviewEvaluations").where("interviewId", "=", interview.id),
 			db

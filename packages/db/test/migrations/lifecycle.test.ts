@@ -32,12 +32,28 @@ const ASKED_AT = 3_000;
 const ENDED_AT = 4_000;
 const EXPIRES_AT = 9_000;
 
-/** Runs the migration's statements against the test database, as it would on production's. */
+/**
+ * interview_snapshots as production held it before the migration, which 0050 made and 0057 copies: a
+ * later migration dropped it (0062), so the setup's database has it only once a test here ran 0057.
+ */
+const SNAPSHOTS_BEFORE = `CREATE TABLE IF NOT EXISTS interview_snapshots (
+	id TEXT PRIMARY KEY,
+	interview_id TEXT NOT NULL REFERENCES interviews (id) ON DELETE CASCADE,
+	language TEXT NOT NULL,
+	code TEXT NOT NULL,
+	taken_at INTEGER NOT NULL
+) STRICT`;
+
+/**
+ * Runs the migration's statements against the test database, as it would on production's: without the
+ * table it creates afresh, and with the one it copies that a later migration dropped.
+ */
 async function migrate() {
 	const migration = env.TEST_MIGRATIONS.find(({ name }) => name === MIGRATION);
 	if (migration === undefined) throw new Error(`No migration named ${MIGRATION}`);
 	await env.DB.batch([
 		env.DB.prepare("DROP TABLE interview_sessions"),
+		env.DB.prepare(SNAPSHOTS_BEFORE),
 		...migration.queries.map((query) => env.DB.prepare(query)),
 	]);
 }
@@ -180,9 +196,6 @@ describe("0057_interview_lifecycle", () => {
 			env.DB.prepare(
 				"INSERT INTO interview_code (interview_id, language, code, saved_at) VALUES (?, 'python', 'pass', 1)",
 			).bind(interviewId),
-			env.DB.prepare(
-				"INSERT INTO interview_snapshots (id, interview_id, language, code, taken_at) VALUES (?, ?, 'python', 'pass', 1)",
-			).bind(crypto.randomUUID(), interviewId),
 		]);
 
 		await migrate();
@@ -194,14 +207,12 @@ describe("0057_interview_lifecycle", () => {
 			{ id: noteId, questionId: stored.questionId },
 		]);
 		expect(await interviews.readCodes(interviewId)).toHaveLength(1);
-		expect(await interviews.readSnapshots(interviewId)).toHaveLength(1);
 
 		await env.DB.prepare("DELETE FROM interviews WHERE id = ?").bind(interviewId).run();
 
 		expect(await interviews.readSections(interviewId)).toEqual([]);
 		expect(await interviews.readNotes(interviewId)).toEqual([]);
 		expect(await interviews.readCodes(interviewId)).toEqual([]);
-		expect(await interviews.readSnapshots(interviewId)).toEqual([]);
 	});
 
 	it("leaves no table below the interview pointing at a table now gone", async () => {

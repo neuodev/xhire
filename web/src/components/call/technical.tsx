@@ -52,7 +52,7 @@ import {
 	type Workspace,
 } from "@/repository/workspace";
 import { connectTechnical } from "@/server/calls";
-import { saveCode, snapshotCode } from "@/server/code";
+import { saveCode } from "@/server/code";
 
 /**
  * The technical interview's call, in two halves over one call: the assessment review, the candidate's
@@ -421,7 +421,6 @@ function useAutosave({
 		() =>
 			new Autosave({
 				save: (code) => saveCode(applicationId, code),
-				snapshot: (code) => snapshotCode(applicationId, code),
 				stored: browserStorage.code(interviewId),
 				saved,
 			}),

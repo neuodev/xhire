@@ -8,7 +8,6 @@ import {
 	type InterviewKind,
 	type InterviewQuestionId,
 	InterviewQuestionIdSchema,
-	newSnapshotId,
 	type QuestionStatus,
 	SOLUTION_APPROACHES,
 } from "@xhire/common";
@@ -16,7 +15,7 @@ import { type SqlBool, sql } from "kysely";
 import { z } from "zod";
 
 import { jsonColumn } from "@/columns";
-import { batch, db, rowid, type Tables } from "@/db";
+import { batch, db, type Tables } from "@/db";
 import {
 	CALL_HOLD_MS,
 	FINISHED_STATUSES,
@@ -37,8 +36,6 @@ import {
 	InterviewSectionSchema,
 	type InterviewSession,
 	InterviewSessionSchema,
-	type InterviewSnapshot,
-	InterviewSnapshotSchema,
 	type InterviewSolution,
 	InterviewSolutionSchema,
 	type InterviewWithProgress,
@@ -55,7 +52,7 @@ import {
  * and as they connect. The agent marks the questions, takes notes and keeps each session during
  * the call, may mark a question again after a dropped call, and ends the interview before telling
  * the workflow, so the end outlives a terminated run. In the technical interview, the
- * candidate's page saves their code and its snapshots, and the agent saves their solutions.
+ * candidate's page saves their code as they type, and the agent saves their solutions.
  */
 
 /** A minute, in ms. */
@@ -673,35 +670,6 @@ export class Interviews {
 		return rows.map((row) => InterviewCodeSchema.parse(row));
 	}
 
-	/**
-	 * Keeps the code the candidate paused on as a snapshot, and saves it as the interview's code,
-	 * in one batch.
-	 */
-	async addSnapshot(snapshot: NewSnapshot): Promise<void> {
-		const parsed = NewSnapshotSchema.parse(snapshot);
-		await batch([
-			db.insertInto("interviewSnapshots").values({ ...parsed, id: newSnapshotId() }),
-			upsertCode({
-				interviewId: parsed.interviewId,
-				language: parsed.language,
-				code: parsed.code,
-				savedAt: parsed.takenAt,
-			}),
-		]);
-	}
-
-	/** The interview's snapshots, the first first. */
-	async readSnapshots(interviewId: InterviewId): Promise<InterviewSnapshot[]> {
-		const rows = await db
-			.selectFrom("interviewSnapshots")
-			.selectAll()
-			.where("interviewId", "=", asInterviewId(interviewId))
-			.orderBy("takenAt")
-			.orderBy(rowid)
-			.execute();
-		return rows.map((row) => InterviewSnapshotSchema.parse(row));
-	}
-
 	/** Whether the question is one of the interview's. */
 	private async holdsQuestion(
 		interviewId: InterviewId,
@@ -741,12 +709,6 @@ const QuestionRowSchema = InterviewQuestionFieldsSchema.extend({
 	code: CodeColumn.nullable(),
 	heard: HeardColumn.nullable(),
 });
-
-/** A snapshot to keep: its id is the model's to give. */
-const NewSnapshotSchema = InterviewSnapshotSchema.omit({ id: true });
-
-/** See NewSnapshotSchema. */
-type NewSnapshot = z.infer<typeof NewSnapshotSchema>;
 
 /** Saves the interview's code, as Interviews.saveCode says. */
 function upsertCode(row: InterviewCode) {

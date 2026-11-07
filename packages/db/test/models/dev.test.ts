@@ -831,9 +831,8 @@ describe("Dev.rewindPreScreeningEvaluation", () => {
 describe("Dev.reopenTechnicalInterview", () => {
 	/**
 	 * A technical interview held to the end: its plan's cost and its call's, its one question asked
-	 * and answered, a note, a session, the candidate's code and a snapshot of it, an evaluation with
-	 * its cost and a score, the interview ended and its charge settled. Gives the interview and its
-	 * charge.
+	 * and answered, a note, a session, the candidate's code, a solution, an evaluation with its cost
+	 * and a score, the interview ended and its charge settled. Gives the interview and its charge.
 	 */
 	async function heldTechnical(applied: Applied) {
 		const { applicationId } = applied;
@@ -903,12 +902,6 @@ describe("Dev.reopenTechnicalInterview", () => {
 			createdAt: 20,
 		});
 		await interviews.saveCode({ interviewId: id, language: "python", code: "a = 1", savedAt: 25 });
-		await interviews.addSnapshot({
-			interviewId: id,
-			language: "python",
-			code: "a = 1",
-			takenAt: 25,
-		});
 		await interviews.saveSolution({
 			interviewId: id,
 			approach: "naive",
@@ -995,7 +988,6 @@ describe("Dev.reopenTechnicalInterview", () => {
 		expect(await interviews.readNotes(id)).toEqual([]);
 		expect(await interviews.readSessions(id)).toEqual([]);
 		expect(await interviews.readCode(id)).toBeNull();
-		expect(await interviews.readSnapshots(id)).toEqual([]);
 		expect(await interviews.readSolutions(id)).toEqual([]);
 		expect(await interviews.readEvaluation(id)).toBeNull();
 		expect(await scores.get(applied.applicationId, "technical")).toBeNull();

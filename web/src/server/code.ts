@@ -23,14 +23,6 @@ export async function saveCode(applicationId: ApplicationId, code: Code): Promis
 	return "kept";
 }
 
-/** Keeps the code the candidate paused on as a snapshot, and saves it. */
-export async function snapshotCode(applicationId: ApplicationId, code: Code): Promise<Kept> {
-	const interviewId = await openInterview(applicationId);
-	if (interviewId === null) return "closed";
-	await models.interviews.addSnapshot({ ...code, interviewId, takenAt: Date.now() });
-	return "kept";
-}
-
 /** The candidate's technical interview while it is open; null once it is not. */
 async function openInterview(applicationId: ApplicationId): Promise<InterviewId | null> {
 	await requireApplication(applicationId);
