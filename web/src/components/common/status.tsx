@@ -81,12 +81,13 @@ const RING = { cx: 7, cy: 7, r: 6, fill: "none", stroke: "currentColor", strokeW
  */
 const BACKLOG_DASHES = "1.4 1.74";
 
-/** How much of a disc of radius 3.5 fills the ring, clockwise from its top (7, 3.5). */
+/**
+ * How much of a disc of radius 3.5 fills the ring, clockwise from its top (7, 3.5): half, round to
+ * the bottom (7, 10.5); most, three quarters, round to the left (3.5, 7).
+ */
 const PIES = {
-	quarter: "M7 7 V3.5 A3.5 3.5 0 0 1 10.5 7 Z",
 	half: "M7 3.5 A3.5 3.5 0 0 1 7 10.5 Z",
 	most: "M7 7 V3.5 A3.5 3.5 0 1 1 3.5 7 Z",
-	whole: "M7 3.5 A3.5 3.5 0 0 1 7 10.5 A3.5 3.5 0 0 1 7 3.5 Z",
 };
 
 /** The check cut out of the done disc. */
@@ -111,15 +112,6 @@ function Shape({ status }: { status: Status }) {
 	if (status === "in-review") return <Pie d={PIES.most} />;
 	if (status === "stopped") return <CutDisc d={CROSS} />;
 	return <CutDisc d={CHECK} />;
-}
-
-/** How far along something is, in grey, beside the name that says it: a stage of hiring. */
-export function ProgressIcon({ part }: { part: keyof typeof PIES }) {
-	return (
-		<svg viewBox="0 0 14 14" aria-hidden="true" className="size-3.5 shrink-0 text-mute">
-			<Pie d={PIES[part]} />
-		</svg>
-	);
 }
 
 /** The ring with part of a disc inside it, drawn by `d`. */
