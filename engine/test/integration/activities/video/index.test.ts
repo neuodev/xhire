@@ -6,10 +6,17 @@ import { basename, join } from "node:path";
 import { promisify } from "node:util";
 import { MockActivityEnvironment } from "@temporalio/testing";
 import { localBucket } from "@test/bucket";
+import { application, memoryDb } from "@test/db";
 import { ApplicationIdSchema, safe, storage } from "@xhire/common";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { composeVideo, planVideo, renderAudio, renderSegment } from "@/activities/video";
+import {
+	composeVideo,
+	planVideo,
+	renderAudio,
+	renderSegment,
+	storeSlate,
+} from "@/activities/video";
 import { buildSlate } from "@/video/marks";
 import { FPS, TimelineSchema } from "@/video/timeline";
 
@@ -31,6 +38,9 @@ const EMPTY_FOLDER = "f/none";
 
 /** A folder whose timeline names files it does not hold. */
 const MISSING_FOLDER = "f/missing";
+
+/** A folder the camera-off picture is stored in. */
+const SLATE_FOLDER = "f/slate";
 
 /** How long the clips run, in seconds. */
 const CLIP_SECONDS = 10;
@@ -220,5 +230,59 @@ describe("the final video", () => {
 		const rendered = await safe(runActivity(renderSegment, { folder, index: 99 }));
 
 		expect(rendered.error()).toMatchObject({ type: "VideoSegmentMissing", nonRetryable: true });
+	});
+});
+
+/** A photo's first bytes, as a JPEG starts: base64 "/9j/4A==". */
+const PHOTO = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]);
+
+/** Where Clerk keeps the candidate's photo. */
+const PHOTO_URL = "https://img.clerk.com/galal";
+
+/** Clerk, with the candidate named Galal and their photo served as `type`. */
+function fakeClerk(type: string): void {
+	vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+		const url = new URL(String(input));
+		if (url.href === PHOTO_URL) return new Response(PHOTO, { headers: { "content-type": type } });
+		return Response.json([
+			{
+				id: url.searchParams.get("user_id"),
+				first_name: "Galal",
+				last_name: null,
+				primary_email_address_id: null,
+				email_addresses: [],
+				image_url: PHOTO_URL,
+			},
+		]);
+	});
+}
+
+describe("storeSlate", () => {
+	beforeAll(() => memoryDb());
+
+	beforeEach(() => vi.stubEnv("CLERK_SECRET_KEY", "sk_test"));
+
+	afterEach(() => vi.restoreAllMocks());
+
+	it("labels the photo with the format Clerk sends, so ffmpeg can draw it", async () => {
+		fakeClerk("image/jpeg; charset=binary");
+		const applicationId = await application({ linkedin: null });
+
+		await runActivity(storeSlate, { applicationId, folder: SLATE_FOLDER });
+
+		const slate = text(storage.applications.interviews.video.slate(SLATE_FOLDER));
+		expect(slate).toContain('href="data:image/jpeg;base64,/9j/4A=="');
+		expect(slate).toContain(">Galal</text>");
+	});
+
+	it("leaves a plain circle for a photo in a format SVG cannot hold", async () => {
+		fakeClerk("image/webp");
+		const applicationId = await application({ linkedin: null });
+
+		await runActivity(storeSlate, { applicationId, folder: SLATE_FOLDER });
+
+		const slate = text(storage.applications.interviews.video.slate(SLATE_FOLDER));
+		expect(slate).not.toContain("<image");
+		expect(slate).toContain(">Galal</text>");
 	});
 });

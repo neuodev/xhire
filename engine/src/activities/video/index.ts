@@ -4,7 +4,7 @@
  * last attempt wrote. They pass keys, never media; the media goes through a temporary folder, deleted
  * after each.
  *
- *   planVideo → renderSegment, for each segment → renderAudio → composeVideo
+ *   planVideo → storeSlate → renderSegment, for each segment → renderAudio → composeVideo
  */
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -12,6 +12,7 @@ import { basename, join } from "node:path";
 import { ApplicationFailure, Context, log } from "@temporalio/activity";
 import { type ApplicationId, safe, storage } from "@xhire/common";
 import { models } from "@xhire/db/node";
+import { z } from "zod";
 
 import { readProfile } from "@/clients/clerk";
 import { downloadObject, getObject, listKeys, putObject } from "@/clients/r2";
@@ -48,8 +49,11 @@ const AUDIO_TYPE = "audio/mp4";
 /** How long Clerk's image server may take to answer, in ms. */
 const PHOTO_TIMEOUT_MS = 30_000;
 
-/** The format asked of Clerk's image server, which SVG can hold. */
-const PNG_TYPE = "image/png";
+/** The photo formats an SVG image can hold, as Clerk's image server sends them. */
+const PhotoTypeSchema = z.enum(["image/png", "image/jpeg"]);
+
+/** What is asked of Clerk's image server: either format, "image/png, image/jpeg". */
+const PHOTO_ACCEPT = PhotoTypeSchema.options.join(", ");
 
 /** The slate's content type. */
 const SVG_TYPE = "image/svg+xml";
@@ -145,20 +149,34 @@ async function probeRecordings(folder: string): Promise<Probed[]> {
 	});
 }
 
-/** The photo at this URL as a data URL, for the slate to hold whole. */
-async function readPhoto(url: string): Promise<string> {
+/**
+ * The photo at this URL as a data URL, for the slate to hold whole, labelled with the format the
+ * server sent, as ffmpeg draws nothing for a wrong label; null for a format SVG cannot hold, which
+ * leaves the slate a plain circle:
+ *   content-type: image/jpeg → "data:image/jpeg;base64,/9j/4AAQ…"
+ *   content-type: image/webp → null
+ */
+async function readPhoto(url: string): Promise<string | null> {
 	const response = await fetch(url, {
-		headers: { accept: PNG_TYPE },
+		headers: { accept: PHOTO_ACCEPT },
 		signal: AbortSignal.timeout(PHOTO_TIMEOUT_MS),
 	});
 	if (!response.ok) throw new Error(`Could not fetch the photo: ${response.status}`);
+
+	/** The format alone, without its parameters: "image/jpeg; charset=binary" → "image/jpeg". */
+	const sent = response.headers.get("content-type");
+	const type = PhotoTypeSchema.safeParse(sent?.split(";").at(0)?.trim());
+	if (!type.success) {
+		log.warn("The photo is in a format the slate cannot hold", { type: sent });
+		return null;
+	}
 	const bytes = Buffer.from(await response.arrayBuffer());
-	return `data:${PNG_TYPE};base64,${bytes.toString("base64")}`;
+	return `data:${type.data};base64,${bytes.toString("base64")}`;
 }
 
 /**
  * Keeps the picture for where the candidate's camera is off, from their Clerk profile. A deleted
- * account's shows a plain circle and no name.
+ * account's shows a plain circle and no name; a photo in a format SVG cannot hold, a plain circle.
  */
 export async function storeSlate({
 	applicationId,
