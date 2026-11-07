@@ -1,6 +1,6 @@
 # What the lifecycle keeps
 
-Draft for review. The columns and table [the lifecycle](plan.md) reads, and how an interview's time is
+Approved. The columns and table [the lifecycle](plan.md) reads, and how an interview's time is
 counted across its sessions. Names are proposals, and numbers marked "default" are starting points to tune.
 
 ## What changes in D1

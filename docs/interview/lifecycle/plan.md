@@ -1,6 +1,6 @@
 # The interview lifecycle
 
-Draft for review. How an interview, screening or technical, gets from its invitation to its end
+Approved. How an interview, screening or technical, gets from its invitation to its end
 whatever goes wrong on the way. How the engine finds out is in [probe.md](probe.md), what it keeps in
 [data.md](data.md), what can go wrong, case by case, in [scenarios.md](scenarios.md), and judging the call in
 [../screening/evaluation.md](../screening/evaluation.md). Names are proposals, and numbers marked
