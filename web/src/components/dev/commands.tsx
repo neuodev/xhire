@@ -19,6 +19,7 @@ import {
 } from "react";
 import { toast } from "sonner";
 
+import { browserStorage } from "@/browser/storage";
 import { Button } from "@/components/common/button";
 import { dialogBackdrop, dialogPopup } from "@/components/common/dialog";
 import { Key } from "@/components/common/kbd";
@@ -47,6 +48,10 @@ import { themes } from "@/theme/config";
  * A command with choices runs like any other when chosen, by Enter or a click on its row; only the
  * arrow key the page reads towards, or its chevron, opens its panel in the palette's place, to set
  * them first and apply them together (ChoicesPanel): a model's voice and thinking.
+ *
+ * Space, with nothing typed, stars the highlighted command, or unstars it: starred commands are
+ * listed first, under their own heading, in this browser across reloads (useStarred). With
+ * something typed, Space is the search's, as labels have spaces.
  */
 
 /** A line of the palette, wherever it is listed. */
@@ -161,7 +166,8 @@ function shownChoice(choice: Choice | null): string[] {
 function Palette({ children }: { children: ReactNode }) {
 	const t = useTranslations("commands");
 	const sections = useTranslations("commands.sections");
-	const sectionTitle = (section: CommandSection) => sections(section);
+	const sectionTitle = (section: CommandSection | "starred") => sections(section);
+	const stars = useStarred();
 	const [open, setOpen] = useState(false);
 	const [commands, setCommands] = useState<Command[]>([]);
 	const globals = useGlobalCommands();
@@ -251,9 +257,14 @@ function Palette({ children }: { children: ReactNode }) {
 						<Title />
 						<PaletteBody
 							opened={opened}
-							groups={listedGroups([...commands, ...globals, ...accounts], sectionTitle)}
+							groups={listedGroups({
+								every: [...commands, ...globals, ...accounts],
+								starred: stars.starred,
+								titleOf: sectionTitle,
+							})}
 							startAt={cameFrom}
 							onBack={() => setOpened(null)}
+							onStar={(command) => stars.toggle(command.id)}
 							onRun={choose}
 							onChoices={openChoices}
 							onApply={applyChoices}
@@ -263,6 +274,25 @@ function Palette({ children }: { children: ReactNode }) {
 			</Dialog.Root>
 		</CommandsContext>
 	);
+}
+
+/**
+ * The commands starred in this browser, by id, and how to star or unstar one. They are read once
+ * the palette mounts, as the server has no browser storage to render them from.
+ */
+function useStarred(): { starred: ReadonlySet<string>; toggle(id: string): void } {
+	const [starred, setStarred] = useState<ReadonlySet<string>>(new Set());
+	useEffect(() => setStarred(new Set(browserStorage.starred.read())), []);
+
+	/** Stars the command, or unstars a starred one, and keeps the stars for the next visit. */
+	function toggle(id: string) {
+		const next = new Set(starred);
+		if (next.has(id)) next.delete(id);
+		else next.add(id);
+		setStarred(next);
+		browserStorage.starred.write([...next]);
+	}
+	return { starred, toggle };
 }
 
 /**
@@ -509,6 +539,7 @@ function PaletteBody({
 	groups,
 	startAt,
 	onBack,
+	onStar,
 	onRun,
 	onChoices,
 	onApply,
@@ -517,6 +548,7 @@ function PaletteBody({
 	groups: readonly CommandGroup[];
 	startAt: string | null;
 	onBack(): void;
+	onStar(command: Action): void;
 	onRun(command: Action): void;
 	onChoices(command: Action): void;
 	onApply(command: Action, marked: Marked): void;
@@ -530,23 +562,45 @@ function PaletteBody({
 				onApply={(marked) => onApply(opened, marked)}
 			/>
 		);
-	return <CommandList groups={groups} startAt={startAt} onRun={onRun} onChoices={onChoices} />;
+	return (
+		<CommandList
+			groups={groups}
+			startAt={startAt}
+			onStar={onStar}
+			onRun={onRun}
+			onChoices={onChoices}
+		/>
+	);
 }
 
 /**
- * What the palette lists: every command under its section, the sections in COMMAND_SECTIONS' order,
- * none for a section with no command:
- *   recorder (interview), inspector (inspect)  → Interview: recorder; Inspect: inspector
+ * What the palette lists: the starred commands first, under their own heading, then every other
+ * command under its section, the sections in COMMAND_SECTIONS' order, none for a section with no
+ * command:
+ *   recorder (interview), inspector (inspect), nothing starred → Interview: recorder; Inspect: inspector
+ *   the same, inspector starred                                → Starred: inspector; Interview: recorder
  */
-function listedGroups(
-	every: readonly Command[],
-	titleOf: (section: CommandSection) => string,
-): readonly CommandGroup[] {
-	return COMMAND_SECTIONS.map((section) => ({
+function listedGroups({
+	every,
+	starred,
+	titleOf,
+}: {
+	every: readonly Command[];
+	starred: ReadonlySet<string>;
+	titleOf: (section: CommandSection | "starred") => string;
+}): readonly CommandGroup[] {
+	const first = {
+		id: "starred",
+		title: titleOf("starred"),
+		items: every.filter(({ id }) => starred.has(id)),
+	};
+	const rest = every.filter(({ id }) => !starred.has(id));
+	const sections = COMMAND_SECTIONS.map((section) => ({
 		id: section,
 		title: titleOf(section),
-		items: every.filter((command) => command.section === section),
-	})).filter(({ items }) => items.length > 0);
+		items: rest.filter((command) => command.section === section),
+	}));
+	return [first, ...sections].filter(({ items }) => items.length > 0);
 }
 
 /** A heading, and the commands under it. */
@@ -592,13 +646,21 @@ function useStartAt(id: string | null): void {
 	// biome-ignore lint/correctness/useExhaustiveDependencies: only as the list first draws: each level mounts anew.
 	useEffect(() => {
 		if (id === null) return;
-		const frame = requestAnimationFrame(() => {
-			const row = document.querySelector(`[data-command="${CSS.escape(id)}"]`);
-			row?.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, movementX: 1 }));
-			row?.scrollIntoView({ block: "nearest" });
-		});
-		return () => cancelAnimationFrame(frame);
+		return highlightRow(id);
 	}, []);
+}
+
+/**
+ * Gives the row of the command with this id the highlight on the next frame, once the list has
+ * drawn it where it now is, and scrolls it into sight; returns how to call it off.
+ */
+function highlightRow(id: string): () => void {
+	const frame = requestAnimationFrame(() => {
+		const row = document.querySelector(`[data-command="${CSS.escape(id)}"]`);
+		row?.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, movementX: 1 }));
+		row?.scrollIntoView({ block: "nearest" });
+	});
+	return () => cancelAnimationFrame(frame);
 }
 
 /** Choices whose apply is always their latest, as the panel keeps the ones first registered. */
@@ -620,12 +682,14 @@ const ARROWS = {
 function CommandList({
 	groups,
 	startAt,
+	onStar,
 	onRun,
 	onChoices,
 }: {
 	groups: readonly CommandGroup[];
 	/** The id of the command to highlight at first, rather than the list's first. */
 	startAt: string | null;
+	onStar(command: Action): void;
 	onRun(command: Action): void;
 	onChoices(command: Action): void;
 }) {
@@ -633,14 +697,32 @@ function CommandList({
 	const reading = useDirection();
 	const highlighted = useRef<Action | undefined>(undefined);
 	useStartAt(startAt);
+
+	/** The keys the list reads with nothing typed; with something typed, they are the search's. */
+	function onKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {
+		if (event.currentTarget.value !== "") return;
+		if (event.key === " ") return star(event);
+		if (event.key === ARROWS[reading].into) return openPanel(event);
+	}
+
 	/**
-	 * With nothing typed, the arrow the page reads towards opens the highlighted command's panel;
-	 * with something typed, the arrows are the caret's.
+	 * Space stars the highlighted command, or unstars it, and the highlight goes with it to where it
+	 * is now listed: under Starred at the top, or back under its section.
+	 */
+	function star(event: ReactKeyboardEvent<HTMLInputElement>) {
+		event.preventDefault();
+		const command = highlighted.current;
+		if (command === undefined) return;
+		onStar(command);
+		highlightRow(command.id);
+	}
+
+	/**
+	 * The arrow the page reads towards opens the highlighted command's panel, when it has one.
 	 *   Arabic: ← opens it;  English: → opens it
 	 */
 	function openPanel(event: ReactKeyboardEvent<HTMLInputElement>) {
-		if (event.currentTarget.value !== "") return;
-		if (event.key !== ARROWS[reading].into || highlighted.current?.choices === undefined) return;
+		if (highlighted.current?.choices === undefined) return;
 		event.preventDefault();
 		onChoices(highlighted.current);
 	}
@@ -661,7 +743,7 @@ function CommandList({
 					ref={focusOnMount}
 					aria-label={t("search")}
 					placeholder={t("placeholder")}
-					onKeyDown={openPanel}
+					onKeyDown={onKeyDown}
 					className="h-11 min-w-0 flex-1 bg-transparent text-body-md text-ink outline-none placeholder:text-faint"
 				/>
 			</div>

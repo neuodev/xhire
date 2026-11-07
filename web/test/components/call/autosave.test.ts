@@ -1,25 +1,27 @@
+import { memoryStorage } from "@test/storage";
+import { InterviewIdSchema } from "@xhire/common";
 import type { Code } from "@xhire/db/schemas";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { browserStorage } from "@/browser/storage";
 import { Autosave, type Drafts, PAUSE_MS, SAVE_MS } from "@/components/call/autosave";
 import type { Kept } from "@/server/code";
 
-/** The key the code is stored under, what the server has, and code the candidate types. */
-const KEY = "interview-code:1";
+/**
+ * The interview, the key the browser keeps its code under, what the server has, and code the
+ * candidate types.
+ */
+const INTERVIEW = InterviewIdSchema.parse("7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c");
+const KEY = `interview-code:${INTERVIEW}`;
 const GO: Code = { language: "go", code: "func twoSum() {}" };
 const SAVED: Drafts = { language: "python", code: { python: "", go: GO.code } };
 const EMPTY: Code = { language: "python", code: "" };
 const TWO_SUM: Code = { language: "python", code: "def two_sum(nums):" };
 const TARGET: Code = { language: "python", code: "def two_sum(nums, target):" };
 
-/** A store as localStorage is, in memory. */
+/** The browser's localStorage, in memory, holding `items`: what the autosave keeps code in. */
 function memoryStore(items: Record<string, string> = {}) {
-	const kept = new Map(Object.entries(items));
-	return {
-		getItem: (key: string) => kept.get(key) ?? null,
-		setItem: (key: string, value: string) => void kept.set(key, value),
-		removeItem: (key: string) => void kept.delete(key),
-	};
+	return memoryStorage("localStorage", items);
 }
 
 /** A server that keeps whatever it is sent. */
@@ -27,13 +29,20 @@ function server(answer: Kept = "kept") {
 	return { save: vi.fn(async (_: Code) => answer), snapshot: vi.fn(async (_: Code) => answer) };
 }
 
-/** An Autosave over the server and the store, from SAVED. */
+/**
+ * An Autosave over the server, from SAVED, keeping its code in the browser's storage: `store`'s,
+ * set as the browser's before it reads it.
+ */
 function autosave(sent = server(), store = memoryStore()) {
-	return new Autosave({ ...sent, store, key: KEY, saved: SAVED });
+	vi.stubGlobal("localStorage", store);
+	return new Autosave({ ...sent, stored: browserStorage.code(INTERVIEW), saved: SAVED });
 }
 
 beforeEach(() => vi.useFakeTimers());
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+	vi.useRealTimers();
+	vi.unstubAllGlobals();
+});
 
 describe("Autosave", () => {
 	it("snapshots the code once typing pauses, keeping it in the store until the server has it", async () => {
@@ -83,7 +92,11 @@ describe("Autosave", () => {
 
 		expect(autosave(sent).code).toEqual(EMPTY);
 		expect(autosave(sent, memoryStore({ [KEY]: "{" })).code).toEqual(EMPTY);
-		expect(new Autosave({ ...sent, store: null, key: KEY, saved: SAVED }).code).toEqual(EMPTY);
+		vi.unstubAllGlobals();
+		/** As on the server, with no browser storage at all. */
+		expect(
+			new Autosave({ ...sent, stored: browserStorage.code(INTERVIEW), saved: SAVED }).code,
+		).toEqual(EMPTY);
 		autosave(sent).start();
 		await vi.advanceTimersByTimeAsync(0);
 		expect(sent.snapshot).not.toHaveBeenCalled();

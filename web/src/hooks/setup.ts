@@ -3,8 +3,7 @@
 import { DEFAULT_VOICE, VOICE_OPTIONS, type VoiceOption } from "@xhire/common";
 import { useEffect, useState } from "react";
 
-/** Where the browser keeps the voice setup picked, so a reload or another interview keeps it. */
-const STORED_VOICE = "call-voice";
+import { browserStorage } from "@/browser/storage";
 
 /**
  * The setup a stored id names; the default for none, or for one no longer offered:
@@ -57,10 +56,10 @@ export function markedVoice(
  */
 export function useVoiceSetup(): [VoiceOption, (voice: VoiceOption) => void] {
 	const [voice, setVoice] = useState(DEFAULT_VOICE);
-	useEffect(() => setVoice(storedVoice(localStorage.getItem(STORED_VOICE))), []);
-	/** Keeps the pick for next time, and uses it now. */
+	useEffect(() => setVoice(storedVoice(browserStorage.voice.read())), []);
+	/** Keeps the pick for next time, so a reload or another interview keeps it, and uses it now. */
 	function pick(picked: VoiceOption) {
-		localStorage.setItem(STORED_VOICE, picked.id);
+		browserStorage.voice.write(picked.id);
 		setVoice(picked);
 	}
 	return [voice, pick];
