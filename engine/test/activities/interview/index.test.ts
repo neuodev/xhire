@@ -1,4 +1,6 @@
+import { MockActivityEnvironment } from "@temporalio/testing";
 import { localBucket } from "@test/bucket";
+import { streamedAnswer } from "@test/claude";
 import { application, memoryDb } from "@test/db";
 import { cvReport, githubReport, linkedinReport, plan } from "@test/interview/fixtures";
 import { pdf } from "@test/pdf";
@@ -103,7 +105,11 @@ function serve(answer: object): z.infer<typeof PostedSchema>[] {
 		const { pathname } = new URL(String(input));
 		if (pathname === "/v1/messages") {
 			posted.push(PostedSchema.parse(JSON.parse(String(init?.body))));
-			return Response.json(message(answer));
+			return streamedAnswer({
+				content: [{ type: "text", text: JSON.stringify(answer) }],
+				stop_reason: "end_turn",
+				usage: USAGE,
+			});
 		}
 		if (pathname === "/v1/messages/batches/msgbatch_1")
 			return Response.json({
@@ -193,10 +199,15 @@ describe("storePlanPrompt", () => {
 });
 
 describe("askForPlan", () => {
+	/** askForPlan run as Temporal runs an activity, where it heartbeats as Sonnet's answer streams. */
+	function askInActivity(args: Parameters<typeof askForPlan>[0]) {
+		return new MockActivityEnvironment().run(askForPlan, args);
+	}
+
 	it("asks Sonnet with the cached instructions, and reads and reviews its answer", async () => {
 		const posted = serve(plan());
 
-		const asked = await askForPlan({
+		const asked = await askInActivity({
 			interviewId: INTERVIEW,
 			message: "# Job\n\nSara",
 			feedback: null,
@@ -226,7 +237,7 @@ describe("askForPlan", () => {
 		};
 		serve(plan({ checks }));
 
-		const asked = await askForPlan({
+		const asked = await askInActivity({
 			interviewId: INTERVIEW,
 			message: "# Job",
 			feedback: null,
@@ -243,13 +254,13 @@ describe("askForPlan", () => {
 		const failed = [{ key: "grounded", rationale: "The AI question is generic." }];
 		const posted = serve(plan());
 
-		const first = await askForPlan({
+		const first = await askInActivity({
 			interviewId: INTERVIEW,
 			message: "# Job",
 			feedback: null,
 			requestKey: REQUEST,
 		});
-		const again = await askForPlan({
+		const again = await askInActivity({
 			interviewId: INTERVIEW,
 			message: "# Job",
 			feedback: { plan: plan(), failed },
@@ -277,7 +288,7 @@ describe("askForPlan", () => {
 			),
 		);
 
-		const asking = askForPlan({
+		const asking = askInActivity({
 			interviewId: INTERVIEW,
 			message: "# Job",
 			feedback: null,

@@ -1,7 +1,12 @@
 import { gzipSync } from "node:zlib";
 import { Room } from "@livekit/rtc-node";
 import { made, textReader, toolOptions } from "@test/livekit";
-import { EDITOR_TOPIC, HIGHLIGHT_TOPIC, INTERVIEW_TOPIC, MAX_HIGHLIGHT_LINES } from "@xhire/common";
+import {
+	EDITOR_TOPIC,
+	HIGHLIGHT_TOPIC,
+	INTERVIEW_TOPIC,
+	SUGGESTED_HIGHLIGHT_LINES,
+} from "@xhire/common";
 import { describe, expect, it, vi } from "vitest";
 
 import { LiveCode } from "@/interview/code";
@@ -231,15 +236,18 @@ describe("highlight-code", () => {
 		);
 	});
 
-	it("refuses more lines than fit the pane, in either half", async () => {
-		const lines = { path: "src/long.ts", start: 1, end: MAX_HIGHLIGHT_LINES + 1 };
+	it("highlights more lines than suggested, as the suggestion is only guidance", async () => {
+		const { room, sent } = buildRoom();
+		const lines = { start: 1, end: SUGGESTED_HIGHLIGHT_LINES + 1 };
+		const tool = buildHighlightInEitherHalfTool({
+			repository: REPOSITORY,
+			code: buildReadCode(lines.end),
+			room,
+			review: { over: true },
+		});
 
-		await expect(buildTool(false).tool.execute(lines, toolOptions())).rejects.toThrow(
-			`at most ${MAX_HIGHLIGHT_LINES}`,
-		);
-		await expect(
-			buildTool(true).tool.execute({ ...lines, path: null }, toolOptions()),
-		).rejects.toThrow(`at most ${MAX_HIGHLIGHT_LINES}`);
+		expect(await tool.execute({ ...lines, path: null }, toolOptions())).toEqual({ shown: true });
+		await vi.waitFor(() => expect(sent).toEqual([{ topic: HIGHLIGHT_TOPIC, message: lines }]));
 	});
 });
 

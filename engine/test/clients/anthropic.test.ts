@@ -233,7 +233,7 @@ describe("send", () => {
 			},
 		]);
 
-		expect(await send({ id: "0b6f", request })).toEqual({
+		expect(await send({ id: "0b6f", request, see: () => undefined })).toEqual({
 			kind: "batched",
 			batchId: "msgbatch_1",
 		});

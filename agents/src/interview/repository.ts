@@ -9,12 +9,12 @@ import {
 	INTERVIEW_TOPIC,
 	isBinary,
 	isSecret,
-	MAX_HIGHLIGHT_LINES,
 	numberLine,
 	type RepositoryHighlight,
 	type RepositoryView,
 	RepositoryViewSchema,
 	readTarball,
+	SUGGESTED_HIGHLIGHT_LINES,
 	safe,
 	splitLines,
 	storage,
@@ -205,7 +205,7 @@ export type ReviewState = { over: boolean };
  *   review, { path: "a.ts", start: 1, end: 3 } → { path: "a.ts", start: 1, end: 3 } goes to the call
  *   coding, { path: null, start: 7, end: 8 }   → { start: 7, end: 8 } goes to the call
  *   review, { path: null, … }                  → an error to read: name the file
- *   either, 31 lines                           → an error to read: at most 30
+ *   either, 41 lines                           → shown: the 40 suggested is only guidance
  */
 export function buildHighlightInEitherHalfTool({
 	repository,
@@ -220,7 +220,7 @@ export function buildHighlightInEitherHalfTool({
 }) {
 	return llm.tool({
 		name: "highlight-code",
-		description: `Select at most ${MAX_HIGHLIGHT_LINES} lines on the candidate's screen, with your cursor: of a file of their repository during the assessment review, of their own code after it.`,
+		description: `Select lines on the candidate's screen, with your cursor: of a file of their repository during the assessment review, of their own code after it. Keep to about ${SUGGESTED_HIGHLIGHT_LINES} lines, so they fit their screen.`,
 		parameters: LinesInput.extend({
 			path: z
 				.string()
@@ -231,8 +231,6 @@ export function buildHighlightInEitherHalfTool({
 				),
 		}),
 		execute: async ({ path, start, end }) => {
-			if (end - start + 1 > MAX_HIGHLIGHT_LINES)
-				throw new llm.ToolError(`Highlight at most ${MAX_HIGHLIGHT_LINES} lines at once.`);
 			if (review.over) {
 				code.checkLines({ start, end });
 				void safeTell(room, { topic: HIGHLIGHT_TOPIC, message: { start, end } });

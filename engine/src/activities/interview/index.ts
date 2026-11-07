@@ -1,4 +1,5 @@
 import type { Message, MessageParam } from "@anthropic-ai/sdk/resources/messages";
+import { heartbeat } from "@temporalio/activity";
 import type { ApplicationId, InterviewEndReason, InterviewId, InterviewKind } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import type { NewInterview } from "@xhire/db/schemas";
@@ -189,8 +190,11 @@ export async function askForPlan({
 	const kept = JSON.stringify(request, null, JSON_INDENT);
 	await putObject({ key: requestKey, bytes: encoder.encode(kept), contentType: JSON_TYPE });
 
-	/** A batched request has no answer yet: collectPlan collects it. */
-	const sent = await send({ id: interviewId, request });
+	/**
+	 * A batched request has no answer yet: collectPlan collects it. Each event Sonnet streams is a
+	 * heartbeat, so a slow answer runs on and a stalled one stops.
+	 */
+	const sent = await send({ id: interviewId, request, see: () => heartbeat() });
 	if (sent.kind === "batched") return sent;
 	return { kind: "answered", answer: read(sent.message) };
 }

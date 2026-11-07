@@ -1,5 +1,6 @@
 import { MockActivityEnvironment } from "@temporalio/testing";
 import { localBucket } from "@test/bucket";
+import { streamedAnswer } from "@test/claude";
 import { application, memoryDb } from "@test/db";
 import { bundled, cleanUp } from "@test/git";
 import { buildPlan, FILES, LIMITER } from "@test/technical";
@@ -62,7 +63,12 @@ function buildMessage(answer: object) {
 function serveClaude(answer: object): void {
 	vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
 		const { pathname } = new URL(String(input));
-		if (pathname === "/v1/messages") return Response.json(buildMessage(answer));
+		if (pathname === "/v1/messages")
+			return streamedAnswer({
+				content: [{ type: "text", text: JSON.stringify(answer) }],
+				stop_reason: "end_turn",
+				usage: USAGE,
+			});
 		if (pathname === "/v1/messages/batches/msgbatch_1")
 			return Response.json({
 				id: "msgbatch_1",
@@ -154,9 +160,12 @@ describe("storeTechnicalPlanPrompt", () => {
 });
 
 describe("askForTechnicalPlan", () => {
-	/** Asks Sonnet from these arguments, as the workflow's first attempt does. */
-	const askForFirstPlan = () =>
-		askForTechnicalPlan({
+	/**
+	 * Asks Sonnet from these arguments, as the workflow's first attempt does, run as Temporal runs an
+	 * activity, where it heartbeats as Sonnet's answer streams.
+	 */
+	const askForFirstPlan = (): ReturnType<typeof askForTechnicalPlan> =>
+		new MockActivityEnvironment().run(askForTechnicalPlan, {
 			interviewId: INTERVIEW,
 			message: "# Job",
 			feedback: null,
