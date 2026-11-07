@@ -10,6 +10,7 @@
 		"evaluate": "tsx scripts/evaluate.ts",
 		"dev:plan": "tsx scripts/plan.ts",
 		"dev:screening": "tsx scripts/screening.ts",
+		"dev:technical": "tsx scripts/technical.ts",
 		"start": "node dist/worker.js",
 		"typecheck": "tsc --noEmit && tsc --noEmit -p test && tsc --noEmit -p scripts",
 		"test": "vitest run",

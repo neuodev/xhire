@@ -173,6 +173,20 @@ describe("Questions.ofApplication", () => {
 	});
 });
 
+describe("Questions.readJudged", () => {
+	it("reads the application's job's question with its solution, for judging after the call", async () => {
+		const { applicationId } = await application();
+
+		expect(await questions.readJudged(applicationId)).toEqual({
+			title: expect.any(String),
+			difficulty: "easy",
+			statement: "Given an array of integers `nums`",
+			solution: "## Approach 1: Brute force",
+		});
+		expect(await questions.readJudged(UNKNOWN_APPLICATION)).toBeNull();
+	});
+});
+
 describe("Questions.templates", () => {
 	it("opens the job's copy with the templates of the one of ours it is based on", async () => {
 		const { applicationId } = await application();
