@@ -3,7 +3,16 @@ import { EditorState } from "@codemirror/state";
 import { type Decoration, EditorView, type WidgetType } from "@codemirror/view";
 import { describe, expect, it } from "vitest";
 
-import { buildHighlightSpec, PRESENCE, snapshotted } from "@/editor/presence";
+import {
+	buildCodeHighlightSpec,
+	buildHighlightSpec,
+	KEPT_VERSIONS,
+	PRESENCE,
+	streamed,
+} from "@/editor/presence";
+
+/** The version the agent got the code at, which highlights name. */
+const VERSION = 1_000;
 
 /** The code these tests start from: lines 7 and 8 are the ones highlighted. */
 const CODE = [
@@ -24,14 +33,19 @@ const CODE = [
 /** One piece of the cursor, by where it is. */
 type Piece = { from: number; to: number; value: Decoration };
 
-/** An editor holding `doc`, as the agent last got it. */
+/** An editor holding `doc`, as the agent got it at VERSION. */
 function editing(doc = CODE): EditorState {
-	return EditorState.create({ doc, extensions: PRESENCE });
+	return sentAt(EditorState.create({ doc, extensions: PRESENCE }), VERSION);
 }
 
-/** The state with lines from `start` to `end` highlighted. */
-function highlight(state: EditorState, start: number, end: number): EditorState {
-	return state.update(buildHighlightSpec(state, { start, end }, "Xhire")).state;
+/** The state, as streamed to the agent at `version`. */
+function sentAt(state: EditorState, version: number): EditorState {
+	return state.update({ effects: streamed.of(version) }).state;
+}
+
+/** The state with lines from `start` to `end` of `version` highlighted. */
+function highlight(state: EditorState, start: number, end: number, version = VERSION): EditorState {
+	return state.update(buildCodeHighlightSpec(state, { start, end, version }, "Xhire")).state;
 }
 
 /** The state with `insert` typed at the start of line `number`. */
@@ -65,6 +79,27 @@ function names(state: EditorState): HTMLElement[] {
 }
 
 describe("buildHighlightSpec", () => {
+	/** A file that never changes, with no version streamed. */
+	const file = () => EditorState.create({ doc: CODE, extensions: PRESENCE });
+
+	/** The file with lines from `start` to `end` highlighted. */
+	const highlightFile = (start: number, end: number) => {
+		const state = file();
+		return state.update(buildHighlightSpec(state, { start, end }, "Xhire"));
+	};
+
+	it("selects the lines as the file has them, and scrolls to them", () => {
+		const transaction = highlightFile(7, 8);
+		expect(selected(transaction.state)).toEqual(["if need in seen:", "  return [seen[need], i]"]);
+		expect(transaction.effects).toHaveLength(2);
+	});
+
+	it("draws nothing for lines the file does not have", () => {
+		expect(pieces(highlightFile(12, 13).state)).toEqual([]);
+	});
+});
+
+describe("buildCodeHighlightSpec", () => {
 	it("selects the lines from their smallest indent, with the name on the first", () => {
 		const state = highlight(editing(), 7, 8);
 		const line = state.doc.line(7);
@@ -115,19 +150,30 @@ describe("buildHighlightSpec", () => {
 		expect(pieces(highlight(editing(), start, end))).toEqual([]);
 	});
 
-	it("moves the numbers by what was typed since the snapshot", () => {
+	it("moves the numbers by what was typed since the version", () => {
 		const state = highlight(typedAt(editing(), 2, "  # each number\n"), 7, 8);
 		expect(selected(state)).toEqual(["if need in seen:", "  return [seen[need], i]"]);
 		expect(state.doc.lineAt(pieces(state).at(0)?.from ?? 0).number).toBe(8);
 	});
 
-	it("counts from the latest snapshot", () => {
-		const typed = typedAt(editing(), 2, "  # each number\n");
-		const sent = typed.update({ effects: snapshotted.of() }).state;
-		expect(selected(highlight(sent, 8, 8))).toEqual(["if need in seen:"]);
+	it("counts in the version the highlight names, older or newer", () => {
+		const later = sentAt(typedAt(editing(), 2, "  # each number\n"), VERSION + 1);
+		const typed = typedAt(later, 1, "# two sum\n");
+
+		expect(selected(highlight(typed, 7, 7))).toEqual(["if need in seen:"]);
+		expect(selected(highlight(typed, 8, 8, VERSION + 1))).toEqual(["if need in seen:"]);
 	});
 
-	it("draws nothing when every line was deleted since the snapshot", () => {
+	it("draws nothing for a version it never kept, or no longer keeps", () => {
+		expect(pieces(highlight(editing(), 7, 8, VERSION + 1))).toEqual([]);
+
+		const sent = Array.from({ length: KEPT_VERSIONS }, (_, index) => VERSION + index + 1);
+		const crowded = sent.reduce(sentAt, editing());
+		expect(pieces(highlight(crowded, 7, 8))).toEqual([]);
+		expect(selected(highlight(crowded, 7, 7, VERSION + 1))).toEqual(["if need in seen:"]);
+	});
+
+	it("draws nothing when every line was deleted since the version", () => {
 		const state = editing();
 		const line = state.doc.line(7);
 		const cleared = state.update({
@@ -138,7 +184,8 @@ describe("buildHighlightSpec", () => {
 
 	it("scrolls to the lines, unless the candidate is typing", () => {
 		const effects = (state: EditorState) =>
-			state.update(buildHighlightSpec(state, { start: 7, end: 8 }, "Xhire")).effects.length;
+			state.update(buildCodeHighlightSpec(state, { start: 7, end: 8, version: VERSION }, "Xhire"))
+				.effects.length;
 
 		expect(effects(editing())).toBe(2);
 		expect(effects(typedAt(editing(), 2, "x"))).toBe(1);

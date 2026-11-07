@@ -239,8 +239,8 @@ whole, with the browser's `DecompressionStream`, and the call holds its files in
   the call, and stage 1's hand check measures how often it happens.
 - **Live help from a second screen.** They have their repository and tools open, and we cannot stop
   it. New inputs and follow-ups make it slow and audible. See question 1.
-- **Instructions planted in a repository.** Both prompts treat code as data, as `interview/screening/prompt.ts`
-  does a CV; context carries no code; and the candidate's browser only ever gets a highlight, never the plan.
+- **Instructions planted in code.** Prompts treat code as data; context holds no repository code, and the
+  candidate's own only in `<candidate-code>`, our tags neutralized; their browser gets highlights, never the plan.
 
 ## Open questions
 

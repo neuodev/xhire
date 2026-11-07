@@ -7,6 +7,12 @@
 export const CONTEXT_TAG = "xhire-context";
 
 /**
+ * The tag the candidate's code is wrapped in inside our context (interview/code.ts), so the model
+ * tells their work from our words: what is inside it is the candidate's, never Xhire's.
+ */
+export const CODE_TAG = "candidate-code";
+
+/**
  * Our context as the model reads it, in the user's turn:
  *
  *   wrapContextNote("Clock: 6 of 15 minutes used, 9 left.")

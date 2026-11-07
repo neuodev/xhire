@@ -1,15 +1,9 @@
 "use client";
 
 import { EditorView } from "@codemirror/view";
-import { useSessionContext } from "@livekit/components-react";
-import {
-	CODE_TOPIC,
-	HIGHLIGHT_TOPIC,
-	HighlightSchema,
-	READ_CODE_METHOD,
-	safe,
-} from "@xhire/common";
-import { type Code, CodeSchema, type EditorCode } from "@xhire/db/schemas";
+import { useAgent, useSessionContext } from "@livekit/components-react";
+import { CODE_TOPIC, CodeHighlightSchema, HIGHLIGHT_TOPIC, safe } from "@xhire/common";
+import { type Code, CodeSchema } from "@xhire/db/schemas";
 import { CodeXml } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type RefObject, useEffect, useRef, useState } from "react";
@@ -22,8 +16,9 @@ import { Select } from "@/components/common/select";
 import { LANGUAGES } from "@/editor/code";
 import { buildCodeExtensions } from "@/editor/mirror";
 import { languageMode, loadModes } from "@/editor/modes";
-import { buildHighlightSpec, PRESENCE, snapshotted } from "@/editor/presence";
+import { buildCodeHighlightSpec, PRESENCE, streamed } from "@/editor/presence";
 import { readSelectedLines } from "@/editor/selection";
+import { CodeStream } from "@/editor/stream";
 import { useData } from "@/hooks/data";
 import { useLatest } from "@/hooks/latest";
 
@@ -35,23 +30,24 @@ const OPTIONS = LANGUAGES.filter(({ id }) => CodeSchema.shape.language.safeParse
 /**
  * The candidate's code in the technical interview, filling its pane, in the language picked from
  * the pane's header. Every change goes to `autosave`, whose code it starts from each time it
- * mounts, so a rejoined call shows the code as it was. Each snapshot and language picked also goes
- * to the agent (useCodeStream), which reads the code as it is on screen when it needs it
- * (useCodeReading), and can highlight its lines (useHighlights).
+ * mounts, so a rejoined call shows the code as it was. The editor also streams to the agent as it
+ * changes (useCodeStream), which can highlight its lines (useHighlights).
  */
 export function CodeEditor({ autosave }: { autosave: Autosave }) {
 	const t = useTranslations("call");
 	const editor = useTranslations("editor");
 	const view = useRef<EditorView>(null);
 	const [code, setCode] = useState(autosave.code);
-	useCodeStream(autosave, view);
-	useCodeReading(view, code.language);
+	const stream = useCodeStream(view, code.language);
 	useHighlights(view);
 	const host = useRef<HTMLDivElement>(null);
 	const language = code.language;
 	const label = t("code");
 
-	/** The editor, made again for each language so undo stays within it. */
+	/**
+	 * The editor, made again for each language so undo stays within it. Each change of its code or
+	 * selection is streamed, and so is the editor once made, so the agent hears of a language picked.
+	 */
 	useEffect(() => {
 		if (host.current === null) return;
 		const opened = new EditorView({
@@ -61,6 +57,7 @@ export function CodeEditor({ autosave }: { autosave: Autosave }) {
 				buildCodeExtensions(language, label),
 				PRESENCE,
 				EditorView.updateListener.of((update) => {
+					if (update.docChanged || update.selectionSet) stream.change();
 					if (!update.docChanged) return;
 					const changed = { language, code: update.state.doc.toString() };
 					autosave.change(changed);
@@ -69,8 +66,9 @@ export function CodeEditor({ autosave }: { autosave: Autosave }) {
 			],
 		});
 		view.current = opened;
+		stream.change();
 		return () => opened.destroy();
-	}, [autosave, language, label]);
+	}, [autosave, language, label, stream]);
 
 	/**
 	 * Opens the language picked, once its colouring is fetched (modes.ts), so the editor is made
@@ -112,49 +110,48 @@ export function CodeEditor({ autosave }: { autosave: Autosave }) {
 }
 
 /**
- * Sends the agent the code at each snapshot and language picked (CODE_TOPIC), and tells the editor,
- * as the agent's line numbers count from it. A failed send needs no retry: the next snapshot sends
- * the whole code, and the server keeps it for an agent that joins later.
- */
-function useCodeStream(autosave: Autosave, view: RefObject<EditorView | null>): void {
-	const session = useSessionContext();
-	const room = session.room;
-	useEffect(
-		() =>
-			autosave.subscribe((code) => {
-				view.current?.dispatch({ effects: snapshotted.of() });
-				void safe(() =>
-					room.localParticipant.sendText(JSON.stringify(code), { topic: CODE_TOPIC }),
-				);
-			}),
-		[autosave, room, view],
-	);
-}
-
-/**
- * Answers the agent's READ_CODE_METHOD with the editor as it is on screen now (EditorCodeSchema):
- * its code, the language picked and the lines selected, as the snapshots on CODE_TOPIC wait for
- * typing to stop. Before the editor is made, the call fails, and the agent reads the last snapshot.
+ * Streams the editor to the agent as it changes (CODE_TOPIC, editor/stream.ts): its code, the
+ * language picked and the lines selected, and marks each version sent in the editor, as the agent's
+ * highlights name one. It sends again whenever an agent is ready, as one that just joined, or joined
+ * again, has none of it. A failed send needs no retry: the next sends the whole editor.
  *   "function findSum…" in TypeScript, lines 4 to 9 selected
- *   → { language: "typescript", code: "function findSum…", selection: { start: 4, end: 9 } }
+ *   → { language: "typescript", code: "function findSum…", selection: { start: 4, end: 9 },
+ *       version: 1_762_500_000_000 }
  */
-function useCodeReading(view: RefObject<EditorView | null>, language: Code["language"]): void {
+function useCodeStream(view: RefObject<EditorView | null>, language: Code["language"]): CodeStream {
 	const session = useSessionContext();
-	const room = session.room;
+	const agent = useAgent();
+	const room = useLatest(session.room);
 	const picked = useLatest(language);
+	const [stream] = useState(
+		() =>
+			new CodeStream({
+				read: () => {
+					const editor = view.current;
+					if (editor === null) return null;
+					return {
+						language: picked.current,
+						code: editor.state.doc.toString(),
+						selection: readSelectedLines(editor.state),
+					};
+				},
+				send: (editor) => {
+					view.current?.dispatch({ effects: streamed.of(editor.version) });
+					void safe(() =>
+						room.current.localParticipant.sendText(JSON.stringify(editor), { topic: CODE_TOPIC }),
+					);
+				},
+			}),
+	);
+
+	/** An agent ready to hear the code: it listens once its session starts. */
+	const ready = agent.isConnected;
 	useEffect(() => {
-		room.registerRpcMethod(READ_CODE_METHOD, async () => {
-			const editor = view.current;
-			if (editor === null) throw new Error("The editor is not open yet");
-			const answer: EditorCode = {
-				language: picked.current,
-				code: editor.state.doc.toString(),
-				selection: readSelectedLines(editor.state),
-			};
-			return JSON.stringify(answer);
-		});
-		return () => room.unregisterRpcMethod(READ_CODE_METHOD);
-	}, [room, view]);
+		if (ready) stream.resend();
+	}, [ready, stream]);
+
+	useEffect(() => () => stream.stop(), [stream]);
+	return stream;
 }
 
 /** Draws the lines the agent highlights (HIGHLIGHT_TOPIC) in the editor. */
@@ -164,11 +161,11 @@ function useHighlights(view: RefObject<EditorView | null>): void {
 	useData({
 		room: session.room,
 		topic: HIGHLIGHT_TOPIC,
-		schema: HighlightSchema,
+		schema: CodeHighlightSchema,
 		onMessage: (lines) => {
 			const editor = view.current;
 			if (editor === null) return;
-			editor.dispatch(buildHighlightSpec(editor.state, lines, t("interviewer")));
+			editor.dispatch(buildCodeHighlightSpec(editor.state, lines, t("interviewer")));
 		},
 	});
 }

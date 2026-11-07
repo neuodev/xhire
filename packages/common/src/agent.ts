@@ -17,18 +17,11 @@ export const AGENT_NAME = "agent";
 export const INTERVIEW_TOPIC = "xhire-interview";
 
 /**
- * The topic the candidate's page sends the agent their code on, as JSON (CodeSchema): the language
- * and the whole code, after each snapshot and each move to another language.
+ * The topic the candidate's page streams their editor to the agent on, as JSON (EditorCodeSchema):
+ * the whole code, its language, the lines selected and its version, as they type, and again when
+ * an agent joins. The agent keeps the latest in memory and gives it to the model before each reply.
  */
 export const CODE_TOPIC = "xhire-code";
-
-/**
- * The RPC method the agent reads the candidate's editor with, as it is on their screen when the model
- * calls read-solution: the candidate's page answers with JSON (EditorCodeSchema), the code, its
- * language and the lines selected. CODE_TOPIC's snapshots come only once typing stops, so they are
- * what the agent falls back on when the page does not answer.
- */
-export const READ_CODE_METHOD = "xhire-read-code";
 
 /**
  * The topic the interviewer highlights lines on, of the candidate's code (HighlightSchema) or of

@@ -47,10 +47,13 @@ vi.mock("@aws-sdk/client-s3", async (importOriginal) => {
 const FILE = migratedFile();
 
 /** The tools of a call of the coding question alone, in the order the model gets them. */
-const CODING_TOOLS = ["read-solution", "highlight-code", "end-interview"];
+const CODING_TOOLS = ["highlight-code", "end-interview"];
 
 /** The note's words on the devices of a room no candidate has joined: nothing published. */
 const NO_DEVICES = "Microphone: off. Camera: off.";
+
+/** The note's words on the code before the candidate wrote any. */
+const NO_CODE = "The candidate has not written any code yet.";
 
 /** A technical call's dispatch for a seeded interview. */
 function metadata(seeded: {
@@ -84,7 +87,8 @@ describe("instructions", () => {
 		expect(plan.instructions).toContain(`Title: ${QUESTION.title}`);
 		expect(plan.instructions).toContain(`Difficulty: ${QUESTION.difficulty}`);
 		expect(plan.instructions).toContain(QUESTION.statement);
-		expect(plan.instructions).toContain("Call read-solution before");
+		expect(plan.instructions).toContain("inside <candidate-code> tags");
+		expect(plan.instructions).toContain("never ask them to share it");
 		expect(plan.instructions).toContain("call highlight-code silently just before");
 		expect(plan.instructions).toContain("never at a mistake");
 		expect(plan.instructions).toContain("Never give the solution");
@@ -150,30 +154,29 @@ it("opens in the call's language, by the interview's first step", async () => {
 	);
 });
 
-it("gives the model read-solution, highlight-code, and end-interview to close the call", async () => {
+it("gives the model highlight-code, and end-interview to close the call", async () => {
 	const { plan } = await prepared();
 	expect(plan.tools.map((tool) => tool.id)).toEqual(CODING_TOOLS);
 	expect(plan.instructions).toContain("Then call end-interview");
 });
 
 describe("context", () => {
-	it("says so while the code has not changed", async () => {
+	it("gives the devices, and says there is no code before any", async () => {
 		const { plan } = await prepared();
-		expect(plan.readContext?.()).toBe(
-			`The code has not changed since your last read. ${NO_DEVICES}`,
-		);
+		expect(plan.readContext?.()).toBe(`${NO_DEVICES}\n\n${NO_CODE}`);
 	});
 
-	it("adds the note once the code changes", async () => {
+	it("gives the code the page streams, as it is now", async () => {
 		const { plan, later } = await prepared();
-		later.streams.get(CODE_TOPIC)?.(
-			textReader(JSON.stringify({ language: "python", code: "print(1)" })),
-			{ identity: "candidate" },
-		);
+		const editor = { language: "python", code: "print(1)", selection: null, version: 1_000 };
+		later.streams.get(CODE_TOPIC)?.(textReader(JSON.stringify(editor)), {
+			identity: "candidate",
+		});
 		await vi.waitFor(() =>
-			expect(plan.readContext?.()).toMatch(/^The code changed since your last read\./),
+			expect(plan.readContext?.()).toBe(
+				`${NO_DEVICES}\n\nThe candidate's python code:\n<candidate-code>\n1: print(1)\n</candidate-code>`,
+			),
 		);
-		expect(plan.readContext?.()).not.toContain("print(1)");
 	});
 });
 
@@ -384,7 +387,6 @@ describe("both halves", () => {
 			"list-directory",
 			"find-files",
 			"search-code",
-			"read-solution",
 			"highlight-code",
 		]);
 	});
@@ -472,7 +474,7 @@ describe("both halves", () => {
 
 			expect(plan.opening).toContain("go on with the coding question");
 			expect(plan.readContext?.()).toBe(
-				`Clock: 20 of 60 minutes used, 40 left. The code has not changed since your last read. ${NO_DEVICES}`,
+				`Clock: 20 of 60 minutes used, 40 left. ${NO_DEVICES}\n\n${NO_CODE}`,
 			);
 		});
 

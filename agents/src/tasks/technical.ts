@@ -1,4 +1,5 @@
 import type { JobContext } from "@livekit/agents";
+import type { Room } from "@livekit/rtc-node";
 import {
 	type ApplicationId,
 	ASSESSMENT_REVIEW_MINUTES,
@@ -18,12 +19,7 @@ import { buildCallArchive, buildCallFolder } from "@/archive";
 import { CONTEXT_TAG } from "@/context";
 import { models } from "@/database";
 import { buildClock, type Clock, type Stopwatch } from "@/interview/clock";
-import {
-	buildHighlightCodeTool,
-	buildReadSolutionTool,
-	type LiveCode,
-	loadLiveCode,
-} from "@/interview/code";
+import { buildHighlightCodeTool, type LiveCode, loadLiveCode } from "@/interview/code";
 import {
 	buildFindFilesTool,
 	buildListDirectoryTool,
@@ -48,7 +44,7 @@ import {
 } from "@/interview/tools";
 import type { Plan, Task } from "@/tasks";
 import { address, LANGUAGES, language, manner, speech, usesAudioTags } from "@/tasks/call";
-import { CODE_UNCHANGED, codingQuestion, codingRules } from "@/tasks/coding";
+import { codingQuestion, codingRules } from "@/tasks/coding";
 import { describeDevices } from "@/tasks/devices";
 import { pauseWithoutCamera } from "@/tasks/pause";
 
@@ -57,8 +53,9 @@ import { pauseWithoutCamera } from "@/tasks/pause";
  * plan Sonnet wrote from the candidate's repository, highlighting each question's lines as it starts
  * it. Every submission is built with AI, so it tests whether they understand the code and stand behind
  * it, never who wrote it. Then the coding question (tasks/coding.ts), with whatever minutes the review
- * left: the candidate solves it in the editor beside the call, and the agent reads their code
- * (interview/code.ts) and asks about it, given its title, difficulty and statement, never its solution.
+ * left: the candidate solves it in the editor beside the call, and the agent is given their code as it
+ * is on screen before each reply (interview/code.ts) and asks about it, given the question's title,
+ * difficulty and statement, never its solution.
  * A rejoined call reads where it stands from the questions in D1.
  *
  * An interview with no plan or no repository holds the coding question alone. It is only reached if
@@ -358,30 +355,47 @@ function repeatReviewEnd(ctx: JobContext, review: ReviewState): void {
 }
 
 /**
- * The note's words on the half the call is in, ahead of the candidate's devices: in the review, its
- * clock and what they look at in their repository once they moved; after it, the call's clock and
- * whether the code changed.
- *   review, not moved yet  → "Clock: 6 of 30 minutes used, 24 left."
- *   review, moved          → "Clock: 6 of 30 minutes used, 24 left. Editor: src/limiter.ts, lines 1-3 in view."
- *   coding question        → "Clock: 40 of 60 minutes used, 20 left. The code changed since your last read."
+ * The note before each reply, for the half the call is in: in the review, its clock, what the
+ * candidate looks at in their repository once they moved, and their devices; after it, the call's
+ * clock, their devices, and their code as it is on screen (LiveCode.describeForModel), last as it
+ * is the longest.
+ *   review, not moved yet → "Clock: 6 of 30 minutes used, 24 left. Microphone: on. Camera: on."
+ *   review, moved         → "Clock: 6 of 30 minutes used, 24 left. Editor: src/limiter.ts, lines 1-3
+ *                            in view. Microphone: on. Camera: on."
+ *   coding question       → "Clock: 40 of 60 minutes used, 20 left. Microphone: on. Camera: on.
+ *
+ *                            The candidate's python code:
+ *                            <candidate-code>…</candidate-code>"
  */
-function describeHalf({
+function describeBothHalves({
 	review,
 	reviewClock,
 	callClock,
 	code,
 	editor,
+	room,
 }: {
 	review: ReviewState;
 	reviewClock: Clock;
 	callClock: Clock;
 	code: LiveCode;
 	editor: { readLatest: () => RepositoryView | null };
+	room: Room;
 }): string {
-	if (review.over) return `${callClock.describeTime()} ${code.readChangeNote() ?? CODE_UNCHANGED}`;
+	const devices = describeDevices(room);
+	if (review.over) return `${callClock.describeTime()} ${devices}\n\n${code.describeForModel()}`;
 	const view = describeView(editor.readLatest());
-	if (view === null) return reviewClock.describeTime();
-	return `${reviewClock.describeTime()} ${view}`;
+	if (view === null) return `${reviewClock.describeTime()} ${devices}`;
+	return `${reviewClock.describeTime()} ${view} ${devices}`;
+}
+
+/**
+ * The note before each reply on a call of the coding question alone: the candidate's devices, then
+ * their code as it is on screen.
+ *   "Microphone: on. Camera: off.\n\nThe candidate has not written any code yet."
+ */
+function describeCodingAlone(code: LiveCode, room: Room): string {
+	return `${describeDevices(room)}\n\n${code.describeForModel()}`;
 }
 
 /**
@@ -472,11 +486,9 @@ export async function prepareBothHalves({
 			buildListDirectoryTool(repository),
 			buildFindFilesTool(repository),
 			buildSearchCodeTool(repository),
-			buildReadSolutionTool(code, room),
 			buildHighlightInEitherHalfTool({ repository, code, room, review }),
 		],
-		readContext: () =>
-			`${describeHalf({ review, reviewClock, callClock, code, editor })} ${describeDevices(room)}`,
+		readContext: () => describeBothHalves({ review, reviewClock, callClock, code, editor, room }),
 		onStart(session) {
 			pauseWithoutCamera(room, session);
 			scheduleCallClose({ ctx, session, clock: callClock, applicationId, interviewId });
@@ -497,7 +509,8 @@ async function loadReviewedRepository(
 
 /**
  * The technical interview's task. With a plan and a repository, it holds both halves. With neither, it
- * holds the coding question alone: its prompt, its opening, read-solution and highlight-code.
+ * holds the coding question alone: its prompt, its opening, highlight-code, and the candidate's
+ * code in the note before each reply.
  */
 export const technical: Task<TaskMetadata<"technical-interview">> = {
 	async prepare(ctx, metadata) {
@@ -525,11 +538,10 @@ export const technical: Task<TaskMetadata<"technical-interview">> = {
 			}),
 			opening: `Say only your words to the candidate, nothing about this instruction. In ${LANGUAGES[metadata.locale]}, open the interview as step 1 of "How the interview goes" says.`,
 			tools: [
-				buildReadSolutionTool(code, ctx.room),
 				buildHighlightCodeTool(code, ctx.room),
 				buildEndInterviewTool({ applicationId, interviewId, room: ctx.room, clock }),
 			],
-			readContext: () => `${code.readChangeNote() ?? CODE_UNCHANGED} ${describeDevices(ctx.room)}`,
+			readContext: () => describeCodingAlone(code, ctx.room),
 			onStart(session) {
 				pauseWithoutCamera(ctx.room, session);
 				scheduleCallClose({ ctx, session, clock, applicationId, interviewId });

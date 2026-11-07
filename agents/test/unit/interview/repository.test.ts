@@ -64,11 +64,19 @@ function buildRoom() {
 	return { room, sent };
 }
 
-/** LiveCode whose code, of `lines` lines, the model has read. */
+/** The version of the candidate's code these tests stream. */
+const VERSION = 1_000;
+
+/** LiveCode whose code, of `lines` lines, the model was given, at VERSION. */
 function buildReadCode(lines: number): LiveCode {
 	const code = new LiveCode();
-	code.receive({ language: "python", code: Array.from({ length: lines }, () => "a").join("\n") });
-	code.readForModel();
+	code.receive({
+		language: "python",
+		code: Array.from({ length: lines }, () => "a").join("\n"),
+		selection: null,
+		version: VERSION,
+	});
+	code.describeForModel();
 	return code;
 }
 
@@ -226,13 +234,15 @@ describe("highlight-code", () => {
 		);
 	});
 
-	it("after the review, highlights the candidate's own code, with no path", async () => {
+	it("after the review, highlights the candidate's own code, with no path, in its version", async () => {
 		const { tool, sent } = buildTool(true);
 
 		await tool.execute({ path: null, start: 7, end: 8 }, toolOptions());
 
 		await vi.waitFor(() =>
-			expect(sent).toEqual([{ topic: HIGHLIGHT_TOPIC, message: { start: 7, end: 8 } }]),
+			expect(sent).toEqual([
+				{ topic: HIGHLIGHT_TOPIC, message: { start: 7, end: 8, version: VERSION } },
+			]),
 		);
 	});
 
@@ -247,7 +257,9 @@ describe("highlight-code", () => {
 		});
 
 		expect(await tool.execute({ ...lines, path: null }, toolOptions())).toEqual({ shown: true });
-		await vi.waitFor(() => expect(sent).toEqual([{ topic: HIGHLIGHT_TOPIC, message: lines }]));
+		await vi.waitFor(() =>
+			expect(sent).toEqual([{ topic: HIGHLIGHT_TOPIC, message: { ...lines, version: VERSION } }]),
+		);
 	});
 });
 

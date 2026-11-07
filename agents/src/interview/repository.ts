@@ -22,7 +22,7 @@ import {
 import { z } from "zod";
 
 import { getObject } from "@/bucket";
-import type { LiveCode } from "@/interview/code";
+import { type LiveCode, showHighlight } from "@/interview/code";
 import { safeTell } from "@/interview/tools";
 
 /**
@@ -203,7 +203,8 @@ export type ReviewState = { over: boolean };
  * send, as buildHighlightCodeTool's does, so the model's next words are not held up.
  *
  *   review, { path: "a.ts", start: 1, end: 3 } → { path: "a.ts", start: 1, end: 3 } goes to the call
- *   coding, { path: null, start: 7, end: 8 }   → { start: 7, end: 8 } goes to the call
+ *   coding, { path: null, start: 7, end: 8 }   → { start: 7, end: 8, version } goes to the call, in
+ *                                                the version of the code the model was last given
  *   review, { path: null, … }                  → an error to read: name the file
  *   either, 41 lines                           → shown: the 40 suggested is only guidance
  */
@@ -231,11 +232,7 @@ export function buildHighlightInEitherHalfTool({
 				),
 		}),
 		execute: async ({ path, start, end }) => {
-			if (review.over) {
-				code.checkLines({ start, end });
-				void safeTell(room, { topic: HIGHLIGHT_TOPIC, message: { start, end } });
-				return { shown: true };
-			}
+			if (review.over) return showHighlight(room, code.highlight({ start, end }));
 			if (path === null)
 				throw new llm.ToolError("The assessment review is on: name the file to highlight.");
 			repository.checkLines({ path, start, end });

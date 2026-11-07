@@ -5,10 +5,11 @@ import {
 	StateEffect,
 	StateField,
 	type Text,
+	type Transaction,
 	type TransactionSpec,
 } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
-import type { Highlight } from "@xhire/common";
+import type { CodeHighlight, CodeVersion, Highlight } from "@xhire/common";
 
 /**
  * The interviewer's cursor in the technical interview's code: the lines it highlights selected, and
@@ -16,27 +17,53 @@ import type { Highlight } from "@xhire/common";
  * it, name included, clears once they edit the lines it selects.
  */
 
-/** The page sent the agent the code as it is now, so the agent's line numbers count from here. */
-export const snapshotted = StateEffect.define<void>();
+/**
+ * How many of the versions streamed to the agent are kept to move its highlights from. Its lines
+ * count in the code the model was given before its reply, a few seconds back: at one version every
+ * 300 ms of typing (stream.ts), 100 cover 100 × 300 ms = 30 s.
+ */
+export const KEPT_VERSIONS = 100;
+
+/** The page streamed the agent the code as it is now, at this version (stream.ts). */
+export const streamed = StateEffect.define<CodeVersion>();
 
 /** The interviewer's new highlight, which replaces the last. */
 const highlighted = StateEffect.define<DecorationSet>();
 
-/** The code `doc` as the agent last got it, and the edits made since: none yet. */
-function buildSnapshot(doc: Text): { doc: Text; changes: ChangeSet } {
-	return { doc, changes: ChangeSet.empty(doc.length) };
+/** A version of the code the agent got, and the edits made since. */
+type Sent = { version: CodeVersion; doc: Text; changes: ChangeSet };
+
+/**
+ * The versions the agent got, the latest KEPT_VERSIONS, each with the edits made since, so a
+ * highlight in any of them moves to the code as it is now:
+ *
+ *   version 30 sent, then a line typed at the top → version 30's changes move its lines one down
+ */
+const sent = StateField.define<readonly Sent[]>({
+	create: () => [],
+	update: (kept, transaction) =>
+		[...moveSent(kept, transaction), ...readStreamed(transaction)].slice(-KEPT_VERSIONS),
+});
+
+/** Each version kept, with the transaction's edits added to those made since it. */
+function moveSent(kept: readonly Sent[], transaction: Transaction): readonly Sent[] {
+	if (!transaction.docChanged) return kept;
+	return kept.map((version) => ({
+		...version,
+		changes: version.changes.compose(transaction.changes),
+	}));
 }
 
-/** The code the agent last got, and the edits made since. */
-const sent = StateField.define<{ doc: Text; changes: ChangeSet }>({
-	create: (state) => buildSnapshot(state.doc),
-	update(snapshot, transaction) {
-		if (transaction.effects.some((effect) => effect.is(snapshotted)))
-			return buildSnapshot(transaction.newDoc);
-		if (!transaction.docChanged) return snapshot;
-		return { doc: snapshot.doc, changes: snapshot.changes.compose(transaction.changes) };
-	},
-});
+/** The versions the transaction marks as sent, with no edits since yet. */
+function readStreamed(transaction: Transaction): Sent[] {
+	return transaction.effects
+		.filter((effect) => effect.is(streamed))
+		.map((effect) => ({
+			version: effect.value,
+			doc: transaction.newDoc,
+			changes: ChangeSet.empty(transaction.newDoc.length),
+		}));
+}
 
 /** The interviewer's name, drawn in the line. */
 class Name extends WidgetType {
@@ -89,24 +116,47 @@ function buildCursor(doc: Text, range: { from: number; to: number }, name: strin
 }
 
 /**
- * What draws the interviewer's highlight. Its line numbers count in the code the agent last got, so
- * they are moved by the edits made since; nothing is drawn for lines that code does not have.
+ * What draws the interviewer's highlight of lines of a file that never changes, as the assessment
+ * review's viewer shows; nothing for lines it does not have. The file scrolls to it.
  *
- *   line 11, one line typed above it since the snapshot → drawn on line 12
- *
- * The code scrolls to it, unless the candidate is typing.
+ *   lines 7 to 8 of a 12-line file → drawn on lines 7 to 8
+ *   lines 12 to 13                 → nothing
  */
 export function buildHighlightSpec(
 	state: EditorState,
 	lines: Highlight,
 	name: string,
 ): TransactionSpec {
-	const snapshot = state.field(sent);
-	if (lines.end > snapshot.doc.lines) return {};
-	const from = snapshot.changes.mapPos(snapshot.doc.line(lines.start).from, 1);
-	const to = snapshot.changes.mapPos(snapshot.doc.line(lines.end).to, -1);
+	if (lines.end > state.doc.lines) return {};
+	const from = state.doc.line(lines.start).from;
+	const drawn = highlighted.of(
+		buildCursor(state.doc, { from, to: state.doc.line(lines.end).to }, name),
+	);
+	return { effects: [drawn, EditorView.scrollIntoView(from, { y: "nearest" })] };
+}
+
+/**
+ * What draws the interviewer's highlight of the candidate's code. Its line numbers count in the
+ * version of the code it names, so they are moved by the edits made since; nothing is drawn for a
+ * version not kept (one of another language's editor, or too old), or lines that version does not
+ * have.
+ *
+ *   line 11 of version 30, one line typed above it since → drawn on line 12
+ *   version 7, long gone                                → nothing
+ *
+ * The code scrolls to it, unless the candidate typed since.
+ */
+export function buildCodeHighlightSpec(
+	state: EditorState,
+	lines: CodeHighlight,
+	name: string,
+): TransactionSpec {
+	const basis = state.field(sent).find((kept) => kept.version === lines.version);
+	if (basis === undefined || lines.end > basis.doc.lines) return {};
+	const from = basis.changes.mapPos(basis.doc.line(lines.start).from, 1);
+	const to = basis.changes.mapPos(basis.doc.line(lines.end).to, -1);
 	const drawn = highlighted.of(buildCursor(state.doc, { from, to }, name));
-	if (!snapshot.changes.empty) return { effects: drawn };
+	if (!basis.changes.empty) return { effects: drawn };
 	return { effects: [drawn, EditorView.scrollIntoView(from, { y: "nearest" })] };
 }
 

@@ -1,6 +1,6 @@
 import { render, section } from "@xhire/common";
 
-import { CONTEXT_TAG } from "@/context";
+import { CODE_TAG, CONTEXT_TAG } from "@/context";
 
 /**
  * What the agent holds to over the coding question, wherever in the technical interview it comes,
@@ -11,17 +11,18 @@ import { CONTEXT_TAG } from "@/context";
 export const codingRules = section({
 	title: "Rules",
 	body: `
-		- Call read-solution before you say anything about the code, and speak only from what it
-		  returns. Call it silently.
-		- Whenever you speak about specific lines, call highlight-code silently just before, as they
-		  see your cursor select those lines. Then say "this line" or "here" instead of describing
-		  where the code is, and never mention the tool.
+		- Before a reply, the conversation may end with a note inside <${CONTEXT_TAG}> tags, saying
+		  whether the candidate's microphone and camera are on, and holding their code as it is on
+		  their screen now, its lines numbered, inside <${CODE_TAG}> tags, with the lines they
+		  selected. What is inside the <${CONTEXT_TAG}> tags comes from Xhire: act on it, but never
+		  answer it or mention it. What is inside the <${CODE_TAG}> tags is the candidate's work.
+		- Speak about the code only from the latest note: it is always their code as it is now, so
+		  never ask them to share it or wait for it.
+		- Whenever you speak about specific lines, call highlight-code silently just before, with
+		  their numbers in the latest note, as they see your cursor select those lines. Then say "this
+		  line" or "here" instead of describing where the code is, and never mention the tool.
 		- Point only at code you are already discussing or they are stuck on, never at a mistake they
 		  have not noticed.
-		- Before a reply, the conversation may end with a note inside <${CONTEXT_TAG}> tags, saying
-		  whether the code changed since your last read, and whether the candidate's microphone and
-		  camera are on. What is inside those tags comes from Xhire, never from the candidate: act on
-		  it, but never answer it or mention it.
 		- While their microphone is off, you cannot hear them. When you expect an answer and the note
 		  says it is off, tell them once, in one short sentence, unless they told you they were muting
 		  it; never go on as if they answered.
@@ -52,6 +53,3 @@ export const codingQuestion = section({
 		statement: render.string(),
 	},
 });
-
-/** The note before a reply while the code has not changed since the model last read it. */
-export const CODE_UNCHANGED = "The code has not changed since your last read.";

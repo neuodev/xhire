@@ -2,11 +2,11 @@ import { llm, log } from "@livekit/agents";
 import type { Room } from "@livekit/rtc-node";
 import {
 	type ApplicationId,
+	type CodeHighlight,
 	check,
 	type FailedCheck,
 	failedChecks,
 	type HIGHLIGHT_TOPIC,
-	type Highlight,
 	INTERVIEW_END_REASONS,
 	INTERVIEW_TOPIC,
 	type InterviewEndReason,
@@ -267,7 +267,7 @@ function findEndRefusal({
  * wrong topic does not compile:
  *
  *   { topic: INTERVIEW_TOPIC, message: { kind: "ended", reason: "covered" } }
- *   { topic: HIGHLIGHT_TOPIC, message: { start: 7, end: 8 } }
+ *   { topic: HIGHLIGHT_TOPIC, message: { start: 7, end: 8, version: 1_762_500_000_000 } }
  *   { topic: HIGHLIGHT_TOPIC, message: { path: "src/limiter.ts", start: 42, end: 67 } }
  */
 export type CallMessage =
@@ -281,7 +281,7 @@ export type CallMessage =
 			/** Where the page reads what the interviewer highlights. */
 			topic: typeof HIGHLIGHT_TOPIC;
 			/** The lines highlighted, of the candidate's code, or of a file of their repository. */
-			message: Highlight | RepositoryHighlight;
+			message: CodeHighlight | RepositoryHighlight;
 	  };
 
 /**

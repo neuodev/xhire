@@ -30,6 +30,7 @@ export default defineConfig({
 				"src/editor/presence.ts",
 				"src/editor/selection.ts",
 				"src/editor/shifted.ts",
+				"src/editor/stream.ts",
 				"src/repository/**/*.ts",
 				"src/server/range.ts",
 				"src/server/repository.ts",

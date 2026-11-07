@@ -1,6 +1,7 @@
 import {
 	ApplicationIdSchema,
 	CODE_LANGUAGES,
+	CodeVersionSchema,
 	INTERVIEW_END_REASONS,
 	INTERVIEW_KINDS,
 	type InterviewEndReason,
@@ -305,13 +306,17 @@ export const CodeSchema = z.strictObject({
 export type Code = z.infer<typeof CodeSchema>;
 
 /**
- * The candidate's editor as their page answers the agent's READ_CODE_METHOD: the code on screen, its
- * language, and the lines selected, null when none are:
- *   { language: "typescript", code: "function findSum…", selection: { start: 4, end: 9 } }
+ * The candidate's editor as their page streams it to the agent on CODE_TOPIC: the code on screen,
+ * its language, the lines selected, null when none are, and its version, which the agent's
+ * highlights name (CodeHighlightSchema):
+ *   { language: "typescript", code: "function findSum…", selection: { start: 4, end: 9 },
+ *     version: 1_762_500_000_000 }
  */
 export const EditorCodeSchema = CodeSchema.extend({
 	/** The lines selected, counted from 1; null when nothing is. */
 	selection: LineRangeSchema.nullable(),
+	/** Which state of the editor this is. */
+	version: CodeVersionSchema,
 });
 
 /** See EditorCodeSchema. */
