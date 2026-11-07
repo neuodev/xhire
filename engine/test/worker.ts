@@ -6,7 +6,9 @@
  *   vi.mock("ioredis", () => import("@test/worker"));
  *   stubWorkerEnv();
  *   await import("@/media");
- *   expect(Worker.create).toHaveBeenCalledWith(expect.objectContaining({ taskQueue: "media" }));
+ *   expect(Worker.create).toHaveBeenCalledWith(
+ *     expect.objectContaining({ taskQueue: "engine-media" }),
+ *   );
  */
 import type { WorkerOptions } from "@temporalio/worker";
 import { vi } from "vitest";

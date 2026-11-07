@@ -4,7 +4,7 @@ import type { z } from "zod";
 import type { EngineContainer } from "@/container";
 import { type Env, invokeRequestSchema, wakeEgressSchema } from "@/types";
 
-export { EngineContainer, EngineV1, MediaV1 } from "@/container";
+export { EngineContainer, EngineMediaV1, EngineV1 } from "@/container";
 export { EgressContainer } from "@/egress";
 
 /** Our agent's route, to wake an interview's Egress; every other POST is the compute provider's. */
@@ -17,7 +17,7 @@ const EGRESS_PATH = "/egress";
  */
 const containerBindings = new Map<string, (env: Env) => DurableObjectNamespace<EngineContainer>>([
 	["ENGINE_V1", (env) => env.ENGINE_V1],
-	["MEDIA_V1", (env) => env.MEDIA_V1],
+	["ENGINE_MEDIA_V1", (env) => env.ENGINE_MEDIA_V1],
 ]);
 
 /**

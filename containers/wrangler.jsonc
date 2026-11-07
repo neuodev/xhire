@@ -49,10 +49,10 @@
 	// this Worker. Retire an entry once its pinned workflows have drained.
 	//
 	// Names are derived by this Worker from the invoke request, so they must match. The
-	// WCI's Worker Deployment names are therefore "engine" and "media":
-	//   application -> <deployment>-<build>       e.g. engine-v1, media-v1
-	//   class       -> PascalCase of the same     e.g. EngineV1, MediaV1
-	//   binding     -> UPPER_SNAKE of the same    e.g. ENGINE_V1, MEDIA_V1
+	// WCI's Worker Deployment names are therefore "engine" and "engine-media":
+	//   application -> <deployment>-<build>       e.g. engine-v1, engine-media-v1
+	//   class       -> PascalCase of the same     e.g. EngineV1, EngineMediaV1
+	//   binding     -> UPPER_SNAKE of the same    e.g. ENGINE_V1, ENGINE_MEDIA_V1
 	//
 	// Images are immutable registry references, never Dockerfile paths: wrangler
 	// rebuilds a Dockerfile from the working tree on every deploy, which would make
@@ -81,13 +81,14 @@
 			"instance_type": "basic",
 			"max_instances": 10
 		},
-		// The media worker, from the engine's image: it renders interviews' final videos with
-		// ffmpeg, one activity at a time. "standard-1" (1/2 vCPU, 4 GiB, 8 GB disk) for the files
-		// an hour's call downloads. max_instances caps the renders running at once.
+		// The engine-media worker, from its own image, the engine's with ffmpeg (engine/Dockerfile's
+		// engine-media stage): it renders interviews' final videos, one activity at a time.
+		// "standard-1" (1/2 vCPU, 4 GiB, 8 GB disk) for the files an hour's call downloads.
+		// max_instances caps the renders running at once.
 		{
-			"name": "media-v1",
-			"class_name": "MediaV1",
-			"image": "registry.cloudflare.com/<ACCOUNT_ID>/engine:v1",
+			"name": "engine-media-v1",
+			"class_name": "EngineMediaV1",
+			"image": "registry.cloudflare.com/<ACCOUNT_ID>/engine-media:v1",
 			"instance_type": "standard-1",
 			"max_instances": 10
 		},
@@ -112,8 +113,8 @@
 				"class_name": "EngineV1"
 			},
 			{
-				"name": "MEDIA_V1",
-				"class_name": "MediaV1"
+				"name": "ENGINE_MEDIA_V1",
+				"class_name": "EngineMediaV1"
 			},
 			{
 				"name": "EGRESS",
@@ -133,7 +134,7 @@
 		},
 		{
 			"tag": "v3",
-			"new_sqlite_classes": ["MediaV1"]
+			"new_sqlite_classes": ["EngineMediaV1"]
 		}
 	],
 
@@ -158,7 +159,7 @@
 			"durable_objects": {
 				"bindings": [
 					{ "name": "ENGINE_V1", "class_name": "EngineV1" },
-					{ "name": "MEDIA_V1", "class_name": "MediaV1" },
+					{ "name": "ENGINE_MEDIA_V1", "class_name": "EngineMediaV1" },
 					{ "name": "EGRESS", "class_name": "EgressContainer" }
 				]
 			},

@@ -3,8 +3,8 @@
 Xhire's backend: every workflow and activity, run by two Temporal workers in TypeScript.
 
 ```
-src/worker.ts          the engine worker: every workflow, and every activity but the media ones
-src/media.ts           the media worker: the activities that render video, on a larger container
+src/worker.ts          the engine worker: every workflow, and every activity but the video ones
+src/media.ts           the engine-media worker: the video activities, on a larger container
 src/runner.ts          connects to Temporal and runs a worker (Worker Versioning, PINNED)
 src/config.ts          the few environment settings: address, API key, TLS
 src/version.ts         the build ID, from build.json
@@ -15,12 +15,13 @@ scripts/promote.ts     development only: makes the local build current (see belo
 scripts/plan.ts        development only: writes an assessment review's plan, to check by hand
 scripts/render.ts      development only: builds an interview's final video, to watch
 build.json             the build ID (`latest`) and the history of releases
-Dockerfile             node:24-slim image for Cloudflare Containers, built from the repo root
+Dockerfile             node:24-slim images for Cloudflare Containers, built from the repo root
 ```
 
-The namespace (`default`) and task queues (`main`, `media`) are fixed in `@xhire/workflows`, shared
-with web, which starts workflows; the deployment names (`engine`, `media`) are fixed in
-`src/version.ts`.
+The namespace (`default`) and task queues (`main`, `engine-media`) are fixed in `@xhire/workflows`,
+shared with web, which starts workflows; the deployment names (`engine`, `engine-media`) are fixed
+in `src/version.ts`. Each deployment has its own image, from one Dockerfile: `engine`, and
+`engine-media`, the same with ffmpeg, which only the engine-media worker needs.
 
 ## Run locally
 
@@ -54,8 +55,9 @@ downloads; no Docker needed.
 
 ## Release
 
-A release is an immutable image per build ID. Add the build to `build.json` (newest first,
-with what it changes for in-flight workflows) and point `latest` at it, then:
+A release is an immutable pair of images (engine and engine-media) per build ID. Add the build
+to `build.json` (newest first, with what it changes for in-flight workflows) and point `latest`
+at it, then:
 
 ```sh
 CLOUDFLARE_ACCOUNT_ID=... pnpm engine image:build

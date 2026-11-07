@@ -6,8 +6,8 @@
 /** The namespace every workflow runs in. */
 export const TEMPORAL_NAMESPACE = "default";
 
-/** The queue of every workflow, and of every activity but the media ones. */
+/** The queue of every workflow, and of every activity but the video ones. */
 export const TASK_QUEUE = "main";
 
-/** The queue of the activities that render video, so their larger workers run nothing else. */
-export const MEDIA_TASK_QUEUE = "media";
+/** The engine-media queue: the video activities, so their larger workers run nothing else. */
+export const MEDIA_TASK_QUEUE = "engine-media";

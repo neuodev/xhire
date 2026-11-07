@@ -1,6 +1,6 @@
 /**
- * The engine: a Temporal worker running every workflow, and every activity but the media ones
- * (media.ts). Web starts workflows and reads their results.
+ * The engine: a Temporal worker running every workflow, and every activity but the video ones,
+ * which the engine-media worker runs (media.ts). Web starts workflows and reads their results.
  *
  * In production the Worker Controller on our Temporal server notices a backlog on the task
  * queue and asks the containers Worker (containers/) to start a container running this file.

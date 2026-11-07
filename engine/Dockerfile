@@ -1,7 +1,9 @@
-# The engine image (a Temporal worker) that Cloudflare Containers runs. Built from the
-# repository root, so the workspace packages it imports (@xhire/api, @xhire/common, @xhire/db,
-# @xhire/email, @xhire/workflows) are in context:
+# The engine's two images that Cloudflare Containers runs, each a Temporal worker, one target
+# each: engine (src/worker.ts) and engine-media (src/media.ts), the engine's with ffmpeg, which
+# only it needs. Built from the repository root, so the workspace packages they import
+# (@xhire/api, @xhire/common, @xhire/db, @xhire/email, @xhire/workflows) are in context:
 #   CLOUDFLARE_ACCOUNT_ID=... pnpm engine image:build
+#   docker build -f engine/Dockerfile --target engine-media .    (one image alone)
 #
 # node:24-slim (Debian), not Alpine: the Temporal SDK's native core needs glibc.
 # Cloudflare runs linux/amd64 only.
@@ -26,16 +28,15 @@ COPY --from=prune /app/out/full/ ./
 # (dist/bundle.js).
 RUN pnpm turbo run build --filter=@xhire/engine
 
-# Production dependencies only, plus the compiled output.
-FROM --platform=linux/amd64 node:24-slim
+# The engine: production dependencies only, plus the compiled output.
+FROM --platform=linux/amd64 node:24-slim AS engine
 WORKDIR /app
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 NODE_ENV=production
 RUN corepack enable
 # git, with the certificates it reaches GitHub over, to archive the repositories candidates
-# submit (engine/src/assessment/bundle.ts); ffmpeg, to build interviews' final videos
-# (engine/src/video/ffmpeg.ts), and a font for the name it draws, Latin or Arabic.
+# submit (engine/src/assessment/bundle.ts).
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git ca-certificates ffmpeg fonts-dejavu-core \
+    && apt-get install -y --no-install-recommends git ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=prune /app/out/json/ ./
 COPY --from=prune /app/out/pnpm-lock.yaml /app/out/pnpm-workspace.yaml ./
@@ -52,3 +53,13 @@ COPY --from=build /app/engine/build.json engine/build.json
 WORKDIR /app/engine
 USER node
 CMD ["node", "dist/worker.js"]
+
+# The engine-media worker: the engine's image with ffmpeg, to build interviews' final videos
+# (engine/src/video/ffmpeg.ts), and a font for the name it draws, Latin or Arabic.
+FROM engine AS engine-media
+USER root
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/*
+USER node
+CMD ["node", "dist/media.js"]

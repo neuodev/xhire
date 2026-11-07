@@ -46,8 +46,8 @@ export interface Env {
 	 * and in the containerBindings map.
 	 */
 	ENGINE_V1: DurableObjectNamespace<EngineContainer>;
-	/** The media worker's version of the same build. */
-	MEDIA_V1: DurableObjectNamespace<EngineContainer>;
+	/** The engine-media worker's version of the same build. */
+	ENGINE_MEDIA_V1: DurableObjectNamespace<EngineContainer>;
 
 	/** What our LiveKit agent presents to POST /egress, so neither caller can act as the other. */
 	EGRESS_TOKEN: string;
@@ -92,7 +92,7 @@ export const invokeRequestSchema = z
 	.object({
 		/** The Temporal namespace. */
 		namespace: z.string().min(1),
-		/** The Worker Deployment: engine or media. */
+		/** The Worker Deployment: engine or engine-media. */
 		deployment: z.string().min(1),
 		/** The build: v1. */
 		build_id: z.string().min(1),
