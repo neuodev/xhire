@@ -2,11 +2,11 @@ import { deleteBracketPair, insertBracket } from "@codemirror/autocomplete";
 import { indentMore, insertNewlineKeepIndent } from "@codemirror/commands";
 import { language } from "@codemirror/language";
 import { EditorState, type StateCommand } from "@codemirror/state";
-import { keymap } from "@codemirror/view";
+import { EditorView, keymap } from "@codemirror/view";
 import { CODE_LANGUAGES, type CodeLanguage } from "@xhire/common";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { buildCodeExtensions, buildViewerExtensions } from "@/editor/mirror";
+import { buildCodeAttributes, buildCodeExtensions, buildViewerExtensions } from "@/editor/mirror";
 import { languageMode, loadModes } from "@/editor/modes";
 
 /** Every language's colouring and Markdown files', fetched as the page fetches them (modes.ts). */
@@ -50,6 +50,29 @@ describe("the keys", () => {
 
 	it("indents a line by two spaces on Tab", () => {
 		expect(applying(indentMore, editing("x = 1")).doc.toString()).toBe("  x = 1");
+	});
+});
+
+describe("buildCodeAttributes", () => {
+	/** What the browser and its extensions are told of a surface, every attribute it carries in one. */
+	function attributesOf(state: EditorState): Record<string, unknown> {
+		return Object.assign({}, ...state.facet(EditorView.contentAttributes));
+	}
+
+	it("names the surface, and keeps spelling, corrections and Grammarly off code", () => {
+		const off = {
+			spellcheck: "false",
+			autocapitalize: "off",
+			autocorrect: "off",
+			"data-gramm": "false",
+			"data-gramm_editor": "false",
+			"data-enable-grammarly": "false",
+		};
+		const viewer = EditorState.create({ extensions: buildViewerExtensions("a.ts", "file") });
+
+		expect(buildCodeAttributes("code")).toEqual({ "aria-label": "code", ...off });
+		expect(attributesOf(editing(""))).toMatchObject({ "aria-label": "code", ...off });
+		expect(attributesOf(viewer)).toMatchObject({ "aria-label": "file", ...off });
 	});
 });
 

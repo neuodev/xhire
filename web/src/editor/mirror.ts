@@ -112,6 +112,24 @@ const LOOK = EditorView.theme({
 	},
 });
 
+/**
+ * What code's editable surface tells the browser and its extensions, `label` naming it for screen readers:
+ * code is no prose, so neither the browser's spelling, capitals and corrections nor Grammarly, which reads
+ * any editable field as text, mark it up or offer fixes (`data-gramm`, `data-gramm_editor` and
+ * `data-enable-grammarly` are how a page turns Grammarly off for one field).
+ */
+export function buildCodeAttributes(label: string): Record<string, string> {
+	return {
+		"aria-label": label,
+		spellcheck: "false",
+		autocapitalize: "off",
+		autocorrect: "off",
+		"data-gramm": "false",
+		"data-gramm_editor": "false",
+		"data-enable-grammarly": "false",
+	};
+}
+
 /** Everything the editor of code in `language` needs; `label` names it for screen readers. */
 export function buildCodeExtensions(language: CodeLanguage, label: string): Extension {
 	return [
@@ -131,7 +149,7 @@ export function buildCodeExtensions(language: CodeLanguage, label: string): Exte
 		]),
 		buildColours(languageMode(language)),
 		syntaxHighlighting(TOKENS),
-		EditorView.contentAttributes.of({ "aria-label": label }),
+		EditorView.contentAttributes.of(buildCodeAttributes(label)),
 		LOOK,
 	];
 }
@@ -159,7 +177,7 @@ export function buildViewerExtensions(path: string, label: string): Extension {
 		keymap.of([...searchKeymap, ...defaultKeymap]),
 		buildColours(fileMode(path)),
 		syntaxHighlighting(TOKENS),
-		EditorView.contentAttributes.of({ "aria-label": label }),
+		EditorView.contentAttributes.of(buildCodeAttributes(label)),
 		LOOK,
 	];
 }
