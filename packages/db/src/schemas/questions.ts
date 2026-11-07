@@ -141,6 +141,20 @@ export const AskedQuestionSchema = PublishedSchema.pick({
 /** See AskedQuestionSchema. */
 export type AskedQuestion = z.infer<typeof AskedQuestionSchema>;
 
+/**
+ * A question as the technical interview's evaluation reads it, after the call: what was asked, and its
+ * solution, which the candidate's are judged against. Never sent to the call.
+ */
+export const JudgedQuestionSchema = PublishedSchema.pick({
+	title: true,
+	difficulty: true,
+	statement: true,
+	solution: true,
+});
+
+/** See JudgedQuestionSchema. */
+export type JudgedQuestion = z.infer<typeof JudgedQuestionSchema>;
+
 /** A list's filters, null for any, and its page from 1. */
 export const QuestionFiltersSchema = z.strictObject({
 	query: z.string(),

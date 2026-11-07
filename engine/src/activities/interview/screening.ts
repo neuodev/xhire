@@ -6,7 +6,7 @@ import { readAnalyzed, readCvText } from "@/activities/interview";
 import { getObject } from "@/clients/r2";
 import { renderScreeningQuestions } from "@/interview/screening/questions";
 import { renderScreeningState, type ScreeningEvidence } from "@/interview/screening/state";
-import { readTranscript } from "@/interview/screening/transcript";
+import { readTranscript } from "@/interview/transcript";
 import { type Judgement, judge } from "@/shared/judge";
 import { promptKey } from "@/shared/prompts";
 

@@ -141,6 +141,10 @@
 		"dev:screening": {
 			"dependsOn": ["^build"],
 			"cache": false
+		},
+		"dev:technical": {
+			"dependsOn": ["^build"],
+			"cache": false
 		}
 	}
 }

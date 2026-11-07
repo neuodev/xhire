@@ -42,23 +42,25 @@ in it costs nothing.
 
 ## Two requests, one per half
 
-The call's transcript is split at the agent's `end-assessment-review` call, the one tool call kept for this.
-The sessions before it are the review, and those after it are the coding question. With no handover, all of
-it is the review. Each half is its own Clef request: each reads less, so each stays focused, and each fits
-Clef's 64K tokens (`CONTEXT_CHARACTERS` = 140,000), by estimate, at the fewest characters a token:
+The call's transcript is split where the agent's `end-assessment-review` says it ended the review; a refusal
+does not count (`engine/src/interview/transcript.ts`). The sessions before it are the review, and those after
+it are the coding question. With no handover, all of it is the review, unless no review question was ever
+started: then the call held the coding question alone, and all of it is the coding question's.
+
+Each half is its own Clef request: each reads less, so each stays focused, and each fits Clef's 64K tokens
+(`CONTEXT_CHARACTERS` = 140,000) with every part at its limit, at the fewest characters a token. So nothing
+is trimmed at run time; only the reference solution has a cap of its own, `REFERENCE_CHARACTERS` = 20,000:
 
 ```
 transcript   one 30-minute half: 30 × 150 words × 6 characters  =  27,000 characters
-review       job 5,000 + instructions 10,000 + anchors 13 × 40 lines × 60 + truths 5,000 + transcript
-             = 5,000 + 10,000 + 31,200 + 5,000 + 27,000                    ≈  78,000 characters
+review       job 5,000 + instructions 20,000 + anchors 13 × 40 lines × 60 + truths 5,000 + transcript
+             = 5,000 + 20,000 + 31,200 + 5,000 + 27,000                    ≈  88,000 characters
 coding       job 5,000 + statement 5,000 + reference 20,000 + 2 solutions × 20,000 + transcript
              = 5,000 + 5,000 + 20,000 + 40,000 + 27,000                    ≈  97,000 characters
 worst case   the review ends at 2 minutes, so the coding half's transcript runs 58 minutes:
              97,000 − 27,000 + 58 × 150 × 6 = 122,200 characters           < 140,000
-cost         (78,000 + 97,000) / 2.3 ≈ 76,000 tokens × $0.24 / M          ≈  $0.018 a call
+cost         (88,000 + 97,000) / 2.3 ≈ 80,400 tokens × $0.24 / M          ≈  $0.019 a call
 ```
-
-A request over the limit trims the reference solution first, then the oldest transcript lines.
 
 ## What it reads
 
@@ -156,7 +158,9 @@ Left after decisions, no coding: 0.8, 0.5, the rest not asked
 Mirrors the screening's, by kind rather than copied:
 
 - `engine/src/interview/technical/`: `criteria.ts` (`VERSION`, the options), `questions.ts`, `state.ts` (the
-  two texts Clef reads, the summary, the skip reason).
+  two texts Clef reads, the summary, the skip reason), `reference.ts` (the reference solution in the
+  candidate's languages), `scorecard.ts` (the script's `report.md`).
+- `Questions.readJudged` (`packages/db`): the job's question with its solution, which the call never reads.
 - `engine/src/interview/transcript.ts`: the screening's reader, moved up and shared, which also tells where
   `end-assessment-review` falls.
 - `engine/src/scoring/technical.ts`: the rubric above.

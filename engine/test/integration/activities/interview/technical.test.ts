@@ -1,10 +1,25 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { MockActivityEnvironment } from "@temporalio/testing";
 import { localBucket } from "@test/bucket";
 import { streamedAnswer } from "@test/claude";
+import { mockClef } from "@test/clef";
 import { application, memoryDb } from "@test/db";
-import { bundled, cleanUp } from "@test/git";
+import { bundled, cleanUp, folder, git, repository } from "@test/git";
 import { buildPlan, FILES, LIMITER } from "@test/technical";
-import { ApplicationIdSchema, InterviewIdSchema, storage } from "@xhire/common";
+import {
+	type ApplicationId,
+	ApplicationIdSchema,
+	type InterviewId,
+	InterviewIdSchema,
+	type InterviewQuestionId,
+	newApplicationId,
+	newInterviewId,
+	newInterviewQuestionId,
+	newNoteId,
+	newSectionId,
+	storage,
+} from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -12,6 +27,8 @@ import { type Applicant, loadApplication } from "@/activities/application";
 import {
 	askForTechnicalPlan,
 	collectTechnicalPlan,
+	judgeTechnical,
+	readTechnicalEvidence,
 	readTechnicalPlanSources,
 	storeTechnicalPlan,
 	storeTechnicalPlanPrompt,
@@ -240,5 +257,321 @@ describe("storeTechnicalPlan", () => {
 		const kept = text(key);
 		if (kept === null) throw new Error("The plan was not kept");
 		expect(JSON.parse(kept)).toEqual(plan);
+	});
+});
+
+/** When the candidate was invited, in ms since the epoch. */
+const INVITED_AT = 1_000;
+
+/** When the invitation runs out, in ms since the epoch. */
+const EXPIRES_AT = 900_000;
+
+/** The handover, done, as the agent's history archives it. */
+const HANDOVER = [
+	{ type: "function_call", name: "end-assessment-review", callId: "c1", arguments: "{}" },
+	{
+		type: "function_call_output",
+		name: "end-assessment-review",
+		callId: "c1",
+		output: '{"ended":true}',
+		isError: false,
+	},
+];
+
+/** A turn of `role`, saying `text`, as the agent's history archives it. */
+function said(role: "user" | "assistant", text: string) {
+	return { type: "message", role, content: [text] };
+}
+
+/**
+ * A technical interview of a new application with its assessment assigned: one review question on the
+ * limiter's first lines, or on none with `shows` false; no file of it in the bucket.
+ */
+async function inviteToTechnical({ shows = true }: { shows?: boolean } = {}) {
+	const applicationId = await application({ linkedin: null });
+	await models.assessments.submissions.assign({ applicationId, assignedAt: 1 });
+	const interviewId = newInterviewId();
+	const questionId = newInterviewQuestionId();
+	await models.interviews.invite({
+		id: interviewId,
+		applicationId,
+		kind: "technical",
+		plan: storage.plans.plan(applicationId, interviewId),
+		invitedAt: INVITED_AT,
+		expiresAt: EXPIRES_AT,
+		sections: [
+			{
+				id: newSectionId(),
+				name: "code-reading",
+				position: 0,
+				questions: [
+					{
+						id: questionId,
+						position: 0,
+						question: "What happens to the tokens after an hour?",
+						priority: "must",
+						minutes: 3,
+						followUps: [],
+						listenFor: ["Sees that nothing caps them."],
+						code: shows ? { path: "src/limiter.ts", from: 1, to: 3 } : null,
+						truth: "Tokens grow with no cap.",
+					},
+				],
+			},
+		],
+	});
+	return { applicationId, interviewId, questionId };
+}
+
+/** Has the call ask the review's question and finish it, done. */
+async function answer({
+	interviewId,
+	questionId,
+}: {
+	interviewId: InterviewId;
+	questionId: InterviewQuestionId;
+}) {
+	await models.interviews.startQuestion({ interviewId, questionId, startedAt: INVITED_AT });
+	await models.interviews.finishQuestion({
+		interviewId,
+		questionId,
+		status: "done",
+		endedAt: INVITED_AT,
+		recap: "Saw no cap.",
+		heard: [],
+	});
+}
+
+/** Keeps a session of the interview, opened at `openedAt`, and its transcript when it has items. */
+async function holdCall({
+	applicationId,
+	interviewId,
+	room,
+	openedAt,
+	items,
+}: {
+	applicationId: ApplicationId;
+	interviewId: InterviewId;
+	room: string;
+	openedAt: number;
+	items: object[] | null;
+}) {
+	await models.interviews.saveSession({
+		roomSid: room,
+		interviewId,
+		openedAt,
+		seenAt: openedAt + 1,
+		closeReason: null,
+	});
+	if (items === null) return;
+	const folder = storage.calls.folder(applicationId, "technical");
+	put(
+		storage.calls.record({ folder, record: "transcript", room }),
+		new TextEncoder().encode(JSON.stringify({ items })),
+	);
+}
+
+/** Packs a repository holding the limiter as the call showed it, as `git archive` does for head.tar.gz. */
+async function packHead(applicationId: ApplicationId) {
+	const source = await repository([
+		{ message: "feat: limit", files: { "src/limiter.ts": LIMITER } },
+	]);
+	const file = path.join(await folder(), "head.tar.gz");
+	await git(source, ["archive", "--format=tar.gz", "-o", file, "HEAD"]);
+	put(storage.assessment.head(applicationId), await readFile(file));
+}
+
+describe("readTechnicalEvidence", () => {
+	it("splits the calls at the handover, and counts a call that left no transcript", async () => {
+		const seeded = await inviteToTechnical();
+		await answer(seeded);
+		await holdCall({
+			...seeded,
+			room: "RM_first",
+			openedAt: 100,
+			items: [said("assistant", "Why no cap?")],
+		});
+		await holdCall({ ...seeded, room: "RM_gone", openedAt: 200, items: null });
+		await holdCall({
+			...seeded,
+			room: "RM_third",
+			openedAt: 300,
+			items: [said("user", "It grows."), ...HANDOVER, said("user", "Two loops first.")],
+		});
+
+		const read = await readTechnicalEvidence(seeded.applicationId);
+
+		expect(read.interviewId).toBe(seeded.interviewId);
+		expect(read.evidence.calls).toEqual({
+			review: [["Interviewer: Why no cap?"], ["Candidate: It grows."]],
+			coding: [["Candidate: Two loops first."]],
+		});
+		expect(read.evidence.handover).toBe(true);
+		expect(read.evidence.transcripts).toEqual({ read: 2, lost: 1 });
+	});
+
+	it("gives every call to the coding question when no review question was started", async () => {
+		const seeded = await inviteToTechnical();
+		await holdCall({
+			...seeded,
+			room: "RM_alone",
+			openedAt: 100,
+			items: [said("user", "A hash map.")],
+		});
+
+		const read = await readTechnicalEvidence(seeded.applicationId);
+
+		expect(read.evidence.calls).toEqual({ review: [], coding: [["Candidate: A hash map."]] });
+		expect(read.evidence.handover).toBe(false);
+	});
+
+	it("reads the files the questions show from the repository the call showed", async () => {
+		const seeded = await inviteToTechnical();
+		await packHead(seeded.applicationId);
+
+		const read = await readTechnicalEvidence(seeded.applicationId);
+
+		expect(read.evidence.files).toEqual({ "src/limiter.ts": LIMITER });
+	});
+
+	it("reads no file with the repository gone, or no question showing code", async () => {
+		const gone = await inviteToTechnical();
+		const unshown = await inviteToTechnical({ shows: false });
+		await packHead(unshown.applicationId);
+
+		const [withoutHead, withoutCode] = await Promise.all([
+			readTechnicalEvidence(gone.applicationId),
+			readTechnicalEvidence(unshown.applicationId),
+		]);
+
+		expect(withoutHead.evidence.files).toEqual({});
+		expect(withoutCode.evidence.files).toEqual({});
+	});
+
+	it("reads the plan, the notes, the instructions, the coding question and the solutions from D1", async () => {
+		const seeded = await inviteToTechnical();
+		await models.interviews.addNote({
+			id: newNoteId(),
+			interviewId: seeded.interviewId,
+			questionId: null,
+			text: "Went quiet on the cap.",
+			createdAt: 1,
+		});
+		await models.interviews.saveSolution({
+			interviewId: seeded.interviewId,
+			approach: "naive",
+			language: "python",
+			code: "def best(nums): ...",
+			time: "O(n^2)",
+			space: "O(1)",
+			status: "working",
+			notes: null,
+			savedAt: 1,
+		});
+
+		const read = await readTechnicalEvidence(seeded.applicationId);
+
+		expect(read.evidence.sections.at(0)?.questions.at(0)?.truth).toBe("Tokens grow with no cap.");
+		expect(read.evidence.notes).toEqual(["Went quiet on the cap."]);
+		expect(read.evidence.instructions).toEqual(expect.any(String));
+		expect(read.evidence.question?.statement).toContain("largest sum of a subarray");
+		expect(read.evidence.solutions.map((solution) => solution.approach)).toEqual(["naive"]);
+	});
+
+	it("reads no instructions for an application with no assessment assigned", async () => {
+		const applicationId = await application({ linkedin: null });
+		const interviewId = newInterviewId();
+		await models.interviews.invite({
+			id: interviewId,
+			applicationId,
+			kind: "technical",
+			plan: storage.plans.plan(applicationId, interviewId),
+			invitedAt: INVITED_AT,
+			expiresAt: EXPIRES_AT,
+			sections: [],
+		});
+
+		const read = await readTechnicalEvidence(applicationId);
+
+		expect(read.evidence.instructions).toBeNull();
+	});
+
+	it("fails without retry for an application with no technical interview", async () => {
+		const applicationId = await application({ linkedin: null });
+
+		await expect(readTechnicalEvidence(applicationId)).rejects.toMatchObject({
+			type: "InterviewNotFound",
+			nonRetryable: true,
+		});
+	});
+
+	it("fails without retry for an application that does not exist", async () => {
+		await expect(readTechnicalEvidence(newApplicationId())).rejects.toMatchObject({
+			type: "ApplicationNotFound",
+			nonRetryable: true,
+		});
+	});
+});
+
+describe("judgeTechnical", () => {
+	beforeEach(() => {
+		vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "abc123");
+		vi.stubEnv("CLOUDFLARE_API_TOKEN", "cf_test");
+	});
+
+	it("asks Clef about each half in its own request, keeping what each is sent first", async () => {
+		const seeded = await inviteToTechnical();
+		await answer(seeded);
+		await holdCall({
+			...seeded,
+			room: "RM_call",
+			openedAt: 100,
+			items: [said("user", "It grows."), ...HANDOVER, said("user", "Two loops first.")],
+		});
+		const read = await readTechnicalEvidence(seeded.applicationId);
+		const requests = mockClef();
+
+		const judgement = await judgeTechnical({
+			applicationId: seeded.applicationId,
+			interviewId: seeded.interviewId,
+			evidence: read.evidence,
+		});
+
+		const folder = `prompts/${seeded.applicationId}/interviews/${seeded.interviewId}/evaluation`;
+		expect(judgement.review.prompt).toBe(`${folder}/review.txt`);
+		expect(judgement.coding.prompt).toBe(`${folder}/coding.txt`);
+		expect(text(`${folder}/review.txt`)).toContain("Candidate: It grows.");
+		expect(text(`${folder}/coding.txt`)).toContain("Candidate: Two loops first.");
+		expect(requests.map((request) => Object.keys(request.questions).at(0)).sort()).toEqual([
+			"correctness",
+			"understanding",
+		]);
+		expect(judgement.review.answers).toHaveProperty("understanding");
+		expect(judgement.coding.answers).toHaveProperty("efficiency");
+		expect(judgement.coding.request?.model).toBe("clef");
+	});
+
+	it("asks nothing about a half that cannot be judged", async () => {
+		const seeded = await inviteToTechnical();
+		await holdCall({
+			...seeded,
+			room: "RM_call",
+			openedAt: 100,
+			items: [said("assistant", "Here is the question.")],
+		});
+		const read = await readTechnicalEvidence(seeded.applicationId);
+		const requests = mockClef();
+
+		const judgement = await judgeTechnical({
+			applicationId: seeded.applicationId,
+			interviewId: seeded.interviewId,
+			evidence: read.evidence,
+		});
+
+		expect(requests).toEqual([]);
+		expect(judgement).toEqual({
+			review: { answers: {}, prompt: null, request: null },
+			coding: { answers: {}, prompt: null, request: null },
+		});
 	});
 });

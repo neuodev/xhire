@@ -32,6 +32,8 @@ import { CursorSchema, type Page } from "@/schemas/page";
 import {
 	type AskedQuestion,
 	AskedQuestionSchema,
+	type JudgedQuestion,
+	JudgedQuestionSchema,
 	type NewQuestion,
 	QUESTION_SUMMARY_COLUMNS,
 	QUESTIONS_PER_PAGE,
@@ -258,6 +260,26 @@ export class Questions {
 			.where("applications.id", "=", ApplicationIdSchema.parse(applicationId))
 			.executeTakeFirst();
 		return row === undefined ? null : AskedQuestionSchema.parse(row);
+	}
+
+	/**
+	 * The question the application's job asks, with its solution, for judging the candidate's after the
+	 * call; null for no such application. Never for the call itself, which ofApplication serves.
+	 */
+	async readJudged(applicationId: ApplicationId): Promise<JudgedQuestion | null> {
+		const row = await db
+			.selectFrom("applications")
+			.innerJoin("jobs", "jobs.id", "applications.jobId")
+			.innerJoin("questions", "questions.id", "jobs.questionId")
+			.select([
+				"questions.title",
+				"questions.difficulty",
+				"questions.statement",
+				"questions.solution",
+			])
+			.where("applications.id", "=", ApplicationIdSchema.parse(applicationId))
+			.executeTakeFirst();
+		return row === undefined ? null : JudgedQuestionSchema.parse(row);
 	}
 
 	/**
