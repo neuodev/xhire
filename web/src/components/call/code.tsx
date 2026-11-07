@@ -3,7 +3,8 @@
 import { EditorView } from "@codemirror/view";
 import { useAgent, useSessionContext } from "@livekit/components-react";
 import { CODE_TOPIC, CodeHighlightSchema, HIGHLIGHT_TOPIC, safe } from "@xhire/common";
-import { type Code, CodeSchema, MAX_CODE_LENGTH } from "@xhire/db/schemas";
+import { type Code, CodeSchema, type EditorCode, MAX_CODE_LENGTH } from "@xhire/db/schemas";
+import type { Room as LiveKitRoom } from "livekit-client";
 import { CodeXml } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { type RefObject, useEffect, useRef, useState } from "react";
@@ -139,8 +140,13 @@ function LimitNotice({ full }: { full: boolean }) {
 /**
  * Streams the editor to the agent as it changes (CODE_TOPIC, editor/stream.ts): its code, the
  * language picked and the lines selected, and marks each version sent in the editor, as the agent's
- * highlights name one. It sends again whenever an agent is ready, as one that just joined, or joined
- * again, has none of it. A failed send needs no retry: the next sends the whole editor.
+ * highlights name one. It sends nothing until an agent is ready, and the whole editor once one is,
+ * as one that just joined, or joined again, has none of it.
+ *
+ * Never before: the editor opens as the candidate joins, before the room connects, and a send then
+ * fails in a way that fails every send after it. livekit-client keeps the first wait for its
+ * publisher connection (ensurePublisherConnected), "PC manager is closed" when it came too early,
+ * and clears it only when that connection closes or fails, which a healthy call never does.
  *   "function findSum…" in TypeScript, lines 4 to 9 selected
  *   → { language: "typescript", code: "function findSum…", selection: { start: 4, end: 9 },
  *       version: 1_762_500_000_000 }
@@ -150,12 +156,15 @@ function useCodeStream(view: RefObject<EditorView | null>, language: Code["langu
 	const agent = useAgent();
 	const room = useLatest(session.room);
 	const picked = useLatest(language);
+	/** An agent ready to hear the code: it listens once its session starts, the room connected. */
+	const ready = agent.isConnected;
+	const listening = useLatest(ready);
 	const [stream] = useState(
 		() =>
 			new CodeStream({
 				read: () => {
 					const editor = view.current;
-					if (editor === null) return null;
+					if (editor === null || !listening.current) return null;
 					return {
 						language: picked.current,
 						code: editor.state.doc.toString(),
@@ -164,21 +173,29 @@ function useCodeStream(view: RefObject<EditorView | null>, language: Code["langu
 				},
 				send: (editor) => {
 					view.current?.dispatch({ effects: streamed.of(editor.version) });
-					void safe(() =>
-						room.current.localParticipant.sendText(JSON.stringify(editor), { topic: CODE_TOPIC }),
-					);
+					return sendCode(room.current, editor);
 				},
 			}),
 	);
 
-	/** An agent ready to hear the code: it listens once its session starts. */
-	const ready = agent.isConnected;
 	useEffect(() => {
 		if (ready) stream.resend();
 	}, [ready, stream]);
 
 	useEffect(() => () => stream.stop(), [stream]);
 	return stream;
+}
+
+/**
+ * Sends the editor to the agent on CODE_TOPIC, and says whether it went. A failed send is logged;
+ * the stream sends it again with the next change (editor/stream.ts).
+ */
+async function sendCode(room: LiveKitRoom, editor: EditorCode): Promise<boolean> {
+	const sent = await safe(
+		room.localParticipant.sendText(JSON.stringify(editor), { topic: CODE_TOPIC }),
+	);
+	if (sent.errored()) console.error("could not stream the code to the agent", sent.error());
+	return sent.succeeded();
 }
 
 /** Draws the lines the agent highlights (HIGHLIGHT_TOPIC) in the editor. */

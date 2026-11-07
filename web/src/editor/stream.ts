@@ -60,10 +60,10 @@ export class CodeStream {
 
 	constructor(
 		private readonly options: {
-			/** The editor as it is now; null while it is not open. */
+			/** The editor as it is now; null while it is not open, or there is no one to send it to. */
 			read: () => Unversioned | null;
-			/** Sends the editor to the agent, stamped with its version. */
-			send: (editor: EditorCode) => void;
+			/** Sends the editor to the agent, stamped with its version; whether it went. */
+			send: (editor: EditorCode) => Promise<boolean>;
 		},
 	) {}
 
@@ -106,6 +106,17 @@ export class CodeStream {
 		this.last = version;
 		this.sent = editor;
 		this.sentAt = now;
-		this.options.send({ ...editor, version });
+		void this.deliver(editor, version);
+	}
+
+	/**
+	 * Sends the editor, and forgets it was sent when the send fails, so the next change sends it
+	 * again even unchanged; one sent after it is left as it is:
+	 *   "a" fails                → the next change sends "a" again
+	 *   "a" fails after "ab" went → "ab" stays the one the agent has
+	 */
+	private async deliver(editor: Unversioned, version: CodeVersion): Promise<void> {
+		const went = await this.options.send({ ...editor, version });
+		if (!went && this.sent === editor) this.sent = null;
 	}
 }

@@ -13,10 +13,10 @@ const TWO_SUM: Unversioned = {
 	selection: null,
 };
 
-/** A stream over an editor the test changes by hand; null for one not open. */
+/** A stream over an editor the test changes by hand; null for one not open. Every send goes. */
 function streaming(initial: Unversioned | null = TWO_SUM) {
 	let editor = initial;
-	const send = vi.fn<(sent: EditorCode) => void>();
+	const send = vi.fn<(sent: EditorCode) => Promise<boolean>>(async () => true);
 	const stream = new CodeStream({ read: () => editor, send });
 	return {
 		stream,
@@ -122,6 +122,39 @@ describe("CodeStream", () => {
 		vi.advanceTimersByTime(STREAM_MS);
 		stream.resend();
 		expect(send).not.toHaveBeenCalled();
+	});
+
+	it("sends again after a failed send, even unchanged, with a new version", async () => {
+		const { stream, type, send } = streaming();
+		send.mockResolvedValueOnce(false);
+		type(TWO_SUM);
+		await vi.advanceTimersByTimeAsync(0);
+		vi.advanceTimersByTime(STREAM_MS);
+
+		stream.change();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(send.mock.calls).toEqual([
+			[{ ...TWO_SUM, version: START }],
+			[{ ...TWO_SUM, version: START + STREAM_MS }],
+		]);
+	});
+
+	it("keeps what went after a send that failed later", async () => {
+		const { type, send } = streaming();
+		/** The first send fails only once the second has gone. */
+		let failFirst = (_: boolean) => {};
+		send.mockImplementationOnce(() => new Promise((resolve) => (failFirst = resolve)));
+		type(TWO_SUM);
+		vi.advanceTimersByTime(STREAM_MS);
+		const longer = { ...TWO_SUM, code: `${TWO_SUM.code}\n  pass` };
+		type(longer);
+		vi.advanceTimersByTime(STREAM_MS);
+		failFirst(false);
+		await vi.advanceTimersByTimeAsync(0);
+
+		type(longer);
+		vi.advanceTimersByTime(STREAM_MS);
+		expect(send).toHaveBeenCalledTimes(2);
 	});
 
 	it("drops the send that waits once stopped", () => {
