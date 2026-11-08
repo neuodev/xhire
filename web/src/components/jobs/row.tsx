@@ -3,6 +3,7 @@
 import { type ChosenSkill, type ListedJob, skillLabel } from "@xhire/db/schemas";
 import { useLocale, useTranslations } from "next-intl";
 
+import { MarkedValue } from "@/components/common/document";
 import { SkillIcon } from "@/components/common/skills";
 import { type Status, StatusIcon } from "@/components/common/status";
 import { toLocale } from "@/i18n/config";
@@ -132,12 +133,7 @@ export function JobStatus({ status }: { status: ListedJob["status"] }) {
  */
 export function JobStatusValue({ status }: { status: ListedJob["status"] }) {
 	const t = useTranslations("dashboard.statuses");
-	return (
-		<span className="flex h-7 min-w-0 items-center gap-2 whitespace-nowrap px-2 text-body-md text-ink">
-			<StatusIcon status={JOB_STATUSES[status]} />
-			{t(status)}
-		</span>
-	);
+	return <MarkedValue mark={<StatusIcon status={JOB_STATUSES[status]} />}>{t(status)}</MarkedValue>;
 }
 
 /**
