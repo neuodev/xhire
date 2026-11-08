@@ -67,11 +67,6 @@ function Count({ count }: { count: number }) {
 	return <span className="text-mute tabular-nums">{amount(count)}</span>;
 }
 
-/** A hairline between groups of the bar's controls: the applicants' menus and their view switch. */
-export function Divider() {
-	return <span aria-hidden className="h-4 border-s-[0.5px] border-panel-edge" />;
-}
-
 /** The page's controls at the bar's end; nothing for a page without any. */
 function End({ children }: { children: ReactNode }) {
 	if (children === undefined || children === null) return null;

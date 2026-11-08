@@ -243,8 +243,7 @@
 			"employmentType": "Employment type",
 			"workplace": "Workplace",
 			"place": "City",
-			"skills": "Skills",
-			"clear": "Clear filters"
+			"skills": "Skills"
 		}
 	},
 	"applications": {
@@ -310,12 +309,7 @@
 		},
 		"noMatch": "No applicants match \"{query}\"",
 		"filters": {
-			"label": "Filter",
-			"add": "Add filter",
-			"remove": "Remove filter",
 			"is": {
-				"stages": "Stage is",
-				"statuses": "State is",
 				"places": "Governorate is",
 				"experience": "Experience is",
 				"salary": "Salary is"
@@ -339,8 +333,7 @@
 				"30k-50k": "30K–50K EGP",
 				"50k-plus": "50K+ EGP"
 			},
-			"noMatch": "No applicants match these filters",
-			"clear": "Clear filters"
+			"noMatch": "No applicants match these filters"
 		},
 		"emptyStage": "No one has reached this stage yet.",
 		"applied": "Applied {date}",
@@ -1483,6 +1476,20 @@
 		"page": "Page {page} of {pages}",
 		"previous": "Previous",
 		"next": "Next"
+	},
+	"filters": {
+		"label": "Filter",
+		"add": "Add filter",
+		"remove": "Remove filter",
+		"clear": "Clear filters",
+		"names": {
+			"stages": "Stage",
+			"statuses": "State"
+		},
+		"is": {
+			"stages": "Stage is",
+			"statuses": "State is"
+		}
 	},
 	"views": {
 		"label": "View",

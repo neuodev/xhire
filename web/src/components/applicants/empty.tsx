@@ -6,7 +6,6 @@
  * by a shade under it.
  *
  *   no one applied           applicant cards, the job's link (a chain), or a padlock once closed
- *   no one matches           applicant cards, a filter's three bars, as the filter button's
  *   Candidate analysis       a CV, a magnifier
  *   Screening interview      applicant cards, a scanner's frame
  *   Assessment               the code handed in, a clipboard of criteria ticked off
@@ -27,7 +26,6 @@ import closed from "@/components/applicants/drawings/closed.svg";
 import open from "@/components/applicants/drawings/open.svg";
 import screening from "@/components/applicants/drawings/screening.svg";
 import technical from "@/components/applicants/drawings/technical.svg";
-import unmatched from "@/components/applicants/drawings/unmatched.svg";
 import { Picture } from "@/components/common/picture";
 
 /** Each stage's picture while no one has reached it. */
@@ -36,11 +34,6 @@ const STAGES: Record<Stage, StaticImageData> = { analysis, screening, assessment
 /** The picture while no one has applied: the job's link, or a padlock once it closed. */
 export function EmptyApplicants({ closed: isClosed }: { closed: boolean }) {
 	return <Picture src={isClosed ? closed : open} />;
-}
-
-/** The picture while no one matches the filters or the name searched. */
-export function NoMatches() {
-	return <Picture src={unmatched} />;
 }
 
 /**

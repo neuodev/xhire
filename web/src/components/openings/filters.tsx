@@ -124,7 +124,7 @@ function EnumFilter<T extends string>({
 
 /** Empties every filter, at the bar's end; only there while any is set. */
 function Clear({ chosen, onClear }: { chosen: ChosenFilters; onClear(): void }) {
-	const t = useTranslations("openings.filters");
+	const t = useTranslations("filters");
 	if (!isFiltered(toFilters(chosen))) return null;
 	return (
 		<Button variant="ghost" track="clear-filters" onClick={onClear} className="ms-auto">
