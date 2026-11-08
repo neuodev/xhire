@@ -28,14 +28,11 @@ export function Pane({
 	return (
 		<section
 			aria-labelledby={heading}
-			className={cx(
-				"flex flex-col overflow-hidden rounded-lg border border-hairline bg-canvas-elevated",
-				className,
-			)}
+			className={cx("flex flex-col overflow-hidden rounded-md bg-card shadow-card", className)}
 		>
 			<header
 				dir={direction}
-				className="flex h-8 shrink-0 items-center gap-2 border-b border-hairline pe-1"
+				className="flex h-8 shrink-0 items-center gap-2 border-b-[0.5px] border-card-ring pe-1"
 			>
 				<Title id={heading} label={label} icon={icon} tabs={tabs} />
 				<div className="ms-auto flex shrink-0 items-center gap-1">{actions}</div>

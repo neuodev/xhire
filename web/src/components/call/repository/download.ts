@@ -1,6 +1,6 @@
 "use client";
 
-import { type ApplicationId, type RepositoryFile, route, safe } from "@xhire/common";
+import { type RepositoryFile, safe } from "@xhire/common";
 import { useCallback, useEffect, useState } from "react";
 
 import { downloadRepository } from "@/repository/download";
@@ -12,23 +12,23 @@ export type RepositoryDownload =
 	| { kind: "failed" };
 
 /**
- * Downloads the application's repository as the page opens, before its lobby shows, once; `retry`
- * starts again after a failure. A download that a newer one replaced, or a page left, is ignored.
- * With no review to hold (`review` false: no plan, or one finished), nothing is downloaded, and
- * it is ready at once with no repository.
+ * Downloads the repository at `url` as the page opens, once, even when a hidden part shows again
+ * and its effects rerun; `retry` starts again after a failure. A download that a newer one replaced,
+ * or a page left, is ignored. Not `wanted`, nothing is downloaded, and it is ready at once with no
+ * repository.
  */
 export function useRepositoryDownload({
-	applicationId,
-	review,
+	url,
+	wanted,
 }: {
-	applicationId: ApplicationId;
-	/** Whether the assessment review is still to hold (isReviewPending). */
-	review: boolean;
+	url: string;
+	/** Whether there is a reason to read it: false for a call with no assessment review to hold. */
+	wanted: boolean;
 }): {
 	download: RepositoryDownload;
 	retry: () => void;
 } {
-	const [download, setDownload] = useState<RepositoryDownload>(() => startDownload(review));
+	const [download, setDownload] = useState<RepositoryDownload>(() => startDownload(wanted));
 	const [attempt, setAttempt] = useState(0);
 	const retry = useCallback(() => {
 		setDownload({ kind: "downloading" });
@@ -37,9 +37,8 @@ export function useRepositoryDownload({
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` is what starts it again.
 	useEffect(() => {
-		if (!review) return;
+		if (download.kind !== "downloading") return;
 		let current = true;
-		const url = route("cTechnicalHead", { id: applicationId });
 		void safe(downloadRepository(url)).then((result) => {
 			if (!current) return;
 			if (result.errored()) return setDownload({ kind: "failed" });
@@ -48,13 +47,13 @@ export function useRepositoryDownload({
 		return () => {
 			current = false;
 		};
-	}, [applicationId, review, attempt]);
+	}, [url, attempt]);
 
 	return { download, retry };
 }
 
-/** How the download starts: under way for a review, ready with no repository otherwise. */
-function startDownload(review: boolean): RepositoryDownload {
-	if (review) return { kind: "downloading" };
+/** How the download starts: under way when wanted, ready with no repository otherwise. */
+function startDownload(wanted: boolean): RepositoryDownload {
+	if (wanted) return { kind: "downloading" };
 	return { kind: "ready", files: null };
 }

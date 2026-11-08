@@ -3,6 +3,7 @@
 import { useSessionContext } from "@livekit/components-react";
 import {
 	type ApplicationId,
+	EDITOR_TOPIC,
 	HIGHLIGHT_TOPIC,
 	INTERVIEW_TOPIC,
 	type InterviewId,
@@ -11,11 +12,14 @@ import {
 	type RepositoryFile,
 	type RepositoryHighlight,
 	RepositoryHighlightSchema,
+	type RepositoryView,
+	route,
+	safe,
 } from "@xhire/common";
 import { cva, type VariantProps } from "class-variance-authority";
 import { CodeXml, FileText, FolderTree, LocateFixed, type LucideIcon, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 
 import { browserStorage } from "@/browser/storage";
 import { Autosave, type Drafts } from "@/components/call/autosave";
@@ -34,6 +38,7 @@ import {
 } from "@/components/call/repository/download";
 import { RepositoryTabs } from "@/components/call/repository/tabs";
 import { RepositoryTree } from "@/components/call/repository/tree";
+import { useRepositoryWorkspace } from "@/components/call/repository/workspace";
 import { Button } from "@/components/common/button";
 import { ResizeHandle } from "@/components/common/resize";
 import { Tooltip } from "@/components/common/tooltip";
@@ -41,16 +46,7 @@ import { EndAssessmentReviewCommand, HighlightNextLinesCommand } from "@/compone
 import { useData } from "@/hooks/data";
 import { useDirection } from "@/hooks/direction";
 import type { Pane as Resizable } from "@/panes/config";
-import { buildTree } from "@/repository/tree";
-import {
-	applyHighlight,
-	buildWorkspace,
-	closeTab,
-	openFile,
-	returnToHighlight,
-	toggleFolder,
-	type Workspace,
-} from "@/repository/workspace";
+import { applyHighlight, closeTab, returnToHighlight, toggleFolder } from "@/repository/workspace";
 import { connectTechnical } from "@/server/calls";
 import { saveCode, snapshotCode } from "@/server/code";
 
@@ -94,7 +90,10 @@ export function TechnicalCall({
 	userAgent: string | null;
 }) {
 	const autosave = useAutosave({ applicationId, interviewId, saved });
-	const { download, retry } = useRepositoryDownload({ applicationId, review });
+	const { download, retry } = useRepositoryDownload({
+		url: route("cTechnicalHead", { id: applicationId }),
+		wanted: review,
+	});
 	const { load, reload } = useEditors({ download, language: saved.language });
 	const pictured = useImages(images);
 	const [reviewEnded, setReviewEnded] = useState(false);
@@ -204,10 +203,16 @@ function AssessmentReview({
 }) {
 	const t = useTranslations("call.repository");
 	const session = useSessionContext();
-	const nodes = useMemo(() => buildTree(files), [files]);
-	const byPath = useMemo(() => new Map(files.map((file) => [file.path, file])), [files]);
-	const [workspace, setWorkspace] = useState<Workspace>(() =>
-		buildWorkspace(files.map(({ path }) => path)),
+	const { nodes, byPath, workspace, setWorkspace, open, active } = useRepositoryWorkspace(files);
+
+	/** Tells the agent what the candidate is looking at; a failed send needs no retry. */
+	const report = useCallback(
+		(seen: RepositoryView) => {
+			void safe(
+				session.room.localParticipant.sendText(JSON.stringify(seen), { topic: EDITOR_TOPIC }),
+			);
+		},
+		[session.room],
 	);
 
 	/** Draws the agent's highlight, unless it names a file this repository does not have. */
@@ -229,9 +234,6 @@ function AssessmentReview({
 			if (update.kind === "assessment-review-ended") endReview();
 		},
 	});
-
-	const open = (path: string) => setWorkspace((now) => openFile(now, path));
-	const active = workspace.active === null ? null : (byPath.get(workspace.active) ?? null);
 
 	/** How many times the candidate asked to find in the file on screen, which the viewer follows. */
 	const [finds, setFinds] = useState(0);
@@ -275,7 +277,7 @@ function AssessmentReview({
 						}
 						className="min-h-0 flex-1"
 					>
-						<Viewer file={active} highlight={workspace.highlight} finds={finds} />
+						<Viewer file={active} highlight={workspace.highlight} finds={finds} report={report} />
 					</Pane>
 				}
 				call={call}

@@ -9,25 +9,21 @@
 import type { ApplicationId, JobId } from "@xhire/common";
 import type { StageStates } from "@xhire/db/schemas";
 import { cx } from "class-variance-authority";
-import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import {
-	type Address,
 	APPLICATION_TABS,
 	type ApplicationTab,
 	addressHref,
-	readAddress,
+	addressKey,
 	type View,
 	viewsOf,
 } from "@/components/applicants/application/address";
-import { statusOf } from "@/components/applicants/properties";
-import { ChipLink } from "@/components/common/list";
+import { AddressLink, useAddress } from "@/components/applicants/application/open";
 import { Skeleton } from "@/components/common/skeleton";
 import { StageIcon } from "@/components/common/stage";
-import { StatusIcon } from "@/components/common/status";
+import { StatusIcon, statusOf } from "@/components/common/status";
 import { BAR, TAB, TABS } from "@/components/common/tabs";
 import { Tooltip } from "@/components/common/tooltip";
 
@@ -38,15 +34,17 @@ type HrefOf = (tab: ApplicationTab, view: View | null) => string;
 export function ApplicationTabs({
 	jobId,
 	applicationId,
-	address,
 	states,
+	readme,
 }: {
 	jobId: JobId;
 	applicationId: ApplicationId;
-	address: Address;
 	states: StageStates;
+	/** Whether the submitted repository has a README to open. */
+	readme: boolean;
 }) {
 	const t = useTranslations("applicants.application");
+	const address = useAddress();
 
 	/** A part's address, on this application's page. */
 	const hrefOf: HrefOf = (tab, view) => addressHref({ id: jobId, applicationId }, tab, view);
@@ -64,7 +62,7 @@ export function ApplicationTabs({
 					/>
 				))}
 			</nav>
-			<Views address={address} hrefOf={hrefOf} />
+			<Views hrefOf={hrefOf} readme={readme} />
 		</div>
 	);
 }
@@ -93,10 +91,10 @@ function TabLink({
 	const name = useTabName();
 	const page = current ? "page" : undefined;
 	return (
-		<Link href={href} aria-current={page} data-track="application-tab" className={TAB}>
+		<AddressLink href={href} aria-current={page} data-track="application-tab" className={TAB}>
 			<Mark tab={tab} states={states} />
 			{name(tab)}
-		</Link>
+		</AddressLink>
 	);
 }
 
@@ -129,24 +127,30 @@ export function NamedMark({ name, children }: { name: string; children: ReactNod
 	);
 }
 
-/** The open tab's views; nothing for a tab without any. */
-function Views({ address, hrefOf }: { address: Address; hrefOf: HrefOf }) {
-	const t = useTranslations("applicants.application.views");
+/** The open tab's views, the README's only with one; nothing for a tab without any. */
+function Views({ hrefOf, readme }: { hrefOf: HrefOf; readme: boolean }) {
 	const name = useTabName();
-	const views = viewsOf(address.tab);
+	const address = useAddress();
+	const views = viewsOf(address.tab).filter((view) => view !== "readme" || readme);
 	if (views.length === 0) return null;
 	return (
 		<nav aria-label={name(address.tab)} className={cx(TABS, "ms-auto")}>
 			{views.map((view) => (
-				<ChipLink
-					key={view}
-					href={hrefOf(address.tab, view)}
-					label={t(view)}
-					active={address.view === view}
-					track="application-view"
-				/>
+				<ViewLink key={view} view={view} href={hrefOf(address.tab, view)} />
 			))}
 		</nav>
+	);
+}
+
+/** A view linking to its part of the application, marked while it is the one shown. */
+function ViewLink({ view, href }: { view: View; href: string }) {
+	const t = useTranslations("applicants.application.views");
+	const address = useAddress();
+	const page = address.view === view ? "page" : undefined;
+	return (
+		<AddressLink href={href} aria-current={page} data-track="application-view" className={TAB}>
+			{t(view)}
+		</AddressLink>
 	);
 }
 
@@ -154,10 +158,15 @@ function Views({ address, hrefOf }: { address: Address; hrefOf: HrefOf }) {
  * The tabs while their page loads, over the panel the address asks for: a route's loading.tsx is
  * not given the query.
  */
-export function ApplicationTabsSkeleton({ panels }: { panels: Record<ApplicationTab, ReactNode> }) {
+export function ApplicationTabsSkeleton({
+	panels,
+}: {
+	/** Each part's skeleton, by addressKey. */
+	panels: Readonly<Record<string, ReactNode>>;
+}) {
 	const t = useTranslations("applicants.application.views");
 	const name = useTabName();
-	const address = readAddress(Object.fromEntries(useSearchParams()));
+	const address = useAddress();
 	return (
 		<>
 			<div aria-hidden className={BAR}>
@@ -177,7 +186,7 @@ export function ApplicationTabsSkeleton({ panels }: { panels: Record<Application
 					))}
 				</span>
 			</div>
-			{panels[address.tab]}
+			{panels[addressKey(address)]}
 		</>
 	);
 }

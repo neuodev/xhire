@@ -72,6 +72,12 @@ describe("readNeededModes", () => {
 	it("names the starting language's alone with no repository", () => {
 		expect(readNeededModes({ files: null, language: "go" })).toEqual(["go"]);
 	});
+
+	it("names only the files' where no code is written", () => {
+		expect(readNeededModes({ files: [{ path: "src/a.ts" }], language: null })).toEqual([
+			"typescript",
+		]);
+	});
 });
 
 describe("loadModes", () => {

@@ -155,20 +155,35 @@ export function Properties({ label, children }: { label: string; children: React
  *   │ Seniority   ⫶ Senior       │
  *   │ Workplace   ⇄ Hybrid       │
  *   └────────────────────────────┘
+ *
+ * `end` sits at the heading's end: "Checks  6 of 8".
  */
-export function PropertyCard({ title, children }: { title?: string; children: ReactNode }) {
+export function PropertyCard({
+	title,
+	end,
+	children,
+}: {
+	title?: string;
+	end?: ReactNode;
+	children: ReactNode;
+}) {
 	return (
 		<section className="flex flex-col gap-1 rounded-md bg-card px-3 py-2 shadow-card empty:hidden">
-			<CardTitle title={title} />
+			<CardTitle title={title} end={end} />
 			{children}
 		</section>
 	);
 }
 
 /** A card's heading, as tall as a row; nothing for a card without one. */
-function CardTitle({ title }: { title: string | undefined }) {
+function CardTitle({ title, end }: { title: string | undefined; end: ReactNode }) {
 	if (title === undefined) return null;
-	return <h2 className="flex h-8 items-center text-label-sm text-body">{title}</h2>;
+	return (
+		<h2 className="flex h-8 items-center justify-between text-label-sm text-body">
+			{title}
+			{end}
+		</h2>
+	);
 }
 
 /**
@@ -261,12 +276,15 @@ function Label({ id, children }: { id: string | undefined; children: string }) {
 	);
 }
 
-/** A value read as text, padded to line up with a select's; a control as it is. */
+/**
+ * A value read as text, padded to line up with a select's; a control as it is. It starts where the
+ * page does, its own text isolated, so a number on an Arabic page lines up with the words above it.
+ */
 function Value({ children }: { children: ReactNode }) {
 	if (typeof children !== "string") return children;
 	return (
-		<span dir="auto" className="truncate px-2 text-body-md text-ink">
-			{children}
+		<span className="truncate px-2 text-body-md text-ink">
+			<bdi>{children}</bdi>
 		</span>
 	);
 }

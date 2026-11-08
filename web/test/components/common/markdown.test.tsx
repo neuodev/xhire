@@ -27,6 +27,19 @@ describe("Markdown", () => {
 		);
 	});
 
+	it("never lets a link run a script", () => {
+		expect(render("[run](javascript:alert(1))")).not.toContain("alert(1)");
+	});
+
+	it("shows an image with an address that can be fetched", () => {
+		expect(render("![a](/r/questions/a.png)")).toContain('src="/r/questions/a.png"');
+		expect(render("![a](https://x.dev/a.png)")).toContain('src="https://x.dev/a.png"');
+	});
+
+	it("leaves out an image at a path of its own repository", () => {
+		expect(render("before ![a](docs/shot.png)")).not.toContain("<img");
+	});
+
 	it("marks the runs between the marks in the class asked for, across bold, leaving bold bold", () => {
 		const value = `around ${MARK_OPEN}six${MARK_CLOSE} **years of ${MARK_OPEN}Go**, today${MARK_CLOSE}.`;
 

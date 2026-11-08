@@ -131,6 +131,7 @@ export function fileMode(path: string): ModeName | null {
  * the language the candidate starts in; only that one with no repository:
  *   files src/a.ts, src/b.ts, README.md, Makefile, python → ["typescript", "markdown", "python"]
  *   no repository, go                                    → ["go"]
+ *   files src/a.ts, no language                          → ["typescript"]
  */
 export function readNeededModes({
 	files,
@@ -138,13 +139,13 @@ export function readNeededModes({
 }: {
 	/** The repository's files; null with no repository. */
 	files: readonly { path: string }[] | null;
-	/** The language the candidate starts in. */
-	language: CodeLanguage;
+	/** The language the candidate starts in; null where no code is written. */
+	language: CodeLanguage | null;
 }): ModeName[] {
-	const start = languageMode(language);
-	if (files === null) return [start];
+	const start = language === null ? [] : [languageMode(language)];
+	if (files === null) return start;
 	const used = files.map((file) => fileMode(file.path)).filter((mode) => mode !== null);
-	return [...new Set([...used, start])];
+	return [...new Set([...used, ...start])];
 }
 
 /** Fetches each colouring not fetched yet, and keeps it; resolves once all are here. */

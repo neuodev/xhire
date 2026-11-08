@@ -6,7 +6,7 @@
  * marked by its icon, as the candidate's applications mark it (applications/standing.tsx).
  */
 
-import { type ApplicantState, locationLabel, STATE_STATUSES } from "@xhire/db/schemas";
+import { type ApplicantState, locationLabel } from "@xhire/db/schemas";
 import { cx } from "class-variance-authority";
 import { useLocale, useTranslations } from "next-intl";
 
@@ -14,7 +14,7 @@ import type { Display } from "@/components/applicants/display";
 import type { ApplicantRow } from "@/components/applicants/list";
 import { displayName, type Person } from "@/components/applicants/person";
 import { useAmount } from "@/components/applications/salary";
-import { type Status, StatusIcon } from "@/components/common/status";
+import { StatusIcon, statusOf } from "@/components/common/status";
 import { Tooltip } from "@/components/common/tooltip";
 import { toLocale } from "@/i18n/config";
 
@@ -26,15 +26,6 @@ export type Shown = Pick<Display, "properties">;
  * issue row (DESIGN.md §7).
  */
 export const AVATAR_SIZE = 18;
-
-/**
- * How a state is marked: by its status (STATE_STATUSES), a submitted assessment as under review,
- * as it waits on our evaluation.
- */
-export function statusOf(state: ApplicantState): Status {
-	if (state === "submitted") return "in-review";
-	return STATE_STATUSES[state];
-}
 
 /**
  * Where the applicant stands, as a mark. One who stopped says why: on hover, and to screen readers

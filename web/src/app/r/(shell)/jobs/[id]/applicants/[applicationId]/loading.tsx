@@ -1,5 +1,9 @@
 import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 
+import { ADDRESSES, type Address, addressKey } from "@/components/applicants/application/address";
+import { ApplicationAnalysisSkeleton } from "@/components/applicants/application/analysis";
+import { ApplicationAssessmentSkeleton } from "@/components/applicants/application/assessment";
 import { ApplicationOverviewSkeleton } from "@/components/applicants/application/overview";
 import { ApplicationTabsSkeleton } from "@/components/applicants/application/tabs";
 import { Document, type LoadingProperty, PropertiesSkeleton } from "@/components/common/document";
@@ -16,7 +20,6 @@ const PROPERTIES = ["location", "experience", "salary", "applied"] as const;
  */
 export default function Loading() {
 	const t = useTranslations();
-	const stage = <StageSkeleton />;
 	return (
 		<>
 			<NavbarSkeleton
@@ -28,16 +31,20 @@ export default function Loading() {
 				]}
 			/>
 			<ApplicationTabsSkeleton
-				panels={{
-					overview: <OverviewSkeleton />,
-					analysis: stage,
-					screening: stage,
-					assessment: stage,
-					technical: stage,
-				}}
+				panels={Object.fromEntries(
+					ADDRESSES.map((address) => [addressKey(address), skeletonOf(address)]),
+				)}
 			/>
 		</>
 	);
+}
+
+/** A part while it loads, in its own shape. */
+function skeletonOf(address: Address): ReactNode {
+	if (address.tab === "overview") return <OverviewSkeleton />;
+	if (address.tab === "analysis") return <ApplicationAnalysisSkeleton />;
+	if (address.tab === "assessment") return <ApplicationAssessmentSkeleton view={address.view} />;
+	return <StageSkeleton />;
 }
 
 /**

@@ -28,6 +28,7 @@ export default defineConfig({
 	plugins: [svgAsImage],
 	resolve: {
 		alias: {
+			"cloudflare:workers": path.join(import.meta.dirname, "test/cloudflare.ts"),
 			"@test": path.join(import.meta.dirname, "test"),
 			"@": path.join(import.meta.dirname, "src"),
 		},
@@ -59,9 +60,13 @@ export default defineConfig({
 				"src/components/applicants/application/address.ts",
 				"src/components/applicants/application/analysis.tsx",
 				"src/components/applicants/application/answers.tsx",
+				"src/components/applicants/application/assessment.tsx",
 				"src/components/applicants/application/flags.tsx",
+				"src/components/applicants/application/open.tsx",
 				"src/components/applicants/application/overview.tsx",
 				"src/components/applicants/application/panel.tsx",
+				"src/components/applicants/application/submission.tsx",
+				"src/components/call/repository/workspace.ts",
 				"src/components/applicants/display.ts",
 				"src/components/applicants/query.ts",
 				"src/components/common/query.ts",
