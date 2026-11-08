@@ -147,7 +147,7 @@ describe("ApplicantList", () => {
 		const html = listOf(rows, {}, { statuses: ["todo", "in-progress"], places: [CAIRO.id] });
 
 		expect(html).toContain("State is");
-		expect(html).toMatch(/Waiting on candidate<\/bdi><span[^>]*>\+1</);
+		expect(html).toMatch(/Waiting on applicant<\/bdi><span[^>]*>\+1</);
 		expect(html).toMatch(/Governorate is.*?Cairo<\/bdi>/);
 		expect(html.match(/aria-label="Remove filter"/g)).toHaveLength(2);
 		expect(listOf(rows)).not.toContain("Remove filter");
