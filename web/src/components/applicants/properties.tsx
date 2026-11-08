@@ -31,7 +31,7 @@ export const AVATAR_SIZE = 18;
  * How a state is marked: by its status (STATUS_BY_STATE), a submitted assessment as under review,
  * as it waits on our evaluation.
  */
-function statusOf(state: ApplicantState): Status {
+export function statusOf(state: ApplicantState): Status {
 	if (state === "submitted") return "in-review";
 	return STATUS_BY_STATE[state];
 }

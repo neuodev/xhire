@@ -9,6 +9,7 @@ import {
 	LocationIdSchema,
 	newApplicationId,
 	type OrgId,
+	STAGES,
 	type Stage,
 	type UserId,
 	UserIdSchema,
@@ -58,6 +59,8 @@ import {
 	type ApplicantStatus,
 	type ListedApplicant,
 	STATUS_BY_STATE,
+	type StageStates,
+	StageStatesSchema,
 	type ViewedApplicant,
 } from "@/schemas/progress";
 
@@ -622,15 +625,17 @@ export class Applications {
 				"applications.stage",
 				"applications.state",
 				"applications.since",
+				"applications.states",
 			])
 			.where("applications.id", "=", id)
 			.executeTakeFirst();
 		if (row === undefined) return null;
-		const { stage, state, since, ...details } = row;
+		const { stage, state, since, states, ...details } = row;
 		const skills = await listedSkills(UserIdSchema.parse(row.userId));
 		return {
 			...ApplicantDetailsSchema.parse({ ...withLocation(details), skills }),
 			progress: ApplicantProgressSchema.parse({ stage, state, since }),
+			states: readStates(states),
 		};
 	}
 
@@ -718,9 +723,15 @@ export class Applications {
 	 * with the stage, so running again changes nothing:
 	 *   analysis, reading since 900;  { analysis, analyzed } at 950     → analysis, analyzed since 900
 	 *   analysis, analyzed since 900; { screening, inviting } at 1,000  → screening, inviting since 1,000
+	 * `states` keeps the state under its stage, and forgets the stages after it, which a rewind undid:
+	 *   { analysis: analyzed, screening: completed, assessment: assigned }; { screening, invited }
+	 *     → { analysis: analyzed, screening: invited }
 	 */
 	async saveProgress(id: ApplicationId, standing: ApplicantStanding): Promise<void> {
 		const parsed = ApplicantStandingSchema.parse(standing);
+
+		/** The JSON paths of the stages after this one: screening → ["$.assessment", "$.technical"]. */
+		const later = STAGES.slice(STAGES.indexOf(parsed.stage) + 1).map((stage) => `$.${stage}`);
 		await db
 			.updateTable("applications")
 			.set((eb) => ({
@@ -731,6 +742,7 @@ export class Applications {
 					.then(eb.ref("since"))
 					.else(Date.now())
 					.end(),
+				states: sql<string>`json_set(json_remove(${sql.join([sql.ref("states"), ...later])}), ${`$.${parsed.stage}`}, ${parsed.state})`,
 			}))
 			.where("id", "=", ApplicationIdSchema.parse(id))
 			.execute();
@@ -825,6 +837,7 @@ export class Applications {
 				stage: "analysis",
 				state: "reading",
 				since: now,
+				states: ApplicationSchema.shape.states.encode({ analysis: "reading" }),
 				createdAt: now,
 			})
 			.onConflict((conflict) => conflict.columns(["jobId", "userId"]).doUpdateSet({ jobId: job }))
@@ -832,4 +845,16 @@ export class Applications {
 			.executeTakeFirstOrThrow();
 		return ApplicationSchema.parse(row);
 	}
+}
+
+/**
+ * The `states` column as the applicant's page reads it: every stage, null for one with no key, so
+ * passed over or not reached:
+ *   '{"analysis":"analyzed"}' → { analysis: "analyzed", screening: null, assessment: null, technical: null }
+ */
+function readStates(column: string): StageStates {
+	const saved = ApplicationSchema.shape.states.parse(column);
+	return StageStatesSchema.parse(
+		Object.fromEntries(STAGES.map((stage) => [stage, saved[stage] ?? null])),
+	);
 }

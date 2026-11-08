@@ -1,4 +1,5 @@
 import type { Stage } from "@xhire/common";
+import { cva, type VariantProps } from "class-variance-authority";
 import { ClipboardCheck, CodeXml, type LucideIcon, ScanSearch, Video } from "lucide-react";
 
 /**
@@ -12,8 +13,20 @@ const ICON_BY_STAGE: Record<Stage, LucideIcon> = {
 	technical: CodeXml,
 };
 
+/** The icon's look: muted, or faint for a stage with no sign of the applicant. */
+const icon = cva("size-3.5 shrink-0", {
+	variants: { tone: { mute: "text-mute", faint: "text-faint" } },
+	defaultVariants: { tone: "mute" },
+});
+
 /** A stage's icon (ICON_BY_STAGE), decorative: its name is beside it. */
-export function StageIcon({ stage }: { stage: Stage }) {
+export function StageIcon({
+	stage,
+	tone,
+}: {
+	stage: Stage;
+	tone?: VariantProps<typeof icon>["tone"];
+}) {
 	const Icon = ICON_BY_STAGE[stage];
-	return <Icon className="size-3.5 shrink-0 text-mute" aria-hidden />;
+	return <Icon className={icon({ tone })} aria-hidden />;
 }
