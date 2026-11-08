@@ -1,3 +1,4 @@
+import { points } from "@xhire/common";
 import {
 	type CvReport,
 	type GithubReport,
@@ -264,6 +265,6 @@ export function scoreAnalysis(reports: AnalysisReports): AnalysisScore {
 		read: ({ source }) => readAnswerSets(source, reports),
 	});
 	const flags = findFlags(reports);
-	if (flags.length > 0) return { ...rubric, score: 0, flags };
+	if (flags.length > 0) return { ...rubric, score: points.zero.toUnits(), flags };
 	return { ...rubric, flags };
 }

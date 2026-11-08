@@ -32,6 +32,6 @@ export class Scores {
 			.where("stage", "=", stage)
 			.executeTakeFirst();
 		if (row === undefined) return null;
-		return StageScoreRowSchema.decode(row);
+		return StageScoreRowSchema.parse(row);
 	}
 }

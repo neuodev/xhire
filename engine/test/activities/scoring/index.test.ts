@@ -1,4 +1,5 @@
 import { application, memoryDb } from "@test/db";
+import { fraction, points } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -15,8 +16,8 @@ describe("saveScore", () => {
 			applicationId,
 			stage: "analysis" as const,
 			version: 1,
-			score: 0,
-			confidence: 0,
+			score: points(87.5).toUnits(),
+			confidence: fraction(0.8).toUnits(),
 			parts: [],
 			flags: ["empty-github" as const],
 			createdAt: 5,

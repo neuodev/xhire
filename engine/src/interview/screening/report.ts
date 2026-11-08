@@ -1,4 +1,4 @@
-import { type Document, md } from "@xhire/common";
+import { type Document, fraction, md, points } from "@xhire/common";
 import type { InterviewQuestion } from "@xhire/db/schemas";
 
 import type { Answers } from "@/clients/clef";
@@ -66,15 +66,15 @@ export function buildReport(answers: Answers, evidence: ScreeningEvidence): Docu
 	const score = scoreScreening(answers);
 	return md.document(
 		"Screening interview",
-		md.field("Score", score.score === null ? "none" : score.score.toFixed(1)),
-		md.field("Confidence", score.confidence.toFixed(2)),
+		md.field("Score", score.score === null ? "none" : points.fromUnits(score.score).toFixed(1)),
+		md.field("Confidence", fraction.fromUnits(score.confidence).toFixed(2)),
 		md.section(
 			"What the score came from",
 			...score.parts.map((part) =>
 				md.section(
 					part.id,
-					md.field("Weight", String(part.weight)),
-					md.field("Value", part.value.toFixed(2)),
+					md.field("Weight", String(points.fromUnits(part.weight).toNumber())),
+					md.field("Value", fraction.fromUnits(part.value).toFixed(2)),
 					md.field("Clef", describeAnswer(answers[part.id])),
 				),
 			),

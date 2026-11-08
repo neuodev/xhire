@@ -9,7 +9,7 @@ reproducing it. "Row" is a row of the decision table in [probe.md](probe.md).
 | Case | Today | With this plan |
 | --- | --- | --- |
 | Never opens the invitation | No email at all for screening. Expires on day 7 | Invitation, 3 reminders, dormant on day 7 (rows 10, 7) |
-| The email cannot be sent, or bounces | Logged, and the run goes on | The same. Showing a bounce to the recruiter is [idempotency.md](../../job/idempotency.md)'s |
+| The email cannot be sent, or bounces | Logged, and the run goes on | The same. Showing a bounce to the recruiter is its own work |
 | Opens the page, microphone or camera blocked | `Trouble` on the page. Nothing written | `opened_at` is kept, so we can see it. The reminders go on |
 | Connects, then leaves before a question | `started_at` is set, as if it had started, and nothing follows | `joined_at` is set, `started_at` is not. The reminders go on, then dormant (rule 4) |
 | A reminder falls due during their call | No reminders | Probe finds the room occupied, sends nothing (row 2) |

@@ -1,7 +1,13 @@
+import { plainScore } from "@test/scores";
 import type { CvReport, GithubReport, LinkedinReport } from "@xhire/db/schemas";
 import { describe, expect, it } from "vitest";
 
-import { type AnalysisReports, scoreAnalysis } from "@/scoring/analysis";
+import { type AnalysisReports, scoreAnalysis as scoreReports } from "@/scoring/analysis";
+
+/** The candidate's score, in ordinary decimals. */
+function scoreAnalysis(reports: AnalysisReports) {
+	return plainScore(scoreReports(reports));
+}
 
 /** A CV with nothing to report. */
 const NO_CV: CvReport = { skipped: "empty", answers: {}, prompt: null };

@@ -174,7 +174,7 @@ Each is one commit, verified and reviewed before the next.
 
 ## Not here
 
-- **Duplicate emails.** `sent_emails` ([idempotency.md](../../job/idempotency.md)) stays its own work.
+- **Duplicate emails.** A record of the emails sent stays its own work.
   Until then a timed-out send may repeat, as today.
 
 ## Open questions

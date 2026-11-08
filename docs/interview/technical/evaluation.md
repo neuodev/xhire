@@ -31,7 +31,7 @@ in it costs nothing.
 
 | Ended | Report | Charge | Rests at |
 | --- | --- | --- | --- |
-| `covered`, `out-of-time` | Yes | Settled | `evaluated`: the final gate in [selection.md](../../job/selection.md) |
+| `covered`, `out-of-time` | Yes | Settled | `evaluated`: the final gate in [gates.md](../../job/gates.md) |
 | `candidate-left`, `candidate-asked` | Yes | Settled | `abandoned`: no gate |
 | Neither half judged (below) | `skipped`, no score | Cancelled | `completed`: no gate |
 | Reading or Clef failing for good | None yet | Stays pending | `evaluating`, tried again every hour |

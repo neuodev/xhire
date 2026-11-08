@@ -1,9 +1,22 @@
+import {
+	type Fraction,
+	type FractionQ,
+	fraction,
+	type Points,
+	type PointsQ,
+	points,
+	Q,
+	weightedAverage,
+	weightedSum,
+} from "@xhire/common";
+
 import type { Answers } from "@/clients/clef";
 
 /**
  * The arithmetic every stage's score shares, with no request to a model: Clef answered each question
  * with a probability per option, and this works out what they come to. Pure, so the same answers always
- * give the same score.
+ * give the same score. Every result is a whole number (@xhire/common, measures.ts); the decimals in the
+ * tables of worths and in Clef's probabilities become whole numbers as they are read.
  *
  * Each option is worth 0 to 1, and a question is worth what its answer makes likely:
  *   relevance { same-role: 0.8, adjacent: 0.2 } → 0.8 × 1 + 0.2 × 0.7 = 0.94
@@ -28,13 +41,19 @@ export type Values<Options> = { [Option in keyof Options]: number };
 export type Question = { id: string; weight: number; values: Record<string, number> };
 
 /** What a question came to: `value` from 0 to 1. */
-type Part = { id: string; weight: number; value: number };
+type Part = { id: string; weight: Points; value: Fraction };
 
 /**
- * What a rubric came to. `score` runs from 0 to 100, and is null when no question was answered;
+ * What a rubric came to. `score` runs from 0 to 100 points, and is null when no question was answered;
  * `confidence` from 0 to 1 is how much of the rubric was.
  */
-export type RubricScore = { score: number | null; confidence: number; parts: Part[] };
+export type RubricScore = { score: Points | null; confidence: Fraction; parts: Part[] };
+
+/** The most a value can be, and a score: a whole. */
+const ALL_OF_IT = fraction(1);
+
+/** Full marks. */
+const FULL_MARKS = points(100);
 
 /**
  * What an answer is worth: each option's worth, by how likely it is. An option with no worth here, as
@@ -47,12 +66,13 @@ function scoreAnswer({
 }: {
 	answer: Record<string, number>;
 	values: Question["values"];
-}): number {
-	return Object.entries(answer).reduce((sum, [option, likelihood]) => {
+}): FractionQ {
+	const options = Object.entries(answer).flatMap(([option, likelihood]) => {
 		const worth = values[option];
-		if (worth === undefined) return sum;
-		return sum + likelihood * worth;
-	}, 0);
+		if (worth === undefined) return [];
+		return [{ worth: fraction(worth), weight: fraction(likelihood) }];
+	});
+	return weightedSum(fraction, options, (option) => option.worth);
 }
 
 /**
@@ -61,7 +81,7 @@ function scoreAnswer({
  * repositories, testing none and thorough:
  *   { none: 1 }, { thorough: 0.5, partial: 0.5 } with partial at 0.6
  *     (0 + 0.8) / 2 = 0.4
- * Never above 1, as a model's probabilities can add up to a hair over it: 1.0000000000000002 → 1.
+ * Never above 1, as a model's probabilities can add up to a hair over it.
  */
 function scoreQuestion(question: Question, sets: readonly Answers[]): Part | null {
 	const answers = sets.flatMap((set) => {
@@ -70,12 +90,21 @@ function scoreQuestion(question: Question, sets: readonly Answers[]): Part | nul
 		return [answer];
 	});
 	if (answers.length === 0) return null;
-	const total = answers.reduce(
-		(sum, answer) => sum + scoreAnswer({ answer, values: question.values }),
-		0,
-	);
-	const value = Math.min(1, total / answers.length);
-	return { id: question.id, weight: question.weight, value };
+	const scored = answers.map((answer) => ({
+		worth: scoreAnswer({ answer, values: question.values }),
+		weight: ALL_OF_IT,
+	}));
+	const average = weightedAverage(fraction, scored, (answer) => answer.worth);
+	return {
+		id: question.id,
+		weight: points(question.weight).toUnits(),
+		value: Q.min(average, ALL_OF_IT).toUnits(),
+	};
+}
+
+/** The points of these weights, added up: 20 + 7 = 27. */
+function sumWeights(weights: readonly Points[]): PointsQ {
+	return Q.sum(points.zero, ...weights.map((weight) => points.fromUnits(weight)));
 }
 
 /** What each question comes to, reading its answers from `read`, and the score they make together. */
@@ -91,17 +120,27 @@ export function scoreRubric<Asked extends Question>({
 		if (part === null) return [];
 		return [part];
 	});
+
 	/**
-	 * possible: the points in the whole rubric. answered: the points of the questions answered. earned:
-	 * the points the candidate took of those. The score grades them only on what was answered, and the
-	 * confidence says how much of the rubric that was. Relevance (weight 20, value 0.9) and growth (weight
-	 * 7, value 1), of a rubric of 100, with nothing else answered:
-	 *   possible 100;  answered 20 + 7 = 27;  earned 20 × 0.9 + 7 × 1 = 25
-	 *   score 100 × 25 / 27 ≈ 92.6;  confidence 27 / 100 = 0.27
+	 * possible: the points in the whole rubric. answered: the points of the questions answered. The score
+	 * grades them only on what was answered, and the confidence says how much of the rubric that was.
+	 * Relevance (weight 20, value 0.9) and growth (weight 7, value 1), of a rubric of 100, with nothing else
+	 * answered:
+	 *   possible 100;  answered 20 + 7 = 27
+	 *   score (90 × 20 + 100 × 7) / 27 ≈ 92.59;  confidence 27 / 100 = 0.27
 	 */
-	const possible = questions.reduce((sum, { weight }) => sum + weight, 0);
-	const answered = parts.reduce((sum, { weight }) => sum + weight, 0);
-	if (answered === 0) return { score: null, confidence: 0, parts };
-	const earned = parts.reduce((sum, { weight, value }) => sum + weight * value, 0);
-	return { score: (100 * earned) / answered, confidence: answered / possible, parts };
+	const possible = sumWeights(questions.map(({ weight }) => points(weight).toUnits()));
+	const answered = sumWeights(parts.map(({ weight }) => weight));
+	if (answered.isZero()) return { score: null, confidence: fraction.zero.toUnits(), parts };
+	const weighted = parts.map((part) => ({
+		value: fraction.fromUnits(part.value),
+		weight: points.fromUnits(part.weight),
+	}));
+	const score = weightedAverage(points, weighted, (part) => FULL_MARKS.times(part.value));
+	const confidence = fraction.ratio({
+		part: answered.toUnits(),
+		whole: possible.toUnits(),
+		rounding: "nearest",
+	});
+	return { score: score.toUnits(), confidence: confidence.toUnits(), parts };
 }

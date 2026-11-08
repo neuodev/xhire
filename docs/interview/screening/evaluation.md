@@ -2,7 +2,7 @@
 
 Approved. What happens once a screening interview is over ([the lifecycle](../lifecycle/plan.md)):
 judging the call, scoring it, and resolving its charge. Nothing judges a call today. It follows the
-assessment's evaluation, and what [selection.md](../../job/selection.md) asks of a score. Weights and options
+assessment's evaluation, and what [gates.md](../../job/gates.md) asks of a score. Weights and options
 are defaults for real transcripts to tune.
 
 ## The steps
@@ -38,7 +38,7 @@ the candidate on, and the run stays on its build, so a deployed fix reaches it o
 
 - **Not the agent's `recap` and `heard`.** The interviewer judged in real time, under the clock. Keeping
   them out gives a second opinion, and comparing the two tells us how far to trust either.
-- **Never judged:** name, photo, voice or gender, by [selection.md](../../job/selection.md). The transcript
+- **Never judged:** name, photo, voice or gender, by [gates.md](../../job/gates.md). The transcript
   stays as it was said, their name included, and Arabic marks gender on every verb anyway, so these are left
   unasked: no question or option may turn on them.
 - **Only the substance.** The transcript is speech-to-text of Egyptian Arabic mixed with English, so a
@@ -59,8 +59,7 @@ It fits easily, by estimate. A call of 15 minutes at about 150 words a minute, a
 
 Even with several sessions, the plan and a CV at its limit of 40,000 characters, that is far under
 `CONTEXT_CHARACTERS` (140,000). So it costs little too: at its 0.24 USD per million input tokens, 30,000 tokens
-× 0.24 / 1,000,000 = 0.0072 USD. That answers
-[selection.md](../../job/selection.md)'s "who pays for scoring?" here: inside the stage's price.
+× 0.24 / 1,000,000 = 0.0072 USD, so scoring is paid for inside the stage's price.
 
 **The risk is that Clef has only read code and CVs from us so far,** not spoken Egyptian Arabic. Stage 6 of the
 plan exists for this: a script like `engine/scripts/evaluate.ts` over real transcripts, read by a person,

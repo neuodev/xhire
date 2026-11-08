@@ -1,7 +1,12 @@
+import { plainScore } from "@test/scores";
 import { describe, expect, it } from "vitest";
-
 import type { Answers } from "@/clients/clef";
-import { SAYS_NOTHING, scoreRubric } from "@/scoring/rubric";
+import { SAYS_NOTHING, scoreRubric as scoreQuestions } from "@/scoring/rubric";
+
+/** The rubric's score, in ordinary decimals. */
+function scoreRubric(input: Parameters<typeof scoreQuestions>[0]) {
+	return plainScore(scoreQuestions(input));
+}
 
 /** A question weighing 10, with an option for each of its worths. */
 const QUESTION = {

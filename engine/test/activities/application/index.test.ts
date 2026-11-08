@@ -3,10 +3,12 @@ import { application, memoryDb } from "@test/db";
 import {
 	type ApplicationId,
 	ApplicationIdSchema,
+	fraction,
 	type InterviewId,
 	newApplicationId,
 	newInterviewId,
 	newTransactionId,
+	points,
 	UserIdSchema,
 } from "@xhire/common";
 import { models } from "@xhire/db/node";
@@ -132,8 +134,8 @@ describe("readApplicationDbState", () => {
 		const score = {
 			applicationId,
 			version: 1,
-			score: 0,
-			confidence: 0,
+			score: points.zero.toUnits(),
+			confidence: fraction.zero.toUnits(),
 			parts: [],
 			createdAt: 1,
 		};

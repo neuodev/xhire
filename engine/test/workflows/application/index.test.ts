@@ -19,6 +19,7 @@ import {
 	type ApplicationId,
 	ApplicationIdSchema,
 	asTransactionId,
+	fraction,
 	type InterviewEndReason,
 	type InterviewId,
 	InterviewIdSchema,
@@ -28,6 +29,7 @@ import {
 	newSectionId,
 	newTransactionId,
 	OrgIdSchema,
+	points,
 	pricesFor,
 	STAGE_PRICES,
 	type Stage,
@@ -191,11 +193,11 @@ const screeningAnswers = {
 	"question-1": { answered: 1 },
 };
 
-/** The score screeningAnswers come to, out of 100; see them. */
-const SCREENING_SCORE = 87.5;
+/** The score screeningAnswers come to, in hundredths of a point: 87.5; see them. */
+const SCREENING_SCORE = 8_750;
 
-/** The confidence screeningAnswers come to, from 0 to 1; see them. */
-const SCREENING_CONFIDENCE = 0.4;
+/** The confidence screeningAnswers come to, in ten-thousandths of 1: 0.4; see them. */
+const SCREENING_CONFIDENCE = 4_000;
 
 /** How long the stubbed call talked, in ms: 9 × 60,000 = 540,000. */
 const TALKED_MS = 540_000;
@@ -3113,8 +3115,8 @@ describe("the technical interview", () => {
 			expect.objectContaining({
 				stage: "technical",
 				version: TECHNICAL_SCORE_VERSION,
-				score: 100,
-				confidence: 1,
+				score: points(100).toUnits(),
+				confidence: fraction(1).toUnits(),
 				flags: [],
 			}),
 		]);

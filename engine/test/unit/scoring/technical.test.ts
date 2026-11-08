@@ -1,6 +1,12 @@
+import { plainScore } from "@test/scores";
 import { describe, expect, it } from "vitest";
-
+import type { Answers } from "@/clients/clef";
 import { scoreTechnical } from "@/scoring/technical";
+
+/** The answers' score, as ordinary decimals to read: 7,400 points → 74. */
+function readScore(answers: Answers) {
+	return plainScore(scoreTechnical(answers));
+}
 
 /** The review's answers, in the rubric's order: 0.8, 0.5, 1, 0.5 as their best option's likelihood. */
 const REVIEW = {
@@ -21,7 +27,7 @@ const CODING = {
 
 describe("scoreTechnical", () => {
 	it("weighs both halves, 50 each, with every section reached", () => {
-		const score = scoreTechnical({ ...REVIEW, ...CODING });
+		const score = readScore({ ...REVIEW, ...CODING });
 
 		/**
 		 * The review: 20 × 0.8 + 15 × 0.5 + 10 × 1 + 5 × 0.5 = 36. The coding question:
@@ -32,7 +38,7 @@ describe("scoreTechnical", () => {
 	});
 
 	it("lowers the confidence, not the score, for a half never reached", () => {
-		const score = scoreTechnical({
+		const score = readScore({
 			understanding: REVIEW.understanding,
 			deliberateness: REVIEW.deliberateness,
 		});
@@ -43,8 +49,8 @@ describe("scoreTechnical", () => {
 	});
 
 	it("gives each half 50 of the 100", () => {
-		const review = scoreTechnical(REVIEW);
-		const coding = scoreTechnical(CODING);
+		const review = readScore(REVIEW);
+		const coding = readScore(CODING);
 
 		expect(review.confidence).toBe(0.5);
 		expect(coding.confidence).toBe(0.5);
@@ -52,18 +58,18 @@ describe("scoreTechnical", () => {
 
 	it("climbs efficiency in four steps, from nothing that works to the reference's complexity", () => {
 		const scores = ["none", "naive", "better", "optimal"].map(
-			(option) => scoreTechnical({ efficiency: { [option]: 1 } }).score,
+			(option) => readScore({ efficiency: { [option]: 1 } }).score,
 		);
 
 		expect(scores).toEqual([0, 30, 70, 100]);
 	});
 
 	it("counts an answer of unclear as neither for them nor against them", () => {
-		expect(scoreTechnical({ understanding: { unclear: 1 } }).score).toBe(50);
+		expect(readScore({ understanding: { unclear: 1 } }).score).toBe(50);
 	});
 
 	it("weighs nothing for each answer against its truth, or for independence", () => {
-		const score = scoreTechnical({
+		const score = readScore({
 			understanding: { accurate: 1 },
 			"question-1": { contradicts: 1 },
 			independence: { led: 1 },
@@ -74,6 +80,6 @@ describe("scoreTechnical", () => {
 	});
 
 	it("has no score with nothing answered", () => {
-		expect(scoreTechnical({})).toEqual({ score: null, confidence: 0, parts: [] });
+		expect(readScore({})).toEqual({ score: null, confidence: 0, parts: [] });
 	});
 });
