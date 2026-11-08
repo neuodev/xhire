@@ -50,6 +50,11 @@ export function ViewSwitch({
 	);
 }
 
+/** A hairline between a toolbar's menus and its view switch. */
+export function Divider() {
+	return <span aria-hidden className="h-4 border-s-[0.5px] border-panel-edge" />;
+}
+
 /** One view's button: pressed while it is the one shown. */
 function ViewButton({
 	button,

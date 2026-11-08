@@ -3,8 +3,8 @@
 /**
  * A job's applicants, as a Linear list across the panel (common/list.tsx), or as a board
  * (board.tsx): the job's tabs, the name search at their end once ⌘F asks for it
- * (common/search.tsx) beside the filter button and the display menu (filters.tsx, menu.tsx), then
- * the list or board switch, the candidate's own (common/views.tsx); the filters set as chips under
+ * (common/search.tsx) beside the filter button and the display menu (common/filters.tsx,
+ * menu.tsx), then the list or board switch, the candidate's own (common/views.tsx); the filters set as chips under
  * them, then a group per stage that holds anyone, the latest first, or ungrouped one list of them
  * all, with one dense 36px line per applicant, each opening their application. Drawn as the
  * candidate's own applications are (applications/list.tsx): the same group headers and stage
@@ -39,8 +39,8 @@ import { type ReactNode, useState } from "react";
 import { Avatar } from "@/components/applicants/avatar";
 import { Board, BoardSkeleton } from "@/components/applicants/board";
 import { type Display, groupingOf } from "@/components/applicants/display";
-import { EmptyApplicants, EmptyStage, NoMatches } from "@/components/applicants/empty";
-import { FilterChips, FilterMenu } from "@/components/applicants/filters";
+import { EmptyApplicants, EmptyStage } from "@/components/applicants/empty";
+import { useApplicantFilters } from "@/components/applicants/filters";
 import { DisplayMenu, useDisplay } from "@/components/applicants/menu";
 import type { Person } from "@/components/applicants/person";
 import {
@@ -51,10 +51,10 @@ import {
 	useDetails,
 } from "@/components/applicants/properties";
 import { toQuery } from "@/components/applicants/query";
-import { Divider, JobTabs } from "@/components/applicants/tabs";
+import { JobTabs } from "@/components/applicants/tabs";
 import { useAmount, useShortSalary } from "@/components/applications/salary";
-import { Button } from "@/components/common/button";
 import { Empty } from "@/components/common/empty";
+import { FilterChips, FilterMenu, NoFilterMatches, NoMatches } from "@/components/common/filters";
 import {
 	GroupHeader,
 	ListGroupSkeleton,
@@ -70,7 +70,7 @@ import { MoreRows } from "@/components/common/more";
 import { isFiltered } from "@/components/common/query";
 import { FindField } from "@/components/common/search";
 import { StageIcon } from "@/components/common/stage";
-import { ViewSwitch } from "@/components/common/views";
+import { Divider, ViewSwitch } from "@/components/common/views";
 import { CopyLinkButton } from "@/components/jobs/share";
 import { useDebounced } from "@/hooks/debounce";
 import { type Loading, useLoaded } from "@/hooks/loaded";
@@ -123,6 +123,7 @@ export function ApplicantList({
 	const t = useTranslations("applicants");
 	const [query, setQuery] = useState("");
 	const [filters, setFilters] = useState(initialFilters);
+	const filtering = useApplicantFilters({ filters, places, onChange: filter });
 	const chosen = useDisplay(display);
 
 	/** What the list reads: the order and filters picked, and the name typed once typing pauses. */
@@ -166,7 +167,7 @@ export function ApplicantList({
 					value={query}
 					onValue={setQuery}
 				/>
-				<FilterMenu filters={filters} places={places} onChange={filter} />
+				<FilterMenu {...filtering} />
 				<DisplayMenu display={chosen.display} onUpdate={chosen.update} />
 				<Divider />
 				<ViewSwitch
@@ -175,7 +176,7 @@ export function ApplicantList({
 					track="applicants-view"
 				/>
 			</JobTabs>
-			<FilterChips filters={filters} places={places} onChange={filter} />
+			<FilterChips {...filtering} />
 			<Applicants
 				scope={scope}
 				view={view}
@@ -243,17 +244,7 @@ function Applicants({
 function NoMatch({ query, onClear }: { query: string; onClear(): void }) {
 	const t = useTranslations("applicants");
 	if (query !== "") return <Empty picture={<NoMatches />} title={t("noMatch", { query })} />;
-	return (
-		<Empty
-			picture={<NoMatches />}
-			title={t("filters.noMatch")}
-			action={
-				<Button track="clear-applicant-filters" onClick={onClear}>
-					{t("filters.clear")}
-				</Button>
-			}
-		/>
-	);
+	return <NoFilterMatches title={t("filters.noMatch")} track="applicant" onClear={onClear} />;
 }
 
 /** Every applicant in one list, its `first` page then each next one as its end scrolls into view. */

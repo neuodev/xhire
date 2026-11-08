@@ -1,8 +1,9 @@
 import { useTranslations } from "next-intl";
 
 import { StagesSkeleton } from "@/components/applicants/list";
-import { Divider, JobTabsSkeleton } from "@/components/applicants/tabs";
+import { JobTabsSkeleton } from "@/components/applicants/tabs";
 import { Skeleton } from "@/components/common/skeleton";
+import { Divider } from "@/components/common/views";
 import { NavbarSkeleton } from "@/components/navbar";
 
 /**
