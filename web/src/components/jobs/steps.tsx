@@ -4,7 +4,7 @@ import { cx } from "class-variance-authority";
 import { ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-import { TAB } from "@/components/applicants/tabs";
+import { TAB, TABS } from "@/components/common/tabs";
 import { DRAFT_TABS, type DraftTab } from "@/components/jobs/schema";
 
 /**
@@ -22,7 +22,7 @@ export function DraftSteps({
 }) {
 	const t = useTranslations("assessment.tabs");
 	return (
-		<div role="tablist" aria-label={t("label")} className={STEPS}>
+		<div role="tablist" aria-label={t("label")} className={TABS}>
 			{DRAFT_TABS.map((step, index) => (
 				<Step
 					key={step}
@@ -40,16 +40,13 @@ export function DraftSteps({
 /** The steps while their page loads, the first one open. */
 export function DraftStepsSkeleton() {
 	return (
-		<div aria-hidden className={STEPS}>
+		<div aria-hidden className={TABS}>
 			{DRAFT_TABS.map((step, index) => (
 				<StepSkeleton key={step} step={step} number={index + 1} />
 			))}
 		</div>
 	);
 }
-
-/** The steps in a row, a chevron between each. */
-const STEPS = "flex items-center gap-1";
 
 /** A step: a tab with its number in a circle before its label. */
 const STEP = cx(TAB, "ps-1.5");
