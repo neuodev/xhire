@@ -21,6 +21,15 @@ export function msOf(duration: Duration): number {
 }
 
 /**
+ * Seconds as a clock reads them, parts of a second dropped:
+ *   5 → "0:05";  872.6 → "14:32";  3,725 → "62:05"
+ */
+export function clock(seconds: number): string {
+	const whole = Math.floor(seconds);
+	return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+}
+
+/**
  * The timer every runtime this runs in has (Node, Workers, browsers). It is declared here, as
  * common assumes no runtime's globals (tsconfig.json, `types`).
  */

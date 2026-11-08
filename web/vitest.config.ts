@@ -90,6 +90,7 @@ export default defineConfig({
 				"src/components/call/signal.ts",
 				"src/components/call/steps.ts",
 				"src/components/applicants/application/address.ts",
+				"src/components/applicants/application/overview.tsx",
 				"src/components/applicants/application/panel.tsx",
 				"src/components/applicants/display.ts",
 				"src/components/applicants/query.ts",

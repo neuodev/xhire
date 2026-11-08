@@ -1,11 +1,23 @@
-import { ApplicationIdSchema, JobIdSchema, route } from "@xhire/common";
+import {
+	ApplicationIdSchema,
+	type AssessmentId,
+	JobIdSchema,
+	type OrgId,
+	route,
+} from "@xhire/common";
+import type { StageStates } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
+import { Suspense } from "react";
 import { z } from "zod";
 
 import { requireRecruiter } from "@/auth/recruiter";
-import { readAddress } from "@/components/applicants/application/address";
+import { type ApplicationIds, readAddress } from "@/components/applicants/application/address";
+import {
+	ApplicationOverview,
+	ApplicationOverviewSkeleton,
+} from "@/components/applicants/application/overview";
 import { ApplicationPanel } from "@/components/applicants/application/panel";
 import { ApplicationTabs } from "@/components/applicants/application/tabs";
 import { displayName } from "@/components/applicants/person";
@@ -22,17 +34,41 @@ import {
 } from "@/components/dev/technical";
 import { jobTitle } from "@/components/jobs/overview";
 import { Navbar } from "@/components/navbar";
+import { loadOverview } from "@/server/overview";
 import { readPeople } from "@/server/people";
 
 /** The page's address: the job's id, then the application's. */
 const ParamsSchema = z.strictObject({ id: JobIdSchema, applicationId: ApplicationIdSchema });
 
 /**
+ * The overview's timeline and flags, read only while its tab is open: the panel renders it for no
+ * other, and the title and the rail beside it do not wait for it.
+ */
+async function OverviewBody({
+	orgId,
+	ids,
+	assessmentId,
+	states,
+}: {
+	orgId: OrgId;
+	ids: ApplicationIds;
+	assessmentId: AssessmentId | null;
+	states: StageStates;
+}) {
+	const overview = await loadOverview({
+		orgId,
+		applicationId: ids.applicationId,
+		assessmentId,
+	});
+	return <ApplicationOverview ids={ids} overview={overview} states={states} />;
+}
+
+/**
  * One application to one of the organization's jobs: its tabs, the one open named by the address
  * (applicants/application/address.ts), and under them that tab's panel. The overview is laid out as
- * Linear lays out an issue: the applicant's photo and name as the document, and beside it a rail of
- * what they told us, the CV they sent among their links (under the document on a narrow screen).
- * The breadcrumb leads back to each level above. An application to another job is not found. In
+ * Linear lays out an issue: the applicant's photo and name, each stage on a timeline and every flag
+ * as the document, and beside it a rail of what they told us, the CV they sent among their links
+ * (under the document on a narrow screen). The breadcrumb leads back to each level above. An application to another job is not found. In
  * development, the command palette (⌘K) inspects the application, moves it on to the assessment and
  * rewinds it there (dev/assessment.tsx), and switches to the candidate's account on it.
  */
@@ -97,6 +133,14 @@ export default async function ApplicantPage({
 						}
 					>
 						<ApplicantTitle person={person} name={name} />
+						<Suspense fallback={<ApplicationOverviewSkeleton />}>
+							<OverviewBody
+								orgId={orgId}
+								ids={{ id: job.id, applicationId }}
+								assessmentId={job.assessmentId}
+								states={applicant.states}
+							/>
+						</Suspense>
 					</Document>
 				}
 			/>

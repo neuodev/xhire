@@ -1,5 +1,6 @@
 import { useTranslations } from "next-intl";
 
+import { ApplicationOverviewSkeleton } from "@/components/applicants/application/overview";
 import { ApplicationTabsSkeleton } from "@/components/applicants/application/tabs";
 import { Document, type LoadingProperty, PropertiesSkeleton } from "@/components/common/document";
 import { Skeleton } from "@/components/common/skeleton";
@@ -40,8 +41,8 @@ export default function Loading() {
 }
 
 /**
- * The overview while it loads: the photo and name, and the rail's cards as applicants/profile.tsx
- * lays them out: "Properties"; how to reach them; their CV (their GitHub, LinkedIn and portfolio,
+ * The overview while it loads: the photo and name, the timeline, and the rail's cards as
+ * applicants/profile.tsx lays them out: "Properties"; how to reach them; their CV (their GitHub, LinkedIn and portfolio,
  * each shown only when they gave it, are left out); their skills, as chips.
  */
 function OverviewSkeleton() {
@@ -62,6 +63,7 @@ function OverviewSkeleton() {
 		>
 			<Status />
 			<TitleSkeleton />
+			<ApplicationOverviewSkeleton />
 		</Document>
 	);
 }
