@@ -6,6 +6,8 @@ import {
 	interviewStanding,
 } from "@xhire/db/schemas";
 
+import type { Status } from "@/components/common/status";
+
 /**
  * Where a candidate's application stands, worked out from its interviews and its assessment's
  * submission: for its own page's timeline (components/applications/timeline.tsx), and for their list
@@ -238,6 +240,38 @@ export type StageStatus =
 	| { kind: "finished"; on: number }
 	| { kind: "assigned" }
 	| { kind: "in-review"; since: number };
+
+/** The statuses an application can show, each drawn by its icon (common/status.tsx). */
+export const APPLICATION_STATUSES = [
+	"todo",
+	"in-progress",
+	"in-review",
+	"done",
+	"backlog",
+] as const satisfies readonly Status[];
+
+/** See APPLICATION_STATUSES. */
+export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
+
+/**
+ * Each StageStatus as Linear's issue statuses: what waits on the candidate still to do, what is
+ * under way amber, what awaits our review further along, what lapsed a dashed grey, what is over
+ * done.
+ */
+const APPLICATION_STATUS_BY_KIND: Record<StageStatus["kind"], ApplicationStatus> = {
+	analyzing: "in-progress",
+	ready: "todo",
+	stopped: "in-progress",
+	expired: "backlog",
+	finished: "done",
+	assigned: "todo",
+	"in-review": "in-review",
+};
+
+/** The status its icon shows and its filter finds it by: ready until Oct 25 → "todo". */
+export function readApplicationStatus(status: StageStatus): ApplicationStatus {
+	return APPLICATION_STATUS_BY_KIND[status.kind];
+}
 
 /** Where the application stands in its stage (StageStatus), by the latest one it reached. */
 export function readStageStatus({ screening, assessment, technical }: Journey): StageStatus {

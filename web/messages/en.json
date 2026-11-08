@@ -260,6 +260,16 @@
 			"finished": "Finished {date}",
 			"assigned": "Ready to solve",
 			"review": "In review since {date}"
+		},
+		"filters": {
+			"statuses": {
+				"todo": "To do",
+				"in-progress": "In progress",
+				"in-review": "In review",
+				"done": "Done",
+				"backlog": "Expired"
+			},
+			"noMatch": "No applications match these filters"
 		}
 	},
 	"applicants": {

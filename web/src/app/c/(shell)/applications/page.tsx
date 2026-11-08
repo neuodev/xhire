@@ -5,19 +5,25 @@ import { getTranslations } from "next-intl/server";
 import { readView, VIEW_COOKIE } from "@/applications/view";
 import { readCandidate } from "@/auth/candidate";
 import { NoApplications } from "@/components/applications/list";
+import { parseFilters } from "@/components/applications/query";
 import { ApplicationViews } from "@/components/applications/views";
 import { SignUpPrompt } from "@/components/candidates/signup";
+import type { SearchParams } from "@/components/common/query";
 import { Navbar } from "@/components/navbar";
 
 /**
- * The jobs the candidate applied to, in the view they last picked (its cookie, applications/view.ts):
- * a Linear list grouped by the stage each application has reached, the latest stage first, or a
- * board of a column per stage; each says where it stands and puts the candidate's next step at hand
- * (components/applications/views.tsx). With none yet, the page introduces them instead, in the
- * middle of the space under the navbar, and leads to the jobs open to them. A signed-out visitor is
- * asked to create an account instead.
+ * The jobs the candidate applied to, in the view they last picked (its cookie, applications/view.ts)
+ * and narrowed by the filters in the URL (applications/query.ts): a Linear list grouped by the stage
+ * each application has reached, the latest stage first, or a board of a column per stage; each says
+ * where it stands and puts the candidate's next step at hand (components/applications/views.tsx).
+ * With none yet, the page introduces them instead, in the middle of the space under the navbar, and
+ * leads to the jobs open to them. A signed-out visitor is asked to create an account instead.
  */
-export default async function ApplicationsPage() {
+export default async function ApplicationsPage({
+	searchParams,
+}: {
+	searchParams: Promise<SearchParams>;
+}) {
 	const candidate = await readCandidate();
 	const t = await getTranslations("applications");
 	if (candidate === null)
@@ -27,9 +33,10 @@ export default async function ApplicationsPage() {
 				<SignUpPrompt title={t("title")} intro={t("signUp")} page="cApplications" />
 			</div>
 		);
-	const [applications, jar] = await Promise.all([
+	const [applications, jar, params] = await Promise.all([
 		models.applications.list(candidate.userId),
 		cookies(),
+		searchParams,
 	]);
 	if (applications.length === 0)
 		return (
@@ -45,6 +52,7 @@ export default async function ApplicationsPage() {
 				applications={applications}
 				now={Date.now()}
 				initial={readView(jar.get(VIEW_COOKIE)?.value)}
+				filters={parseFilters(params)}
 			/>
 		</div>
 	);
