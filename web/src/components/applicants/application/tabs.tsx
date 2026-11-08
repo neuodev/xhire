@@ -35,13 +35,10 @@ export function ApplicationTabs({
 	jobId,
 	applicationId,
 	states,
-	readme,
 }: {
 	jobId: JobId;
 	applicationId: ApplicationId;
 	states: StageStates;
-	/** Whether the submitted repository has a README to open. */
-	readme: boolean;
 }) {
 	const t = useTranslations("applicants.application");
 	const address = useAddress();
@@ -62,7 +59,7 @@ export function ApplicationTabs({
 					/>
 				))}
 			</nav>
-			<Views hrefOf={hrefOf} readme={readme} />
+			<Views hrefOf={hrefOf} />
 		</div>
 	);
 }
@@ -127,11 +124,11 @@ export function NamedMark({ name, children }: { name: string; children: ReactNod
 	);
 }
 
-/** The open tab's views, the README's only with one; nothing for a tab without any. */
-function Views({ hrefOf, readme }: { hrefOf: HrefOf; readme: boolean }) {
+/** The open tab's views; nothing for a tab without any. */
+function Views({ hrefOf }: { hrefOf: HrefOf }) {
 	const name = useTabName();
 	const address = useAddress();
-	const views = viewsOf(address.tab).filter((view) => view !== "readme" || readme);
+	const views = viewsOf(address.tab);
 	if (views.length === 0) return null;
 	return (
 		<nav aria-label={name(address.tab)} className={cx(TABS, "ms-auto")}>
