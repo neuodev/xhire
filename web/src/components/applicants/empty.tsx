@@ -45,12 +45,13 @@ export function NoMatches() {
 
 /**
  * A stage no one is at, as Linear's empty pane: its picture over a caption in grey, right under
- * the stage's header, in the list as on the board.
+ * the stage's header, in the list as on the board; a block centred in its width, aligned to its
+ * start as an empty page's is (common/empty.tsx).
  */
 export function EmptyStage({ stage }: { stage: Stage }) {
 	const t = useTranslations("applicants");
 	return (
-		<div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
+		<div className="mx-auto flex w-fit max-w-full flex-col items-start gap-3 px-6 py-10">
 			<StagePicture stage={stage} />
 			<p className="text-ui-label text-mute">{t("emptyStage")}</p>
 		</div>

@@ -194,7 +194,7 @@ function Message({
 	onClick(): void;
 }) {
 	return (
-		<div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
+		<div className="m-auto flex max-w-85 flex-col items-start gap-4 p-8">
 			<p className="text-body-md text-body">{text}</p>
 			<Button variant="secondary" track={track} onClick={onClick}>
 				{action}
