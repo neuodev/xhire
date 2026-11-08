@@ -1,4 +1,4 @@
-import { prompt, render, SCREENING_MINUTES, section } from "@xhire/common";
+import { bestOption, type Option, prompt, render, SCREENING_MINUTES, section } from "@xhire/common";
 import type { CvReport, GithubReport, LinkedinReport, ReportBySource } from "@xhire/db/schemas";
 import { MAX_CV_CHARACTERS } from "@/cv/criteria";
 import { FIXED_TOPICS_TEXT } from "@/interview/screening/fixed";
@@ -184,21 +184,12 @@ export function answerLines(answers: Record<string, Record<string, number>>): st
 	return Object.entries(answers).flatMap(([question, probabilities]) => {
 		const best = bestOption(probabilities);
 		if (best === null) return [];
-		return [`${question}: ${best}`];
+		return [`${question}: ${formatOption(best)}`];
 	});
 }
 
-/**
- * The option Clef gave the highest probability, and that probability; null for no options.
- *   { senior: 0.8, mid: 0.2 } → "senior (80%)"
- */
-function bestOption(probabilities: Record<string, number>): string | null {
-	/** The options, likeliest first: 0.8 before 0.2. */
-	const [best] = Object.entries(probabilities).sort(([, a], [, b]) => b - a);
-	if (best === undefined) return null;
-
-	/** As a whole percent: 0.8 × 100 = 80%. */
-	const [option, probability] = best;
+/** An option with its probability as a whole percent: 0.8 × 100 = 80% → "senior (80%)". */
+function formatOption({ option, probability }: Option): string {
 	return `${option} (${Math.round(probability * PERCENT)}%)`;
 }
 
@@ -224,7 +215,7 @@ function answered(answer: Record<string, number> | null): string {
 	if (answer === null) return "not answered";
 	const best = bestOption(answer);
 	if (best === null) return "not answered";
-	return best;
+	return formatOption(best);
 }
 
 /** A flag and the details behind it: "gap: from 2021-04, to 2022-01, months 9". */
