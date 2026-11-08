@@ -387,6 +387,237 @@
 			"label": "Application",
 			"noActivity": "No activity",
 			"timeline": "Stages",
+			"findings": "What we found",
+			"answers": {
+				"experience": {
+					"name": "Work experience",
+					"options": {
+						"none": "No experience",
+						"internships-only": "Internships only",
+						"work": "At least one job"
+					}
+				},
+				"experience-relevance": {
+					"name": "Relevance to the job",
+					"options": {
+						"unrelated": "Not related",
+						"transferable": "Transferable skills",
+						"adjacent": "Related role",
+						"same-role": "Same role"
+					}
+				},
+				"accomplishments": {
+					"name": "Achievements",
+					"options": {
+						"titles-only": "Job titles only",
+						"duties": "Duties only",
+						"some-outcomes": "Some results",
+						"measured-outcomes": "Measured results"
+					}
+				},
+				"growth": {
+					"name": "Career growth",
+					"options": {
+						"too-few-roles": "Too early to tell",
+						"declining": "Less responsibility",
+						"flat": "Same responsibility",
+						"steady": "Steady growth",
+						"strong": "Strong growth"
+					}
+				},
+				"gap": {
+					"name": "Longest gap",
+					"options": {
+						"no-dates": "Not enough dates",
+						"none": "Under 6 months",
+						"6-to-12-months": "6 to 12 months",
+						"1-to-2-years": "1 to 2 years",
+						"over-2-years": "Over 2 years"
+					}
+				},
+				"seniority": {
+					"name": "Seniority",
+					"options": {
+						"intern": "Intern",
+						"junior": "Junior",
+						"mid": "Mid",
+						"senior": "Senior",
+						"lead": "Lead",
+						"principal": "Principal"
+					}
+				},
+				"timeline-match": {
+					"name": "Employers and dates",
+					"options": {
+						"consistent": "Match the CV",
+						"minor-differences": "Small differences",
+						"contradictions": "Contradict the CV"
+					}
+				},
+				"titles-match": {
+					"name": "Job titles",
+					"options": {
+						"consistent": "Match the CV",
+						"minor-differences": "Small differences",
+						"contradictions": "Contradict the CV"
+					}
+				},
+				"activity": {
+					"name": "Posts and comments",
+					"options": {
+						"off-field": "Outside their field",
+						"surface": "Mostly reshares",
+						"engaged": "Shares own views",
+						"expert": "Teaches others"
+					}
+				},
+				"photo": {
+					"name": "Profile photo",
+					"options": {
+						"professional": "Professional",
+						"casual": "Casual",
+						"low-effort": "Unsuitable"
+					}
+				},
+				"relationship": {
+					"options": {
+						"managed-directly": "Direct manager",
+						"senior": "Senior colleague",
+						"client": "Client",
+						"teammate": "Teammate",
+						"reported": "Direct report",
+						"mentor": "Mentor",
+						"other": "Other"
+					}
+				},
+				"quality": {
+					"options": {
+						"generic": "Generic",
+						"specific": "Specific",
+						"relevant": "Relevant to the job"
+					}
+				},
+				"kind": {
+					"options": {
+						"docs": "Documentation",
+						"maintenance": "Maintenance",
+						"fix": "Bug fix",
+						"feature": "New feature"
+					}
+				},
+				"complexity": {
+					"name": "Project type",
+					"options": {
+						"tutorial": "Tutorial",
+						"utility": "Small tool",
+						"application": "Full application",
+						"library": "Library",
+						"infrastructure": "Infrastructure"
+					}
+				},
+				"commits": {
+					"name": "Commits",
+					"options": { "dumps": "Large and vague", "mixed": "Mixed", "logical": "Small and clear" }
+				},
+				"docs": {
+					"name": "Documentation",
+					"options": {
+						"none": "None",
+						"minimal": "Minimal",
+						"usage": "How to use it",
+						"thorough": "Thorough"
+					}
+				},
+				"structure": {
+					"name": "Code structure",
+					"options": {
+						"flat": "No organization",
+						"loose": "Loosely organized",
+						"conventional": "Standard layout",
+						"deliberate": "Well designed"
+					}
+				},
+				"testing": {
+					"name": "Tests",
+					"options": {
+						"none": "None",
+						"token": "Token tests only",
+						"partial": "Partial",
+						"thorough": "Thorough"
+					}
+				},
+				"error-handling": {
+					"name": "Error handling",
+					"options": {
+						"unclear": "Can't tell",
+						"ignored": "Ignored",
+						"basic": "Basic",
+						"deliberate": "Careful"
+					}
+				},
+				"security": {
+					"name": "Security",
+					"options": {
+						"unclear": "Can't tell",
+						"risky": "Risky",
+						"basic": "Basic",
+						"deliberate": "Careful"
+					}
+				}
+			},
+			"analysis": {
+				"analysed": "Analysed",
+				"jobAsks": "Job level",
+				"profile": "Profile",
+				"contributions": "Contributions",
+				"read": "Reviewed",
+				"repositories": "{count, plural, one {{amount} repository} other {{amount} repositories}}",
+				"repositoriesTitle": "Repositories",
+				"recommendations": "Recommendations",
+				"pullRequests": "Pull requests",
+				"unnamed": "Unnamed",
+				"commits": "{count, plural, one {{amount} commit} other {{amount} commits}}",
+				"files": "Files",
+				"fileCounts": "{files}, {tests} tests",
+				"conventional": "Conventional commits",
+				"ofTotal": "{done} of {total}",
+				"secret": "Looks like a secrets file",
+				"changes": "+{additions} -{deletions} in {count, plural, one {{files} file} other {{files} files}}, {date}",
+				"states": { "open": "Open", "closed": "Closed", "merged": "Merged" },
+				"year": "Past year activity",
+				"halfYear": "Past 6 months activity",
+				"openSource": "Open source work",
+				"activity": {
+					"none": "None",
+					"rare": "Rarely",
+					"monthly": "Monthly",
+					"weekly": "Weekly",
+					"daily": "Daily"
+				},
+				"openSourceLevels": {
+					"none": "None",
+					"unmerged": "Nothing merged",
+					"occasional": "A few merged",
+					"regular": "Many merged"
+				},
+				"skipped": {
+					"cv": {
+						"unreadable": "We could not open the PDF",
+						"empty": "The PDF has no text",
+						"unread": "The CV was not read"
+					},
+					"linkedin": {
+						"no-linkedin": "No LinkedIn given",
+						"unreadable": "We could not read the profile",
+						"unread": "The profile was not read"
+					},
+					"github": {
+						"no-github": "No GitHub given",
+						"unreadable": "We could not read the account",
+						"unread": "The account was not read"
+					}
+				}
+			},
 			"facts": {
 				"flags": "{count, plural, one {{amount} flag} other {{amount} flags}}",
 				"length": "{time} long",
@@ -407,7 +638,7 @@
 					"gap": "Gap",
 					"new-profile": "New profile",
 					"job-hopping": "Short roles",
-					"silent-profile": "Silent profile",
+					"silent-profile": "Inactive profile",
 					"empty-profile": "Empty profile",
 					"no-photo": "No photo",
 					"experience-mismatch": "Experience mismatch",

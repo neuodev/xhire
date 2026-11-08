@@ -1,4 +1,4 @@
-import { msOf, type QuestionStatus, type Stage } from "@xhire/common";
+import { bestOption, msOf, type QuestionStatus, type Stage } from "@xhire/common";
 import type {
 	Analysis,
 	AssessmentReport,
@@ -37,6 +37,7 @@ export type StageRecords = {
 
 /** A key fact of a stage, which the overview words. */
 export type Fact =
+	| { kind: "seniority"; level: string }
 	| { kind: "flags"; count: number }
 	| { kind: "activity"; level: GithubActivity["level"] }
 	| { kind: "length"; seconds: number }
@@ -106,6 +107,12 @@ function scoreFlags(score: StageRecords["score"], linkedin: readonly Flag[]): Fl
 		.map((flag) => ({ kind: flag, details: {}, found: SCORE_FOUND[flag] }));
 }
 
+/** The flags candidate analysis raised: LinkedIn's, then the score's. */
+export function analysisFlags(records: Pick<StageRecords, "analyses" | "score">): Flag[] {
+	const linkedin = linkedinFlags(records.analyses);
+	return [...linkedin, ...scoreFlags(records.score, linkedin)];
+}
+
 /** A flag per secret committed to the submission: its path alone, as what it holds is never read. */
 function secretFlags(report: StageRecords["report"]): Flag[] {
 	if (report === null) return [];
@@ -116,9 +123,19 @@ function secretFlags(report: StageRecords["report"]): Flag[] {
 	}));
 }
 
-/** Candidate analysis: when it last read a source, its flags, and how regularly they contribute. */
+/**
+ * Candidate analysis: when it last read a source, the seniority their CV shows, its flags, and how
+ * regularly they contribute.
+ */
 function analysisStep(analyses: StageRecords["analyses"], flags: readonly Flag[]): Step {
 	if (analyses.length === 0) return NOT_REACHED;
+
+	/** The likeliest seniority; none for a CV not read. */
+	const seniority = analyses.flatMap((analysis): Fact[] => {
+		if (analysis.source !== "cv") return [];
+		const best = bestOption(analysis.report.answers.seniority);
+		return best === null ? [] : [{ kind: "seniority", level: best.option }];
+	});
 
 	/** The flags analysis raised: every one found on its tab. */
 	const count = flags.filter((flag) => flag.found.tab === "analysis").length;
@@ -129,7 +146,10 @@ function analysisStep(analyses: StageRecords["analyses"], flags: readonly Flag[]
 		if (analysis.source !== "github" || analysis.report.activity === null) return [];
 		return [{ kind: "activity", level: analysis.report.activity.year.level }];
 	});
-	return { at: Math.max(...analyses.map((one) => one.createdAt)), facts: [...raised, ...activity] };
+	return {
+		at: Math.max(...analyses.map((one) => one.createdAt)),
+		facts: [...seniority, ...raised, ...activity],
+	};
 }
 
 /**
@@ -155,18 +175,14 @@ function interviewStep(record: InterviewRecord | null): Step {
 }
 
 /**
- * Whether Clef's likeliest answer to a check is that it was met:
- *   { met: 0.8, "partly-met": 0.2 } → true;  { met: 0.1, "not-met": 0.9 } → false
+ * How many of the checks were met by Clef's likeliest answers, once there are checks:
+ *   8 asked, 6 likeliest "met" → 6 of 8
  */
-function isMet(answer: Readonly<Record<string, number>> | undefined): boolean {
-	if (answer === undefined) return false;
-	return answer.met === Math.max(...Object.values(answer));
-}
-
-/** How many of the checks were met, once there are checks: 8 asked, 6 met → 6 of 8. */
 function checksOf(report: StageRecords["report"]): Fact[] {
 	if (report === null || report.rubric.length === 0) return [];
-	const met = report.rubric.filter((_, index) => isMet(report.answers[`rubric-${index + 1}`]));
+	const met = report.rubric.filter(
+		(_, index) => bestOption(report.answers[`rubric-${index + 1}`])?.option === "met",
+	);
 	return [{ kind: "checks", met: met.length, total: report.rubric.length }];
 }
 
@@ -182,12 +198,7 @@ function assessmentStep({ submission, report, title }: StageRecords): Step {
 
 /** The overview of an application, from what each stage left of it. */
 export function readOverview(records: StageRecords): Overview {
-	const linkedin = linkedinFlags(records.analyses);
-	const flags = [
-		...linkedin,
-		...scoreFlags(records.score, linkedin),
-		...secretFlags(records.report),
-	];
+	const flags = [...analysisFlags(records), ...secretFlags(records.report)];
 	return {
 		steps: {
 			analysis: analysisStep(records.analyses, flags),

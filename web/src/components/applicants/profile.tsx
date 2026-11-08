@@ -33,16 +33,20 @@ import {
 } from "@xhire/db/schemas";
 import { Globe } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import type { ComponentType } from "react";
 
 import { Avatar } from "@/components/applicants/avatar";
 import { CopyContact } from "@/components/applicants/copy";
 import { type CvFile, CvValue } from "@/components/applicants/cv";
+import {
+	githubLink,
+	LinkProperty,
+	linkedinLink,
+	type WorkLink,
+} from "@/components/applicants/links";
 import type { Person } from "@/components/applicants/person";
 import { StateMark } from "@/components/applicants/properties";
 import { StageProperty } from "@/components/applicants/stage";
 import { useAmount } from "@/components/applications/salary";
-import { GitHub, LinkedIn } from "@/components/brands";
 import {
 	DocumentTitle,
 	MarkedValue,
@@ -189,18 +193,6 @@ function Contact({ label, value }: { label: string; value: string | null }) {
 	);
 }
 
-/**
- * A link to where the applicant's work is: its label in the rail, where it goes, what it shows
- * (the handle, or the site's address without its scheme), and its icon (a lucide icon, or a
- * brand's mark for GitHub and LinkedIn).
- */
-type WorkLink = {
-	label: string;
-	href: string;
-	text: string;
-	icon: ComponentType<{ className?: string }>;
-};
-
 /** Where the applicant's work is, as far as they gave it: GitHub, LinkedIn, their portfolio. */
 function Links({ applicant }: { applicant: ApplicantDetails }) {
 	const t = useTranslations("applicants.fields");
@@ -216,24 +208,8 @@ function Links({ applicant }: { applicant: ApplicantDetails }) {
 function workLinks(applicant: ApplicantDetails, portfolio: string): WorkLink[] {
 	const { github, linkedin, portfolio: site } = applicant;
 	const all: [string | null, (value: string) => WorkLink][] = [
-		[
-			github,
-			(value) => ({
-				label: "GitHub",
-				href: `https://github.com/${value}`,
-				text: value,
-				icon: GitHub,
-			}),
-		],
-		[
-			linkedin,
-			(value) => ({
-				label: "LinkedIn",
-				href: `https://www.linkedin.com/in/${value}`,
-				text: value,
-				icon: GreyLinkedIn,
-			}),
-		],
+		[github, githubLink],
+		[linkedin, linkedinLink],
 		[site, (value) => ({ label: portfolio, href: value, text: bareAddress(value), icon: Globe })],
 	];
 	return all.flatMap(([value, toLink]) => (value === null ? [] : [toLink(value)]));
@@ -245,36 +221,6 @@ function workLinks(applicant: ApplicantDetails, portfolio: string): WorkLink[] {
  */
 function bareAddress(address: string): string {
 	return address.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
-}
-
-/** LinkedIn's mark in the text colour, greyed like the other links' icons, not in its blue. */
-function GreyLinkedIn({ className }: { className?: string }) {
-	return <LinkedIn className={className} mono />;
-}
-
-/**
- * A link under its label, opening in a new tab: its icon, then its handle or address, filled on
- * hover as a property's value is.
- */
-function LinkProperty({ link }: { link: WorkLink }) {
-	const Icon = link.icon;
-	return (
-		<Property label={link.label}>
-			<a
-				href={link.href}
-				target="_blank"
-				rel="noopener"
-				title={link.href}
-				data-track="contact-applicant"
-				className="flex h-7 w-fit max-w-full items-center gap-2 rounded-pill px-2 text-body-md text-ink transition-colors hover:bg-ghost-hover"
-			>
-				<Icon className="size-3.5 shrink-0 text-mute" />
-				<bdi dir="ltr" className="min-w-0 truncate">
-					{link.text}
-				</bdi>
-			</a>
-		</Property>
-	);
 }
 
 /** The applicant's skills, strongest first, under their label; left out while they have none. */

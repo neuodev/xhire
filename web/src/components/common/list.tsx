@@ -258,6 +258,68 @@ export function RowText({ name, children }: { name: ReactNode; children: ReactNo
 }
 
 /**
+ * A row's text in columns, for rows read down a group: its name in a 192px column, so the grey
+ * after it starts at the same place on every row. Each part sits at the page's start, set in its
+ * own language's direction (dir), so Latin text in an Arabic row is cut at its end.
+ *   ▲ Gap        No role listed, Apr 2021 to Jan 2022
+ *   ▲ No photo   No profile photo
+ */
+export function RowColumns({ name, children }: { name: ReactNode; children: ReactNode }) {
+	return (
+		<>
+			<span className="flex w-48 shrink-0 text-body-md text-ink">
+				<span dir="auto" className="min-w-0 truncate">
+					{name}
+				</span>
+			</span>
+			<span className="flex min-w-0 flex-1 text-body-sm text-mute">
+				<span dir="auto" className="min-w-0 truncate">
+					{children}
+				</span>
+			</span>
+		</>
+	);
+}
+
+/**
+ * A row that opens in place: its caret turned while closed (from the right in Arabic), its text
+ * (RowColumns), what sits at its end, and under it, in line with its name, what it opens.
+ *   <FoldRow track="…" name={<span>queue-kit</span>} details="Library" end="412 commits">…</FoldRow>
+ */
+export function FoldRow({
+	track,
+	name,
+	details,
+	end,
+	children,
+}: {
+	track: string;
+	name: ReactNode;
+	details: ReactNode;
+	end: ReactNode;
+	children: ReactNode;
+}) {
+	return (
+		<Collapsible.Root render={<li />}>
+			<Collapsible.Trigger
+				data-track={track}
+				className={cx(rowVariants(), "w-full cursor-pointer text-start")}
+			>
+				<ChevronDown
+					aria-hidden
+					className="size-3.5 shrink-0 text-faint transition duration-150 group-not-data-panel-open:-rotate-90 rtl:group-not-data-panel-open:rotate-90"
+				/>
+				<RowColumns name={name}>{details}</RowColumns>
+				{end}
+			</Collapsible.Trigger>
+			<Collapsible.Panel className="flex flex-col gap-2 ps-10.5 pe-4 pt-0.5 pb-3 text-body-md text-body">
+				{children}
+			</Collapsible.Panel>
+		</Collapsible.Root>
+	);
+}
+
+/**
  * A row's actions, small icon buttons that show while the row is hovered or one of them has the
  * focus, as Linear's do.
  */

@@ -387,6 +387,237 @@
 			"label": "الطلب",
 			"noActivity": "لا يوجد نشاط",
 			"timeline": "المراحل",
+			"findings": "ما وجدناه",
+			"answers": {
+				"experience": {
+					"name": "الخبرة العملية",
+					"options": {
+						"none": "لا توجد خبرة",
+						"internships-only": "تدريب فقط",
+						"work": "وظيفة واحدة على الأقل"
+					}
+				},
+				"experience-relevance": {
+					"name": "ملاءمة الخبرة للوظيفة",
+					"options": {
+						"unrelated": "لا علاقة لها بالوظيفة",
+						"transferable": "مهارات تفيد في الوظيفة",
+						"adjacent": "وظيفة قريبة في نفس المجال",
+						"same-role": "نفس الوظيفة"
+					}
+				},
+				"accomplishments": {
+					"name": "الإنجازات",
+					"options": {
+						"titles-only": "المسميات الوظيفية فقط",
+						"duties": "المهام فقط",
+						"some-outcomes": "بعض النتائج",
+						"measured-outcomes": "نتائج بالأرقام"
+					}
+				},
+				"growth": {
+					"name": "التطور الوظيفي",
+					"options": {
+						"too-few-roles": "لا يمكن الحكم بعد",
+						"declining": "مسؤوليات أقل",
+						"flat": "نفس المسؤوليات",
+						"steady": "تطور مستمر",
+						"strong": "تطور قوي"
+					}
+				},
+				"gap": {
+					"name": "أطول فجوة وظيفية",
+					"options": {
+						"no-dates": "التواريخ غير كافية",
+						"none": "أقل من 6 أشهر",
+						"6-to-12-months": "من 6 إلى 12 شهرًا",
+						"1-to-2-years": "من سنة إلى سنتين",
+						"over-2-years": "أكثر من سنتين"
+					}
+				},
+				"seniority": {
+					"name": "مستوى الخبرة",
+					"options": {
+						"intern": "متدرّب",
+						"junior": "مبتدئ",
+						"mid": "متوسط الخبرة",
+						"senior": "خبير",
+						"lead": "قائد فريق",
+						"principal": "خبير رئيسي"
+					}
+				},
+				"timeline-match": {
+					"name": "جهات العمل والتواريخ",
+					"options": {
+						"consistent": "تطابق السيرة الذاتية",
+						"minor-differences": "اختلافات بسيطة",
+						"contradictions": "تتعارض مع السيرة الذاتية"
+					}
+				},
+				"titles-match": {
+					"name": "المسميات الوظيفية",
+					"options": {
+						"consistent": "تطابق السيرة الذاتية",
+						"minor-differences": "اختلافات بسيطة",
+						"contradictions": "تتعارض مع السيرة الذاتية"
+					}
+				},
+				"activity": {
+					"name": "المنشورات والتعليقات",
+					"options": {
+						"off-field": "خارج مجال العمل",
+						"surface": "إعادة نشر وتهانٍ",
+						"engaged": "آراء خاصة في المجال",
+						"expert": "شرح وتعليم للآخرين"
+					}
+				},
+				"photo": {
+					"name": "الصورة الشخصية",
+					"options": {
+						"professional": "احترافية",
+						"casual": "غير رسمية",
+						"low-effort": "غير مناسبة"
+					}
+				},
+				"relationship": {
+					"options": {
+						"managed-directly": "مدير مباشر",
+						"senior": "زميل أعلى منصبًا",
+						"client": "عميل",
+						"teammate": "زميل في الفريق",
+						"reported": "موظف تحت إدارته",
+						"mentor": "مرشد",
+						"other": "علاقة أخرى"
+					}
+				},
+				"quality": {
+					"options": {
+						"generic": "كلام عام",
+						"specific": "بتفاصيل محددة",
+						"relevant": "مرتبطة بالوظيفة"
+					}
+				},
+				"kind": {
+					"options": {
+						"docs": "توثيق",
+						"maintenance": "صيانة",
+						"fix": "إصلاح خطأ",
+						"feature": "ميزة جديدة"
+					}
+				},
+				"complexity": {
+					"name": "نوع المشروع",
+					"options": {
+						"tutorial": "مشروع تعليمي",
+						"utility": "أداة صغيرة",
+						"application": "تطبيق كامل",
+						"library": "مكتبة برمجية",
+						"infrastructure": "بنية تحتية"
+					}
+				},
+				"commits": {
+					"name": "الـ Commits",
+					"options": { "dumps": "كبيرة وغير واضحة", "mixed": "متفاوتة", "logical": "صغيرة وواضحة" }
+				},
+				"docs": {
+					"name": "التوثيق",
+					"options": {
+						"none": "لا يوجد",
+						"minimal": "محدود",
+						"usage": "طريقة الاستخدام فقط",
+						"thorough": "شامل"
+					}
+				},
+				"structure": {
+					"name": "تنظيم الكود",
+					"options": {
+						"flat": "بلا تنظيم",
+						"loose": "تنظيم ضعيف",
+						"conventional": "التنظيم المعتاد",
+						"deliberate": "تنظيم مدروس"
+					}
+				},
+				"testing": {
+					"name": "اختبارات الكود",
+					"options": {
+						"none": "لا توجد",
+						"token": "شكلية فقط",
+						"partial": "جزئية",
+						"thorough": "شاملة"
+					}
+				},
+				"error-handling": {
+					"name": "معالجة الأخطاء",
+					"options": {
+						"unclear": "لا يمكن الحكم",
+						"ignored": "غير معالَجة",
+						"basic": "أساسية",
+						"deliberate": "مدروسة"
+					}
+				},
+				"security": {
+					"name": "الأمان",
+					"options": {
+						"unclear": "لا يمكن الحكم",
+						"risky": "به مخاطر",
+						"basic": "أساسي",
+						"deliberate": "مدروس"
+					}
+				}
+			},
+			"analysis": {
+				"analysed": "تاريخ التحليل",
+				"jobAsks": "مستوى الوظيفة",
+				"profile": "الحساب",
+				"contributions": "المساهمات",
+				"read": "تمت مراجعة",
+				"repositories": "{count, plural, one {Repository واحد} other {‎{amount} Repositories}}",
+				"repositoriesTitle": "Repositories",
+				"recommendations": "التوصيات",
+				"pullRequests": "Pull requests",
+				"unnamed": "بدون اسم",
+				"commits": "{count, plural, one {Commit واحد} other {‎{amount} Commits}}",
+				"files": "الملفات",
+				"fileCounts": "{files}، منها {tests} للاختبارات",
+				"conventional": "Conventional commits",
+				"ofTotal": "{done} من {total}",
+				"secret": "يبدو أنه ملف بيانات سرية",
+				"changes": "‎+{additions} ‎-{deletions} في{count, plural, one {ملف واحد} two {ملفين} few {{files} ملفات} many {{files} ملفًا} other {{files} ملف}}، {date}",
+				"states": { "open": "مفتوح", "closed": "مغلق", "merged": "تم الدمج" },
+				"year": "النشاط في آخر سنة",
+				"halfYear": "النشاط في آخر 6 أشهر",
+				"openSource": "المساهمة في المصادر المفتوحة",
+				"activity": {
+					"none": "لا يوجد",
+					"rare": "نادرًا",
+					"monthly": "شهريًا",
+					"weekly": "أسبوعيًا",
+					"daily": "يوميًا"
+				},
+				"openSourceLevels": {
+					"none": "لا توجد",
+					"unmerged": "لم يُدمج شيء",
+					"occasional": "دُمج القليل",
+					"regular": "دُمج الكثير"
+				},
+				"skipped": {
+					"cv": {
+						"unreadable": "لم نتمكن من فتح ملف PDF",
+						"empty": "ملف PDF لا يحتوي على نص",
+						"unread": "لم تتم قراءة السيرة الذاتية"
+					},
+					"linkedin": {
+						"no-linkedin": "لا يوجد حساب LinkedIn في الطلب",
+						"unreadable": "لم نتمكن من قراءة الحساب",
+						"unread": "لم تتم قراءة الحساب"
+					},
+					"github": {
+						"no-github": "لا يوجد حساب GitHub في الطلب",
+						"unreadable": "لم نتمكن من قراءة الحساب",
+						"unread": "لم تتم قراءة الحساب"
+					}
+				}
+			},
 			"facts": {
 				"flags": "{count, plural, one {تنبيه واحد} two {تنبيهان} few {{amount} تنبيهات} many {{amount} تنبيهًا} other {{amount} تنبيه}}",
 				"length": "المدة {time}",
@@ -424,7 +655,7 @@
 					"no-photo": "لا توجد صورة شخصية",
 					"experience-mismatch": "{linkedinMonths, plural, few {{linkedinMonthsShown} أشهر} many {{linkedinMonthsShown} شهرًا} other {{linkedinMonthsShown} شهر}} على LinkedIn، و{statedYears, plural, one {سنة} two {سنتان} few {{statedYearsShown} سنوات} many {{statedYearsShown} سنة} other {{statedYearsShown} سنة}} في الطلب",
 					"empty-github": "لا توجد أعمال منشورة",
-					"empty-linkedin": "لم يُذكر، أو لا يوجد عليه شيء",
+					"empty-linkedin": "لا يوجد حساب، أو الحساب فارغ",
 					"committed-secret": "{path}"
 				}
 			},

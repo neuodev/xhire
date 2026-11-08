@@ -52,6 +52,7 @@ describe("ApplicationOverview", () => {
 				analysis: {
 					at: OCT_24,
 					facts: [
+						{ kind: "seniority", level: "senior" },
 						{ kind: "flags", count: 1 },
 						{ kind: "activity", level: "weekly" },
 					],
@@ -73,7 +74,7 @@ describe("ApplicationOverview", () => {
 				},
 			}),
 		);
-		expect(html).toContain("1 flag, Weekly on GitHub");
+		expect(html).toContain("Senior, 1 flag, Weekly on GitHub");
 		expect(html).toContain("14:32 long, 11 of 12 questions, 4 notes");
 		expect(html).toContain("Rate limiter, 6 of 8 checks");
 		expect(html).toContain("Oct 24");
