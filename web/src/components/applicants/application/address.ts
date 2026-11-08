@@ -102,3 +102,19 @@ export type ApplicationIds = { id: JobId; applicationId: ApplicationId };
 export function addressHref(ids: ApplicationIds, tab: ApplicationTab, view: View | null): string {
 	return route("rApplicant", ids, { query: addressQuery(tab, view) });
 }
+
+/**
+ * A part's address, keeping the rest of the current query, the filters of the list it was opened
+ * from:
+ *   "/a?tab=analysis", tab=screening&state=todo → "/a?tab=analysis&state=todo"
+ *   "/a", state=todo                            → "/a?state=todo"
+ *   "/a?tab=analysis", tab=screening            → "/a?tab=analysis"
+ */
+export function keepFilters(href: string, current: URLSearchParams): string {
+	const filters = new URLSearchParams(current);
+	filters.delete("tab");
+	filters.delete("view");
+	const query = filters.toString();
+	if (query === "") return href;
+	return `${href}${href.includes("?") ? "&" : "?"}${query}`;
+}

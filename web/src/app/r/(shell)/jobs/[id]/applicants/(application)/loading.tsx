@@ -5,6 +5,7 @@ import { ADDRESSES, type Address, addressKey } from "@/components/applicants/app
 import { ApplicationAnalysisSkeleton } from "@/components/applicants/application/analysis";
 import { ApplicationAssessmentSkeleton } from "@/components/applicants/application/assessment";
 import { ApplicationOverviewSkeleton } from "@/components/applicants/application/overview";
+import { ApplicationPagerSkeleton } from "@/components/applicants/application/pager";
 import { ApplicationTabsSkeleton } from "@/components/applicants/application/tabs";
 import { Document, type LoadingProperty, PropertiesSkeleton } from "@/components/common/document";
 import { Skeleton } from "@/components/common/skeleton";
@@ -15,8 +16,11 @@ const PROPERTIES = ["location", "experience", "salary", "applied"] as const;
 
 /**
  * An application's page while it loads, drawn as the page is (page.tsx): the navbar with its crumbs
- * (Jobs, the job, Applicants, then the applicant; the job and the applicant not known yet), the
- * tabs, and the open tab's panel. Screen readers hear that it is loading.
+ * (Jobs, the job, Applicants, then the applicant; the job and the applicant not known yet) and the
+ * pager, the tabs, and the open tab's panel. Screen readers hear that it is loading. Next remounts
+ * this boundary whenever the segment directly under it changes, so (applicant) gives it one that
+ * never does: it shows on arriving from the list, while moving between applicants keeps the page on
+ * screen until the next is ready.
  */
 export default function Loading() {
 	const t = useTranslations();
@@ -29,7 +33,9 @@ export default function Loading() {
 					{ label: t("applicants.tabs.applicants") },
 					null,
 				]}
-			/>
+			>
+				<ApplicationPagerSkeleton />
+			</NavbarSkeleton>
 			<ApplicationTabsSkeleton
 				panels={Object.fromEntries(
 					ADDRESSES.map((address) => [addressKey(address), skeletonOf(address)]),

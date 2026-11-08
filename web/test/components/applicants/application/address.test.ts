@@ -4,6 +4,7 @@ import {
 	ADDRESSES,
 	addressKey,
 	addressQuery,
+	keepFilters,
 	readAddress,
 	viewsOf,
 } from "@/components/applicants/application/address";
@@ -84,6 +85,24 @@ describe("viewsOf", () => {
 	it("lists none for a tab without any", () => {
 		expect(viewsOf("overview")).toEqual([]);
 		expect(viewsOf("screening")).toEqual([]);
+	});
+});
+
+describe("keepFilters", () => {
+	it("adds the filters after the part's own query, in place of the current part", () => {
+		const current = new URLSearchParams("tab=screening&view=cv&state=todo");
+
+		expect(keepFilters("/a?tab=analysis", current)).toBe("/a?tab=analysis&state=todo");
+	});
+
+	it("starts the query for a part with none", () => {
+		expect(keepFilters("/a", new URLSearchParams("state=todo"))).toBe("/a?state=todo");
+	});
+
+	it("leaves the address as it is without filters", () => {
+		expect(keepFilters("/a?tab=analysis", new URLSearchParams("tab=screening"))).toBe(
+			"/a?tab=analysis",
+		);
 	});
 });
 

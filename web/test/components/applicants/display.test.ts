@@ -1,6 +1,7 @@
+import { STAGES } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
-import { groupingOf, readDisplay } from "@/components/applicants/display";
+import { groupingOf, readDisplay, stageOrderOf } from "@/components/applicants/display";
 
 /** The display a recruiter starts with. */
 const DEFAULT = {
@@ -40,5 +41,19 @@ describe("groupingOf", () => {
 
 	it("groups the board by stage", () => {
 		expect(groupingOf({ layout: "columns", grouping: "none" })).toBe("stage");
+	});
+});
+
+describe("stageOrderOf", () => {
+	it("runs the board's columns from the earliest stage", () => {
+		expect(stageOrderOf({ layout: "columns", grouping: "none" })).toEqual(STAGES);
+	});
+
+	it("runs the grouped list from the latest stage", () => {
+		expect(stageOrderOf({ layout: "list", grouping: "stage" })).toEqual([...STAGES].reverse());
+	});
+
+	it("gives none for one ungrouped list", () => {
+		expect(stageOrderOf({ layout: "list", grouping: "none" })).toBeNull();
 	});
 });

@@ -385,6 +385,10 @@
 		"download": "تنزيل",
 		"application": {
 			"label": "الطلب",
+			"pager": {
+				"previous": "المتقدم السابق",
+				"next": "المتقدم التالي"
+			},
 			"noActivity": "لا يوجد نشاط",
 			"timeline": "المراحل",
 			"findings": "ما وجدناه",

@@ -3,7 +3,7 @@
  * application's workflow saves them (Applications.saveProgress).
  */
 
-import { STAGES } from "@xhire/common";
+import { ApplicationIdSchema, STAGES } from "@xhire/common";
 import { z } from "zod";
 
 import type { Applicant, ApplicantDetails } from "@/schemas/applications";
@@ -81,6 +81,17 @@ export const SavedStatesSchema = z.partialRecord(z.enum(STAGES), z.enum(APPLICAN
 
 /** See SavedStatesSchema. */
 export type SavedStates = z.infer<typeof SavedStatesSchema>;
+
+/** An applicant's turn in a job's list: their application, and the stage they are grouped under. */
+export const ApplicantTurnSchema = z.strictObject({
+	/** Their application. */
+	id: ApplicationIdSchema,
+	/** The stage the list groups them under. */
+	stage: z.enum(STAGES),
+});
+
+/** See ApplicantTurnSchema. */
+export type ApplicantTurn = z.infer<typeof ApplicantTurnSchema>;
 
 /** Where an applicant stands in each stage; null for one with no sign of them. */
 export const StageStatesSchema = z.record(z.enum(STAGES), z.enum(APPLICANT_STATES).nullable());

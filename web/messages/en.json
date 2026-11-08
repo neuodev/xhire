@@ -385,6 +385,10 @@
 		"download": "Download",
 		"application": {
 			"label": "Application",
+			"pager": {
+				"previous": "Previous applicant",
+				"next": "Next applicant"
+			},
 			"noActivity": "No activity",
 			"timeline": "Stages",
 			"findings": "What we found",

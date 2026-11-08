@@ -97,6 +97,7 @@ export default defineConfig({
 				"src/components/applicants/application/flags.tsx",
 				"src/components/applicants/application/open.tsx",
 				"src/components/applicants/application/overview.tsx",
+				"src/components/applicants/application/pager.tsx",
 				"src/components/applicants/application/panel.tsx",
 				"src/components/applicants/application/submission.tsx",
 				"src/components/call/repository/workspace.ts",
