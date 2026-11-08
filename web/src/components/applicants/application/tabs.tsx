@@ -6,7 +6,7 @@
  * views at the bar's end.
  */
 
-import { type ApplicationId, type JobId, route } from "@xhire/common";
+import type { ApplicationId, JobId } from "@xhire/common";
 import type { StageStates } from "@xhire/db/schemas";
 import { cx } from "class-variance-authority";
 import Link from "next/link";
@@ -18,7 +18,7 @@ import {
 	type Address,
 	APPLICATION_TABS,
 	type ApplicationTab,
-	addressQuery,
+	addressHref,
 	readAddress,
 	type View,
 	viewsOf,
@@ -49,8 +49,7 @@ export function ApplicationTabs({
 	const t = useTranslations("applicants.application");
 
 	/** A part's address, on this application's page. */
-	const hrefOf: HrefOf = (tab, view) =>
-		route("rApplicant", { id: jobId, applicationId }, { query: addressQuery(tab, view) });
+	const hrefOf: HrefOf = (tab, view) => addressHref({ id: jobId, applicationId }, tab, view);
 
 	return (
 		<div className={BAR}>
@@ -120,7 +119,7 @@ function Mark({ tab, states }: { tab: ApplicationTab; states: StageStates }) {
 }
 
 /** A mark named on hover and to screen readers. */
-function NamedMark({ name, children }: { name: string; children: ReactNode }) {
+export function NamedMark({ name, children }: { name: string; children: ReactNode }) {
 	return (
 		<Tooltip content={name}>
 			<span role="img" aria-label={name} className="flex shrink-0">

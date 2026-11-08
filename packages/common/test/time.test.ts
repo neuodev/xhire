@@ -1,9 +1,17 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { buildTimers, msOf, sleep } from "@/time";
+import { buildTimers, clock, msOf, sleep } from "@/time";
 
 afterEach(() => {
 	vi.useRealTimers();
+});
+
+describe("clock", () => {
+	it("reads seconds as minutes and seconds, past an hour too", () => {
+		expect(clock(5)).toBe("0:05");
+		expect(clock(872.6)).toBe("14:32");
+		expect(clock(3_725)).toBe("62:05");
+	});
 });
 
 describe("msOf", () => {
