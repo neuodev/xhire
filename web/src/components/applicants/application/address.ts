@@ -1,7 +1,7 @@
 /**
  * Which part of an application the recruiter is reading lives in the URL's query, so a reload and
  * a shared link open the same part:
- *   /r/jobs/<id>/applicants/<applicationId>?tab=assessment&view=readme
+ *   /r/jobs/<id>/applicants/<applicationId>?tab=assessment&view=instructions
  * The first view of a tab, and the overview, are left out of the address.
  */
 
@@ -23,7 +23,7 @@ const ANALYSIS_VIEWS = ["cv", "linkedin", "github"] as const;
 export type AnalysisView = (typeof ANALYSIS_VIEWS)[number];
 
 /** What the assessment holds. */
-const ASSESSMENT_VIEWS = ["code", "instructions", "readme"] as const;
+const ASSESSMENT_VIEWS = ["code", "instructions"] as const;
 
 /** See ASSESSMENT_VIEWS. */
 export type AssessmentView = (typeof ASSESSMENT_VIEWS)[number];
@@ -49,10 +49,10 @@ export type Address =
 /**
  * The part a page's query asks for, anything we do not know falling back rather than failing the
  * page:
- *   {}                                        → overview
- *   { tab: "assessment", view: "readme" }     → assessment's README
- *   { tab: "analysis", view: "readme" }       → analysis's CV
- *   { tab: "screening", view: "readme" }      → screening, no view
+ *   {}                                         → overview
+ *   { tab: "assessment", view: "instructions" } → assessment's instructions
+ *   { tab: "analysis", view: "instructions" }   → analysis's CV
+ *   { tab: "screening", view: "instructions" }  → screening, no view
  */
 export function readAddress(params: SearchParams): Address {
 	const tab = TabSchema.parse(params.tab);
@@ -70,7 +70,7 @@ export const ADDRESSES: readonly Address[] = [
 	{ tab: "technical", view: null },
 ];
 
-/** A part's key among the others: assessment's README → "assessment/readme". */
+/** A part's key among the others: assessment's instructions → "assessment/instructions". */
 export function addressKey(address: Address): string {
 	return `${address.tab}/${address.view}`;
 }
@@ -84,10 +84,10 @@ export function viewsOf(tab: ApplicationTab): readonly View[] {
 
 /**
  * The query opening a tab, at a view of it or its first (null), for route()'s `query`:
- *   overview, null          → {}
- *   analysis, null          → { tab: "analysis" }
- *   analysis, "cv"          → { tab: "analysis" }
- *   assessment, "readme"    → { tab: "assessment", view: "readme" }
+ *   overview, null             → {}
+ *   analysis, null             → { tab: "analysis" }
+ *   analysis, "cv"             → { tab: "analysis" }
+ *   assessment, "instructions" → { tab: "assessment", view: "instructions" }
  */
 export function addressQuery(tab: ApplicationTab, view: View | null): Record<string, string> {
 	if (tab === "overview") return {};

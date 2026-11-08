@@ -20,7 +20,7 @@ export type Workspace = {
 const ROOT_README = /^readme(\.[^/]*)?$/iu;
 
 /** The README at the repository's root; undefined without one. */
-export function findReadme(paths: readonly string[]): string | undefined {
+function findReadme(paths: readonly string[]): string | undefined {
 	return paths.find((path) => ROOT_README.test(path));
 }
 

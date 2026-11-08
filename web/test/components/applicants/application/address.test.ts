@@ -18,7 +18,6 @@ describe("ADDRESSES", () => {
 			"screening/null",
 			"assessment/code",
 			"assessment/instructions",
-			"assessment/readme",
 			"technical/null",
 		]);
 	});
@@ -42,15 +41,15 @@ describe("readAddress", () => {
 			tab: "analysis",
 			view: "github",
 		});
-		expect(readAddress({ tab: "assessment", view: "readme" })).toEqual({
+		expect(readAddress({ tab: "assessment", view: "instructions" })).toEqual({
 			tab: "assessment",
-			view: "readme",
+			view: "instructions",
 		});
 	});
 
 	it("opens a tab's first view for none, or another tab's", () => {
 		expect(readAddress({ tab: "analysis" })).toEqual({ tab: "analysis", view: "cv" });
-		expect(readAddress({ tab: "analysis", view: "readme" })).toEqual({
+		expect(readAddress({ tab: "analysis", view: "instructions" })).toEqual({
 			tab: "analysis",
 			view: "cv",
 		});
@@ -60,8 +59,15 @@ describe("readAddress", () => {
 		});
 	});
 
+	it("opens the code for an old link to the assessment's README", () => {
+		expect(readAddress({ tab: "assessment", view: "readme" })).toEqual({
+			tab: "assessment",
+			view: "code",
+		});
+	});
+
 	it("gives a tab without views none", () => {
-		expect(readAddress({ tab: "screening", view: "readme" })).toEqual({
+		expect(readAddress({ tab: "screening", view: "instructions" })).toEqual({
 			tab: "screening",
 			view: null,
 		});
@@ -72,7 +78,7 @@ describe("readAddress", () => {
 describe("viewsOf", () => {
 	it("lists a tab's views in their order", () => {
 		expect(viewsOf("analysis")).toEqual(["cv", "linkedin", "github"]);
-		expect(viewsOf("assessment")).toEqual(["code", "instructions", "readme"]);
+		expect(viewsOf("assessment")).toEqual(["code", "instructions"]);
 	});
 
 	it("lists none for a tab without any", () => {
@@ -92,6 +98,9 @@ describe("addressQuery", () => {
 	});
 
 	it("names any other view", () => {
-		expect(addressQuery("assessment", "readme")).toEqual({ tab: "assessment", view: "readme" });
+		expect(addressQuery("assessment", "instructions")).toEqual({
+			tab: "assessment",
+			view: "instructions",
+		});
 	});
 });

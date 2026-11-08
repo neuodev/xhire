@@ -36,7 +36,7 @@ vi.mock("next/link", () => ({
 const PANELS = {
 	"overview/null": "overview panel",
 	"assessment/code": "code panel",
-	"assessment/readme": "readme panel",
+	"assessment/instructions": "instructions panel",
 };
 
 beforeEach(() => {
@@ -49,9 +49,9 @@ describe("OpenPanel", () => {
 	});
 
 	it("shows only the part the address names", () => {
-		search.query = "tab=assessment&view=readme";
+		search.query = "tab=assessment&view=instructions";
 		const html = renderInEnglish(<OpenPanel panels={PANELS} />);
-		expect(html).toContain("readme panel");
+		expect(html).toContain("instructions panel");
 		expect(html).not.toContain("code panel");
 	});
 

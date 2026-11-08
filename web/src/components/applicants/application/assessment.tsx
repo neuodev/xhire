@@ -1,6 +1,6 @@
 /**
- * An application's Assessment tab: the submission's code, the instructions the candidate read and
- * its README, each beside a rail of what evaluating it found. No overall score: the recruiter judges.
+ * An application's Assessment tab: the submission's code and the instructions the candidate read,
+ * each beside a rail of what evaluating it found. No overall score: the recruiter judges.
  */
 
 import type { AssessmentReport, AssessmentSubmission, StageStates } from "@xhire/db/schemas";
@@ -66,15 +66,12 @@ export function ApplicationAssessment({
 	view,
 	state,
 	record,
-	readme,
 	head,
 }: {
 	view: AssessmentView;
 	state: NonNullable<StageStates["assessment"]>;
 	/** What was read; null for a job left with no assessment. */
 	record: AssessmentRecord | null;
-	/** The repository's README in Markdown; null without one. */
-	readme: string | null;
 	/** Where the viewer downloads the repository. */
 	head: string;
 }) {
@@ -82,12 +79,6 @@ export function ApplicationAssessment({
 	const rail = <Rail record={record} />;
 	if (view === "instructions")
 		return <InstructionsView title={record.title} instructions={record.instructions} rail={rail} />;
-	if (view === "readme" && readme !== null)
-		return (
-			<Document properties={rail}>
-				<DocumentBody value={readme} />
-			</Document>
-		);
 	return <CodeView state={state} record={record} head={head} rail={rail} />;
 }
 

@@ -28,7 +28,7 @@ async function fetchTarballOnce(url: string): Promise<Response | null> {
 }
 
 /** The bytes of a gzipped response, unpacked by the browser. */
-export async function gunzip(response: Response): Promise<Uint8Array> {
+async function gunzip(response: Response): Promise<Uint8Array> {
 	if (response.body === null) throw new Error("The repository's download has no body");
 	const unpacked = response.body.pipeThrough(new DecompressionStream("gzip"));
 	return new Uint8Array(await new Response(unpacked).arrayBuffer());
