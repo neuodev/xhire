@@ -247,10 +247,19 @@ export function RowActions({ children }: { children: ReactNode }) {
 
 /**
  * The day a row's item is from, at its end: short, in Western digits, lined up in a column; the
- * whole date on hover. With `time`, the hour and minute too, in a wider column.
+ * whole date on hover. With `time`, the hour and minute too, in a wider column; with `fit`, no
+ * column, for a date beside text.
  *   1761300000000 → "24 Oct";  with time → "24 Oct, 13:37"
  */
-export function RowDate({ at, time = false }: { at: number; time?: boolean }) {
+export function RowDate({
+	at,
+	time = false,
+	fit = false,
+}: {
+	at: number;
+	time?: boolean;
+	fit?: boolean;
+}) {
 	const format = useFormatter();
 
 	/** The day shown: "24 Oct", or "24 Oct, 13:37" with its time. */
@@ -269,7 +278,8 @@ export function RowDate({ at, time = false }: { at: number; time?: boolean }) {
 				numberingSystem: "latn",
 			})}
 			data-time={time}
-			className="w-14 shrink-0 text-end text-body-sm text-mute tabular-nums data-[time=true]:w-28"
+			data-fit={fit}
+			className="w-14 shrink-0 text-end text-body-sm text-mute tabular-nums data-[fit=true]:w-auto data-[time=true]:w-28"
 		>
 			{short}
 		</time>

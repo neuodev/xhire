@@ -26,7 +26,7 @@ export function ApplicationPanel({
 }
 
 /** Where the applicant stands in a stage, in words. */
-function useStanding(state: StageStates[Stage]): string {
+export function useStanding(state: StageStates[Stage]): string {
 	const t = useTranslations("applicants");
 	if (state === null) return t("application.noActivity");
 	return t(`states.${state}`);

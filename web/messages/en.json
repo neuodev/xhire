@@ -383,6 +383,48 @@
 		"application": {
 			"label": "Application",
 			"noActivity": "No activity",
+			"timeline": "Stages",
+			"facts": {
+				"flags": "{count, plural, one {{amount} flag} other {{amount} flags}}",
+				"length": "{time} long",
+				"questions": "{done} of {total} questions",
+				"notes": "{count, plural, one {{amount} note} other {{amount} notes}}",
+				"checks": "{met} of {total} checks",
+				"activity": {
+					"none": "No GitHub activity",
+					"rare": "Rarely on GitHub",
+					"monthly": "Monthly on GitHub",
+					"weekly": "Weekly on GitHub",
+					"daily": "Daily on GitHub"
+				}
+			},
+			"flags": {
+				"title": "Flags",
+				"names": {
+					"gap": "Gap",
+					"new-profile": "New profile",
+					"job-hopping": "Short roles",
+					"silent-profile": "Silent profile",
+					"empty-profile": "Empty profile",
+					"no-photo": "No photo",
+					"experience-mismatch": "Experience mismatch",
+					"empty-github": "Empty GitHub",
+					"empty-linkedin": "Empty LinkedIn",
+					"committed-secret": "Committed secret"
+				},
+				"details": {
+					"gap": "No role listed, {from} to {to}, {monthsShown} months",
+					"new-profile": "{months, plural, =0 {Created this month} one {Created {monthsShown} month ago} other {Created {monthsShown} months ago}}",
+					"job-hopping": "{stintsShown} short roles recently",
+					"silent-profile": "No posts, comments or recommendations",
+					"empty-profile": "No posts, or no jobs or schools",
+					"no-photo": "No profile photo",
+					"experience-mismatch": "{linkedinMonthsShown} months on LinkedIn, {statedYears, plural, one {{statedYearsShown} year} other {{statedYearsShown} years}} stated",
+					"empty-github": "Nothing public on it",
+					"empty-linkedin": "None given, or nothing on it",
+					"committed-secret": "{path}"
+				}
+			},
 			"views": {
 				"cv": "CV",
 				"linkedin": "LinkedIn",

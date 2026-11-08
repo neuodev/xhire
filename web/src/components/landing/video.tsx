@@ -1,7 +1,7 @@
 "use client";
 
 import { DirectionProvider } from "@base-ui/react/direction-provider";
-import { safe } from "@xhire/common";
+import { clock, safe } from "@xhire/common";
 import { cx } from "class-variance-authority";
 import { Maximize, Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
@@ -271,10 +271,4 @@ function PlayIcon({ playing }: { playing: boolean }) {
 function SoundIcon({ muted }: { muted: boolean }) {
 	if (muted) return <VolumeX className="size-4" aria-hidden />;
 	return <Volume2 className="size-4" aria-hidden />;
-}
-
-/** Seconds as m:ss. */
-function clock(seconds: number): string {
-	const whole = Math.floor(seconds);
-	return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 }

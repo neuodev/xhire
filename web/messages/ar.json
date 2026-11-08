@@ -383,6 +383,48 @@
 		"application": {
 			"label": "الطلب",
 			"noActivity": "لا يوجد نشاط",
+			"timeline": "المراحل",
+			"facts": {
+				"flags": "{count, plural, one {تنبيه واحد} two {تنبيهان} few {{amount} تنبيهات} many {{amount} تنبيهًا} other {{amount} تنبيه}}",
+				"length": "المدة {time}",
+				"questions": "الأسئلة: {done} من {total}",
+				"notes": "{count, plural, one {ملاحظة واحدة} two {ملاحظتان} few {{amount} ملاحظات} many {{amount} ملاحظة} other {{amount} ملاحظة}}",
+				"checks": "المعايير: {met} من {total}",
+				"activity": {
+					"none": "لا نشاط على GitHub",
+					"rare": "نشاط نادر على GitHub",
+					"monthly": "نشاط شهري على GitHub",
+					"weekly": "نشاط أسبوعي على GitHub",
+					"daily": "نشاط يومي على GitHub"
+				}
+			},
+			"flags": {
+				"title": "التنبيهات",
+				"names": {
+					"gap": "فجوة وظيفية",
+					"new-profile": "حساب جديد",
+					"job-hopping": "وظائف قصيرة",
+					"silent-profile": "حساب بلا نشاط",
+					"empty-profile": "حساب فارغ",
+					"no-photo": "بدون صورة",
+					"experience-mismatch": "اختلاف في الخبرة",
+					"empty-github": "GitHub فارغ",
+					"empty-linkedin": "LinkedIn فارغ",
+					"committed-secret": "بيانات سرية في الكود"
+				},
+				"details": {
+					"gap": "لا توجد وظيفة من {from} إلى {to}، {months, plural, few {{monthsShown} أشهر} many {{monthsShown} شهرًا} other {{monthsShown} شهر}}",
+					"new-profile": "{months, plural, =0 {أُنشئ هذا الشهر} one {أُنشئ منذ شهر} two {أُنشئ منذ شهرين} few {أُنشئ منذ {monthsShown} أشهر} many {أُنشئ منذ {monthsShown} شهرًا} other {أُنشئ منذ {monthsShown} شهر}}",
+					"job-hopping": "{stints, plural, few {{stintsShown} وظائف قصيرة} other {{stintsShown} وظيفة قصيرة}} مؤخرًا",
+					"silent-profile": "بلا منشورات أو تعليقات أو توصيات",
+					"empty-profile": "بلا منشورات، أو بلا وظائف ودراسة",
+					"no-photo": "لا توجد صورة شخصية",
+					"experience-mismatch": "{linkedinMonths, plural, few {{linkedinMonthsShown} أشهر} many {{linkedinMonthsShown} شهرًا} other {{linkedinMonthsShown} شهر}} على LinkedIn، و{statedYears, plural, one {سنة} two {سنتان} few {{statedYearsShown} سنوات} many {{statedYearsShown} سنة} other {{statedYearsShown} سنة}} في الطلب",
+					"empty-github": "لا توجد أعمال منشورة",
+					"empty-linkedin": "لم يُذكر، أو لا يوجد عليه شيء",
+					"committed-secret": "{path}"
+				}
+			},
 			"views": {
 				"cv": "السيرة الذاتية",
 				"linkedin": "LinkedIn",

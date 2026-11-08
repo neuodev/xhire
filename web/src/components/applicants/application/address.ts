@@ -5,7 +5,7 @@
  * The first view of a tab, and the overview, are left out of the address.
  */
 
-import { STAGES } from "@xhire/common";
+import { type ApplicationId, type JobId, route, STAGES } from "@xhire/common";
 import { z } from "zod";
 
 import type { SearchParams } from "@/components/common/query";
@@ -73,4 +73,12 @@ export function addressQuery(tab: ApplicationTab, view: View | null): Record<str
 	if (tab === "overview") return {};
 	if (view === null || view === viewsOf(tab).at(0)) return { tab };
 	return { tab, view };
+}
+
+/** Which application: its job's id, then its own. */
+export type ApplicationIds = { id: JobId; applicationId: ApplicationId };
+
+/** The address of a part of an application, on its page. */
+export function addressHref(ids: ApplicationIds, tab: ApplicationTab, view: View | null): string {
+	return route("rApplicant", ids, { query: addressQuery(tab, view) });
 }
