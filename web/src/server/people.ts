@@ -1,9 +1,20 @@
 import "server-only";
 
 import { clerkClient } from "@clerk/nextjs/server";
-import { asUserId, orNull, type UserId } from "@xhire/common";
+import { asUserId, orNull, type RetryPolicy, safe, type UserId } from "@xhire/common";
 
 import type { Person } from "@/components/applicants/person";
+
+/**
+ * How a request to Clerk is tried again, as a dropped connection or the development instance's rate
+ * limit usually clears after a short wait. 3 attempts, waiting 2 s, then 4.
+ */
+export const CLERK_RETRY: RetryPolicy = {
+	maximumAttempts: 3,
+	initialInterval: "2s",
+	backoffCoefficient: 2,
+	maximumInterval: "4s",
+};
 
 /** Ids per Clerk call. They go in the URL, so 100 keeps it short. */
 const CLERK_LIMIT = 100;
@@ -23,7 +34,12 @@ export async function readPeople(userIds: readonly UserId[]): Promise<Map<UserId
 		userIds.slice(index * CLERK_LIMIT, (index + 1) * CLERK_LIMIT),
 	);
 	const pages = await Promise.all(
-		batches.map((ids) => clerk.users.getUserList({ userId: ids, limit: CLERK_LIMIT })),
+		batches.map((ids) =>
+			safe(
+				() => clerk.users.getUserList({ userId: ids, limit: CLERK_LIMIT }),
+				CLERK_RETRY,
+			).unwrap(),
+		),
 	);
 	return new Map(
 		pages

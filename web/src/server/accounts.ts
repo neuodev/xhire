@@ -8,7 +8,6 @@ import {
 	cached,
 	JobIdSchema,
 	type OrgId,
-	type RetryPolicy,
 	route,
 	safe,
 	type UserId,
@@ -21,6 +20,7 @@ import { isAllowedOnPreview, requireDevTools } from "@/auth/preview";
 import { firstOrganization, requireRecruiter } from "@/auth/recruiter";
 import { PREVIEW_EMAILS } from "@/deployment/allowlist";
 import { readCurrentDeployment } from "@/deployment/current";
+import { CLERK_RETRY } from "@/server/people";
 
 /**
  * The development tools' account switching (auth/preview.ts): the command palette's "Sign in as …"
@@ -53,18 +53,6 @@ const TICKET_SECONDS = 60;
  * Clerk's largest page, far more than the instance's test accounts have.
  */
 const MAX_MEMBERSHIPS = 500;
-
-/**
- * How a request to Clerk is tried again: the development instance limits how many requests it
- * takes in a few seconds, and one refused for it goes through after a short wait. 3 attempts,
- * waiting 2 s, then 4.
- */
-const CLERK_RETRY: RetryPolicy = {
-	maximumAttempts: 3,
-	initialInterval: "2s",
-	backoffCoefficient: 2,
-	maximumInterval: "4s",
-};
 
 /** An account of the development instance, as the palette lists it. */
 export type Account = {
