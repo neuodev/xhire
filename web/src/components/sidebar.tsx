@@ -21,13 +21,14 @@ import {
 	Vault,
 	Wallet,
 } from "lucide-react";
-import Link, { useLinkStatus } from "next/link";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { ComponentProps, ComponentType, ReactNode } from "react";
 
 import { AgentCursor } from "@/components/agent/cursor";
 import { ButtonLink } from "@/components/common/button";
+import { Pending } from "@/components/common/pending";
 import { ResizeHandle } from "@/components/common/resize";
 import { Logo } from "@/components/logo";
 
@@ -317,13 +318,3 @@ function NavLink({ to, current, except = [], icon: Icon, label }: NavLinkProps) 
  */
 const NAV_LINK =
 	"flex h-7 items-center gap-2 rounded-[8px] ps-2 pe-[9px] text-ui-label text-sidebar-text transition-colors duration-150 hover:bg-nav-hover hover:text-ink has-data-pending:bg-nav-active has-data-pending:text-ink aria-[current=page]:bg-nav-active aria-[current=page]:text-ink";
-
-/**
- * Inside a link, whether its navigation is under way: an empty marker the link's style reads
- * (has-data-pending) to look current already. Next's useLinkStatus answers only inside a Link.
- */
-function Pending() {
-	const { pending } = useLinkStatus();
-	if (!pending) return null;
-	return <span data-pending hidden />;
-}

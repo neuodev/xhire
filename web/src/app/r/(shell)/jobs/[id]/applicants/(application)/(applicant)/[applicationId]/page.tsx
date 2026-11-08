@@ -1,20 +1,26 @@
 import { ApplicationIdSchema, JobIdSchema, route } from "@xhire/common";
 import { models } from "@xhire/db/worker";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 
+import { neighboursOf } from "@/applications/neighbours";
 import { requireRecruiter } from "@/auth/recruiter";
 import { ADDRESSES, type Address, addressKey } from "@/components/applicants/application/address";
 import { ApplicationAnalysis } from "@/components/applicants/application/analysis";
 import { ApplicationAssessment } from "@/components/applicants/application/assessment";
 import { OpenPanel } from "@/components/applicants/application/open";
 import { ApplicationOverview } from "@/components/applicants/application/overview";
+import { ApplicationPager } from "@/components/applicants/application/pager";
 import { ApplicationPanel } from "@/components/applicants/application/panel";
 import { ApplicationTabs } from "@/components/applicants/application/tabs";
+import { DISPLAY_COOKIE, readDisplay, stageOrderOf } from "@/components/applicants/display";
 import { displayName } from "@/components/applicants/person";
 import { ApplicantProperties, ApplicantTitle } from "@/components/applicants/profile";
+import { parseFilters } from "@/components/applicants/query";
 import { Document } from "@/components/common/document";
+import type { SearchParams } from "@/components/common/query";
 import { AdvanceCommand } from "@/components/dev/advance";
 import { AssessmentCommand, RewindAssessmentCommand } from "@/components/dev/assessment";
 import { Inspector } from "@/components/dev/inspector";
@@ -39,14 +45,18 @@ const ParamsSchema = z.strictObject({ id: JobIdSchema, applicationId: Applicatio
  * without asking the server for anything (application/open.tsx). The overview is laid out as
  * Linear lays out an issue: the applicant's photo and name, each stage on a timeline and every flag
  * as the document, and beside it a rail of what they told us, the CV they sent among their links
- * (under the document on a narrow screen). The breadcrumb leads back to each level above. An application to another job is not found. In
- * development, the command palette (⌘K) inspects the application, moves it on to the assessment and
+ * (under the document on a narrow screen). The breadcrumb leads back to each level above, and the
+ * pager on to the applicants around them, in the list's order and filters (the display's cookie and
+ * the query's filters, never its tab). An application to another job is not found. In development,
+ * the command palette (⌘K) inspects the application, moves it on to the assessment and
  * rewinds it there (dev/assessment.tsx), and switches to the candidate's account on it.
  */
 export default async function ApplicantPage({
 	params,
+	searchParams,
 }: {
 	params: Promise<{ id: string; applicationId: string }>;
+	searchParams: Promise<SearchParams>;
 }) {
 	const { orgId } = await requireRecruiter();
 	const ids = ParamsSchema.safeParse(await params);
@@ -59,13 +69,18 @@ export default async function ApplicantPage({
 	]);
 	if (job === null || applicant === null) notFound();
 
-	/** Everything the tabs show, read together. */
+	/** The list it was opened from: its filters, in the URL, and its display, in the cookie. */
+	const filters = parseFilters(await searchParams);
+	const display = readDisplay((await cookies()).get(DISPLAY_COOKIE)?.value);
+
+	/** Everything the tabs show, and the list's order for the pager, read together. */
 	const scope = { orgId, applicationId, assessmentId: job.assessmentId };
-	const [people, overview, findings, record, t] = await Promise.all([
+	const [people, overview, findings, record, turns, t] = await Promise.all([
 		readPeople([applicant.userId]),
 		loadOverview(scope),
 		loadFindings(applicationId),
 		loadAssessmentRecord(scope),
+		models.applications.turnsForJob({ orgId, jobId: id, filters, sort: display.sort }),
 		getTranslations(),
 	]);
 
@@ -126,7 +141,12 @@ export default async function ApplicantPage({
 					{ label: t("applicants.tabs.applicants"), href: route("rApplicants", { id: job.id }) },
 					{ label: name },
 				]}
-			/>
+			>
+				<ApplicationPager
+					jobId={job.id}
+					neighbours={neighboursOf(turns, stageOrderOf(display), applicationId)}
+				/>
+			</Navbar>
 			<ApplicationTabs jobId={job.id} applicationId={applicationId} states={applicant.states} />
 			<OpenPanel
 				panels={Object.fromEntries(

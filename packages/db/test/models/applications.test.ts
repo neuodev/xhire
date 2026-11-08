@@ -736,6 +736,58 @@ async function inviteTo({
 	return id;
 }
 
+describe("Applications.turnsForJob", () => {
+	it("reads every applicant with their stage, in each sort as the list orders them", async () => {
+		const orgId = newOrgId();
+		const open = await job(orgId);
+		const low = await applicant(open.id, {
+			experienceYears: null,
+			range: { salaryMin: 12000, salaryMax: 15000 },
+		});
+		const senior = await applicant(open.id, {
+			experienceYears: 5,
+			range: { salaryMin: 30000, salaryMax: 40000 },
+		});
+		await applications.saveProgress(senior.id, { stage: "screening", state: "started" });
+
+		/** The turns in a sort. */
+		const turns = (sort: ApplicantSort) =>
+			applications.turnsForJob({ orgId, jobId: open.id, sort });
+
+		expect(await turns("newest")).toEqual([
+			{ id: senior.id, stage: "screening" },
+			{ id: low.id, stage: "analysis" },
+		]);
+		expect((await turns("experience")).map(({ id }) => id)).toEqual([senior.id, low.id]);
+		expect((await turns("salary")).map(({ id }) => id)).toEqual([low.id, senior.id]);
+	});
+
+	it("keeps only those the filters keep", async () => {
+		const orgId = newOrgId();
+		const open = await job(orgId);
+		await applicant(open.id, { experienceYears: 1 });
+		const kept = await applicant(open.id, { experienceYears: 4 });
+
+		expect(
+			await applications.turnsForJob({
+				orgId,
+				jobId: open.id,
+				filters: { ...NO_APPLICANT_FILTERS, experience: ["3-5"] },
+				sort: "newest",
+			}),
+		).toEqual([{ id: kept.id, stage: "analysis" }]);
+	});
+
+	it("reads none of another organization's job", async () => {
+		const open = await job(newOrgId());
+		await applicant(open.id);
+
+		expect(
+			await applications.turnsForJob({ orgId: newOrgId(), jobId: open.id, sort: "newest" }),
+		).toEqual([]);
+	});
+});
+
 describe("Applications.getFullState", () => {
 	it("reads an application nothing has happened to as nothing done", async () => {
 		const { applicationId } = await applyToFreshJob();

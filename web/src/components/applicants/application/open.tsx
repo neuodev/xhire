@@ -9,23 +9,32 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Activity, type ComponentProps, type ReactNode, useEffect, useRef } from "react";
 
-import { type Address, addressKey, readAddress } from "@/components/applicants/application/address";
+import {
+	type Address,
+	addressKey,
+	keepFilters,
+	readAddress,
+} from "@/components/applicants/application/address";
 
 /** The part the address names. */
 export function useAddress(): Address {
 	return readAddress(Object.fromEntries(useSearchParams()));
 }
 
-/** A link to a part of this application, opened in place; a new tab still loads it whole. */
+/**
+ * A link to a part of this application, opened in place, keeping the list's filters; a new tab
+ * still loads it whole.
+ */
 export function AddressLink({ href, ...link }: ComponentProps<typeof Link> & { href: string }) {
+	const target = keepFilters(href, useSearchParams());
 	return (
 		<Link
 			{...link}
-			href={href}
+			href={target}
 			prefetch={false}
 			onNavigate={(event) => {
 				event.preventDefault();
-				window.history.pushState(null, "", href);
+				window.history.pushState(null, "", target);
 			}}
 		/>
 	);

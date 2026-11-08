@@ -57,6 +57,8 @@ import {
 	ApplicantStandingSchema,
 	type ApplicantState,
 	type ApplicantStatus,
+	type ApplicantTurn,
+	ApplicantTurnSchema,
 	type ListedApplicant,
 	STATUS_BY_STATE,
 	type StageStates,
@@ -556,6 +558,23 @@ export class Applications {
 			limit,
 			readKeys: (applicant) => cursorOf(sort, applicant),
 		});
+	}
+
+	/**
+	 * Every applicant `filters` keep, in the sort asked for, as pageForJob lists them: only who and
+	 * at which stage, to page through them on the application's page. None for another
+	 * organization's job.
+	 */
+	async turnsForJob({
+		sort,
+		...scope
+	}: JobApplicants & { sort: ApplicantSort }): Promise<ApplicantTurn[]> {
+		const rows = await selectForJob(scope)
+			.clearSelect()
+			.select(["applications.id", "applications.stage"])
+			.$call(sortBy(APPLICANT_KEYS[sort]))
+			.execute();
+		return rows.map((row) => ApplicantTurnSchema.parse(row));
 	}
 
 	/**

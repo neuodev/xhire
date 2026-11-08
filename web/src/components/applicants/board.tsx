@@ -8,7 +8,7 @@
  * scrolls (`data-board`, page.tsx). No card is dragged: the engine moves applicants between stages.
  */
 
-import { type JobId, route, STAGES, type Stage } from "@xhire/common";
+import { route, STAGES, type Stage } from "@xhire/common";
 import type { ApplicantState, Page } from "@xhire/db/schemas";
 import { cx } from "class-variance-authority";
 import Link from "next/link";
@@ -23,6 +23,7 @@ import {
 	StateMark,
 	useDetails,
 } from "@/components/applicants/properties";
+import { toQuery } from "@/components/applicants/query";
 import { board, CardsSkeleton, HiddenColumns, Lane } from "@/components/common/board";
 import { MoreRows } from "@/components/common/more";
 import { usePages } from "@/hooks/pages";
@@ -84,7 +85,7 @@ function Column({
 			<div className={cx(board.cards, "relative min-h-0 overflow-y-auto pt-px")}>
 				<ul className="flex flex-col gap-2">
 					{pages.items.map((row) => (
-						<Card key={row.id} jobId={scope.jobId} row={row} properties={properties} />
+						<Card key={row.id} scope={scope} row={row} properties={properties} />
 					))}
 				</ul>
 				<MoreRows pages={pages}>
@@ -99,12 +100,16 @@ function Column({
  * An applicant's card, opening their application: their state's mark beside their name, their
  * photo at its end as Linear's assignee, then what the display shows under the name.
  */
-function Card({ jobId, row, properties }: Shown & { jobId: JobId; row: ApplicantRow }) {
+function Card({ scope, row, properties }: Shown & { scope: Scope; row: ApplicantRow }) {
 	const details = useDetails(row, properties);
 	return (
 		<li>
 			<Link
-				href={route("rApplicant", { id: jobId, applicationId: row.id })}
+				href={route(
+					"rApplicant",
+					{ id: scope.jobId, applicationId: row.id },
+					{ query: toQuery(scope.filters) },
+				)}
 				data-track="open-applicant"
 				className={cx(
 					board.card,

@@ -1,13 +1,15 @@
 import { renderInEnglish } from "@test/intl";
 import { newApplicationId, newJobId } from "@xhire/common";
 import type { StageStates } from "@xhire/db/schemas";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { Flag, Overview, Step } from "@/applications/overview";
 import {
 	ApplicationOverview,
 	ApplicationOverviewSkeleton,
 } from "@/components/applicants/application/overview";
+
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
 
 /** The application the links lead to. */
 const IDS = { id: newJobId(), applicationId: newApplicationId() };

@@ -38,7 +38,7 @@ import { type ReactNode, useState } from "react";
 
 import { Avatar } from "@/components/applicants/avatar";
 import { Board } from "@/components/applicants/board";
-import { type Display, groupingOf } from "@/components/applicants/display";
+import { type Display, groupingOf, LATEST_FIRST } from "@/components/applicants/display";
 import { EmptyApplicants, EmptyStage } from "@/components/applicants/empty";
 import { useApplicantFilters } from "@/components/applicants/filters";
 import { DisplayMenu, useDisplay } from "@/components/applicants/menu";
@@ -81,9 +81,6 @@ import { type ApplicantsView, pageApplicants, viewApplicants } from "@/server/ap
 
 /** An applicant as the list shows them: their application, and who they are (null if unknown). */
 export type ApplicantRow = ListedApplicant & { person: Person | null };
-
-/** The stages as the list runs them, the latest first. */
-const LATEST_FIRST = [...STAGES].reverse();
 
 /**
  * The list as the recruiter narrows it: its job, its order, its filters, and the name searched
@@ -258,7 +255,7 @@ function Ungrouped({
 		load: (after) => pageApplicants({ ...scope, stage: null, after }),
 		first,
 	});
-	return <ApplicantRows jobId={scope.jobId} pages={pages} properties={properties} />;
+	return <ApplicantRows scope={scope} pages={pages} properties={properties} />;
 }
 
 /**
@@ -381,7 +378,7 @@ function StageGroup({
 				<StageBody
 					stage={stage}
 					count={count}
-					jobId={scope.jobId}
+					scope={scope}
 					pages={pages}
 					properties={properties}
 				/>
@@ -394,12 +391,12 @@ function StageGroup({
 function StageBody({
 	stage,
 	count,
-	jobId,
+	scope,
 	pages,
 	properties,
-}: Shown & { stage: Stage; count: number; jobId: JobId; pages: Pages<ApplicantRow> }) {
+}: Shown & { stage: Stage; count: number; scope: Scope; pages: Pages<ApplicantRow> }) {
 	if (count === 0) return <EmptyStage stage={stage} />;
-	return <ApplicantRows jobId={jobId} pages={pages} properties={properties} />;
+	return <ApplicantRows scope={scope} pages={pages} properties={properties} />;
 }
 
 /** Placeholder lines for the next page, as it scrolls into view. */
@@ -407,15 +404,15 @@ const MORE_ROWS = ["one", "two"];
 
 /** Applicants' lines, then the next page's placeholder lines while there is one. */
 function ApplicantRows({
-	jobId,
+	scope,
 	pages,
 	properties,
-}: Shown & { jobId: JobId; pages: Pages<ApplicantRow> }) {
+}: Shown & { scope: Scope; pages: Pages<ApplicantRow> }) {
 	return (
 		<>
 			<ListRows>
 				{pages.items.map((row) => (
-					<ApplicantItem key={row.id} jobId={jobId} row={row} properties={properties} />
+					<ApplicantItem key={row.id} scope={scope} row={row} properties={properties} />
 				))}
 			</ListRows>
 			<MoreRows pages={pages}>
@@ -429,12 +426,16 @@ function ApplicantRows({
  * An applicant's line, showing what the display asks for, opening their application. Their name
  * takes at most 45% of it.
  */
-function ApplicantItem({ jobId, row, properties }: Shown & { jobId: JobId; row: ApplicantRow }) {
+function ApplicantItem({ scope, row, properties }: Shown & { scope: Scope; row: ApplicantRow }) {
 	const details = useDetails(row, properties);
 	return (
 		<li>
 			<Link
-				href={route("rApplicant", { id: jobId, applicationId: row.id })}
+				href={route(
+					"rApplicant",
+					{ id: scope.jobId, applicationId: row.id },
+					{ query: toQuery(scope.filters) },
+				)}
 				data-track="open-applicant"
 				className={rowVariants()}
 			>

@@ -5,7 +5,7 @@
  * job, as Linear keeps a view's display, so the server draws the next page as they left it.
  */
 
-import { safe } from "@xhire/common";
+import { STAGES, type Stage, safe } from "@xhire/common";
 import { APPLICANT_SORTS } from "@xhire/db/schemas";
 import { z } from "zod";
 
@@ -81,4 +81,20 @@ export function readDisplay(value: string | undefined): Display {
 export function groupingOf(display: Pick<Display, "layout" | "grouping">): Display["grouping"] {
 	if (display.layout === "columns") return "stage";
 	return display.grouping;
+}
+
+/** The stages as the list runs them, the latest first. */
+export const LATEST_FIRST = [...STAGES].reverse();
+
+/**
+ * The stages in the order the applicants are laid out under them; null for one ungrouped list.
+ *   { layout: "list", grouping: "stage" }   → technical first
+ *   { layout: "columns", grouping: "none" } → analysis first, as the board's columns run
+ *   { layout: "list", grouping: "none" }    → null
+ */
+export function stageOrderOf(
+	display: Pick<Display, "layout" | "grouping">,
+): readonly Stage[] | null {
+	if (groupingOf(display) === "none") return null;
+	return display.layout === "columns" ? STAGES : LATEST_FIRST;
 }
