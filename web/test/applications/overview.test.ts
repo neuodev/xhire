@@ -89,6 +89,27 @@ describe("readOverview", () => {
 		});
 	});
 
+	it("leads with the seniority the CV shows, and without an answer has none", () => {
+		const read = (answers: Record<string, Record<string, number>>) =>
+			readOverview(
+				records({
+					analyses: [
+						{
+							applicationId: APPLICATION,
+							version: 1,
+							createdAt: 1_000,
+							source: "cv",
+							report: { skipped: null, answers, prompt: null },
+						},
+					],
+				}),
+			).steps.analysis.facts;
+		expect(read({ seniority: { senior: 0.7, mid: 0.3 } })).toEqual([
+			{ kind: "seniority", level: "senior" },
+		]);
+		expect(read({})).toEqual([]);
+	});
+
 	it("leaves out flags and activity an analysis does not have", () => {
 		const overview = readOverview(records({ analyses: [github(null)] }));
 		expect(overview.steps.analysis).toEqual({ at: 2_000, facts: [] });

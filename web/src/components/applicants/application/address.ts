@@ -19,6 +19,9 @@ export type ApplicationTab = (typeof APPLICATION_TABS)[number];
 /** What Candidate analysis read. */
 const ANALYSIS_VIEWS = ["cv", "linkedin", "github"] as const;
 
+/** See ANALYSIS_VIEWS. */
+export type AnalysisView = (typeof ANALYSIS_VIEWS)[number];
+
 /** What the assessment holds. */
 const ASSESSMENT_VIEWS = ["code", "instructions", "readme"] as const;
 

@@ -21,6 +21,7 @@ function panel(address: Address): string {
 			states={STATES}
 			current="assessment"
 			overview="overview panel"
+			analysis={(view) => `${view} findings`}
 		/>,
 	);
 }
@@ -28,6 +29,10 @@ function panel(address: Address): string {
 describe("ApplicationPanel", () => {
 	it("shows the overview on its tab", () => {
 		expect(panel({ tab: "overview", view: null })).toBe("overview panel");
+	});
+
+	it("shows the analysis at its view", () => {
+		expect(panel({ tab: "analysis", view: "github" })).toBe("github findings");
 	});
 
 	it("shows where the applicant stands on a stage they are in", () => {
