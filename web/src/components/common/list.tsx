@@ -8,6 +8,7 @@ import type { MouseEvent, ReactNode } from "react";
 import { Button, ButtonLink } from "@/components/common/button";
 import { Skeleton, varied } from "@/components/common/skeleton";
 import { PUBLICATION, StatusIcon } from "@/components/common/status";
+import { TAB } from "@/components/common/tabs";
 import { Tooltip } from "@/components/common/tooltip";
 
 /**
@@ -57,7 +58,7 @@ type ChipLinkProps = {
 };
 
 /**
- * A chip of the bar, as Linear's view tab (applicants/tabs.tsx, TAB's fills): a link to the list
+ * A chip of the bar, as Linear's view tab (common/tabs.ts): a link to the list
  * filtered, its label only, what it holds on hover when it is told, filled (bg-tab), ghost-hover
  * while hovered, and the current one's own fill (tab-active) while it is the one shown.
  *   <ChipLink href="/admin/blog?status=draft" label="Drafts" hint="3 posts" active={false} track="…" />
@@ -69,13 +70,7 @@ export function ChipLink({ href, label, hint, active, track, onClick }: ChipLink
 
 	/** The chip's link: its label, then its hint for screen readers only. */
 	const link = (
-		<Link
-			href={href}
-			data-track={track}
-			aria-current={current}
-			onClick={onClick}
-			className="flex h-7 items-center rounded-pill bg-tab px-2.5 text-button-md text-body transition-colors duration-150 hover:bg-ghost-hover hover:text-ink aria-[current=page]:bg-tab-active aria-[current=page]:text-ink"
-		>
+		<Link href={href} data-track={track} aria-current={current} onClick={onClick} className={TAB}>
 			{label}
 			<Hint hint={hint} />
 		</Link>
