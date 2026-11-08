@@ -250,6 +250,8 @@ export type Tables = {
 		state: ApplicantState;
 		/** When it reached the stage, in milliseconds. */
 		since: number;
+		/** JSON: where it last stood in each stage it reached, '{"analysis":"analyzed"}'. */
+		states: string;
 		/** When they applied, in milliseconds. */
 		createdAt: number;
 	};

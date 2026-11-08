@@ -197,9 +197,12 @@ describe("Applications.list and view", () => {
 
 		const list = await applications.list(userId);
 
+		/** The application as applied, but each stage's state, which only the recruiter's page reads. */
+		const { states, ...shown } = applied;
+		expect(states).toEqual({ analysis: "reading" });
 		expect(list.map((application) => application.jobId)).toEqual([second.id, first.id]);
 		expect(list.at(1)).toMatchObject({
-			...applied,
+			...shown,
 			cvName: "Galal.pdf",
 			job: {
 				id: first.id,
@@ -314,22 +317,61 @@ describe("Applications.pageForJob, countByStage and countForJob", () => {
 		expect(await applications.countForJob(orgId, open.id)).toBe(2);
 	});
 
-	it.each(STAGES)("finds one saved at %s at that stage on the list and their page", async (saved) => {
+	it.each(STAGES)(
+		"finds one saved at %s at that stage on the list and their page",
+		async (saved) => {
+			const orgId = newOrgId();
+			const open = await job(orgId);
+			const applied = await applicant(open.id);
+			await applications.saveProgress(applied.id, { stage: saved, state: "completed" });
+
+			expect((await firstPage({ orgId, jobId: open.id, stage: saved })).items).toMatchObject([
+				{ id: applied.id, progress: { stage: saved, state: "completed" } },
+			]);
+			for (const stage of STAGES.filter((stage) => stage !== saved))
+				expect((await firstPage({ orgId, jobId: open.id, stage })).items).toEqual([]);
+			expect(await applications.countByStage({ orgId, jobId: open.id })).toEqual(
+				byStage((stage) => (stage === saved ? 1 : 0)),
+			);
+			const page = await applications.viewForOrg({ orgId, jobId: open.id, id: applied.id });
+			expect(page?.progress).toMatchObject({ stage: saved, state: "completed" });
+			expect(page?.states[saved]).toBe("completed");
+		},
+	);
+
+	it("reads each stage's own state on their page, null for one passed over or not reached", async () => {
 		const orgId = newOrgId();
 		const open = await job(orgId);
 		const applied = await applicant(open.id);
-		await applications.saveProgress(applied.id, { stage: saved, state: "completed" });
+		await applications.saveProgress(applied.id, { stage: "analysis", state: "analyzed" });
+		await applications.saveProgress(applied.id, { stage: "assessment", state: "assigned" });
 
-		expect((await firstPage({ orgId, jobId: open.id, stage: saved })).items).toMatchObject([
-			{ id: applied.id, progress: { stage: saved, state: "completed" } },
-		]);
-		for (const stage of STAGES.filter((stage) => stage !== saved))
-			expect((await firstPage({ orgId, jobId: open.id, stage })).items).toEqual([]);
-		expect(await applications.countByStage({ orgId, jobId: open.id })).toEqual(
-			byStage((stage) => (stage === saved ? 1 : 0)),
-		);
 		const page = await applications.viewForOrg({ orgId, jobId: open.id, id: applied.id });
-		expect(page?.progress).toMatchObject({ stage: saved, state: "completed" });
+
+		expect(page?.states).toEqual({
+			analysis: "analyzed",
+			screening: null,
+			assessment: "assigned",
+			technical: null,
+		});
+	});
+
+	it("forgets the stages after the one saved, as a rewind undid them", async () => {
+		const orgId = newOrgId();
+		const open = await job(orgId);
+		const applied = await applicant(open.id);
+		await applications.saveProgress(applied.id, { stage: "screening", state: "completed" });
+		await applications.saveProgress(applied.id, { stage: "technical", state: "invited" });
+		await applications.saveProgress(applied.id, { stage: "screening", state: "invited" });
+
+		const page = await applications.viewForOrg({ orgId, jobId: open.id, id: applied.id });
+
+		expect(page?.states).toEqual({
+			analysis: "reading",
+			screening: "invited",
+			assessment: null,
+			technical: null,
+		});
 	});
 
 	it("keeps `since` while the stage stays, and moves it with the stage", async () => {

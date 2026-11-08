@@ -89,6 +89,8 @@ export default defineConfig({
 				"src/hooks/send.ts",
 				"src/components/call/signal.ts",
 				"src/components/call/steps.ts",
+				"src/components/applicants/application/address.ts",
+				"src/components/applicants/application/panel.tsx",
 				"src/components/applicants/display.ts",
 				"src/components/applicants/query.ts",
 				"src/components/applications/query.ts",

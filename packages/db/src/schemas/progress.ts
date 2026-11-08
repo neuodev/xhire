@@ -72,5 +72,27 @@ export type ApplicantStanding = z.infer<typeof ApplicantStandingSchema>;
 /** A row of a job's applicants list. */
 export type ListedApplicant = Applicant & { progress: ApplicantProgress };
 
-/** An applicant's page: everything about them, and how far they got, as their row says it. */
-export type ViewedApplicant = ApplicantDetails & { progress: ApplicantProgress };
+/**
+ * Where an applicant last stood in each stage they reached, as the applications' `states` column
+ * keeps it; a stage passed over or not reached has no key:
+ *   { analysis: "analyzed", assessment: "assigned" } → screening passed over, technical not reached
+ */
+export const SavedStatesSchema = z.partialRecord(z.enum(STAGES), z.enum(APPLICANT_STATES));
+
+/** See SavedStatesSchema. */
+export type SavedStates = z.infer<typeof SavedStatesSchema>;
+
+/** Where an applicant stands in each stage; null for one with no sign of them. */
+export const StageStatesSchema = z.record(z.enum(STAGES), z.enum(APPLICANT_STATES).nullable());
+
+/** See StageStatesSchema. */
+export type StageStates = z.infer<typeof StageStatesSchema>;
+
+/**
+ * An applicant's page: everything about them, how far they got, as their row says it, and where
+ * they stand in each stage.
+ */
+export type ViewedApplicant = ApplicantDetails & {
+	progress: ApplicantProgress;
+	states: StageStates;
+};

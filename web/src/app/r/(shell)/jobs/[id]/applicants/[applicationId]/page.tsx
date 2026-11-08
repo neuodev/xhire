@@ -5,9 +5,13 @@ import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 
 import { requireRecruiter } from "@/auth/recruiter";
+import { readAddress } from "@/components/applicants/application/address";
+import { ApplicationPanel } from "@/components/applicants/application/panel";
+import { ApplicationTabs } from "@/components/applicants/application/tabs";
 import { displayName } from "@/components/applicants/person";
 import { ApplicantProperties, ApplicantTitle } from "@/components/applicants/profile";
 import { Document } from "@/components/common/document";
+import type { SearchParams } from "@/components/common/query";
 import { AdvanceCommand } from "@/components/dev/advance";
 import { AssessmentCommand, RewindAssessmentCommand } from "@/components/dev/assessment";
 import { Inspector } from "@/components/dev/inspector";
@@ -24,22 +28,26 @@ import { readPeople } from "@/server/people";
 const ParamsSchema = z.strictObject({ id: JobIdSchema, applicationId: ApplicationIdSchema });
 
 /**
- * One applicant to one of the organization's jobs, laid out as Linear lays out an issue: their
- * photo and name as the document, nothing under it yet, and beside it a rail of what they told us,
- * the CV they sent among their links (under the document on a narrow screen). The breadcrumb leads
- * back to each level above. An application to another job is not found. In development, the
- * command palette (⌘K) inspects the application, moves it on to the assessment and rewinds it
- * there (dev/assessment.tsx), and switches to the candidate's account on it.
+ * One application to one of the organization's jobs: its tabs, the one open named by the address
+ * (applicants/application/address.ts), and under them that tab's panel. The overview is laid out as
+ * Linear lays out an issue: the applicant's photo and name as the document, and beside it a rail of
+ * what they told us, the CV they sent among their links (under the document on a narrow screen).
+ * The breadcrumb leads back to each level above. An application to another job is not found. In
+ * development, the command palette (⌘K) inspects the application, moves it on to the assessment and
+ * rewinds it there (dev/assessment.tsx), and switches to the candidate's account on it.
  */
 export default async function ApplicantPage({
 	params,
+	searchParams,
 }: {
 	params: Promise<{ id: string; applicationId: string }>;
+	searchParams: Promise<SearchParams>;
 }) {
 	const { orgId } = await requireRecruiter();
 	const ids = ParamsSchema.safeParse(await params);
 	if (!ids.success) notFound();
 	const { id, applicationId } = ids.data;
+	const address = readAddress(await searchParams);
 
 	const [job, applicant] = await Promise.all([
 		models.jobs.readOrgJob(orgId, id),
@@ -65,20 +73,33 @@ export default async function ApplicantPage({
 					{ label: name },
 				]}
 			/>
-			<Document
-				properties={
-					<ApplicantProperties
-						applicant={applicant}
-						person={person}
-						cv={{
-							src: route("rApplicantCv", { id: job.id, applicationId }),
-							name: applicant.cvName,
-						}}
-					/>
+			<ApplicationTabs
+				jobId={job.id}
+				applicationId={applicationId}
+				address={address}
+				states={applicant.states}
+			/>
+			<ApplicationPanel
+				address={address}
+				states={applicant.states}
+				current={applicant.progress.stage}
+				overview={
+					<Document
+						properties={
+							<ApplicantProperties
+								applicant={applicant}
+								person={person}
+								cv={{
+									src: route("rApplicantCv", { id: job.id, applicationId }),
+									name: applicant.cvName,
+								}}
+							/>
+						}
+					>
+						<ApplicantTitle person={person} name={name} />
+					</Document>
 				}
-			>
-				<ApplicantTitle person={person} name={name} />
-			</Document>
+			/>
 			<Inspector target={{ side: "recruiter", jobId: job.id, applicationId }} />
 			<SideCommand target={{ side: "recruiter", jobId: job.id, applicationId }} />
 			<AdvanceCommand target={{ side: "recruiter", jobId: job.id, applicationId }} />

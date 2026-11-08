@@ -21,7 +21,7 @@ import { InterviewSchema } from "@/schemas/interviews";
 import { JobSchema } from "@/schemas/jobs";
 import { ChosenLocationSchema } from "@/schemas/locations";
 import { json, NameSchema } from "@/schemas/names";
-import { APPLICANT_STATUSES, ApplicantProgressSchema } from "@/schemas/progress";
+import { APPLICANT_STATUSES, ApplicantProgressSchema, SavedStatesSchema } from "@/schemas/progress";
 import { ChosenSkillSchema } from "@/schemas/skills";
 import { TransactionFieldsSchema } from "@/schemas/transactions";
 
@@ -187,6 +187,8 @@ export const ApplicationSchema = z.strictObject({
 	cvId: CvIdSchema,
 	...salaryShape,
 	...ApplicantProgressSchema.shape,
+	/** Where it last stood in each stage it reached: { analysis: "analyzed", screening: "invited" }. */
+	states: jsonColumn(SavedStatesSchema),
 	/** When they applied, in ms since the epoch. */
 	createdAt: z.number().int(),
 });
@@ -216,7 +218,7 @@ export type AppliedJob = z.infer<typeof AppliedJobSchema>;
  * which stays even after the candidate removes that CV from their list.
  */
 export const ApplicationViewSchema = z.strictObject({
-	...ApplicationSchema.shape,
+	...ApplicationSchema.omit({ states: true }).shape,
 	/** The job applied to. */
 	job: AppliedJobSchema,
 	/** The name of the CV sent. */
@@ -338,7 +340,8 @@ export type ApplicantPlace = z.infer<typeof ApplicantPlaceSchema>;
 
 /** A row of a job's applicants list. Name, email and photo come from Clerk. */
 export const ApplicantSchema = z.strictObject({
-	...ApplicationSchema.omit({ cvId: true, stage: true, state: true, since: true }).shape,
+	...ApplicationSchema.omit({ cvId: true, stage: true, state: true, since: true, states: true })
+		.shape,
 	/** Where they live. */
 	location: ChosenLocationSchema,
 	/** Their years of experience, as they gave them. */
