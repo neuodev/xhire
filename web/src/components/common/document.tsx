@@ -52,7 +52,7 @@ export function Document({
 	children: ReactNode;
 }) {
 	return (
-		<div className="grid flex-1 lg:grid-cols-[minmax(0,1fr)_22rem]">
+		<div className="grid flex-1 grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_22rem]">
 			<article className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-8 py-8">
 				<Header>{header}</Header>
 				{children}
