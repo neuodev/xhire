@@ -166,9 +166,9 @@ describe("ApplicationAssessment", () => {
 		expect(html).not.toContain("May contain secrets");
 	});
 
-	it("draws the checks' skeleton while the evaluation is written", () => {
+	it("shows no checks before the evaluation is written", () => {
 		const html = assessment({ ...EVALUATED, report: null }, "instructions", "submitted");
-		expect(html).toContain("Checks");
+		expect(html).not.toContain("Checks");
 		expect(html).not.toContain("How it&#x27;s built");
 		expect(html).toContain("Oct 27, 2026");
 	});

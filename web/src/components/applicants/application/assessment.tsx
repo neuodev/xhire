@@ -48,7 +48,7 @@ const BUILT_QUESTIONS = [
 	"issues",
 ] as const;
 
-/** Keys for the checks drawn while the evaluation is written. */
+/** Keys for the lines drawn while a view loads. */
 const CHECKS = ["one", "two", "three", "four"];
 
 /** What the tab reads of an application's assessment. */
@@ -186,15 +186,14 @@ function DatesCard({ submission }: { submission: AssessmentSubmission }) {
 }
 
 /**
- * The checks, how many were met at the card's end; their skeleton while they are written. Checks are
+ * The checks, how many were met at the card's end; nothing before they are written. Checks are
  * written in English, so they read left to right in Arabic too.
  */
 function ChecksCard({ record }: { record: AssessmentRecord }) {
 	const t = useTranslations(COPY);
 	const shared = useTranslations("applicants.application.analysis");
 	const amount = useAmount();
-	if (record.submission.submittedAt === null) return null;
-	if (record.report === null) return <ChecksSkeleton />;
+	if (record.submission.submittedAt === null || record.report === null) return null;
 	const checks = readChecks(record.report);
 	if (checks.length === 0) return null;
 	return (
@@ -240,20 +239,6 @@ function checkStatus(option: string): Status {
 	if (option === "partly-met") return "in-progress";
 	if (option === "not-met") return "todo";
 	return "backlog";
-}
-
-/** The checks while the evaluation is written. */
-function ChecksSkeleton() {
-	const t = useTranslations(COPY);
-	return (
-		<PropertyCard title={t("checks")}>
-			<div aria-hidden className="flex flex-col gap-2.5 pb-2">
-				{CHECKS.map((check) => (
-					<Skeleton key={check} className="h-4 w-full" />
-				))}
-			</div>
-		</PropertyCard>
-	);
 }
 
 /** How it's built, in Clef's likeliest answers; nothing before they are written, or for one skipped. */
