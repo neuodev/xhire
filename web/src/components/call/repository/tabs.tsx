@@ -49,7 +49,7 @@ function Tab({
 	return (
 		<li
 			className={cx(
-				"flex h-full shrink-0 items-center border-e border-hairline text-body-sm",
+				"flex h-full shrink-0 items-center border-e-[0.5px] border-card-ring text-body-sm",
 				active ? "bg-canvas text-ink" : "text-mute",
 			)}
 		>

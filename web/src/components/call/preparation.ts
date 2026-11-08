@@ -36,8 +36,8 @@ export function useEditors({
 }: {
 	/** The repository's download, whose files the colourings follow. */
 	download: RepositoryDownload;
-	/** The language the candidate's code opens in. */
-	language: CodeLanguage;
+	/** The language the candidate's code opens in; null where no code is written. */
+	language: CodeLanguage | null;
 }): { load: EditorsLoad; reload: () => void } {
 	const [load, setLoad] = useState<EditorsLoad>({ kind: "loading" });
 	const [attempt, setAttempt] = useState(0);

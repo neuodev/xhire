@@ -174,16 +174,29 @@ function interviewStep(record: InterviewRecord | null): Step {
 	};
 }
 
+/** A rubric check as Clef was asked it, and what it answered. */
+export type Check = { text: string; answer: Readonly<Record<string, number>> | undefined };
+
+/** The report's checks, in order, each with its answer: rubric-1 answers the first. */
+export function readChecks(report: Pick<AssessmentReport, "rubric" | "answers">): Check[] {
+	return report.rubric.map((text, index) => ({
+		text,
+		answer: report.answers[`rubric-${index + 1}`],
+	}));
+}
+
+/** How many of the checks Clef's likeliest answer says were met. */
+export function countMet(checks: readonly Check[]): number {
+	return checks.filter((check) => bestOption(check.answer)?.option === "met").length;
+}
+
 /**
- * How many of the checks were met by Clef's likeliest answers, once there are checks:
+ * How many of the checks were met, once there are checks:
  *   8 asked, 6 likeliest "met" → 6 of 8
  */
 function checksOf(report: StageRecords["report"]): Fact[] {
 	if (report === null || report.rubric.length === 0) return [];
-	const met = report.rubric.filter(
-		(_, index) => bestOption(report.answers[`rubric-${index + 1}`])?.option === "met",
-	);
-	return [{ kind: "checks", met: met.length, total: report.rubric.length }];
+	return [{ kind: "checks", met: countMet(readChecks(report)), total: report.rubric.length }];
 }
 
 /** The assessment: when it was submitted, or else assigned, its title, and its checks. */

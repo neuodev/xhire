@@ -92,21 +92,27 @@ function AnswerRow({ question, answer }: { question: string; answer: Answer | un
 	);
 }
 
-/** The likeliest option in words, every option and its chance on hover; nothing without one. */
+/**
+ * The likeliest option in words, or drawn by `mark`, every option and its chance on hover; nothing
+ * without one.
+ */
 export function Likeliest({
 	question,
 	answer,
+	mark,
 }: {
 	question: string;
 	answer: Answer | null | undefined;
+	mark?(option: string, word: string): ReactNode;
 }) {
 	const t = useTranslations("applicants.application.answers");
 	const options = answer ? rankOptions(answer) : [];
 	const best = options.at(0);
 	if (best === undefined) return null;
+	const word = t(`${question}.options.${best.option}`);
 	return (
 		<Tooltip content={<Chances question={question} options={options} />}>
-			<span className="cursor-default">{t(`${question}.options.${best.option}`)}</span>
+			<span className="cursor-default">{mark ? mark(best.option, word) : word}</span>
 		</Tooltip>
 	);
 }

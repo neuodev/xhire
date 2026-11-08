@@ -563,6 +563,55 @@
 						"basic": "أساسي",
 						"deliberate": "مدروس"
 					}
+				},
+				"rubric": {
+					"options": {
+						"unclear": "لا يمكن الحكم",
+						"not-met": "لم يتحقق",
+						"partly-met": "تحقق جزئيًا",
+						"met": "تحقق"
+					}
+				},
+				"architecture": {
+					"name": "الـ Architecture",
+					"options": {
+						"unclear": "لا يمكن الحكم",
+						"tangled": "أجزاء متداخلة",
+						"layered": "أجزاء واضحة",
+						"deliberate": "أجزاء مستقلة"
+					}
+				},
+				"pull-requests": {
+					"name": "الـ Pull Requests",
+					"options": {
+						"dumps": "كبيرة وغير واضحة",
+						"mixed": "متفاوتة",
+						"focused": "محددة وواضحة"
+					}
+				},
+				"issues": {
+					"name": "الـ Issues",
+					"options": {
+						"vague": "غير واضحة",
+						"mixed": "متفاوتة",
+						"planned": "مهام واضحة"
+					}
+				}
+			},
+			"assessment": {
+				"checks": "المعايير",
+				"built": "طريقة التنفيذ",
+				"repository": "الـ Repository",
+				"filesRead": "الملفات المقروءة",
+				"secrets": "قد تحتوي على بيانات سرية",
+				"failed": "لم نتمكن من تحميل الكود.",
+				"missing": "الكود غير جاهز بعد",
+				"unreadable": "لم نتمكن من قراءة الـ Repository",
+				"noInstructions": "لا توجد تعليمات",
+				"waiting": {
+					"assigned": "لم يفتحه المرشح بعد",
+					"opened": "فتحه المرشح ولم يسلّمه بعد",
+					"dormant": "لم يرد المرشح على التذكيرات"
 				}
 			},
 			"analysis": {

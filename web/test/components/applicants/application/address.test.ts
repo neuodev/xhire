@@ -1,6 +1,28 @@
 import { describe, expect, it } from "vitest";
 
-import { addressQuery, readAddress, viewsOf } from "@/components/applicants/application/address";
+import {
+	ADDRESSES,
+	addressKey,
+	addressQuery,
+	readAddress,
+	viewsOf,
+} from "@/components/applicants/application/address";
+
+describe("ADDRESSES", () => {
+	it("holds every view of every tab, each under its own key", () => {
+		expect(ADDRESSES.map(addressKey)).toEqual([
+			"overview/null",
+			"analysis/cv",
+			"analysis/linkedin",
+			"analysis/github",
+			"screening/null",
+			"assessment/code",
+			"assessment/instructions",
+			"assessment/readme",
+			"technical/null",
+		]);
+	});
+});
 
 describe("readAddress", () => {
 	it("opens on the overview", () => {

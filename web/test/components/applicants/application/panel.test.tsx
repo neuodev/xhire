@@ -19,9 +19,9 @@ function panel(address: Address): string {
 		<ApplicationPanel
 			address={address}
 			states={STATES}
-			current="assessment"
 			overview="overview panel"
 			analysis={(view) => `${view} findings`}
+			assessment={(view, state) => `${view} of the submission, ${state}`}
 		/>,
 	);
 }
@@ -35,17 +35,14 @@ describe("ApplicationPanel", () => {
 		expect(panel({ tab: "analysis", view: "github" })).toBe("github findings");
 	});
 
-	it("shows where the applicant stands on a stage they are in", () => {
-		const html = panel({ tab: "assessment", view: "code" });
-		expect(html).toContain(">Assessment</h1>");
-		expect(html).toContain(">Assigned</p>");
-		expect(html).not.toContain("No activity");
+	it("shows the assessment at its view and where the applicant stands in it", () => {
+		expect(panel({ tab: "assessment", view: "readme" })).toBe("readme of the submission, assigned");
 	});
 
-	it("shows a stage with no sign of the applicant, beside the stage they are at", () => {
+	it("shows a stage with no sign of the applicant, with no rail beside it", () => {
 		const html = panel({ tab: "screening", view: null });
 		expect(html).toContain(">Screening interview</h1>");
 		expect(html).toContain("No activity");
-		expect(html).toContain("Assessment");
+		expect(html).not.toContain("<aside");
 	});
 });

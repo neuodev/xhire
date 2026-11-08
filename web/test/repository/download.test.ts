@@ -1,4 +1,4 @@
-import { gzipSync } from "node:zlib";
+import { gzippedTar } from "@test/tarball";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { downloadRepository } from "@/repository/download";
@@ -6,15 +6,9 @@ import { downloadRepository } from "@/repository/download";
 /** The route the lobby downloads from. */
 const HEAD = "/c/applications/1/interview/technical/head";
 
-/** A tar of one file, `a.ts` holding "one", gzipped as the bucket keeps it. */
+/** A tar of one file, `a.ts` holding "one". */
 function buildGzippedTar(): Uint8Array<ArrayBuffer> {
-	const entry = new Uint8Array(1024);
-	const encoder = new TextEncoder();
-	entry.set(encoder.encode("a.ts"), 0);
-	entry.set(encoder.encode("00000000003"), 124);
-	entry.set(encoder.encode("0"), 156);
-	entry.set(encoder.encode("one"), 512);
-	return Uint8Array.from(gzipSync(entry));
+	return gzippedTar({ "a.ts": "one" });
 }
 
 /** A stand-in for the Cache API, which Node does not have. */

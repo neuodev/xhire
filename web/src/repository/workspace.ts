@@ -19,9 +19,14 @@ export type Workspace = {
 /** A README at the repository's root, any case: "README.md", "readme". */
 const ROOT_README = /^readme(\.[^/]*)?$/iu;
 
+/** The README at the repository's root; undefined without one. */
+export function findReadme(paths: readonly string[]): string | undefined {
+	return paths.find((path) => ROOT_README.test(path));
+}
+
 /** A new call's workspace: its README open, if it has one at its root; nothing highlighted. */
 export function buildWorkspace(paths: readonly string[]): Workspace {
-	const readme = paths.find((path) => ROOT_README.test(path));
+	const readme = findReadme(paths);
 	return {
 		tabs: readme === undefined ? [] : [readme],
 		active: readme ?? null,

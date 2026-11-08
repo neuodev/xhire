@@ -2,7 +2,7 @@
 
 import { openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
-import { EDITOR_TOPIC, type RepositoryFile, type RepositoryHighlight } from "@xhire/common";
+import type { RepositoryFile, RepositoryHighlight, RepositoryView } from "@xhire/common";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -11,13 +11,14 @@ import { FindBar, useFindBar } from "@/components/call/repository/find";
 import { fileSize } from "@/components/candidates/cv";
 import { buildViewerExtensions } from "@/editor/mirror";
 import { buildHighlightSpec, PRESENCE } from "@/editor/presence";
-import { useLatest } from "@/hooks/latest";
-import { useSendToAgent } from "@/hooks/send";
 import { readExtension, readPreview } from "@/repository/preview";
 import { readRepositoryView } from "@/repository/view";
 
-/** How long the candidate must stop moving before the agent is told where they are, in ms. */
+/** How long the reader must stop moving before they are reported, in ms. */
 const REPORT_PAUSE_MS = 500;
+
+/** Who is told what the reader is looking at: the call's agent; no one on a recruiter's page. */
+type Report = ((seen: RepositoryView) => void) | undefined;
 
 /**
  * The file on screen, as its kind shows it; nothing with no file open. `finds` counts the times
@@ -27,13 +28,17 @@ export function RepositoryViewer({
 	file,
 	highlight,
 	finds,
+	report,
 }: {
 	file: RepositoryFile | null;
 	highlight: RepositoryHighlight | null;
 	finds: number;
+	report?: Report;
 }) {
 	if (file === null) return <Empty />;
-	return <Preview key={file.path} file={file} highlight={highlight} finds={finds} />;
+	return (
+		<Preview key={file.path} file={file} highlight={highlight} finds={finds} report={report} />
+	);
 }
 
 /** What the pane says with no file open. */
@@ -52,10 +57,12 @@ function Preview({
 	file,
 	highlight,
 	finds,
+	report,
 }: {
 	file: RepositoryFile;
 	highlight: RepositoryHighlight | null;
 	finds: number;
+	report: Report;
 }) {
 	const t = useTranslations("call.repository");
 	const locale = useLocale();
@@ -66,7 +73,15 @@ function Preview({
 		size: new Intl.NumberFormat(locale, size.options).format(size.value),
 	};
 	if (preview.kind === "text")
-		return <TextFile path={file.path} text={preview.text} highlight={highlight} finds={finds} />;
+		return (
+			<TextFile
+				path={file.path}
+				text={preview.text}
+				highlight={highlight}
+				finds={finds}
+				report={report}
+			/>
+		);
 	if (preview.kind === "image") return <ImageFile file={file} type={preview.type} />;
 	if (preview.kind === "too-large") return <Message text={t("tooLarge", about)} />;
 	return <Message text={t("binary", about)} />;
@@ -97,25 +112,26 @@ function BlobImage({ source, path }: { source: string; path: string }) {
 /**
  * A text file, read-only, its lines left to right in Arabic too. The lines the agent highlights are
  * selected with its name beside them and centred (presence.ts), each time it highlights them, and a
- * selection the candidate makes is counted, never its text. ⌘F finds in it (find.tsx).
+ * selection the reader makes is counted, never its text. ⌘F finds in it (find.tsx).
  */
 function TextFile({
 	path,
 	text,
 	highlight,
 	finds,
+	report,
 }: {
 	path: string;
 	text: string;
 	highlight: RepositoryHighlight | null;
 	finds: number;
+	report: Report;
 }) {
 	const t = useTranslations("call");
 	const label = t("repository.label", { path });
 	const interviewer = t("interviewer");
 	const host = useRef<HTMLDivElement>(null);
 	const view = useRef<EditorView>(null);
-	const latestSend = useLatest(useSendToAgent(EDITOR_TOPIC));
 	const find = useFindBar();
 
 	/** The editor, made once for the file, which `key` on Preview remakes for another. */
@@ -124,15 +140,11 @@ function TextFile({
 		const extension = readExtension(path);
 		let waiting: ReturnType<typeof setTimeout> | undefined;
 
-		/**
-		 * Tells the agent what they are looking at, once they pause, when it can hear it (hooks/send.ts): one
-		 * missed, or failed, needs no retry, as the next look says where they are.
-		 */
+		/** Reports what they are looking at, once they pause. */
 		function reportView(editor: EditorView) {
 			clearTimeout(waiting);
 			waiting = setTimeout(() => {
-				const seen = readRepositoryView({ path, state: editor.state, viewport: editor.viewport });
-				void latestSend.current(JSON.stringify(seen));
+				report?.(readRepositoryView({ path, state: editor.state, viewport: editor.viewport }));
 			}, REPORT_PAUSE_MS);
 		}
 
@@ -160,7 +172,7 @@ function TextFile({
 			clearTimeout(waiting);
 			opened.destroy();
 		};
-	}, [path, text, label, find.extension]);
+	}, [path, text, label, report, find.extension]);
 
 	/** The agent's highlight, when it is in this file, drawn and centred anew each time it makes it. */
 	useEffect(() => {
