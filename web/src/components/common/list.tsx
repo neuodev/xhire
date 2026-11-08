@@ -121,11 +121,11 @@ const GROUP_BLOCK = cx("flex h-9 items-center gap-2 rounded-[8px] px-4", GROUP);
 
 /**
  * Where a group's header sticks as the list scrolls, on the panel's fill so the rows pass under it:
- * under the 44px navbar (top-11), or under it and a 48px toolbar pinned beneath it, as a job's tabs
- * are: 44 + 48 = 92px (top-23).
+ * under the 44px navbar (top-11), or under it and a 44px toolbar pinned beneath it, as a job's tabs
+ * are: 44 + 44 = 88px (top-22).
  */
 const groupSticks = cva("sticky z-5 bg-panel px-2 pt-1", {
-	variants: { below: { navbar: "top-11", toolbar: "top-23" } },
+	variants: { below: { navbar: "top-11", toolbar: "top-22" } },
 	defaultVariants: { below: "navbar" },
 });
 
