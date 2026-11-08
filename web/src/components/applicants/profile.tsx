@@ -1,7 +1,11 @@
 /**
  * An applicant's page, laid out as Linear lays out an issue (common/document.tsx): their photo and
- * name as the document's title, and beside it a rail of cards holding what they told us.
+ * name as the document's title, and beside it a rail of cards: how far they got, then what they
+ * told us.
  *
+ *   ┌ Stage        ◇ Assessment         ┐  → their row's stage and state on the list
+ *   │ State        ● Evaluated          │
+ *   └───────────────────────────────────┘
  *   ┌ Properties ──────────────────────┐
  *   │ Location     Nasr City, Cairo     │
  *   │ Experience   6 yrs                │
@@ -21,7 +25,12 @@
  *   └───────────────────────────────────┘
  */
 
-import { type ApplicantDetails, locationLabel } from "@xhire/db/schemas";
+import {
+	type ApplicantDetails,
+	type ApplicantProgress,
+	locationLabel,
+	type ViewedApplicant,
+} from "@xhire/db/schemas";
 import { Globe } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import type { ComponentType } from "react";
@@ -30,9 +39,17 @@ import { Avatar } from "@/components/applicants/avatar";
 import { CopyContact } from "@/components/applicants/copy";
 import { type CvFile, CvValue } from "@/components/applicants/cv";
 import type { Person } from "@/components/applicants/person";
+import { StateMark } from "@/components/applicants/properties";
 import { useAmount } from "@/components/applications/salary";
 import { GitHub, LinkedIn } from "@/components/brands";
-import { DocumentTitle, Properties, Property, PropertyCard } from "@/components/common/document";
+import {
+	DocumentTitle,
+	MarkedValue,
+	Properties,
+	Property,
+	PropertyCard,
+} from "@/components/common/document";
+import { StageIcon } from "@/components/common/stage";
 import { SkillList } from "@/components/jobs/overview";
 import { toLocale } from "@/i18n/config";
 
@@ -53,15 +70,16 @@ export function ApplicantTitle({ person, name }: { person: Person | null; name: 
 }
 
 /**
- * The rail beside the document: the applicant's properties, how to reach them, their CV and where
- * their work is, and their skills, each card left out while it has nothing to hold.
+ * The rail beside the document: how far the applicant got, their properties, how to reach them,
+ * their CV and where their work is, and their skills, each card left out while it has nothing to
+ * hold.
  */
 export function ApplicantProperties({
 	applicant,
 	person,
 	cv,
 }: {
-	applicant: ApplicantDetails;
+	applicant: ViewedApplicant;
 	person: Person | null;
 	/** The CV they sent, opened from the links' card. */
 	cv: CvFile;
@@ -69,6 +87,9 @@ export function ApplicantProperties({
 	const t = useTranslations();
 	return (
 		<Properties label={t("applicants.fields.label")}>
+			<PropertyCard>
+				<Progress progress={applicant.progress} />
+			</PropertyCard>
 			<PropertyCard title={t("document.properties")}>
 				<Details applicant={applicant} />
 			</PropertyCard>
@@ -86,6 +107,28 @@ export function ApplicantProperties({
 				<Skills applicant={applicant} />
 			</PropertyCard>
 		</Properties>
+	);
+}
+
+/**
+ * The applicant's stage and their state in it, marked as their row on the list marks them (its
+ * stage's icon, and StateMark).
+ */
+function Progress({ progress }: { progress: ApplicantProgress }) {
+	const t = useTranslations();
+	return (
+		<>
+			<Property label={t("applicants.fields.stage")}>
+				<MarkedValue mark={<StageIcon stage={progress.stage} />}>
+					{t(`billing.stages.${progress.stage}`)}
+				</MarkedValue>
+			</Property>
+			<Property label={t("applicants.fields.state")}>
+				<MarkedValue mark={<StateMark state={progress.state} />}>
+					{t(`applicants.states.${progress.state}`)}
+				</MarkedValue>
+			</Property>
+		</>
 	);
 }
 

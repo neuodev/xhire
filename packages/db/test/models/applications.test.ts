@@ -314,7 +314,7 @@ describe("Applications.pageForJob, countByStage and countForJob", () => {
 		expect(await applications.countForJob(orgId, open.id)).toBe(2);
 	});
 
-	it.each(STAGES)("finds one saved at %s at that stage, counted there", async (saved) => {
+	it.each(STAGES)("finds one saved at %s at that stage on the list and their page", async (saved) => {
 		const orgId = newOrgId();
 		const open = await job(orgId);
 		const applied = await applicant(open.id);
@@ -328,6 +328,8 @@ describe("Applications.pageForJob, countByStage and countForJob", () => {
 		expect(await applications.countByStage({ orgId, jobId: open.id })).toEqual(
 			byStage((stage) => (stage === saved ? 1 : 0)),
 		);
+		const page = await applications.viewForOrg({ orgId, jobId: open.id, id: applied.id });
+		expect(page?.progress).toMatchObject({ stage: saved, state: "completed" });
 	});
 
 	it("keeps `since` while the stage stays, and moves it with the stage", async () => {
