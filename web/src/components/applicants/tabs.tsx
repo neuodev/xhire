@@ -1,9 +1,6 @@
 "use client";
 
-/**
- * A published job's toolbar of tabs, shared by its overview and its applicants, and the tab's
- * look, shared with a draft's steps (jobs/steps.tsx).
- */
+/** A published job's toolbar of tabs, shared by its overview and its applicants. */
 
 import { type JobId, route } from "@xhire/common";
 import Link from "next/link";
@@ -12,6 +9,7 @@ import type { ReactNode } from "react";
 
 import { useAmount } from "@/components/applications/salary";
 import { Skeleton } from "@/components/common/skeleton";
+import { BAR, TAB, TABS } from "@/components/common/tabs";
 import { PUBLISHED_TABS, type PublishedTab } from "@/components/jobs/schema";
 
 /** A published job's tab. */
@@ -102,26 +100,6 @@ function CountSkeleton({ tab }: { tab: JobTab }) {
 	if (tab !== "applicants") return null;
 	return <Skeleton className="h-3 w-4" />;
 }
-
-/**
- * The toolbar, the tabs and their skeleton alike: across the panel, pinned under the navbar as the
- * page scrolls, its hairline under it, its content 24px from the panel's edge as the navbar's and
- * the list's under it. 48px high, a 28px tab with 10px above and below, as a list's bar of chips
- * (common/list.tsx); the applicants' group headers stick under it (GroupHeader's `below`), above them.
- */
-const BAR =
-	"sticky top-11 z-[6] flex h-12 shrink-0 items-center gap-2 border-b-[0.5px] border-panel-edge bg-panel px-6";
-
-/** The row of tabs in the bar, 4px apart as Linear's view tabs. */
-const TABS = "flex items-center gap-1";
-
-/**
- * A tab as Linear's view tab (DESIGN.md §2, §4); links, buttons and their skeleton alike: as tall
- * as an app button, its label inset as one's (28px, 10px), filled while not current (bg-tab),
- * ghost-hover while hovered, and the current one's own fill (tab-active), its label in ink.
- */
-export const TAB =
-	"flex h-7 items-center gap-2 rounded-pill bg-tab px-2.5 text-button-md text-body transition-colors duration-150 hover:bg-ghost-hover hover:text-ink aria-[current=page]:bg-tab-active aria-[current=page]:text-ink aria-[current=true]:bg-tab-active aria-[current=true]:text-ink aria-selected:bg-tab-active aria-selected:text-ink";
 
 /** A tab's page: the job's, with the tab in ?tab= for any but the overview. */
 function tabHref(jobId: JobId, tab: PublishedTab): string {

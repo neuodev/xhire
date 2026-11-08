@@ -53,7 +53,7 @@ type ChipLinkProps = {
 };
 
 /**
- * A chip of the bar, as Linear's view tab (applicants/tabs.tsx, TAB's fills): a link to the list
+ * A chip of the bar, as Linear's view tab (common/tabs.ts, TAB's fills): a link to the list
  * filtered, its label and how many it holds when it is told, filled (bg-tab), ghost-hover while
  * hovered, and the current one's own fill (tab-active) while it is the one shown.
  *   <ChipLink href="/admin/blog?status=draft" label="Drafts" count="3" active={false} track="…" />
