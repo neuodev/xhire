@@ -98,11 +98,13 @@ const ItemsSchema = z.array(z.record(z.string(), z.unknown()));
 
 /**
  * Archives the submitted repository whole, every branch and tag, as a git bundle
- * (assessment/bundle.ts). An empty repository has nothing to keep.
+ * (assessment/bundle.ts), and packs its HEAD beside it, for recruiters to read it from then on. An
+ * empty repository has nothing to keep.
  */
 export async function archiveRepository(applicationId: ApplicationId): Promise<void> {
 	const { url } = await submitted(applicationId);
 	await archiveBundle({ applicationId, url, signal: Context.current().cancellationSignal });
+	await archiveHead(applicationId);
 }
 
 /** Archives the repository at `url` as a git bundle, for `archiveRepository` and scripts. */
@@ -178,8 +180,8 @@ export async function archiveItems({
 }
 
 /**
- * Packs the archived repository's HEAD as one .tar.gz, for the candidate's call and the agent to
- * download once, before the call (@xhire/common, storage.assessment.head): every file on its default branch, the
+ * Packs the archived repository's HEAD as one .tar.gz, for recruiters to read, and for the candidate's
+ * call and the agent to download once, before the call (@xhire/common, storage.assessment.head): every file on its default branch, the
  * largest left out when they do not fit (assessment/head.ts). Says whether it did: not when the archive
  * holds no repository, as of one gone private before it was archived. A retry writes the same key.
  */

@@ -6,7 +6,7 @@ import { mockClef } from "@test/clef";
 import { application, memoryDb } from "@test/db";
 import { bundled, cleanUp } from "@test/git";
 import { mockGithub } from "@test/github";
-import { type ApplicationId, ApplicationIdSchema, newApplicationId } from "@xhire/common";
+import { type ApplicationId, ApplicationIdSchema, newApplicationId, storage } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { renderEmail } from "@xhire/email";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -27,7 +27,7 @@ import { DESCRIPTION_CHARACTERS, TITLE_CHARACTERS } from "@/assessment/criteria"
 vi.mock("@/assessment/bundle", () => ({ bundle: vi.fn() }));
 
 /** The local bucket the archive is written to. */
-const { put, text, stubEnv } = await localBucket("xhire");
+const { put, text, bytes, stubEnv } = await localBucket("xhire");
 
 beforeAll(() => {
 	memoryDb();
@@ -172,14 +172,17 @@ function inActivity(applicationId: ApplicationId): Promise<void> {
 }
 
 describe("archiveRepository", () => {
-	it("keeps the submitted repository's bundle in the application's archive", async () => {
+	it("keeps the submitted repository's bundle, and its HEAD beside it for recruiters", async () => {
 		const applicationId = await submittedApplication();
-		vi.mocked(bundle).mockResolvedValueOnce(new TextEncoder().encode("bundle"));
+		vi.mocked(bundle).mockResolvedValueOnce(
+			await bundled([{ message: "feat: limit", files: { "README.md": "# Limiter" } }]),
+		);
 
 		await inActivity(applicationId);
 
 		expect(bundle).toHaveBeenCalledWith(REPOSITORY_URL, expect.any(AbortSignal));
-		expect(text(`applications/${applicationId}/assessment/repo.bundle`)).toBe("bundle");
+		expect(bytes(storage.assessment.bundle(applicationId))).not.toBeNull();
+		expect(bytes(storage.assessment.head(applicationId))).not.toBeNull();
 	});
 
 	it("keeps nothing of an empty repository", async () => {
