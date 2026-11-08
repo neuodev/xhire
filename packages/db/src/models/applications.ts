@@ -31,7 +31,6 @@ import {
 } from "@/models/progress";
 import {
 	type Applicant,
-	type ApplicantDetails,
 	ApplicantDetailsSchema,
 	type ApplicantFilters,
 	type ApplicantPlace,
@@ -63,6 +62,7 @@ import {
 	type ApplicantStatus,
 	type ListedApplicant,
 	STATE_STATUSES,
+	type ViewedApplicant,
 } from "@/schemas/progress";
 
 /**
@@ -543,10 +543,12 @@ export class Applications {
 	}
 
 	/**
-	 * One applicant to one of the organization's jobs, with everything their page shows. Null for
-	 * an unknown id, another job, or another organization's job.
+	 * One applicant to one of the organization's jobs, with everything their page shows, and how far
+	 * they got, worked out as their row on the list works it out (pageForJob). Null for an unknown
+	 * id, another job, or another organization's job.
 	 */
-	async viewForOrg({ orgId, jobId, id }: ApplicationRef): Promise<ApplicantDetails | null> {
+	async viewForOrg({ orgId, jobId, id }: ApplicationRef): Promise<ViewedApplicant | null> {
+		const now = Date.now();
 		const row = await selectApplicants(orgId)
 			.where("applications.jobId", "=", jobId)
 			.innerJoin("cvs", "cvs.id", "applications.cvId")
@@ -558,11 +560,20 @@ export class Applications {
 				"cvs.id as cvId",
 				"cvs.name as cvName",
 			])
+			.select((eb) => [
+				stageOf(eb).as("stage"),
+				stateOf(eb, now).as("state"),
+				sinceOf(eb).as("since"),
+			])
 			.where("applications.id", "=", id)
 			.executeTakeFirst();
 		if (row === undefined) return null;
+		const { stage, state, since, ...details } = row;
 		const skills = await listedSkills(UserIdSchema.parse(row.userId));
-		return ApplicantDetailsSchema.parse({ ...withLocation(row), skills });
+		return {
+			...ApplicantDetailsSchema.parse({ ...withLocation(details), skills }),
+			progress: ApplicantProgressSchema.parse({ stage, state, since }),
+		};
 	}
 
 	/**

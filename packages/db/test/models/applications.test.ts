@@ -512,7 +512,7 @@ describe("Applications.pageForJob, countByStage and countForJob", () => {
 			[analyzed, assigned, invited("technical")],
 			{ stage: "technical", state: "invited", since: 1 },
 		],
-	])("finds one %s at that stage, counted there", async (_, steps, progress) => {
+	])("finds one %s at that stage on the list and their page", async (_, steps, progress) => {
 		const orgId = newOrgId();
 		const open = await job(orgId);
 		const applied = await applicant(open.id);
@@ -529,6 +529,8 @@ describe("Applications.pageForJob, countByStage and countForJob", () => {
 		expect(await applications.countByStage({ orgId, jobId: open.id })).toEqual(
 			byStage((stage) => (stage === progress.stage ? 1 : 0)),
 		);
+		const page = await applications.viewForOrg({ orgId, jobId: open.id, id: applied.id });
+		expect(page?.progress).toEqual(progress);
 	});
 
 	it("narrows to the people a search found", async () => {

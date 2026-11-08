@@ -230,9 +230,19 @@ export function StatusValue({
 	status: keyof typeof PUBLICATION;
 	children: ReactNode;
 }) {
+	return <MarkedValue mark={<StatusIcon status={PUBLICATION[status]} />}>{children}</MarkedValue>;
+}
+
+/**
+ * A property's value led by its mark, as Linear shows an issue's status or project: the mark (a
+ * status, a stage's icon), then its words. As tall as a property's select (28px), its mark where
+ * the select's icon is.
+ *   ◇ Assessment;  ● Evaluated
+ */
+export function MarkedValue({ mark, children }: { mark: ReactNode; children: ReactNode }) {
 	return (
 		<span className="flex h-7 min-w-0 items-center gap-2 whitespace-nowrap px-2 text-body-md text-ink">
-			<StatusIcon status={PUBLICATION[status]} />
+			{mark}
 			{children}
 		</span>
 	);

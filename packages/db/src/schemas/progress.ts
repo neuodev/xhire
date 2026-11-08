@@ -6,7 +6,7 @@
 import { STAGES } from "@xhire/common";
 import { z } from "zod";
 
-import type { Applicant } from "@/schemas/applications";
+import type { Applicant, ApplicantDetails } from "@/schemas/applications";
 
 /** Where an applicant stands within their stage, in the order the stages run. */
 export const APPLICANT_STATES = [
@@ -68,3 +68,6 @@ export type ApplicantProgress = z.infer<typeof ApplicantProgressSchema>;
 
 /** A row of a job's applicants list. */
 export type ListedApplicant = Applicant & { progress: ApplicantProgress };
+
+/** An applicant's page: everything about them, and how far they got, as their row says it. */
+export type ViewedApplicant = ApplicantDetails & { progress: ApplicantProgress };
