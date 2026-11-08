@@ -1,6 +1,8 @@
 import {
+	bestOption,
 	type ClefQuestions,
 	MINUTE_MS,
+	type Option,
 	prompt,
 	render,
 	SCREENING_MINUTES,
@@ -215,21 +217,6 @@ export function answerLines(
 		if (meaning === undefined) return [line];
 		return [`${line}. ${meaning}`];
 	});
-}
-
-/** An option, and the probability Clef gave it. */
-type Option = { option: string; probability: number };
-
-/**
- * The option Clef gave the highest probability, and that probability; null for no options.
- *   { senior: 0.8, mid: 0.2 } → { option: "senior", probability: 0.8 }
- */
-function bestOption(probabilities: Record<string, number>): Option | null {
-	/** The options, likeliest first: 0.8 before 0.2. */
-	const [best] = Object.entries(probabilities).sort(([, a], [, b]) => b - a);
-	if (best === undefined) return null;
-	const [option, probability] = best;
-	return { option, probability };
 }
 
 /** An option with its probability as a whole percent: 0.8 × 100 = 80% → "senior (80%)". */
