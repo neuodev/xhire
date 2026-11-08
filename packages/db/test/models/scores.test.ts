@@ -1,6 +1,8 @@
 import { application } from "@test/seed";
+import { fraction, points } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
+import { db } from "@/db";
 import { Scores } from "@/models/scores";
 import type { StageScore } from "@/schemas/scores";
 
@@ -10,9 +12,15 @@ const scores = new Scores();
 const SCORE: Omit<StageScore, "applicationId"> = {
 	stage: "analysis",
 	version: 1,
-	score: 87.5,
-	confidence: 0.8,
-	parts: [{ id: "experience-relevance", weight: 20, value: 0.94 }],
+	score: points(87.5).toUnits(),
+	confidence: fraction(0.8).toUnits(),
+	parts: [
+		{
+			id: "experience-relevance",
+			weight: points(20).toUnits(),
+			value: fraction(0.94).toUnits(),
+		},
+	],
 	flags: [],
 	createdAt: 1,
 };
@@ -41,10 +49,16 @@ describe("Scores", () => {
 		const { applicationId } = await application();
 
 		await scores.save({ ...SCORE, applicationId });
-		await scores.save({ ...SCORE, applicationId, score: 0, flags: ["empty-github"], createdAt: 2 });
+		await scores.save({
+			...SCORE,
+			applicationId,
+			score: points.zero.toUnits(),
+			flags: ["empty-github"],
+			createdAt: 2,
+		});
 
 		expect(await scores.get(applicationId, "analysis")).toMatchObject({
-			score: 0,
+			score: points.zero.toUnits(),
 			flags: ["empty-github"],
 			createdAt: 2,
 		});
@@ -53,7 +67,13 @@ describe("Scores", () => {
 	it("keeps no score when nothing could be read of the candidate", async () => {
 		const { applicationId } = await application();
 
-		await scores.save({ ...SCORE, applicationId, score: null, confidence: 0, parts: [] });
+		await scores.save({
+			...SCORE,
+			applicationId,
+			score: null,
+			confidence: fraction.zero.toUnits(),
+			parts: [],
+		});
 
 		expect(await scores.get(applicationId, "analysis")).toMatchObject({ score: null });
 	});
@@ -61,7 +81,28 @@ describe("Scores", () => {
 	it("refuses a score out of range", async () => {
 		const { applicationId } = await application();
 
-		await expect(scores.save({ ...SCORE, applicationId, score: 101 })).rejects.toThrow();
-		await expect(scores.save({ ...SCORE, applicationId, confidence: 1.5 })).rejects.toThrow();
+		await expect(
+			scores.save({ ...SCORE, applicationId, score: points(101).toUnits() }),
+		).rejects.toThrow();
+		await expect(
+			scores.save({ ...SCORE, applicationId, confidence: fraction(1.5).toUnits() }),
+		).rejects.toThrow();
+	});
+
+	it("keeps whole numbers in the table", async () => {
+		const { applicationId } = await application();
+
+		await scores.save({ ...SCORE, applicationId });
+
+		const row = await db
+			.selectFrom("stageScores")
+			.select(["score", "confidence", "parts"])
+			.where("applicationId", "=", applicationId)
+			.executeTakeFirstOrThrow();
+		expect(row).toEqual({
+			score: 8_750,
+			confidence: 8_000,
+			parts: '[{"id":"experience-relevance","weight":2000,"value":9400}]',
+		});
 	});
 });

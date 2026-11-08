@@ -72,7 +72,7 @@ screening call, every hint lost:   the first look at 20 → one wake; found by m
 never joins:                       days 2, 4, 6, 7 → four wakes in a week
 ```
 
-Reminders and closings may land on the top of the hour, as [signals.md](../../job/signals.md) proposes.
+Reminders and closings may land on the top of the hour.
 Looks during a call may not, as an hour's delay would hold up the report and the job.
 
 ## The hint
@@ -87,6 +87,6 @@ interview-changed { interviewId }    → the probe runs now, if the run follows 
   Sending it never fails the join: a call must not depend on Temporal.
 - **The agent sends it** after `end-interview`, and when its session closes.
 
-This changes one row of [signals.md](../../job/signals.md): the agent keeps writing its end to D1, so the
+The agent keeps writing its end to D1, so the
 run is not the row's only writer, and this signal needs no `pending_signals` row, as a lost one is
 already covered.

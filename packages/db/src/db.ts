@@ -263,9 +263,9 @@ export type Tables = {
 		stage: Stage;
 		/** The version of the weights that worked it out: 1. */
 		version: number;
-		/** From 0 to 100: 87.5; null when nothing could be read of the candidate. */
+		/** In hundredths of a point: 8,750 for 87.5; null when nothing could be read of the candidate. */
 		score: number | null;
-		/** How much of the rubric was answered, from 0 to 1: 0.8. */
+		/** How much of the rubric was answered, in ten-thousandths of 1: 8,000 for 0.8. */
 		confidence: number;
 		/** What each question came to, as JSON text read through StageScoreSchema. */
 		parts: string;

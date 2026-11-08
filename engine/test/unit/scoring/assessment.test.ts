@@ -1,7 +1,12 @@
+import { plainScore } from "@test/scores";
 import type { AssessmentReport } from "@xhire/db/schemas";
 import { describe, expect, it } from "vitest";
+import { scoreAssessment as scoreReport } from "@/scoring/assessment";
 
-import { scoreAssessment } from "@/scoring/assessment";
+/** The submission's score, in ordinary decimals. */
+function scoreAssessment(report: AssessmentReport) {
+	return plainScore(scoreReport(report));
+}
 
 /** A submission read, with these checks and answers. */
 function buildReport(rubric: string[], answers: AssessmentReport["answers"]): AssessmentReport {

@@ -1,3 +1,5 @@
+import { type Egp, egp } from "@/measures";
+
 /**
  * The hiring stages a company pays for, and what each costs per candidate: the one price list
  * the engine charges with and the landing page shows. Every candidate goes through them in
@@ -26,11 +28,11 @@ export const PIASTRES_PER_EGP = 100;
  *   assessment   12 EGP =  1,200 piastres
  *   technical   220 EGP = 22,000 piastres
  */
-export const STAGE_PRICES: Record<Stage, number> = {
-	analysis: 8 * PIASTRES_PER_EGP,
-	screening: 60 * PIASTRES_PER_EGP,
-	assessment: 12 * PIASTRES_PER_EGP,
-	technical: 220 * PIASTRES_PER_EGP,
+export const STAGE_PRICES: Record<Stage, Egp> = {
+	analysis: egp(8).toUnits(),
+	screening: egp(60).toUnits(),
+	assessment: egp(12).toUnits(),
+	technical: egp(220).toUnits(),
 };
 
 /**

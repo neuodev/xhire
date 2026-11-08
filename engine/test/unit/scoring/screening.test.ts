@@ -1,6 +1,12 @@
+import { plainScore } from "@test/scores";
 import { describe, expect, it } from "vitest";
+import type { Answers } from "@/clients/clef";
+import { scoreScreening as scoreAnswers } from "@/scoring/screening";
 
-import { scoreScreening } from "@/scoring/screening";
+/** The interview's score, in ordinary decimals. */
+function scoreScreening(answers: Answers) {
+	return plainScore(scoreAnswers(answers));
+}
 
 /** What each thing the call tests came to, in the rubric's order, as its best option's likelihood. */
 const COMPLETE = {
