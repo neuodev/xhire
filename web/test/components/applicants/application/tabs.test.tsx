@@ -41,15 +41,10 @@ const PANELS = Object.fromEntries(
 );
 
 /** The tabs at an address, as markup. */
-function tabs(address: Address, readme = true): string {
+function tabs(address: Address): string {
 	search.query = new URLSearchParams(addressQuery(address.tab, address.view)).toString();
 	return renderInEnglish(
-		<ApplicationTabs
-			jobId={JOB_ID}
-			applicationId={APPLICATION_ID}
-			states={STATES}
-			readme={readme}
-		/>,
+		<ApplicationTabs jobId={JOB_ID} applicationId={APPLICATION_ID} states={STATES} />,
 	);
 }
 
@@ -104,19 +99,12 @@ describe("ApplicationTabs", () => {
 	});
 
 	it("links the open tab's views, its first without one in the address", () => {
-		const html = tabs({ tab: "assessment", view: "readme" });
-		expect(linkTo(html, "?tab=assessment&view=readme")).toContain('aria-current="page"');
-		expect(linkTo(html, "?tab=assessment&view=instructions")).toContain(
-			'data-track="application-view"',
-		);
+		const html = tabs({ tab: "assessment", view: "instructions" });
+		const link = linkTo(html, "?tab=assessment&view=instructions");
+		expect(link).toContain('aria-current="page"');
+		expect(link).toContain('data-track="application-view"');
 		expect(html).toContain(">Code<");
 		expect(html).not.toContain(">LinkedIn<");
-	});
-
-	it("hides the README's view when there is none", () => {
-		const html = tabs({ tab: "assessment", view: "code" }, false);
-		expect(html).toContain(">Instructions<");
-		expect(html).not.toContain(">README<");
 	});
 });
 

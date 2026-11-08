@@ -90,29 +90,16 @@ function assessment(
 	record: AssessmentRecord,
 	view: AssessmentView = "code",
 	state: "assigned" | "opened" | "submitted" | "evaluated" | "dormant" = "evaluated",
-	readme: string | null = null,
 ): string {
 	return renderInEnglish(
-		<ApplicationAssessment
-			view={view}
-			state={state}
-			record={record}
-			readme={readme}
-			head="/head"
-		/>,
+		<ApplicationAssessment view={view} state={state} record={record} head="/head" />,
 	);
 }
 
 describe("ApplicationAssessment", () => {
 	it("shows the stage's empty state for a job left with no assessment", () => {
 		const html = renderInEnglish(
-			<ApplicationAssessment
-				view="code"
-				state="assigned"
-				record={null}
-				readme={null}
-				head="/head"
-			/>,
+			<ApplicationAssessment view="code" state="assigned" record={null} head="/head" />,
 		);
 		expect(html).toContain(">Assessment</h1>");
 		expect(html).toContain("Assigned");
@@ -129,12 +116,6 @@ describe("ApplicationAssessment", () => {
 		const html = assessment({ ...EVALUATED, instructions: null }, "instructions");
 		expect(html).toContain(">Instructions</h1>");
 		expect(html).toContain("No instructions");
-	});
-
-	it("shows the README", () => {
-		expect(assessment(EVALUATED, "readme", "evaluated", "# queue-limiter")).toContain(
-			"queue-limiter</h1>",
-		);
 	});
 
 	it("marks each check by Clef's likeliest answer, with every chance on hover", () => {

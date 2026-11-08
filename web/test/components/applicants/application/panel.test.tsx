@@ -36,7 +36,9 @@ describe("ApplicationPanel", () => {
 	});
 
 	it("shows the assessment at its view and where the applicant stands in it", () => {
-		expect(panel({ tab: "assessment", view: "readme" })).toBe("readme of the submission, assigned");
+		expect(panel({ tab: "assessment", view: "instructions" })).toBe(
+			"instructions of the submission, assigned",
+		);
 	});
 
 	it("shows a stage with no sign of the applicant, with no rail beside it", () => {

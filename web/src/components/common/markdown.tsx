@@ -75,12 +75,7 @@ export function Markdown({
 	if (marked !== undefined) markRuns(tree, marked);
 	return (
 		<div className={cx(TEXT[look], className)}>
-			{toJsxRuntime(tree, {
-				Fragment,
-				jsx,
-				jsxs,
-				components: { a: Link, img: Picture, pre: Pre, code: Code },
-			})}
+			{toJsxRuntime(tree, { Fragment, jsx, jsxs, components: { a: Link, pre: Pre, code: Code } })}
 		</div>
 	);
 }
@@ -176,20 +171,6 @@ function shifted(node: ElementContent): ElementContent[] {
 /** A link, opened in a new tab without telling the site where it came from. */
 function Link(props: ComponentProps<"a">) {
 	return <a {...props} target="_blank" rel="noopener noreferrer nofollow" />;
-}
-
-/** The start of an image's address that can be fetched: a site's, or one of ours. */
-const FETCHABLE = /^(?:https?:\/\/|\/)/u;
-
-/**
- * An image, left out when nothing serves its address, as with a README's picture of its own
- * repository:
- *   "/r/questions/a.png", "https://img.shields.io/x.svg" → shown;  "docs/shot.png" → left out
- */
-function Picture({ src, alt, ...props }: ComponentProps<"img">) {
-	if (typeof src !== "string" || !FETCHABLE.test(src)) return null;
-	// biome-ignore lint/performance/noImgElement: an image written in Markdown, of any size or host
-	return <img src={src} alt={alt} {...props} />;
 }
 
 /**

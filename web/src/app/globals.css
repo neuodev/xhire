@@ -618,18 +618,12 @@
 	& > * + * {
 		margin-block-start: 8px;
 	}
-	/* Our editor writes no h1 or h4, but a repository's README does. */
-	& h1 {
-		font-size: 20px;
-		line-height: 28px;
-		font-weight: 600;
-	}
 	& h2 {
 		font-size: 16px;
 		line-height: 24px;
 		font-weight: 600;
 	}
-	& :is(h3, h4, h5, h6) {
+	& h3 {
 		font-size: 14px;
 		line-height: 20px;
 		font-weight: 600;

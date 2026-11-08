@@ -1,5 +1,4 @@
-import { type ApplicationId, ApplicationIdSchema, JobIdSchema, route, safe } from "@xhire/common";
-import type { StageStates } from "@xhire/db/schemas";
+import { ApplicationIdSchema, JobIdSchema, route } from "@xhire/common";
 import { models } from "@xhire/db/worker";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -29,24 +28,9 @@ import { loadFindings } from "@/server/analysis";
 import { loadAssessmentRecord } from "@/server/assessments/report";
 import { loadOverview } from "@/server/overview";
 import { readPeople } from "@/server/people";
-import { readReadme } from "@/server/technical/head";
 
 /** The page's address: the job's id, then the application's. */
 const ParamsSchema = z.strictObject({ id: JobIdSchema, applicationId: ApplicationIdSchema });
-
-/**
- * The repository's README, once there is a submission to hold one; null without one, or when it
- * cannot be read, as the whole page waits on it and no other tab should fail with it.
- */
-async function readSubmittedReadme(
-	state: StageStates["assessment"],
-	id: ApplicationId,
-): Promise<string | null> {
-	if (state !== "submitted" && state !== "evaluated") return null;
-	const read = await safe(readReadme(id));
-	if (read.errored()) return null;
-	return read.unwrap();
-}
 
 /**
  * One application to one of the organization's jobs: its tabs and under them every part of it, all
@@ -76,12 +60,11 @@ export default async function ApplicantPage({
 
 	/** Everything the tabs show, read together. */
 	const scope = { orgId, applicationId, assessmentId: job.assessmentId };
-	const [people, overview, findings, record, readme, t] = await Promise.all([
+	const [people, overview, findings, record, t] = await Promise.all([
 		readPeople([applicant.userId]),
 		loadOverview(scope),
 		loadFindings(applicationId),
 		loadAssessmentRecord(scope),
-		readSubmittedReadme(applicant.states.assessment, applicationId),
 		getTranslations(),
 	]);
 
@@ -124,7 +107,6 @@ export default async function ApplicantPage({
 					view={view}
 					state={state}
 					record={record}
-					readme={readme}
 					head={route("rApplicantHead", { id: job.id, applicationId })}
 				/>
 			)}
@@ -144,12 +126,7 @@ export default async function ApplicantPage({
 					{ label: name },
 				]}
 			/>
-			<ApplicationTabs
-				jobId={job.id}
-				applicationId={applicationId}
-				states={applicant.states}
-				readme={readme !== null}
-			/>
+			<ApplicationTabs jobId={job.id} applicationId={applicationId} states={applicant.states} />
 			<OpenPanel
 				panels={Object.fromEntries(
 					ADDRESSES.map((address) => [addressKey(address), panelOf(address)]),
