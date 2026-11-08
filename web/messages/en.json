@@ -285,7 +285,7 @@
 				"none": "No grouping"
 			},
 			"empty": "Show empty stages",
-			"properties": "Display properties"
+			"properties": "Details shown"
 		},
 		"search": {
 			"label": "Search by name",
@@ -321,7 +321,7 @@
 				"salary": "Salary is"
 			},
 			"statuses": {
-				"todo": "Waiting on candidate",
+				"todo": "Waiting on applicant",
 				"in-progress": "In progress",
 				"done": "Done",
 				"stopped": "Stopped"
@@ -369,8 +369,8 @@
 		},
 		"why": {
 			"flagged": "Their GitHub or LinkedIn is empty.",
-			"uninvited": "No interview plan could be written.",
-			"expired": "The invitation ran out.",
+			"uninvited": "We couldn't write the interview plan.",
+			"expired": "Time ran out before the interview was finished.",
 			"dormant": "No reply to the assessment's reminders."
 		},
 		"loading": "Loading applicants",
