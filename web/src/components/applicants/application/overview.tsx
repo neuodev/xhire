@@ -13,18 +13,17 @@
 
 import { clock, STAGES, type Stage } from "@xhire/common";
 import type { StageStates } from "@xhire/db/schemas";
-import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 
 import type { Fact, Flag, Found, Overview, Step } from "@/applications/overview";
 import { type ApplicationIds, addressHref } from "@/components/applicants/application/address";
 import { FlagGroup, FlagText, flagKey } from "@/components/applicants/application/flags";
+import { AddressLink } from "@/components/applicants/application/open";
 import { useStanding } from "@/components/applicants/application/panel";
 import { NamedMark } from "@/components/applicants/application/tabs";
-import { statusOf } from "@/components/applicants/properties";
 import { useAmount } from "@/components/applications/salary";
 import { RowDate, rowVariants } from "@/components/common/list";
-import { StatusIcon } from "@/components/common/status";
+import { StatusIcon, statusOf } from "@/components/common/status";
 import { StepsSkeleton, TimelineStep } from "@/components/common/timeline";
 
 /** The timeline of the application's stages, then its flags. */
@@ -87,13 +86,13 @@ function StageStep({
 			}
 		>
 			<h3 className="flex items-baseline gap-2">
-				<Link
+				<AddressLink
 					href={href}
 					data-track="application-stage"
 					className="text-label-sm text-ink decoration-faint underline-offset-3 hover:underline"
 				>
 					{t(stage)}
-				</Link>
+				</AddressLink>
 				<Day at={step.at} />
 			</h3>
 			<p className="text-body-sm text-body">{line}</p>
@@ -153,10 +152,10 @@ function FlagRow({ flag, href }: { flag: Flag; href: string }) {
 	const where = useWhere(flag.found);
 	return (
 		<li>
-			<Link href={href} data-track="application-flag" className={rowVariants()}>
+			<AddressLink href={href} data-track="application-flag" className={rowVariants()}>
 				<FlagText flag={flag} />
 				<span className="shrink-0 text-body-sm text-mute">{where}</span>
-			</Link>
+			</AddressLink>
 		</li>
 	);
 }

@@ -13,7 +13,7 @@ describe("PropertyCard", () => {
 
 		expect(html).toContain(">Properties</h2>");
 		expect(html).toContain(">Seniority</span>");
-		expect(html).toContain(">Senior</span>");
+		expect(html).toContain(">Senior</bdi>");
 	});
 
 	it("has no heading without a title", () => {

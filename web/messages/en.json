@@ -563,6 +563,55 @@
 						"basic": "Basic",
 						"deliberate": "Careful"
 					}
+				},
+				"rubric": {
+					"options": {
+						"unclear": "Can't tell",
+						"not-met": "Not met",
+						"partly-met": "Partly met",
+						"met": "Met"
+					}
+				},
+				"architecture": {
+					"name": "Architecture",
+					"options": {
+						"unclear": "Can't tell",
+						"tangled": "Mixed together",
+						"layered": "Clear parts",
+						"deliberate": "Independent parts"
+					}
+				},
+				"pull-requests": {
+					"name": "Pull requests",
+					"options": {
+						"dumps": "Large and vague",
+						"mixed": "Mixed",
+						"focused": "Focused and clear"
+					}
+				},
+				"issues": {
+					"name": "Issues",
+					"options": {
+						"vague": "Vague",
+						"mixed": "Mixed",
+						"planned": "Clear tasks"
+					}
+				}
+			},
+			"assessment": {
+				"checks": "Checks",
+				"built": "How it's built",
+				"repository": "Repository",
+				"filesRead": "Files read",
+				"secrets": "May contain secrets",
+				"failed": "We couldn't load the code.",
+				"missing": "The code is not ready yet",
+				"unreadable": "We could not read the repository",
+				"noInstructions": "No instructions",
+				"waiting": {
+					"assigned": "Not opened yet",
+					"opened": "Opened, not submitted yet",
+					"dormant": "No reply to the reminders"
 				}
 			},
 			"analysis": {
@@ -578,7 +627,7 @@
 				"unnamed": "Unnamed",
 				"commits": "{count, plural, one {{amount} commit} other {{amount} commits}}",
 				"files": "Files",
-				"fileCounts": "{files}, {tests} tests",
+				"fileCounts": "{files}, including {tests} tests",
 				"conventional": "Conventional commits",
 				"ofTotal": "{done} of {total}",
 				"secret": "Looks like a secrets file",

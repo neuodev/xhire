@@ -8,6 +8,7 @@
 import { useRoomContext } from "@livekit/components-react";
 import {
 	type ApplicationId,
+	EDITOR_TOPIC,
 	HIGHLIGHT_TOPIC,
 	INTERVIEW_TOPIC,
 	type InterviewId,
@@ -16,12 +17,14 @@ import {
 	type RepositoryFile,
 	type RepositoryHighlight,
 	RepositoryHighlightSchema,
+	type RepositoryView,
+	route,
 	type VoiceSetup,
 } from "@xhire/common";
 import { cva, type VariantProps } from "class-variance-authority";
 import { CodeXml, FileText, FolderTree, LocateFixed, type LucideIcon, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 
 import { browserStorage } from "@/browser/storage";
 import { Autosave, type Drafts, type Send } from "@/components/call/autosave";
@@ -32,6 +35,7 @@ import { SLOW_PREPARING, TechnicalPreparation } from "@/components/call/preparin
 import { useRepositoryDownload } from "@/components/call/repository/download";
 import { RepositoryTabs } from "@/components/call/repository/tabs";
 import { RepositoryTree } from "@/components/call/repository/tree";
+import { useRepositoryWorkspace } from "@/components/call/repository/workspace";
 import type { Panel } from "@/components/call/room";
 import { Button } from "@/components/common/button";
 import { ResizeHandle } from "@/components/common/resize";
@@ -40,17 +44,9 @@ import { EndAssessmentReviewCommand, HighlightNextLinesCommand } from "@/compone
 import { useData } from "@/hooks/data";
 import { useDirection } from "@/hooks/direction";
 import { useLater } from "@/hooks/later";
+import { useSendToAgent } from "@/hooks/send";
 import type { Pane as Resizable } from "@/panes/config";
-import { buildTree } from "@/repository/tree";
-import {
-	applyHighlight,
-	buildWorkspace,
-	closeTab,
-	openFile,
-	returnToHighlight,
-	toggleFolder,
-	type Workspace,
-} from "@/repository/workspace";
+import { applyHighlight, closeTab, returnToHighlight, toggleFolder } from "@/repository/workspace";
 import type { JoinAnswer } from "@/server/calls";
 
 /**
@@ -107,7 +103,10 @@ export function TechnicalCall({
 	userAgent: string | null;
 }) {
 	const autosave = useAutosave({ interviewId, save, saved });
-	const { download, retry } = useRepositoryDownload({ applicationId, review });
+	const { download, retry } = useRepositoryDownload({
+		url: route("cTechnicalHead", { id: applicationId }),
+		wanted: review,
+	});
 	const { load, reload } = useEditors({ download, language: saved.language });
 	const pictured = useImages(images);
 	const assistant = useVoiceAgent(prepare);
@@ -216,10 +215,18 @@ function AssessmentReview({
 }) {
 	const t = useTranslations("call.repository");
 	const room = useRoomContext();
-	const nodes = useMemo(() => buildTree(files), [files]);
-	const byPath = useMemo(() => new Map(files.map((file) => [file.path, file])), [files]);
-	const [workspace, setWorkspace] = useState<Workspace>(() =>
-		buildWorkspace(files.map(({ path }) => path)),
+	const { nodes, byPath, workspace, setWorkspace, open, active } = useRepositoryWorkspace(files);
+
+	/**
+	 * Tells the agent what the candidate is looking at, when it can hear it (hooks/send.ts): one missed,
+	 * or failed, needs no retry, as the next look says where they are.
+	 */
+	const send = useSendToAgent(EDITOR_TOPIC);
+	const report = useCallback(
+		(seen: RepositoryView) => {
+			void send(JSON.stringify(seen));
+		},
+		[send],
 	);
 
 	/** Draws the agent's highlight, unless it names a file this repository does not have. */
@@ -244,10 +251,6 @@ function AssessmentReview({
 			if (update.kind === "assessment-review-ended") endReview();
 		},
 	});
-
-	/** Opens a file in its tab; the file on screen, null with none open. */
-	const open = (path: string) => setWorkspace((now) => openFile(now, path));
-	const active = workspace.active === null ? null : (byPath.get(workspace.active) ?? null);
 
 	/** How many times the candidate asked to find in the file on screen, which the viewer follows. */
 	const [finds, setFinds] = useState(0);
@@ -291,7 +294,7 @@ function AssessmentReview({
 						}
 						className="min-h-0 flex-1"
 					>
-						<Viewer file={active} highlight={workspace.highlight} finds={finds} />
+						<Viewer file={active} highlight={workspace.highlight} finds={finds} report={report} />
 					</Pane>
 				}
 				call={call}

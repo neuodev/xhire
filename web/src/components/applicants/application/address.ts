@@ -25,8 +25,11 @@ export type AnalysisView = (typeof ANALYSIS_VIEWS)[number];
 /** What the assessment holds. */
 const ASSESSMENT_VIEWS = ["code", "instructions", "readme"] as const;
 
+/** See ASSESSMENT_VIEWS. */
+export type AssessmentView = (typeof ASSESSMENT_VIEWS)[number];
+
 /** A tab's view. */
-export type View = (typeof ANALYSIS_VIEWS)[number] | (typeof ASSESSMENT_VIEWS)[number];
+export type View = AnalysisView | AssessmentView;
 
 /** The tab ?tab= asks for; the overview for none, or one we do not know. */
 const TabSchema = z.enum(APPLICATION_TABS).catch("overview");
@@ -40,8 +43,8 @@ const AssessmentViewSchema = z.enum(ASSESSMENT_VIEWS).catch("code");
 /** The part of the application being read: a tab, and its view for a tab with views. */
 export type Address =
 	| { tab: "overview" | "screening" | "technical"; view: null }
-	| { tab: "analysis"; view: (typeof ANALYSIS_VIEWS)[number] }
-	| { tab: "assessment"; view: (typeof ASSESSMENT_VIEWS)[number] };
+	| { tab: "analysis"; view: AnalysisView }
+	| { tab: "assessment"; view: AssessmentView };
 
 /**
  * The part a page's query asks for, anything we do not know falling back rather than failing the
@@ -56,6 +59,20 @@ export function readAddress(params: SearchParams): Address {
 	if (tab === "analysis") return { tab, view: AnalysisViewSchema.parse(params.view) };
 	if (tab === "assessment") return { tab, view: AssessmentViewSchema.parse(params.view) };
 	return { tab, view: null };
+}
+
+/** Every part of an application: each tab, at each of its views. */
+export const ADDRESSES: readonly Address[] = [
+	{ tab: "overview", view: null },
+	...ANALYSIS_VIEWS.map((view): Address => ({ tab: "analysis", view })),
+	{ tab: "screening", view: null },
+	...ASSESSMENT_VIEWS.map((view): Address => ({ tab: "assessment", view })),
+	{ tab: "technical", view: null },
+];
+
+/** A part's key among the others: assessment's README → "assessment/readme". */
+export function addressKey(address: Address): string {
+	return `${address.tab}/${address.view}`;
 }
 
 /** A tab's views, in the order they show; none for a tab without any. */

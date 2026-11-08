@@ -3,7 +3,12 @@ import { newApplicationId, newJobId, route } from "@xhire/common";
 import type { StageStates } from "@xhire/db/schemas";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Address } from "@/components/applicants/application/address";
+import {
+	ADDRESSES,
+	type Address,
+	addressKey,
+	addressQuery,
+} from "@/components/applicants/application/address";
 import { ApplicationTabs, ApplicationTabsSkeleton } from "@/components/applicants/application/tabs";
 
 /** The address's query in each test. */
@@ -30,23 +35,20 @@ const STATES: StageStates = {
 	technical: null,
 };
 
-/** Each tab's panel, named so a test can tell which shows. */
-const PANELS = {
-	overview: "overview panel",
-	analysis: "analysis panel",
-	screening: "screening panel",
-	assessment: "assessment panel",
-	technical: "technical panel",
-};
+/** Each part's panel, named by its tab so a test can tell which shows. */
+const PANELS = Object.fromEntries(
+	ADDRESSES.map((address) => [addressKey(address), `${address.tab} panel`]),
+);
 
 /** The tabs at an address, as markup. */
-function tabs(address: Address): string {
+function tabs(address: Address, readme = true): string {
+	search.query = new URLSearchParams(addressQuery(address.tab, address.view)).toString();
 	return renderInEnglish(
 		<ApplicationTabs
 			jobId={JOB_ID}
 			applicationId={APPLICATION_ID}
-			address={address}
 			states={STATES}
+			readme={readme}
 		/>,
 	);
 }
@@ -109,6 +111,12 @@ describe("ApplicationTabs", () => {
 		);
 		expect(html).toContain(">Code<");
 		expect(html).not.toContain(">LinkedIn<");
+	});
+
+	it("hides the README's view when there is none", () => {
+		const html = tabs({ tab: "assessment", view: "code" }, false);
+		expect(html).toContain(">Instructions<");
+		expect(html).not.toContain(">README<");
 	});
 });
 

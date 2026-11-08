@@ -54,6 +54,8 @@ export const ROUTES = {
 	rApplicants: "/r/jobs/:id/applicants",
 	rApplicant: "/r/jobs/:id/applicants/:applicationId",
 	rApplicantCv: "/r/jobs/:id/applicants/:applicationId/cv",
+	/** The repository the applicant submitted, as a .tar.gz, for the recruiter's viewer. */
+	rApplicantHead: "/r/jobs/:id/applicants/:applicationId/head",
 	/** An image one of our questions shows, from its folder in R2: questions/<source>/<slug>/. */
 	rQuestionImage: "/r/questions/:source/:slug/:file",
 	rBilling: "/r/billing",
@@ -182,6 +184,7 @@ export const ROUTE_PARAMS = {
 	rApplicants: { id: JobIdSchema },
 	rApplicant: { id: JobIdSchema, applicationId: ApplicationIdSchema },
 	rApplicantCv: { id: JobIdSchema, applicationId: ApplicationIdSchema },
+	rApplicantHead: { id: JobIdSchema, applicationId: ApplicationIdSchema },
 	rQuestionImage: { source: z.string(), slug: z.string(), file: z.string() },
 	rAgentSession: { id: SessionIdSchema },
 	cJob: { code: z.string() },

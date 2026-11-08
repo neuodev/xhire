@@ -1,12 +1,12 @@
 import { type RepositoryFile, readTarball } from "@xhire/common";
 
 /**
- * Gets the candidate's repository to the browser once, before the call: nothing is fetched during
- * it, as the bandwidth is LiveKit's. It stays in the Cache API, so rejoining downloads nothing.
+ * Gets a submitted repository to the browser once. A call fetches it before it starts, as its
+ * bandwidth is LiveKit's, and it stays in the Cache API, so rejoining downloads nothing.
  */
 
 /** The Cache API's cache the repository is kept in. */
-const CACHE = "technical-head";
+const CACHE = "repository-head";
 
 /** The answer a route gives for a repository that is not there. */
 const NOT_FOUND = 404;
@@ -28,16 +28,15 @@ async function fetchTarballOnce(url: string): Promise<Response | null> {
 }
 
 /** The bytes of a gzipped response, unpacked by the browser. */
-async function gunzip(response: Response): Promise<Uint8Array> {
+export async function gunzip(response: Response): Promise<Uint8Array> {
 	if (response.body === null) throw new Error("The repository's download has no body");
 	const unpacked = response.body.pipeThrough(new DecompressionStream("gzip"));
 	return new Uint8Array(await new Response(unpacked).arrayBuffer());
 }
 
 /**
- * Every file of the repository at `url`; null when the route has none, which the page asked for as
- * its assessment review is to hold, so the repository is missing (components/call/repository/
- * download.ts).
+ * Every file of the repository at `url`; null when none is kept there, which a call asking for it
+ * to hold its assessment review takes as missing (components/call/repository/download.ts).
  */
 export async function downloadRepository(url: string): Promise<RepositoryFile[] | null> {
 	const response = await fetchTarballOnce(url);

@@ -14,6 +14,7 @@
  * the same everywhere.
  */
 
+import { type ApplicantState, STATUS_BY_STATE } from "@xhire/db/schemas";
 import { cx } from "class-variance-authority";
 import { useId } from "react";
 
@@ -42,6 +43,15 @@ export const PUBLICATION = {
 	scheduled: "in-progress",
 	published: "done",
 } as const satisfies Record<string, Status>;
+
+/**
+ * How an applicant's state is marked: by its status (STATUS_BY_STATE), a submitted assessment as
+ * under review, as it waits on our evaluation.
+ */
+export function statusOf(state: ApplicantState): Status {
+	if (state === "submitted") return "in-review";
+	return STATUS_BY_STATE[state];
+}
 
 /**
  * A status's icon, drawn on a 14 × 14 grid in its colour. With `label` it is an image named so

@@ -1,34 +1,21 @@
-import {
-	type ApplicationId,
-	ApplicationIdSchema,
-	type AssessmentId,
-	JobIdSchema,
-	type OrgId,
-	route,
-} from "@xhire/common";
+import { type ApplicationId, ApplicationIdSchema, JobIdSchema, route, safe } from "@xhire/common";
 import type { StageStates } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { type ComponentProps, Suspense } from "react";
 import { z } from "zod";
 
 import { requireRecruiter } from "@/auth/recruiter";
-import { type ApplicationIds, readAddress } from "@/components/applicants/application/address";
-import {
-	ApplicationAnalysis,
-	ApplicationAnalysisSkeleton,
-} from "@/components/applicants/application/analysis";
-import {
-	ApplicationOverview,
-	ApplicationOverviewSkeleton,
-} from "@/components/applicants/application/overview";
+import { ADDRESSES, type Address, addressKey } from "@/components/applicants/application/address";
+import { ApplicationAnalysis } from "@/components/applicants/application/analysis";
+import { ApplicationAssessment } from "@/components/applicants/application/assessment";
+import { OpenPanel } from "@/components/applicants/application/open";
+import { ApplicationOverview } from "@/components/applicants/application/overview";
 import { ApplicationPanel } from "@/components/applicants/application/panel";
 import { ApplicationTabs } from "@/components/applicants/application/tabs";
 import { displayName } from "@/components/applicants/person";
 import { ApplicantProperties, ApplicantTitle } from "@/components/applicants/profile";
 import { Document } from "@/components/common/document";
-import type { SearchParams } from "@/components/common/query";
 import { AdvanceCommand } from "@/components/dev/advance";
 import { AssessmentCommand, RewindAssessmentCommand } from "@/components/dev/assessment";
 import { Inspector } from "@/components/dev/inspector";
@@ -40,49 +27,32 @@ import {
 import { jobTitle } from "@/components/jobs/overview";
 import { Navbar } from "@/components/navbar";
 import { loadFindings } from "@/server/analysis";
+import { loadAssessmentRecord } from "@/server/assessments/report";
 import { loadOverview } from "@/server/overview";
 import { readPeople } from "@/server/people";
+import { readReadme } from "@/server/technical/head";
 
 /** The page's address: the job's id, then the application's. */
 const ParamsSchema = z.strictObject({ id: JobIdSchema, applicationId: ApplicationIdSchema });
 
 /**
- * The overview's timeline and flags, read only while its tab is open: the panel renders it for no
- * other, and the title and the rail beside it do not wait for it.
+ * The repository's README, once there is a submission to hold one; null without one, or when it
+ * cannot be read, as the whole page waits on it and no other tab should fail with it.
  */
-async function OverviewBody({
-	orgId,
-	ids,
-	assessmentId,
-	states,
-}: {
-	orgId: OrgId;
-	ids: ApplicationIds;
-	assessmentId: AssessmentId | null;
-	states: StageStates;
-}) {
-	const overview = await loadOverview({
-		orgId,
-		applicationId: ids.applicationId,
-		assessmentId,
-	});
-	return <ApplicationOverview ids={ids} overview={overview} states={states} />;
-}
-
-/** The Analysis tab's view, read only while it is open. */
-async function AnalysisBody({
-	applicationId,
-	...view
-}: Omit<ComponentProps<typeof ApplicationAnalysis>, "findings"> & {
-	applicationId: ApplicationId;
-}) {
-	const findings = await loadFindings(applicationId);
-	return <ApplicationAnalysis {...view} findings={findings} />;
+async function readSubmittedReadme(
+	state: StageStates["assessment"],
+	id: ApplicationId,
+): Promise<string | null> {
+	if (state !== "submitted" && state !== "evaluated") return null;
+	const read = await safe(readReadme(id));
+	if (read.errored()) return null;
+	return read.unwrap();
 }
 
 /**
- * One application to one of the organization's jobs: its tabs, the one open named by the address
- * (applicants/application/address.ts), and under them that tab's panel. The overview is laid out as
+ * One application to one of the organization's jobs: its tabs and under them every part of it, all
+ * read before the page is sent (its loading.tsx shows meanwhile), so the browser moves between them
+ * without asking the server for anything (application/open.tsx). The overview is laid out as
  * Linear lays out an issue: the applicant's photo and name, each stage on a timeline and every flag
  * as the document, and beside it a rail of what they told us, the CV they sent among their links
  * (under the document on a narrow screen). The breadcrumb leads back to each level above. An application to another job is not found. In
@@ -91,16 +61,13 @@ async function AnalysisBody({
  */
 export default async function ApplicantPage({
 	params,
-	searchParams,
 }: {
 	params: Promise<{ id: string; applicationId: string }>;
-	searchParams: Promise<SearchParams>;
 }) {
 	const { orgId } = await requireRecruiter();
 	const ids = ParamsSchema.safeParse(await params);
 	if (!ids.success) notFound();
 	const { id, applicationId } = ids.data;
-	const address = readAddress(await searchParams);
 
 	const [job, applicant] = await Promise.all([
 		models.jobs.readOrgJob(orgId, id),
@@ -108,13 +75,62 @@ export default async function ApplicantPage({
 	]);
 	if (job === null || applicant === null) notFound();
 
+	/** Everything the tabs show, read together. */
+	const scope = { orgId, applicationId, assessmentId: job.assessmentId };
+	const [people, overview, findings, record, readme, t] = await Promise.all([
+		readPeople([applicant.userId]),
+		loadOverview(scope),
+		loadFindings(applicationId),
+		loadAssessmentRecord(scope),
+		readSubmittedReadme(applicant.states.assessment, applicationId),
+		getTranslations(),
+	]);
+
 	/** Who applied, from Clerk; null for a deleted account. */
-	const person = (await readPeople([applicant.userId])).get(applicant.userId) ?? null;
-	const t = await getTranslations();
+	const person = people.get(applicant.userId) ?? null;
 	const name = displayName(person, t("applicants.unnamed"));
 
 	/** The CV they sent, opened in place. */
 	const cv = { src: route("rApplicantCv", { id: job.id, applicationId }), name: applicant.cvName };
+
+	/** A part of the application. */
+	const panelOf = (address: Address) => (
+		<ApplicationPanel
+			address={address}
+			states={applicant.states}
+			overview={
+				<Document
+					properties={<ApplicantProperties applicant={applicant} person={person} cv={cv} />}
+				>
+					<ApplicantTitle person={person} name={name} />
+					<ApplicationOverview
+						ids={{ id: job.id, applicationId }}
+						overview={overview}
+						states={applicant.states}
+					/>
+				</Document>
+			}
+			analysis={(view) => (
+				<ApplicationAnalysis
+					view={view}
+					findings={findings}
+					reading={applicant.states.analysis === "reading"}
+					links={applicant}
+					cv={cv}
+					asks={job.seniority}
+				/>
+			)}
+			assessment={(view, state) => (
+				<ApplicationAssessment
+					view={view}
+					state={state}
+					record={record}
+					readme={readme}
+					head={route("rApplicantHead", { id: job.id, applicationId })}
+				/>
+			)}
+		/>
+	);
 
 	return (
 		<>
@@ -132,39 +148,12 @@ export default async function ApplicantPage({
 			<ApplicationTabs
 				jobId={job.id}
 				applicationId={applicationId}
-				address={address}
 				states={applicant.states}
+				readme={readme !== null}
 			/>
-			<ApplicationPanel
-				address={address}
-				states={applicant.states}
-				current={applicant.progress.stage}
-				overview={
-					<Document
-						properties={<ApplicantProperties applicant={applicant} person={person} cv={cv} />}
-					>
-						<ApplicantTitle person={person} name={name} />
-						<Suspense fallback={<ApplicationOverviewSkeleton />}>
-							<OverviewBody
-								orgId={orgId}
-								ids={{ id: job.id, applicationId }}
-								assessmentId={job.assessmentId}
-								states={applicant.states}
-							/>
-						</Suspense>
-					</Document>
-				}
-				analysis={(view) => (
-					<Suspense fallback={<ApplicationAnalysisSkeleton />}>
-						<AnalysisBody
-							applicationId={applicationId}
-							view={view}
-							reading={applicant.states.analysis === "reading"}
-							links={applicant}
-							cv={cv}
-							asks={job.seniority}
-						/>
-					</Suspense>
+			<OpenPanel
+				panels={Object.fromEntries(
+					ADDRESSES.map((address) => [addressKey(address), panelOf(address)]),
 				)}
 			/>
 			<Inspector target={{ side: "recruiter", jobId: job.id, applicationId }} />
