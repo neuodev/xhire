@@ -56,6 +56,8 @@ export default defineConfig({
 				"src/server/repository.ts",
 				"src/components/call/autosave.ts",
 				"src/components/call/signal.ts",
+				"src/components/applicants/application/address.ts",
+				"src/components/applicants/application/panel.tsx",
 				"src/components/applicants/display.ts",
 				"src/components/applicants/query.ts",
 				"src/components/common/query.ts",

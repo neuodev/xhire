@@ -379,7 +379,19 @@
 		"close": "إغلاق",
 		"copy": "نسخ",
 		"copied": "تم النسخ",
-		"download": "تنزيل"
+		"download": "تنزيل",
+		"application": {
+			"label": "الطلب",
+			"noActivity": "لا يوجد نشاط",
+			"views": {
+				"cv": "السيرة الذاتية",
+				"linkedin": "LinkedIn",
+				"github": "GitHub",
+				"code": "الكود",
+				"instructions": "التعليمات",
+				"readme": "README"
+			}
+		}
 	},
 	"loading": {
 		"page": "جارٍ تحميل الصفحة"

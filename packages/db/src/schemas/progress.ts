@@ -69,5 +69,17 @@ export type ApplicantProgress = z.infer<typeof ApplicantProgressSchema>;
 /** A row of a job's applicants list. */
 export type ListedApplicant = Applicant & { progress: ApplicantProgress };
 
-/** An applicant's page: everything about them, and how far they got, as their row says it. */
-export type ViewedApplicant = ApplicantDetails & { progress: ApplicantProgress };
+/** Where an applicant stands in each stage; null for one with no sign of them. */
+export const StageStatesSchema = z.record(z.enum(STAGES), z.enum(APPLICANT_STATES).nullable());
+
+/** See StageStatesSchema. */
+export type StageStates = z.infer<typeof StageStatesSchema>;
+
+/**
+ * An applicant's page: everything about them, how far they got, as their row says it, and where
+ * they stand in each stage.
+ */
+export type ViewedApplicant = ApplicantDetails & {
+	progress: ApplicantProgress;
+	states: StageStates;
+};

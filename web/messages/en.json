@@ -379,7 +379,19 @@
 		"close": "Close",
 		"copy": "Copy",
 		"copied": "Copied",
-		"download": "Download"
+		"download": "Download",
+		"application": {
+			"label": "Application",
+			"noActivity": "No activity",
+			"views": {
+				"cv": "CV",
+				"linkedin": "LinkedIn",
+				"github": "GitHub",
+				"code": "Code",
+				"instructions": "Instructions",
+				"readme": "README"
+			}
+		}
 	},
 	"loading": {
 		"page": "Loading the page"

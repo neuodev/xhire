@@ -28,6 +28,7 @@ import {
 	sinceOf,
 	stageOf,
 	stateOf,
+	statesOf,
 } from "@/models/progress";
 import {
 	type Applicant,
@@ -62,6 +63,7 @@ import {
 	type ApplicantStatus,
 	type ListedApplicant,
 	STATE_STATUSES,
+	StageStatesSchema,
 	type ViewedApplicant,
 } from "@/schemas/progress";
 
@@ -560,19 +562,17 @@ export class Applications {
 				"cvs.id as cvId",
 				"cvs.name as cvName",
 			])
-			.select((eb) => [
-				stageOf(eb).as("stage"),
-				stateOf(eb, now).as("state"),
-				sinceOf(eb).as("since"),
-			])
+			.select((eb) => [stageOf(eb).as("stage"), sinceOf(eb).as("since"), ...statesOf(eb, now)])
 			.where("applications.id", "=", id)
 			.executeTakeFirst();
 		if (row === undefined) return null;
-		const { stage, state, since, ...details } = row;
+		const { stage, since, analysis, screening, assessment, technical, ...details } = row;
+		const states = StageStatesSchema.parse({ analysis, screening, assessment, technical });
 		const skills = await listedSkills(UserIdSchema.parse(row.userId));
 		return {
 			...ApplicantDetailsSchema.parse({ ...withLocation(details), skills }),
-			progress: ApplicantProgressSchema.parse({ stage, state, since }),
+			progress: ApplicantProgressSchema.parse({ stage, state: states[stage], since }),
+			states,
 		};
 	}
 

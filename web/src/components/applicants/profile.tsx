@@ -40,6 +40,7 @@ import { CopyContact } from "@/components/applicants/copy";
 import { type CvFile, CvValue } from "@/components/applicants/cv";
 import type { Person } from "@/components/applicants/person";
 import { StateMark } from "@/components/applicants/properties";
+import { StageProperty } from "@/components/applicants/stage";
 import { useAmount } from "@/components/applications/salary";
 import { GitHub, LinkedIn } from "@/components/brands";
 import {
@@ -49,7 +50,6 @@ import {
 	Property,
 	PropertyCard,
 } from "@/components/common/document";
-import { StageIcon } from "@/components/common/stage";
 import { SkillList } from "@/components/jobs/overview";
 import { toLocale } from "@/i18n/config";
 
@@ -118,11 +118,7 @@ function Progress({ progress }: { progress: ApplicantProgress }) {
 	const t = useTranslations();
 	return (
 		<>
-			<Property label={t("applicants.fields.stage")}>
-				<MarkedValue mark={<StageIcon stage={progress.stage} />}>
-					{t(`billing.stages.${progress.stage}`)}
-				</MarkedValue>
-			</Property>
+			<StageProperty stage={progress.stage} />
 			<Property label={t("applicants.fields.state")}>
 				<MarkedValue mark={<StateMark state={progress.state} />}>
 					{t(`applicants.states.${progress.state}`)}

@@ -51,8 +51,13 @@ export function EmptyStage({ stage }: { stage: Stage }) {
 	const t = useTranslations("applicants");
 	return (
 		<div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
-			<Picture src={STAGES[stage]} />
+			<StagePicture stage={stage} />
 			<p className="text-ui-label text-mute">{t("emptyStage")}</p>
 		</div>
 	);
+}
+
+/** A stage's picture. */
+export function StagePicture({ stage }: { stage: Stage }) {
+	return <Picture src={STAGES[stage]} />;
 }

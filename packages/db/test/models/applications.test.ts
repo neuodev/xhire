@@ -531,6 +531,26 @@ describe("Applications.pageForJob, countByStage and countForJob", () => {
 		);
 		const page = await applications.viewForOrg({ orgId, jobId: open.id, id: applied.id });
 		expect(page?.progress).toEqual(progress);
+		expect(page?.states[progress.stage]).toEqual(progress.state);
+	});
+
+	it("reads each stage's own state on their page, null for one passed over or not reached", async () => {
+		const orgId = newOrgId();
+		const open = await job(orgId);
+		const applied = await applicant(open.id);
+		await transactions.grant({ orgId, actorId: applied.userId, amount: CREDIT, note: "Pilot" });
+		await charge({ applicationId: applied.id, stage: "analysis", settled: false });
+		await analyzed(applied.id);
+		await assigned(applied.id);
+
+		const page = await applications.viewForOrg({ orgId, jobId: open.id, id: applied.id });
+
+		expect(page?.states).toEqual({
+			analysis: "analyzed",
+			screening: null,
+			assessment: "assigned",
+			technical: null,
+		});
 	});
 
 	it("narrows to the people a search found", async () => {

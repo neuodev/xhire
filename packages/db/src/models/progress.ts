@@ -45,6 +45,15 @@ function submissionOf(eb: OnApplication) {
 		.whereRef("assessmentSubmissions.applicationId", "=", "applications.id");
 }
 
+/** Whether the analysis's charge is settled: until it is, the application is being read. */
+function isAnalysisSettled(eb: OnApplication) {
+	return eb.exists(
+		chargesFor(eb, "analysis")
+			.where("transactions.status", "=", sql.lit("settled"))
+			.select("transactions.id"),
+	);
+}
+
 /** Whether the interview of this kind has begun: it has a row, or a charge for it. */
 function hasBegun(eb: OnApplication, kind: InterviewKind) {
 	return eb.or([
@@ -87,10 +96,9 @@ export function isEvaluated(eb: OnApplication) {
  *   otherwise                      → analysis
  */
 function atStage<T>(eb: OnApplication, at: Record<"reading" | Stage, Expression<T>>) {
-	const settled = chargesFor(eb, "analysis").where("transactions.status", "=", sql.lit("settled"));
 	return eb
 		.case()
-		.when(eb.not(eb.exists(settled.select("transactions.id"))))
+		.when(eb.not(isAnalysisSettled(eb)))
 		.then(at.reading)
 		.when(hasBegun(eb, "technical"))
 		.then(at.technical)
@@ -120,11 +128,47 @@ export function stageOf(eb: OnApplication) {
 export function stateOf(eb: OnApplication, now: number) {
 	return atStage(eb, {
 		reading: state("reading"),
-		analysis: eb.case().when(isFlagged(eb)).then(state("flagged")).else(state("analyzed")).end(),
+		analysis: analysisStateOf(eb),
 		screening: interviewStateOf(eb, "screening", now),
 		assessment: assessmentStateOf(eb),
 		technical: interviewStateOf(eb, "technical", now),
 	});
+}
+
+/**
+ * Where the applicant stands in each stage, at `now` in ms, one column per stage named for it, null
+ * for a stage with no sign of them: not reached yet, or passed over, as an applicant assigned the
+ * assessment without a screening interview.
+ *   analyzed, then assigned → analysis "analyzed", screening null, assessment "assigned", technical null
+ */
+export function statesOf(eb: OnApplication, now: number) {
+	return [
+		eb
+			.case()
+			.when(isAnalysisSettled(eb))
+			.then(analysisStateOf(eb))
+			.else(state("reading"))
+			.end()
+			.as("analysis"),
+		reachedInterviewOf(eb, "screening", now).as("screening"),
+		assessmentStateOf(eb).as("assessment"),
+		reachedInterviewOf(eb, "technical", now).as("technical"),
+	];
+}
+
+/** Where the analysis left the application: flagged by its score, or analyzed. */
+function analysisStateOf(eb: OnApplication) {
+	return eb.case().when(isFlagged(eb)).then(state("flagged")).else(state("analyzed")).end();
+}
+
+/** The interview's state once it has begun (interviewStateOf); null before. */
+function reachedInterviewOf(eb: OnApplication, kind: InterviewKind, now: number) {
+	return eb
+		.case()
+		.when(hasBegun(eb, kind))
+		.then(interviewStateOf(eb, kind, now))
+		.else(sql.lit<null>(null))
+		.end();
 }
 
 /**
