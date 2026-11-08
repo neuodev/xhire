@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 
 /**
- * A page while it has nothing to list, as Linear introduces an empty page: in the middle of the
- * space under the navbar, a narrow block of its picture, its name, what it is for, and the way
- * to make the first, aligned to the block's start. A page whose name says it all (no applicant
- * matches a search) has no intro; one with nothing to do about it (a closed job's applicants) has
- * no action, and so nothing under its words.
+ * A page while it has nothing to list, as Linear introduces an empty page (DESIGN.md §13): in the
+ * middle of the space it is given, a block as wide as its words, 340px at most, of its picture, its
+ * name, what it is for, and the way to make the first, aligned to its start. A page whose name
+ * says it all (no applicant matches a search) has no intro; one with nothing to do about it (a
+ * closed job's applicants) has no action, and so nothing under its words.
  *   <Empty picture={<EmptyPosts />} title="Blog" intro="Posts are written here…" action={<NewPost />} />
  */
 export function Empty({
@@ -21,9 +21,9 @@ export function Empty({
 }) {
 	return (
 		<section className="flex flex-1 items-center justify-center px-8 py-16">
-			<div className="flex w-full max-w-sm flex-col items-start">
+			<div className="flex max-w-85 flex-col items-start">
 				{picture}
-				<h1 className="mt-5 font-semibold text-body-lg text-ink">{title}</h1>
+				<h1 className="mt-6 text-ink text-section">{title}</h1>
 				<Intro text={intro} />
 				<Action>{action}</Action>
 			</div>
@@ -31,16 +31,16 @@ export function Empty({
 	);
 }
 
-/** What the empty page is for, 8px under its name; nothing for a page without it. */
+/** What the empty page is for, 12px under its name; nothing for a page without it. */
 function Intro({ text }: { text?: string }) {
 	if (text === undefined) return null;
-	return <p className="mt-2 text-body text-body-md">{text}</p>;
+	return <p className="mt-3 text-body text-menu leading-[18.2px]">{text}</p>;
 }
 
-/** The empty page's action, 20px under its words; nothing for a page without one. */
+/** The empty page's action, 24px under its words; nothing for a page without one. */
 function Action({ children }: { children: ReactNode }) {
 	if (children === undefined || children === null) return null;
-	return <div className="mt-5">{children}</div>;
+	return <div className="mt-6">{children}</div>;
 }
 
 /**
