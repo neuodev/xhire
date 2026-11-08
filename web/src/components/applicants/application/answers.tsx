@@ -1,0 +1,148 @@
+import { type Option, rankOptions } from "@xhire/common";
+import { cx } from "class-variance-authority";
+import { ScanSearch } from "lucide-react";
+import { useFormatter, useTranslations } from "next-intl";
+import type { ReactNode } from "react";
+
+import { RowGroup } from "@/components/applicants/application/flags";
+import { ListGroupSkeleton, RowColumns, rowVariants } from "@/components/common/list";
+import { Tooltip } from "@/components/common/tooltip";
+
+/**
+ * What a stage found, as a list (DESIGN.md §7): what each question asks, then its likeliest answer,
+ * every option on hover.
+ *
+ *   ☰ What we found  2
+ *   Work experience        At least one job
+ *   Relevance to the job   Same role
+ */
+
+/** What Clef answered to a question, by option. */
+type Answer = Readonly<Record<string, number>>;
+
+/** What Clef answered, by question. */
+type AnswersById = Readonly<Record<string, Answer>>;
+
+/** Keys for the rows shown while the list loads. */
+const ROWS = ["one", "two", "three", "four", "five", "six"];
+
+/** The findings' group; nothing without any. */
+export function FindingsGroup({ count, children }: { count: number; children: ReactNode }) {
+	const t = useTranslations("applicants.application");
+	return (
+		<RowGroup
+			icon={<ScanSearch aria-hidden className="size-3.5 text-mute" />}
+			title={t("findings")}
+			count={count}
+		>
+			{children}
+		</RowGroup>
+	);
+}
+
+/** The findings' group of the questions answered, in the order given. */
+export function AnswerGroup({
+	questions,
+	answers,
+}: {
+	questions: readonly string[];
+	answers: AnswersById;
+}) {
+	const answered = questions.filter((question) => answers[question] !== undefined);
+	return (
+		<FindingsGroup count={answered.length}>
+			<Answers questions={answered} answers={answers} />
+		</FindingsGroup>
+	);
+}
+
+/**
+ * A row: what it is, then its value (RowColumns). Its 42px inset is the place of a row's 14px mark
+ * and 12px gap, 16 + 14 + 12 = 42px, so it lines up with rows that have one.
+ */
+export function Measure({ name, children }: { name: string; children: ReactNode }) {
+	return (
+		<li className={cx(rowVariants(), "ps-10.5")}>
+			<RowColumns name={name}>{children}</RowColumns>
+		</li>
+	);
+}
+
+/** A row per question answered, in the order given. */
+export function Answers({
+	questions,
+	answers,
+}: {
+	questions: readonly string[];
+	answers: AnswersById;
+}) {
+	return questions.map((question) => (
+		<AnswerRow key={question} question={question} answer={answers[question]} />
+	));
+}
+
+/** A question's row; nothing for one not answered. */
+function AnswerRow({ question, answer }: { question: string; answer: Answer | undefined }) {
+	const t = useTranslations("applicants.application.answers");
+	if (answer === undefined) return null;
+	return (
+		<Measure name={t(`${question}.name`)}>
+			<Likeliest question={question} answer={answer} />
+		</Measure>
+	);
+}
+
+/** The likeliest option in words, every option and its chance on hover; nothing without one. */
+export function Likeliest({
+	question,
+	answer,
+}: {
+	question: string;
+	answer: Answer | null | undefined;
+}) {
+	const t = useTranslations("applicants.application.answers");
+	const options = answer ? rankOptions(answer) : [];
+	const best = options.at(0);
+	if (best === undefined) return null;
+	return (
+		<Tooltip content={<Chances question={question} options={options} />}>
+			<span className="cursor-default">{t(`${question}.options.${best.option}`)}</span>
+		</Tooltip>
+	);
+}
+
+/** Every option of a question, likeliest first. */
+function Chances({ question, options }: { question: string; options: readonly Option[] }) {
+	return (
+		<table>
+			<tbody>
+				{options.map((option) => (
+					<Chance key={option.option} question={question} option={option} />
+				))}
+			</tbody>
+		</table>
+	);
+}
+
+/** An option and its chance, in Western digits: 0.81 → "81%". */
+function Chance({ question, option }: { question: string; option: Option }) {
+	const t = useTranslations("applicants.application.answers");
+	const format = useFormatter();
+	return (
+		<tr>
+			<td className="pe-4">{t(`${question}.options.${option.option}`)}</td>
+			<td className="text-end tabular-nums">
+				{format.number(option.probability, { style: "percent", numberingSystem: "latn" })}
+			</td>
+		</tr>
+	);
+}
+
+/** The findings while they load. */
+export function AnswersSkeleton() {
+	return (
+		<div aria-hidden className="-mx-2">
+			<ListGroupSkeleton row={["name", "details"]} rows={ROWS} />
+		</div>
+	);
+}

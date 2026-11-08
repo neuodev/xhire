@@ -1,4 +1,5 @@
 import {
+	type ApplicationId,
 	ApplicationIdSchema,
 	type AssessmentId,
 	JobIdSchema,
@@ -9,11 +10,15 @@ import type { StageStates } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { Suspense } from "react";
+import { type ComponentProps, Suspense } from "react";
 import { z } from "zod";
 
 import { requireRecruiter } from "@/auth/recruiter";
 import { type ApplicationIds, readAddress } from "@/components/applicants/application/address";
+import {
+	ApplicationAnalysis,
+	ApplicationAnalysisSkeleton,
+} from "@/components/applicants/application/analysis";
 import {
 	ApplicationOverview,
 	ApplicationOverviewSkeleton,
@@ -33,6 +38,7 @@ import {
 } from "@/components/dev/technical";
 import { jobTitle } from "@/components/jobs/overview";
 import { Navbar } from "@/components/navbar";
+import { loadFindings } from "@/server/analysis";
 import { loadOverview } from "@/server/overview";
 import { readPeople } from "@/server/people";
 
@@ -60,6 +66,17 @@ async function OverviewBody({
 		assessmentId,
 	});
 	return <ApplicationOverview ids={ids} overview={overview} states={states} />;
+}
+
+/** The Analysis tab's view, read only while it is open. */
+async function AnalysisBody({
+	applicationId,
+	...view
+}: Omit<ComponentProps<typeof ApplicationAnalysis>, "findings"> & {
+	applicationId: ApplicationId;
+}) {
+	const findings = await loadFindings(applicationId);
+	return <ApplicationAnalysis {...view} findings={findings} />;
 }
 
 /**
@@ -95,6 +112,9 @@ export default async function ApplicantPage({
 	const t = await getTranslations();
 	const name = displayName(person, t("applicants.unnamed"));
 
+	/** The CV they sent, opened in place. */
+	const cv = { src: route("rApplicantCv", { id: job.id, applicationId }), name: applicant.cvName };
+
 	return (
 		<>
 			<Navbar
@@ -120,16 +140,7 @@ export default async function ApplicantPage({
 				current={applicant.progress.stage}
 				overview={
 					<Document
-						properties={
-							<ApplicantProperties
-								applicant={applicant}
-								person={person}
-								cv={{
-									src: route("rApplicantCv", { id: job.id, applicationId }),
-									name: applicant.cvName,
-								}}
-							/>
-						}
+						properties={<ApplicantProperties applicant={applicant} person={person} cv={cv} />}
 					>
 						<ApplicantTitle person={person} name={name} />
 						<Suspense fallback={<ApplicationOverviewSkeleton />}>
@@ -142,6 +153,18 @@ export default async function ApplicantPage({
 						</Suspense>
 					</Document>
 				}
+				analysis={(view) => (
+					<Suspense fallback={<ApplicationAnalysisSkeleton />}>
+						<AnalysisBody
+							applicationId={applicationId}
+							view={view}
+							reading={applicant.states.analysis === "reading"}
+							links={applicant}
+							cv={cv}
+							asks={job.seniority}
+						/>
+					</Suspense>
+				)}
 			/>
 			<Inspector target={{ side: "recruiter", jobId: job.id, applicationId }} />
 			<SideCommand target={{ side: "recruiter", jobId: job.id, applicationId }} />
