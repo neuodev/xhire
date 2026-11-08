@@ -8,6 +8,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import {
 	type Journey,
 	type NextStep,
+	readApplicationStatus,
 	readCurrentStage,
 	readJourney,
 	type Stage,
@@ -15,7 +16,7 @@ import {
 	type StepAction,
 } from "@/applications/progress";
 import { ButtonLink } from "@/components/common/button";
-import { type Status, StatusIcon } from "@/components/common/status";
+import { StatusIcon } from "@/components/common/status";
 
 /**
  * The parts of where an application stands, as both views of the candidate's applications show it
@@ -60,23 +61,9 @@ function readTitle(role: string | null, untitled: string): string {
 	return role;
 }
 
-/**
- * Each status as Linear's issue statuses (common/status.tsx): what waits on the candidate still to
- * do, what is under way or awaits our review amber, what lapsed a dashed grey, what is over done.
- */
-const STATUS_ICONS: Record<StageStatus["kind"], Status> = {
-	analyzing: "in-progress",
-	ready: "todo",
-	stopped: "in-progress",
-	expired: "backlog",
-	finished: "done",
-	assigned: "todo",
-	"in-review": "in-review",
-};
-
-/** Where the application stands in its stage, as an icon (STATUS_ICONS). */
+/** Where the application stands in its stage, as an icon (readApplicationStatus). */
 export function StandingIcon({ status }: { status: StageStatus }) {
-	return <StatusIcon status={STATUS_ICONS[status.kind]} />;
+	return <StatusIcon status={readApplicationStatus(status)} />;
 }
 
 /**

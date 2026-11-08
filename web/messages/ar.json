@@ -260,6 +260,16 @@
 			"finished": "انتهت في {date}",
 			"assigned": "جاهز للحل",
 			"review": "قيد المراجعة منذ {date}"
+		},
+		"filters": {
+			"statuses": {
+				"todo": "مطلوب مني",
+				"in-progress": "قيد التنفيذ",
+				"in-review": "قيد المراجعة",
+				"done": "مكتمل",
+				"backlog": "منتهي"
+			},
+			"noMatch": "لا توجد طلبات بهذه الفلاتر"
 		}
 	},
 	"applicants": {

@@ -1,9 +1,11 @@
-import { newApplicationId, newInterviewId, route } from "@xhire/common";
-import type { AssessmentSubmission, Interview } from "@xhire/db/schemas";
+import { EXPIRES_AT, interview } from "@test/application";
+import { newApplicationId, route } from "@xhire/common";
+import type { AssessmentSubmission } from "@xhire/db/schemas";
 import { describe, expect, it } from "vitest";
 
 import {
 	type Journey,
+	readApplicationStatus,
 	readAssessmentReach,
 	readCurrentStage,
 	readInterviewReach,
@@ -16,36 +18,11 @@ import {
 
 const APPLICATION = newApplicationId();
 
-/** When the invitations run out, in ms since the epoch; NOW is before it. */
-const EXPIRES_AT = 2_000;
-
-/** The moment the progress is read at. */
+/** The moment the progress is read at, before EXPIRES_AT. */
 const NOW = 1_000;
 
 /** Where an interview is held. */
 const HREF = "/c/applications/a/interview/screening";
-
-/** An interview invited until EXPIRES_AT, with `changes` on top. */
-function interview(changes: Partial<Interview> = {}): Interview {
-	return {
-		id: newInterviewId(),
-		applicationId: APPLICATION,
-		kind: "screening",
-		status: "invited",
-		plan: "interviews/a/b/plan.json",
-		invitedAt: 0,
-		expiresAt: EXPIRES_AT,
-		openedAt: null,
-		joinedAt: null,
-		rejoinedAt: null,
-		startedAt: null,
-		leftAt: null,
-		endedAt: null,
-		endReason: null,
-		video: null,
-		...changes,
-	};
-}
 
 /** The assessment, assigned, submitted at `submittedAt` (null: not yet). */
 function submission(submittedAt: number | null): AssessmentSubmission {
@@ -190,6 +167,18 @@ describe("readCurrentStage", () => {
 		expect(readCurrentStage(journey("finished", "review"))).toBe("assessment");
 		expect(readCurrentStage(journey("expired"))).toBe("screening");
 		expect(readCurrentStage(journey("none"))).toBe("analysis");
+	});
+});
+
+describe("readApplicationStatus", () => {
+	it("reads each status as the icon its row shows", () => {
+		expect(readApplicationStatus({ kind: "analyzing" })).toBe("in-progress");
+		expect(readApplicationStatus({ kind: "ready", until: EXPIRES_AT })).toBe("todo");
+		expect(readApplicationStatus({ kind: "stopped", until: EXPIRES_AT })).toBe("in-progress");
+		expect(readApplicationStatus({ kind: "expired", on: EXPIRES_AT })).toBe("backlog");
+		expect(readApplicationStatus({ kind: "finished", on: EXPIRES_AT })).toBe("done");
+		expect(readApplicationStatus({ kind: "assigned" })).toBe("todo");
+		expect(readApplicationStatus({ kind: "in-review", since: NOW })).toBe("in-review");
 	});
 });
 
