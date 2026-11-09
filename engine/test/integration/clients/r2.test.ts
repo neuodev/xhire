@@ -6,7 +6,7 @@ import { localBucket } from "@test/bucket";
 import { safe } from "@xhire/common";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { downloadObject, getObject, listKeys, putObject } from "@/clients/r2";
+import { downloadObject, getObject, listKeys, putJson, putObject, putText } from "@/clients/r2";
 
 vi.mock("@aws-sdk/client-s3", () => import("@test/s3"));
 
@@ -92,6 +92,22 @@ describe("listKeys", () => {
 
 		expect(listed.error()).toBeInstanceOf(ApplicationFailure);
 		expect(listed.error()).toMatchObject({ type: "R2RequestRejected", nonRetryable: true });
+	});
+});
+
+describe("putText", () => {
+	it("stores the text under the key", async () => {
+		await putText({ key: "prompts/0b6f/job.txt", text: "# Job" });
+
+		expect(text("prompts/0b6f/job.txt")).toBe("# Job");
+	});
+});
+
+describe("putJson", () => {
+	it("stores the value as indented JSON, for a person to read", async () => {
+		await putJson({ key: "prompts/0b6f/schema.json", value: { type: "object" } });
+
+		expect(text("prompts/0b6f/schema.json")).toBe('{\n  "type": "object"\n}');
 	});
 });
 

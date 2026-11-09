@@ -1,42 +1,3 @@
-import type { Message, MessageParam } from "@anthropic-ai/sdk/resources/messages";
-import { ApplicationFailure, heartbeat } from "@temporalio/activity";
-import type {
-	ApplicationId,
-	ClaudeBatchId,
-	InterviewEndReason,
-	InterviewId,
-	InterviewKind,
-} from "@xhire/common";
-import { models } from "@xhire/db/node";
-import type { NewInterview } from "@xhire/db/schemas";
-import type { InterviewReminderType } from "@xhire/email";
-
-import type { Applicant } from "@/activities/application";
-import { readPdf } from "@/activities/cv/pdf";
-import { type StagePage, sendStageEmail } from "@/activities/email";
-import {
-	buildOutputFormat,
-	type ClaudeRequest,
-	collectBatchAnswer,
-	readAnswer,
-	sendToClaude,
-} from "@/clients/anthropic";
-import { countActiveRecordings, type RoomId } from "@/clients/livekit";
-import { getObject, putObject } from "@/clients/r2";
-import {
-	type Feedback,
-	type PlanAnswer,
-	PlanSchema,
-	review,
-	type StoredPlan,
-} from "@/interview/screening/plan";
-import {
-	instructions,
-	type ReportBySource,
-	renderSourcesMessage,
-} from "@/interview/screening/prompt";
-import { PLAN_MODEL, revision } from "@/interview/shared";
-
 /**
  * The interview activities, each one step the workflow (workflows/application/interview.ts)
  * strings together, and each safe to retry: reading what the plan is written from, storing the
@@ -50,6 +11,37 @@ import { PLAN_MODEL, revision } from "@/interview/shared";
  * An answer comes back read and reviewed (interview/screening/plan.ts, `review`): the workflow keeps a
  * plan that breaks no rule, and asks again otherwise.
  */
+import type { Message } from "@anthropic-ai/sdk/resources/messages";
+import { ApplicationFailure } from "@temporalio/activity";
+import type { ApplicationId, InterviewEndReason, InterviewId, InterviewKind } from "@xhire/common";
+import { models } from "@xhire/db/node";
+import type { NewInterview } from "@xhire/db/schemas";
+import type { InterviewReminderType } from "@xhire/email";
+
+import type { Applicant } from "@/activities/application";
+import { readPdf } from "@/activities/cv/pdf";
+import { type StagePage, sendStageEmail } from "@/activities/email";
+import { answerOf, type ClaudeRequest, outputFormat, received } from "@/clients/anthropic";
+import { countActiveRecordings } from "@/clients/livekit";
+import { getObject, putJson, putText } from "@/clients/r2";
+import {
+	type Feedback,
+	type Plan,
+	type PlanAnswer,
+	PlanSchema,
+	review,
+	type StoredPlan,
+} from "@/interview/screening/plan";
+import {
+	instructions,
+	type ReportBySource,
+	renderSourcesMessage,
+} from "@/interview/screening/prompt";
+import { PLAN_MODEL, revision } from "@/interview/shared";
+import type { StoredPlan as StoredTechnicalPlan } from "@/interview/technical/plan";
+import { PLAN_FORMAT as TECHNICAL_PLAN_FORMAT } from "@/interview/technical/request";
+import { askAndCheck } from "@/shared/ask";
+import { type Asked, buildConversation } from "@/shared/attempts";
 
 /** Room for the plan, some 4,000 tokens, and the thinking before it. */
 const PLAN_MAX_TOKENS = 16_000;
@@ -60,23 +52,14 @@ const PLAN_MAX_TOKENS = 16_000;
  */
 const PLAN_EFFORT = "medium";
 
-/** How the text Sonnet read is stored. */
-const TEXT_TYPE = "text/plain; charset=utf-8";
-
-/** How the plan, its schema and each request are stored. */
-const JSON_TYPE = "application/json";
-
-/** The indent the stored schema is written with, for a person to read it. */
-const JSON_INDENT = 2;
-
 /**
  * The format Sonnet answers in, every time: the plan's JSON schema as the SDK sends it, which is
  * also what is kept next to the text it reads (`storePlanPrompt`).
  */
 const PLAN_FORMAT = buildOutputFormat(PlanSchema);
 
-/** Turns what is stored into the bytes the bucket keeps. */
-const encoder = new TextEncoder();
+/** The format each kind of interview's plan is written in. */
+const PLAN_FORMAT_BY_KIND = { screening: PLAN_FORMAT, technical: TECHNICAL_PLAN_FORMAT };
 
 /** Turns the bytes the bucket keeps back into text. */
 const decoder = new TextDecoder();
@@ -153,31 +136,28 @@ async function readText(key: string | null | undefined): Promise<string | null> 
 
 /**
  * Keeps the text Sonnet reads in the bucket, and the JSON schema it answers in beside it, under the keys
- * the workflow names (storage.applications.interviews.screening.prompts.plan, @xhire/common).
+ * the workflow names (storage.applications.interviews.<kind>.prompts.plan, @xhire/common).
  */
 export async function storePlanPrompt({
+	kind,
 	prompt,
 	schema,
 	text,
 }: {
-	/** Where the text goes: …/interviews/screening/prompts/plan/prompt.txt. */
+	/** The interview the plan is for, which picks its schema. */
+	kind: InterviewKind;
+	/** Where the text goes: …/interviews/<kind>/prompts/plan/prompt.txt. */
 	prompt: string;
-	/** Where the schema goes: …/interviews/screening/prompts/plan/schema.json. */
+	/** Where the schema goes: …/interviews/<kind>/prompts/plan/schema.json. */
 	schema: string;
 	/** What Sonnet reads. */
 	text: string;
 }): Promise<void> {
-	const format = JSON.stringify(PLAN_FORMAT.schema, null, JSON_INDENT);
 	await Promise.all([
-		putObject({ key: prompt, bytes: encoder.encode(text), contentType: TEXT_TYPE }),
-		putObject({ key: schema, bytes: encoder.encode(format), contentType: JSON_TYPE }),
+		putText({ key: prompt, text }),
+		putJson({ key: schema, value: PLAN_FORMAT_BY_KIND[kind].schema }),
 	]);
 }
-
-/** What asking Sonnet for the plan did: answered at once (`direct`), or put it in a batch. */
-export type Asked =
-	| { kind: "answered"; answer: PlanAnswer }
-	| { kind: "batched"; batchId: ClaudeBatchId };
 
 /**
  * Asks Sonnet for the plan, from `message`, as config.anthropic's mode says
@@ -204,28 +184,22 @@ export async function askForPlan({
 	feedback: Feedback;
 	/** Where to keep the request: …/interviews/screening/prompts/plan/attempt-<n>.json. */
 	requestKey: string;
-}): Promise<Asked> {
+}): Promise<Asked<Plan>> {
 	const request = planRequest(message, feedback);
-
-	/** Kept before it is sent, so a request Claude refuses is kept as well. */
-	const kept = JSON.stringify(request, null, JSON_INDENT);
-	await putObject({ key: requestKey, bytes: encoder.encode(kept), contentType: JSON_TYPE });
-
-	/**
-	 * A batched request has no answer yet: collectPlan collects it. Each event Sonnet streams is a
-	 * heartbeat, so a slow answer runs on and a stalled one stops.
-	 */
-	const sent = await sendToClaude({ id: interviewId, request, see: () => heartbeat() });
-	if (sent.kind === "batched") return sent;
-	return { kind: "answered", answer: read(sent.message) };
+	return await askAndCheck({ id: interviewId, request, requestKey, check: read });
 }
 
 /**
  * The batched answer, read and reviewed, once its batch has ended. Throws the retryable
  * BatchPending while the batch runs: the activity's retry policy is the poll.
  */
-export async function collectPlan({ batchId }: { batchId: ClaudeBatchId }): Promise<PlanAnswer> {
-	return read(await collectBatchAnswer(batchId));
+export async function collectPlan({
+	batchId,
+}: {
+	/** The batch the request went in. */
+	batchId: string;
+}): Promise<PlanAnswer> {
+	return read(await received(batchId));
 }
 
 /**
@@ -241,46 +215,28 @@ function planRequest(message: string, feedback: Feedback): ClaudeRequest {
 		model: PLAN_MODEL,
 		max_tokens: PLAN_MAX_TOKENS,
 		system: [{ type: "text", text: instructions.render(), cache_control: { type: "ephemeral" } }],
-		messages: conversation(message, feedback),
+		messages: buildConversation({ message, feedback, revision }),
 		output_config: { effort: PLAN_EFFORT, format: PLAN_FORMAT },
 	};
 }
 
-/** The conversation so far: the sources, and when asked again, the last plan and its broken rules. */
-function conversation(message: string, feedback: Feedback): MessageParam[] {
-	/**
-	 * Cached up to the sources, the bulk of the input, so asking again within the cache's five
-	 * minutes (development, direct) reads them at a tenth of the price.
-	 */
-	const sources: MessageParam = {
-		role: "user",
-		content: [{ type: "text", text: message, cache_control: { type: "ephemeral" } }],
-	};
-	if (feedback === null) return [sources];
-	return [
-		sources,
-		{ role: "assistant", content: JSON.stringify(feedback.plan) },
-		{ role: "user", content: revision.render({ failed: feedback.failed }) },
-	];
-}
-
 /** The plan in Sonnet's answer, the rules it breaks, and the tokens it took. */
 function read(message: Message): PlanAnswer {
-	const answered = readAnswer(message, PlanSchema);
-	return { plan: answered.answer, failed: review(answered.answer), tokens: answered.tokens };
+	const answered = answerOf(message, PlanSchema);
+	return { ...answered, failed: review(answered.answer) };
 }
 
-/** Keeps the plan in the bucket, under the key the workflow names, for the agent to read. */
+/** Keeps either interview's plan in the bucket, under the key the workflow names. */
 export async function storePlan({
 	key,
 	plan,
 }: {
-	/** Where the plan goes: interviews/<application>/<id>/plan.json. */
+	/** Where the plan goes: …/interviews/<kind>/plan.json. */
 	key: string;
-	/** The plan, with the call it makes and how it was made. */
-	plan: StoredPlan;
+	/** The plan, and how it was made. */
+	plan: StoredPlan | StoredTechnicalPlan;
 }): Promise<void> {
-	await putObject({ key, bytes: encoder.encode(JSON.stringify(plan)), contentType: JSON_TYPE });
+	await putJson({ key, value: plan });
 }
 
 /** Invites the candidate to the interview, its plan written: once, however often retried. */

@@ -102,8 +102,7 @@ async function draftPlan({
 }): Promise<PlanAnswer> {
 	const first = await runPlanAttempt({ folder, attempt: 1, message, feedback: null, files });
 	if (first.failed.length === 0) return first;
-	const feedback = { plan: first.plan, failed: first.failed };
-	return runPlanAttempt({ folder, attempt: 2, message, feedback, files });
+	return runPlanAttempt({ folder, attempt: 2, message, feedback: first, files });
 }
 
 /**
@@ -148,7 +147,7 @@ await writeFile(join(folder, "plan.txt"), message);
 await writeJson({ folder, name: "plan.schema.json", value: PLAN_FORMAT.schema });
 
 /** The plan, and the document an engineer checks it by. */
-const answer = await draftPlan({ folder, message, files });
-await writeFile(join(folder, "review.md"), buildPlanReport(answer.plan, files).print());
-console.log(answer.failed.length === 0 ? "Kept every rule." : "Broke rules after every attempt.");
+const drafted = await draftPlan({ folder, message, files });
+await writeFile(join(folder, "review.md"), buildPlanReport(drafted.answer, files).print());
+console.log(drafted.failed.length === 0 ? "Kept every rule." : "Broke rules after every attempt.");
 console.log(`Read ${join(folder, "review.md")}`);

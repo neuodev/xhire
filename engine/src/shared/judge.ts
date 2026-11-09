@@ -1,19 +1,20 @@
-import type { ClefFiles, ClefQuestions, Model, RequestMode, Tokens } from "@xhire/common";
-import { type Answers, ask, CLEF } from "@/clients/clef";
-import { putObject } from "@/clients/r2";
-
 /**
  * Asking Clef for an analysis, as every judging activity does: the questions over the text, each request
  * kept in the bucket in a folder of its own the workflow names (storage in @xhire/common), so a report
  * holds the key, not the text: the text Clef read (prompt.txt), the questions it answered
  * (questions.json), and its response once it answers (answer.json).
  */
+import type { ClefFiles, ClefQuestions, Model, RequestMode, Tokens } from "@xhire/common";
+
+import { type Answers, ask, CLEF } from "@/clients/clef";
+import { JSON_TYPE, putJson, putText } from "@/clients/r2";
 
 /**
  * A request to a model, as an activity made it: the model, how it was sent, its tokens, the
  * text it read.
  */
 export type ModelRequest = Tokens & {
+	/** The model asked. */
 	model: Model;
 	/** `batch` through Anthropic's Batch API, at half the cost; Clef is always `direct`. */
 	mode: RequestMode;
@@ -26,22 +27,13 @@ export type ModelRequest = Tokens & {
  * tokens), which the workflow records as spent. Null when it was asked nothing.
  */
 export type Judgement = {
+	/** Each option's probability, by question. */
 	answers: Answers;
+	/** The key of the text it read; null when it was asked nothing. */
 	prompt: string | null;
+	/** The request it took; null when it was asked nothing. */
 	request: ModelRequest | null;
 };
-
-/** How the text Clef read is stored. */
-const TEXT_TYPE = "text/plain; charset=utf-8";
-
-/** How the questions and Clef's response are stored. */
-const JSON_TYPE = "application/json";
-
-/** The indent the stored questions are written with, for a person to read them. */
-const JSON_INDENT = 2;
-
-/** Turns the texts stored in the bucket into UTF-8 bytes. */
-const encoder = new TextEncoder();
 
 /**
  * Stores the text (`state`) and the questions in the request's folder, then asks Clef the questions over
@@ -56,23 +48,24 @@ export async function judge({
 }: {
 	/** Where the request's files go: …/prompts/cv/prompt.txt, questions.json, answer.json. */
 	files: ClefFiles;
+	/** The text Clef reads. */
 	state: string;
+	/** The questions it answers. */
 	questions: ClefQuestions;
 	/** Images Clef reads with the text, as data URLs: a profile photo. */
 	images?: string[];
 }): Promise<Judgement> {
+	/** No question: nothing to ask, keep or pay for. */
 	if (Object.keys(questions).length === 0) return { answers: {}, prompt: null, request: null };
-	const questionsJson = JSON.stringify(questions, null, JSON_INDENT);
+
+	/** The request kept, then asked, then its response kept as it came back. */
 	await Promise.all([
-		putObject({ key: files.prompt, bytes: encoder.encode(state), contentType: TEXT_TYPE }),
-		putObject({
-			key: files.questions,
-			bytes: encoder.encode(questionsJson),
-			contentType: JSON_TYPE,
-		}),
+		putText({ key: files.prompt, text: state }),
+		putJson({ key: files.questions, value: questions }),
 	]);
 	const { answers, tokens, response } = await ask({ state, questions, images });
-	await putObject({ key: files.answer, bytes: encoder.encode(response), contentType: JSON_TYPE });
+	await putText({ key: files.answer, text: response, contentType: JSON_TYPE });
+
 	const prompt = files.prompt;
 	return { answers, prompt, request: { model: CLEF, mode: "direct", prompt, ...tokens } };
 }

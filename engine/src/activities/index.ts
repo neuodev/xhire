@@ -67,8 +67,6 @@ export {
 	judgeTechnical,
 	readTechnicalEvidence,
 	readTechnicalPlanSources,
-	storeTechnicalPlan,
-	storeTechnicalPlanPrompt,
 } from "@/activities/interview/technical";
 export {
 	advanceApplications,

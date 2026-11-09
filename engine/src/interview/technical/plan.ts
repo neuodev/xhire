@@ -1,3 +1,15 @@
+/**
+ * The assessment review's plan: what Sonnet writes before the technical interview, from the job,
+ * the assessment's instructions and the repository alone, never Clef's evaluation, so that cannot
+ * bias it. Every submission is built with AI, so the plan never asks who wrote the code: it tests
+ * whether the candidate understands it, and stands behind the decisions in it.
+ *
+ * The schema follows ARQ (@xhire/common, arq.ts): the model restates what was asked and what was
+ * built, lists the decisions and weak spots the code shows, shares the must minutes out, writes
+ * each section's questions to fit, then checks its own rules. `findBrokenRules` reads those checks back and
+ * measures what the model cannot be trusted to: the minutes, and that each question's lines are
+ * there and say what the model copied from them.
+ */
 import {
 	ASSESSMENT_REVIEW_MINUTES,
 	type Check,
@@ -12,21 +24,8 @@ import type { NewInterviewSection } from "@xhire/db/schemas";
 import { z } from "zod";
 
 import type { FileText } from "@/github/repository";
-import type * as Attempts from "@/interview/attempts";
 import { type CallIds, MAX_QUESTION_MINUTES } from "@/interview/shared";
-
-/**
- * The assessment review's plan: what Sonnet writes before the technical interview, from the job,
- * the assessment's instructions and the repository alone, never Clef's evaluation, so that cannot
- * bias it. Every submission is built with AI, so the plan never asks who wrote the code: it tests
- * whether the candidate understands it, and stands behind the decisions in it.
- *
- * The schema follows ARQ (@xhire/common, arq.ts): the model restates what was asked and what was
- * built, lists the decisions and weak spots the code shows, shares the must minutes out, writes
- * each section's questions to fit, then checks its own rules. `findBrokenRules` reads those checks back and
- * measures what the model cannot be trusted to: the minutes, and that each question's lines are
- * there and say what the model copied from them.
- */
+import type * as Attempts from "@/shared/attempts";
 
 /** Minutes kept for greeting the candidate and explaining the editor. */
 const GREETING_MINUTES = 2;
@@ -225,11 +224,11 @@ export type Plan = z.infer<typeof PlanSchema>;
 /** The version of the plan's schema and prompt, saved with each plan. */
 export const PLAN_VERSION = 1;
 
-/** What Sonnet is asked again with, when this plan broke a rule (interview/attempts.ts). */
+/** What Sonnet is asked again with, when this plan broke a rule (shared/attempts.ts). */
 export type Feedback = Attempts.Feedback<Plan>;
 
 /** Sonnet's answer, read: this plan, the rules it breaks, and the tokens it took. */
-export type PlanAnswer = Attempts.PlanAnswer<Plan>;
+export type PlanAnswer = Attempts.CheckedAnswer<Plan>;
 
 /** A plan as it is kept in the bucket: Sonnet's whole answer, and how it was made. */
 export type StoredPlan = {
