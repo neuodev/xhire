@@ -514,6 +514,17 @@
 }
 
 /*
+ * Arabic letters such as ح and ي reach below a tight line (13px text on a 16px line), so cut text
+ * is clipped along its line only. Unlike hidden, clip leaves a flex item unable to shrink below
+ * its text, hence min-width. Outside any layer, so it wins over Tailwind's own truncate.
+ */
+.truncate {
+	min-width: 0;
+	overflow-x: clip;
+	overflow-y: visible;
+}
+
+/*
  * A skeleton's bar (components/common/skeleton.tsx): the skeleton tint, its sheen sweeping
  * across it every 3s; still for a visitor who asks for less motion.
  */
