@@ -27,6 +27,8 @@ import {
 	FindingsGroup,
 	Likeliest,
 	Measure,
+	Summary,
+	SummarySkeleton,
 } from "@/components/applicants/application/answers";
 import { FoundFlags, RowGroup } from "@/components/applicants/application/flags";
 import { type CvFile, CvValue } from "@/components/applicants/cv";
@@ -47,7 +49,6 @@ import {
 } from "@/components/common/document";
 import { Empty } from "@/components/common/empty";
 import { FoldRow } from "@/components/common/list";
-import { Skeleton } from "@/components/common/skeleton";
 
 /** A level a job is posted at. */
 type Seniority = (typeof SENIORITIES)[number];
@@ -426,19 +427,6 @@ function Source({
 	);
 }
 
-/**
- * The source's summary, a paragraph set in its own language's direction, so English lines keep an
- * even left edge on an Arabic page; nothing until it is written.
- */
-function Summary({ text }: { text: string | null }) {
-	if (text === null) return null;
-	return (
-		<p dir="auto" className="text-body-lg text-ink">
-			{text}
-		</p>
-	);
-}
-
 /** Why a source shows nothing: why it was skipped, or that it has no report. */
 function reasonOf(found: { report: { skipped: string | null } } | null): string {
 	if (found === null || found.report.skipped === null) return "unread";
@@ -476,10 +464,7 @@ export function ApplicationAnalysisSkeleton() {
 			<span role="status" className="sr-only">
 				{t("loading.page")}
 			</span>
-			<div className="flex flex-col gap-2.5">
-				<Skeleton className="h-4 w-full" />
-				<Skeleton className="h-4 w-1/2" />
-			</div>
+			<SummarySkeleton />
 			<AnswersSkeleton />
 		</Document>
 	);

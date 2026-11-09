@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 
 import { RowGroup } from "@/components/applicants/application/flags";
 import { ListGroupSkeleton, RowColumns, rowVariants } from "@/components/common/list";
+import { Skeleton } from "@/components/common/skeleton";
 import { Tooltip } from "@/components/common/tooltip";
 
 /**
@@ -26,14 +27,37 @@ type AnswersById = Readonly<Record<string, Answer>>;
 /** Keys for the rows shown while the list loads. */
 const ROWS = ["one", "two", "three", "four", "five", "six"];
 
+/**
+ * What a stage found in a paragraph, set in its own language's direction, so English lines keep an
+ * even left edge on an Arabic page; nothing until it is written.
+ */
+export function Summary({ text }: { text: string | null }) {
+	if (text === null) return null;
+	return (
+		<p dir="auto" className="text-body-lg text-ink">
+			{text}
+		</p>
+	);
+}
+
+/** The summary while it loads. */
+export function SummarySkeleton() {
+	return (
+		<div className="flex flex-col gap-2.5">
+			<Skeleton className="h-4 w-full" />
+			<Skeleton className="h-4 w-1/2" />
+		</div>
+	);
+}
+
 /** The findings' group; nothing without any. */
 export function FindingsGroup({ count, children }: { count: number; children: ReactNode }) {
 	const t = useTranslations("applicants.application");
+	if (count === 0) return null;
 	return (
 		<RowGroup
 			icon={<ScanSearch aria-hidden className="size-3.5 text-mute" />}
 			title={t("findings")}
-			count={count}
 		>
 			{children}
 		</RowGroup>

@@ -20,7 +20,8 @@ import type {
 export type InterviewRecord = {
 	interview: Pick<Interview, "invitedAt" | "startedAt" | "endedAt">;
 	sections: readonly { questions: readonly { status: QuestionStatus }[] }[];
-	notes: number;
+	/** Its notes, which the overview only counts. */
+	notes: readonly unknown[];
 	talkedMs: number;
 };
 
@@ -152,6 +153,18 @@ function analysisStep(analyses: StageRecords["analyses"], flags: readonly Flag[]
 	};
 }
 
+/** An interview's questions done, of all planned: 11 of 12 → { done: 11, total: 12 }. */
+export function countQuestions(sections: InterviewRecord["sections"]): {
+	done: number;
+	total: number;
+} {
+	const questions = sections.flatMap((section) => section.questions);
+	return {
+		done: questions.filter((question) => question.status === "done").length,
+		total: questions.length,
+	};
+}
+
 /**
  * An interview: when it ended, or else when they were invited, and once it began its length, the
  * questions done of all planned, and any notes:
@@ -161,14 +174,13 @@ function interviewStep(record: InterviewRecord | null): Step {
 	if (record === null) return NOT_REACHED;
 	const at = record.interview.endedAt ?? record.interview.invitedAt;
 	if (record.interview.startedAt === null) return { at, facts: [] };
-	const questions = record.sections.flatMap((section) => section.questions);
-	const done = questions.filter((question) => question.status === "done").length;
-	const notes: Fact[] = record.notes > 0 ? [{ kind: "notes", count: record.notes }] : [];
+	const count = record.notes.length;
+	const notes: Fact[] = count > 0 ? [{ kind: "notes", count }] : [];
 	return {
 		at,
 		facts: [
 			{ kind: "length", seconds: record.talkedMs / msOf("1s") },
-			{ kind: "questions", done, total: questions.length },
+			{ kind: "questions", ...countQuestions(record.sections) },
 			...notes,
 		],
 	};

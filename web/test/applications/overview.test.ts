@@ -65,7 +65,7 @@ const HELD: InterviewRecord = {
 		{ questions: [{ status: "done" }, { status: "skipped" }] },
 		{ questions: [{ status: "done" }] },
 	],
-	notes: 4,
+	notes: ["one", "two", "three", "four"],
 	talkedMs: 872_000,
 };
 
@@ -151,7 +151,8 @@ describe("readOverview", () => {
 	});
 
 	it("leaves out notes an interview does not have", () => {
-		const facts = readOverview(records({ technical: { ...HELD, notes: 0 } })).steps.technical.facts;
+		const facts = readOverview(records({ technical: { ...HELD, notes: [] } })).steps.technical
+			.facts;
 		expect(facts.map((fact) => fact.kind)).toEqual(["length", "questions"]);
 	});
 

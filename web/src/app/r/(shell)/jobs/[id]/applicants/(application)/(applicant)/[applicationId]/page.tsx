@@ -14,6 +14,7 @@ import { OpenPanel } from "@/components/applicants/application/open";
 import { ApplicationOverview } from "@/components/applicants/application/overview";
 import { ApplicationPager } from "@/components/applicants/application/pager";
 import { ApplicationPanel } from "@/components/applicants/application/panel";
+import { ApplicationScreening } from "@/components/applicants/application/screening";
 import { ApplicationTabs } from "@/components/applicants/application/tabs";
 import { DISPLAY_COOKIE, readDisplay, stageOrderOf } from "@/components/applicants/display";
 import { displayName } from "@/components/applicants/person";
@@ -35,6 +36,7 @@ import { loadFindings } from "@/server/analysis";
 import { loadAssessmentRecord } from "@/server/assessments/report";
 import { loadOverview } from "@/server/overview";
 import { readPeople } from "@/server/people";
+import { loadScreening } from "@/server/screening";
 
 /** The page's address: the job's id, then the application's. */
 const ParamsSchema = z.strictObject({ id: JobIdSchema, applicationId: ApplicationIdSchema });
@@ -75,10 +77,11 @@ export default async function ApplicantPage({
 
 	/** Everything the tabs show, and the list's order for the pager, read together. */
 	const scope = { orgId, applicationId, assessmentId: job.assessmentId };
-	const [people, overview, findings, record, turns, t] = await Promise.all([
+	const [people, overview, findings, screening, record, turns, t] = await Promise.all([
 		readPeople([applicant.userId]),
 		loadOverview(scope),
 		loadFindings(applicationId),
+		loadScreening(applicationId),
 		loadAssessmentRecord(scope),
 		models.applications.turnsForJob({ orgId, jobId: id, filters, sort: display.sort }),
 		getTranslations(),
@@ -118,6 +121,7 @@ export default async function ApplicantPage({
 					asks={job.seniority}
 				/>
 			)}
+			screening={(state) => <ApplicationScreening state={state} record={screening} />}
 			assessment={(view, state) => (
 				<ApplicationAssessment
 					view={view}

@@ -14,13 +14,14 @@ const STATES: StageStates = {
 };
 
 /** The panel at an address, as markup. */
-function panel(address: Address): string {
+function panel(address: Address, states = STATES): string {
 	return renderInEnglish(
 		<ApplicationPanel
 			address={address}
-			states={STATES}
+			states={states}
 			overview="overview panel"
 			analysis={(view) => `${view} findings`}
+			screening={(state) => `the interview, ${state}`}
 			assessment={(view, state) => `${view} of the submission, ${state}`}
 		/>,
 	);
@@ -29,6 +30,12 @@ function panel(address: Address): string {
 describe("ApplicationPanel", () => {
 	it("shows the overview on its tab", () => {
 		expect(panel({ tab: "overview", view: null })).toBe("overview panel");
+	});
+
+	it("shows the interview once the applicant is in the stage", () => {
+		expect(panel({ tab: "screening", view: null }, { ...STATES, screening: "completed" })).toBe(
+			"the interview, completed",
+		);
 	});
 
 	it("shows the analysis at its view", () => {

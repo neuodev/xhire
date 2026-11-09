@@ -3,28 +3,27 @@ import "server-only";
 import type { ApplicationId, AssessmentId, InterviewKind, OrgId } from "@xhire/common";
 import type { AssessmentEvaluation } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
+import { cache } from "react";
 
-import {
-	type InterviewRecord,
-	type Overview,
-	readOverview,
-	type StageRecords,
-} from "@/applications/overview";
+import { type Overview, readOverview, type StageRecords } from "@/applications/overview";
 
-/** An interview with what the overview says of it; null before the invitation. */
-async function loadInterview(
-	applicationId: ApplicationId,
-	kind: InterviewKind,
-): Promise<InterviewRecord | null> {
+/**
+ * An interview with its sections, notes, sessions, time talked and report; null before the
+ * invitation. Read once per request, as the overview and the interview's own tab both show it.
+ */
+export const loadInterview = cache(async (applicationId: ApplicationId, kind: InterviewKind) => {
 	const interview = await models.interviews.readByKind({ applicationId, kind });
 	if (interview === null) return null;
-	const [sections, notes, talkedMs] = await Promise.all([
+	const [sections, notes, sessions, talkedMs, evaluation] = await Promise.all([
 		models.interviews.readSections(interview.id),
 		models.interviews.readNotes(interview.id),
+		models.interviews.readSessions(interview.id),
 		models.interviews.readTalkedMs(interview.id),
+		models.interviews.readEvaluation(interview.id),
 	]);
-	return { interview, sections, notes: notes.length, talkedMs };
-}
+	const report = evaluation === null ? null : evaluation.report;
+	return { interview, sections, notes, sessions, talkedMs, report };
+});
 
 /** The title of the job's assessment; null for a job without one. */
 async function loadTitle(orgId: OrgId, id: AssessmentId | null): Promise<string | null> {

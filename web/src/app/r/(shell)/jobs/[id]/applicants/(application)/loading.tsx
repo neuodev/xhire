@@ -6,6 +6,7 @@ import { ApplicationAnalysisSkeleton } from "@/components/applicants/application
 import { ApplicationAssessmentSkeleton } from "@/components/applicants/application/assessment";
 import { ApplicationOverviewSkeleton } from "@/components/applicants/application/overview";
 import { ApplicationPagerSkeleton } from "@/components/applicants/application/pager";
+import { ApplicationScreeningSkeleton } from "@/components/applicants/application/screening";
 import { ApplicationTabsSkeleton } from "@/components/applicants/application/tabs";
 import { Document, type LoadingProperty, PropertiesSkeleton } from "@/components/common/document";
 import { Skeleton } from "@/components/common/skeleton";
@@ -49,6 +50,7 @@ export default function Loading() {
 function skeletonOf(address: Address): ReactNode {
 	if (address.tab === "overview") return <OverviewSkeleton />;
 	if (address.tab === "analysis") return <ApplicationAnalysisSkeleton />;
+	if (address.tab === "screening") return <ApplicationScreeningSkeleton />;
 	if (address.tab === "assessment") return <ApplicationAssessmentSkeleton view={address.view} />;
 	return <StageSkeleton />;
 }
