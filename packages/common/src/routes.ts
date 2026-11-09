@@ -96,8 +96,6 @@ export const ROUTES = {
 	 */
 	admin: "/admin",
 	adminCompany: "/admin/companies/:id",
-	adminCompanyUsage: "/admin/companies/:id/usage",
-	adminCompanyTransactions: "/admin/companies/:id/transactions",
 	adminVault: "/admin/vault",
 	adminVaultTokens: "/admin/vault/tokens",
 	adminVaultWorkspaces: "/admin/vault/workspaces",
@@ -183,8 +181,6 @@ export const ROUTE_PARAMS = {
 	cQuestionImage: { id: ApplicationIdSchema, file: z.string() },
 	cCv: { id: CvIdSchema },
 	adminCompany: { id: OrgIdSchema },
-	adminCompanyUsage: { id: OrgIdSchema },
-	adminCompanyTransactions: { id: OrgIdSchema },
 	adminAssessment: { id: AssessmentIdSchema },
 	adminQuestion: { id: QuestionIdSchema },
 	adminPost: { id: PostIdSchema },

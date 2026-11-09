@@ -99,7 +99,7 @@ export function AdminSidebar() {
 		<Frame head={<Brand to="admin" />}>
 			<NavLink
 				to="admin"
-				current={["admin", "adminCompany", "adminCompanyUsage", "adminCompanyTransactions"]}
+				current={["admin", "adminCompany"]}
 				icon={Building2}
 				label={t("companies")}
 			/>

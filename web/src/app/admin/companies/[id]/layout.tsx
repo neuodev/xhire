@@ -12,9 +12,9 @@ import { readCompany } from "@/server/companies";
 import { requireParams } from "@/server/params";
 
 /**
- * What a company's pages share, as the other admin pages are laid out: the way to give it more credit
- * in the navbar, and a chip per page under it. A layout, so moving between its pages keeps all this
- * and reads the company only once, and only the list under the chips shows its skeleton.
+ * What a company's tabs share, as the other admin pages are laid out: the way to give it more credit
+ * in the navbar, and a chip per tab under it. A layout, so moving between its tabs keeps all this
+ * and reads the company only once, and only what is under the chips shows its skeleton (page.tsx).
  */
 export default async function CompanyLayout({
 	children,
