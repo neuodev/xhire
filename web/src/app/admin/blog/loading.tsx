@@ -19,7 +19,7 @@ export default function Loading() {
 			<NavbarSkeleton crumbs={[{ label: t("title") }]}>
 				<Skeleton className="h-8 w-28 rounded-pill" />
 			</NavbarSkeleton>
-			<ListSkeleton chips={CHIPS} rows={ROWS} label={t("loading")} />
+			<ListSkeleton chips={CHIPS} header={false} rows={ROWS} label={t("loading")} />
 		</>
 	);
 }

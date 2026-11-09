@@ -1,14 +1,23 @@
 "use server";
 
 import { batch, egp, type JobId, OrgIdSchema, type RetryPolicy, route, safe } from "@xhire/common";
+import type { Page, Transaction } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { revalidatePath } from "next/cache";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
+import { z } from "zod";
 
 import { requireManagement } from "@/auth/management";
 import { GrantFormSchema } from "@/components/admin/schema";
-import { isCompany } from "@/server/companies";
+import {
+	type CompanyPage,
+	isCompany,
+	listCompanies,
+	listMembers,
+	listTransactions,
+	type MemberPage,
+} from "@/server/companies";
 import { workflows } from "@/server/workflows";
 
 /**
@@ -16,6 +25,56 @@ import { workflows } from "@/server/workflows";
  * browser can call, so each re-checks the caller is in management, and nothing else is exported
  * from here.
  */
+
+/** Where a page of companies or members starts, as the last page's `next` said: "20" → 20. */
+const CompanyCursorSchema = z.coerce.number().int().nonnegative();
+
+/**
+ * The next page of the company's members, as its list scrolls to its end. `from` is the page before's
+ * `next`, and anything else is an error.
+ */
+export async function loadMembers({
+	companyId,
+	from,
+}: {
+	companyId: string;
+	from: string;
+}): Promise<MemberPage> {
+	await requireManagement();
+	return listMembers({
+		orgId: OrgIdSchema.parse(companyId),
+		from: CompanyCursorSchema.parse(from),
+	});
+}
+
+/** The next page of the company's transactions, after the page before's `next`. */
+export async function loadTransactions({
+	companyId,
+	after,
+}: {
+	companyId: string;
+	after: string;
+}): Promise<Page<Transaction>> {
+	await requireManagement();
+	return listTransactions({ orgId: OrgIdSchema.parse(companyId), after });
+}
+
+/**
+ * The next page of the companies the search finds, as /admin's list scrolls to its end. `from` is the
+ * page before's `next`, and anything else is an error.
+ *
+ *   { query: "nile", from: "20" } → the 21st match on, and where the page after it starts
+ */
+export async function loadCompanies({
+	query,
+	from,
+}: {
+	query: string;
+	from: string;
+}): Promise<CompanyPage> {
+	await requireManagement();
+	return listCompanies({ query: z.string().parse(query), from: CompanyCursorSchema.parse(from) });
+}
 
 /**
  * Gives the company free credit, as the member signed in, for the reason they gave, and shows
@@ -49,7 +108,8 @@ export async function grantCredit({
 	/** After the response, so the member never waits on Temporal for credit already saved. */
 	after(() => signalCreditAdded(jobIds));
 
-	revalidatePath(route("adminCompany", { id: orgId }));
+	/** Its layout, so each of the company's tabs reads the credit afresh, not only the one open. */
+	revalidatePath(route("adminCompany", { id: orgId }), "layout");
 	return null;
 }
 

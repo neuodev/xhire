@@ -7,8 +7,9 @@
  * The version of LinkedIn's screening, which every saved screening records. Bump it with any
  * change to a question, an option or a finding's threshold. Version 2 stopped scoring: Clef
  * answers questions, and our code measures the findings. Version 3 finds an empty profile.
+ * Version 4 leaves a short role held alongside another job out of job hopping.
  */
-export const VERSION = 3;
+export const VERSION = 4;
 
 /**
  * New profile: an account younger than this, for a job at mid-level or above, in months.
@@ -17,7 +18,7 @@ export const NEW_PROFILE_MONTHS = 6;
 
 /**
  * Job hopping: this many short stints (under SHORT_STINT_MONTHS) ending within the last
- * JOB_HOPPING_WINDOW_MONTHS.
+ * JOB_HOPPING_WINDOW_MONTHS, not counting one held alongside another job.
  */
 export const JOB_HOPPING_STINTS = 3;
 
@@ -96,7 +97,7 @@ export const TITLES = {
 export const MAX_RECOMMENDATIONS = 10;
 
 /** The most posts we read, from the last year. */
-export const MAX_POSTS = 20;
+export const MAX_POSTS = 10;
 
 /** The most comments we read, from the last year. */
-export const MAX_COMMENTS = 20;
+export const MAX_COMMENTS = 10;

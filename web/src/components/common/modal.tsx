@@ -142,12 +142,13 @@ function Crumb({ label, first, last }: { label: string; first: boolean; last: bo
 
 /**
  * A crumb's label: the last as plain text in ink, the others as Linear's chip in a dialog, 24px
- * high and fully rounded, a step above the dialog and ringed (DESIGN.md §7, Property chip).
+ * high and fully rounded, a step above the dialog and ringed, its words 12px meta text inset 8px
+ * (DESIGN.md §7, Property chip), not the title's 13px it would inherit.
  */
 function CrumbLabel({ label, last }: { label: string; last: boolean }) {
 	if (last) return <span className="truncate text-ink">{label}</span>;
 	return (
-		<span className="flex h-6 min-w-0 items-center rounded-pill bg-chip px-2.5 text-body shadow-chip">
+		<span className="flex h-6 min-w-0 items-center rounded-pill bg-chip px-2 text-meta text-mute shadow-chip">
 			<span className="truncate">{label}</span>
 		</span>
 	);

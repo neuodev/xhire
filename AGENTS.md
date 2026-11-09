@@ -200,6 +200,9 @@ workspace needs its own entry in the root `package.json` scripts.
   naming the variants derives from it (`VariantProps<typeof gap>["edge"]`).
 - Loading is a skeleton (`components/common/skeleton.tsx`) in the shape of the content on its
   way, never a spinner or "Loading…" text; keep that text for screen readers only (`sr-only`).
+- A page's tabs are a `?tab=` on its one route, never a route each. It reads only the open tab, in
+  `<Suspense key={tab} fallback={<Skeleton />}>`, awaiting nothing above it but the address, as
+  `loading.tsx` does not fire on a query change: `app/admin/companies/[id]/page.tsx`.
 - No `{/* … */}` comments in JSX. Explain markup in a comment above the component, or move
   the commented part into a small component whose name says it.
 

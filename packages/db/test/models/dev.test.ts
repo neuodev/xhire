@@ -395,6 +395,66 @@ describe("what a rewind does to the scores", () => {
 	});
 });
 
+describe("Dev.deleteApplication", () => {
+	it("deletes the application and every row on it, freeing the credit its charges took", async () => {
+		const applied = await application();
+		await granted(applied);
+		await worked(applied);
+		await called(applied);
+
+		await dev.deleteApplication(applied.applicationId);
+
+		expect(await applications.byId(applied.applicationId)).toBeNull();
+		expect(await rowsOf(applied.applicationId)).toEqual({
+			linkedin: 0,
+			analyses: 0,
+			interviews: 0,
+			questions: 0,
+			submissions: 0,
+			evaluations: 0,
+			usage: 0,
+			transactions: 0,
+		});
+		expect(await transactions.readBalance(applied.orgId)).toEqual({
+			orgId: applied.orgId,
+			balance: GRANT,
+			held: 0,
+			available: GRANT,
+		});
+		// Counted by organisation, as a row its deletion had only nulled would no longer name the application.
+		const usageLeft = await db
+			.selectFrom("modelUsage")
+			.select("id")
+			.where("orgId", "=", applied.orgId)
+			.execute();
+		expect(usageLeft).toEqual([]);
+	});
+
+	it("leaves another application of the same job as it was", async () => {
+		const applied = await application();
+		await granted(applied);
+		const other = await application(applied.orgId);
+		await worked(applied);
+		await worked(other);
+		const before = await rowsOf(other.applicationId);
+
+		await dev.deleteApplication(applied.applicationId);
+
+		expect(await rowsOf(other.applicationId)).toEqual(before);
+		expect(await applications.byId(other.applicationId)).not.toBeNull();
+	});
+
+	it("does nothing for an application already gone, and refuses an id no uuid", async () => {
+		const { applicationId } = await application();
+
+		await dev.deleteApplication(applicationId);
+		await dev.deleteApplication(applicationId);
+
+		expect(await applications.byId(applicationId)).toBeNull();
+		await expect(dev.deleteApplication(MALFORMED_APPLICATION)).rejects.toThrow();
+	});
+});
+
 describe("Dev.rewindToCandidateAnalysis", () => {
 	it("deletes the application's score, so a flag does not outlive the rewind", async () => {
 		const { applicationId } = await application();

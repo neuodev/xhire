@@ -38,6 +38,8 @@ export default defineConfig({
 				"src/server/range.ts",
 				"src/server/repository.ts",
 				"src/components/call/autosave.ts",
+				"src/components/call/digesting.ts",
+				"src/components/call/orb.ts",
 				"src/hooks/send.ts",
 				"src/components/call/signal.ts",
 			],

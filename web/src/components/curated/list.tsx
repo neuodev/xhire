@@ -1,6 +1,7 @@
 import { CURATED_STATUSES, type CuratedStatus } from "@xhire/db/schemas";
 import { useTranslations } from "next-intl";
 
+import { useAmount } from "@/components/applications/salary";
 import { type Difficulty, DifficultyBars } from "@/components/common/difficulty";
 import { ChipLink } from "@/components/common/list";
 
@@ -17,24 +18,23 @@ type StatusChipsProps = {
 	counts: Record<CuratedStatus, number>;
 	/** The list showing a status, keeping its other filters; null for all of them. */
 	href(status: CuratedStatus | null): string;
-	/** How a count reads on hover: 2 → "2 assessments". */
-	hint(count: number): string;
 	/** Their analytics id, as `data-track`. */
 	track: string;
 };
 
 /**
- * The chips filtering one of our lists by status, All first, how many each holds on hover:
- *   { draft: 2, published: 5 } → "All", "7 assessments" on hover;  "Drafts", "2 assessments"; …
+ * The chips filtering one of our lists by status, All first, each with how many it holds:
+ *   { draft: 2, published: 5 } → (All 7) (Drafts 2) (Published 5)
  */
-export function StatusChips({ active, counts, href, hint, track }: StatusChipsProps) {
+export function StatusChips({ active, counts, href, track }: StatusChipsProps) {
 	const t = useTranslations("admin.curated.filters");
+	const amount = useAmount();
 	return (
 		<>
 			<ChipLink
 				href={href(null)}
 				label={t("all")}
-				hint={hint(counts.draft + counts.published)}
+				count={amount(counts.draft + counts.published)}
 				active={active === null}
 				track={track}
 			/>
@@ -43,7 +43,7 @@ export function StatusChips({ active, counts, href, hint, track }: StatusChipsPr
 					key={status}
 					href={href(status)}
 					label={t(status)}
-					hint={hint(counts[status])}
+					count={amount(counts[status])}
 					active={active === status}
 					track={track}
 				/>

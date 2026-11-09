@@ -78,7 +78,6 @@ function AddForm({
 	const t = useTranslations("admin.vault");
 	const router = useRouter();
 	const message = useErrorMessage();
-	const [busy, setBusy] = useState(false);
 	const [failure, setFailure] = useState<string | null>(null);
 
 	/** The name's field, which the dialog focuses as it opens. */
@@ -88,9 +87,7 @@ function AddForm({
 		schema: EntryFormSchema,
 		defaults: NEW_ENTRY,
 		onSubmit: async (values) => {
-			setBusy(true);
 			const added = await safe(addEntry({ env, form: values }));
-			setBusy(false);
 			if (added.errored()) return setFailure(t("errors.failed"));
 			if (added.unwrap() === "taken")
 				return setFailure(t("errors.taken", { env: t(`envs.${env}`) }));
@@ -109,13 +106,13 @@ function AddForm({
 			onOpenChange={onOpenChange}
 			crumbs={[t("title"), t(`envs.${env}`), t("form.addTitle")]}
 			onSubmit={form.handleSubmit}
-			busy={busy}
+			busy={form.submitting}
 			initialFocus={field}
 			footer={
 				<ModalActions
 					label={t("form.save")}
 					track="save-vault-entry"
-					busy={busy}
+					busy={form.submitting}
 					onCancel={() => onOpenChange(false)}
 				/>
 			}

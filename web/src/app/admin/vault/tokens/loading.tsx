@@ -16,9 +16,10 @@ export default function Loading() {
 			<NavbarSkeleton
 				crumbs={[{ label: t("title"), href: route("adminVault") }, { label: t("tokens.title") }]}
 			>
+				<Skeleton className="h-3 w-64" />
 				<Skeleton className="h-8 w-28 rounded-pill" />
 			</NavbarSkeleton>
-			<ListSkeleton rows={ROWS} label={t("tokens.loading")} />
+			<ListSkeleton header={false} rows={ROWS} label={t("tokens.loading")} />
 		</>
 	);
 }

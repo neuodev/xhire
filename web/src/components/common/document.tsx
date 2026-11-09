@@ -1,3 +1,4 @@
+import { cva, type VariantProps } from "class-variance-authority";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
@@ -130,14 +131,23 @@ export function DocumentBody(props: Part<{ images?: boolean }>) {
 /**
  * The column beside the document, as Linear lays out a project's: its cards of properties
  * (PropertyCard) 8px apart, with no line between it and the document; under the document on a
- * narrow screen.
+ * narrow screen. Its inset at the top, against what is beside it:
+ *   document  16px, all round
+ *   list      4px, level with a list's first row (ListRows)
  */
-const COLUMN = "flex flex-col gap-2 p-4";
+const column = cva("flex flex-col gap-2 px-4 pb-4", {
+	variants: { beside: { document: "pt-4", list: "pt-1" } },
+	defaultVariants: { beside: "document" },
+});
 
 /** The document's properties, in their column. */
-export function Properties({ label, children }: { label: string; children: ReactNode }) {
+export function Properties({
+	label,
+	beside,
+	children,
+}: { label: string; children: ReactNode } & VariantProps<typeof column>) {
 	return (
-		<aside aria-label={label} className={COLUMN}>
+		<aside aria-label={label} className={column({ beside })}>
 			{children}
 		</aside>
 	);
@@ -351,7 +361,7 @@ export function PropertiesSkeleton({
 }) {
 	const t = useTranslations("document");
 	return (
-		<div aria-hidden className={COLUMN}>
+		<div aria-hidden className={column()}>
 			<PropertyCard title={t("properties")}>
 				{labels.map((property, index) => (
 					<PropertySkeleton key={labelOf(property)} property={property} index={index} />

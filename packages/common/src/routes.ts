@@ -89,9 +89,10 @@ export const ROUTES = {
 	/** One of the candidate's CVs, the PDF itself, for them to open. */
 	cCv: "/c/cvs/:id",
 	/**
-	 * Our own team's side, under /admin: every company, and one company's credit and members; our
-	 * vault, each environment's settings, the tokens that pull them, the workspaces they are for,
-	 * and the log of every access to it; and the admin's own settings (language, theme).
+	 * Our own team's side, under /admin: every company, and one company's members, what it spent
+	 * lately and its transactions; our vault, each environment's settings, the tokens that pull them,
+	 * the workspaces they are for, and the log of every access to it; and the admin's own settings
+	 * (language, theme).
 	 */
 	admin: "/admin",
 	adminCompany: "/admin/companies/:id",

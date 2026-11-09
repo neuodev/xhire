@@ -107,7 +107,6 @@ function TokenForm({
 	const t = useTranslations("admin.vault");
 	const router = useRouter();
 	const message = useErrorMessage();
-	const [busy, setBusy] = useState(false);
 	const [failed, setFailed] = useState(false);
 
 	/** The name's field, which the dialog focuses as it opens. */
@@ -117,9 +116,7 @@ function TokenForm({
 		schema: VaultTokenFormSchema,
 		defaults: newVaultToken(env),
 		onSubmit: async (values) => {
-			setBusy(true);
 			const made = await safe(createToken({ form: values }));
-			setBusy(false);
 			setFailed(made.errored());
 			if (made.errored()) return;
 			onSecret(made.unwrap());
@@ -141,13 +138,13 @@ function TokenForm({
 			onOpenChange={onOpenChange}
 			crumbs={[t("title"), t("tokens.title"), t("tokens.createTitle")]}
 			onSubmit={form.handleSubmit}
-			busy={busy}
+			busy={form.submitting}
 			initialFocus={field}
 			footer={
 				<ModalActions
 					label={t("tokens.createConfirm")}
 					track="confirm-create-vault-token"
-					busy={busy}
+					busy={form.submitting}
 					disabled={form.state.envs.length === 0}
 					onCancel={() => onOpenChange(false)}
 				/>

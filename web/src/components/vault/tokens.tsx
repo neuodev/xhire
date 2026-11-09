@@ -4,8 +4,8 @@ import { useFormatter, useNow, useTranslations } from "next-intl";
 
 import { Empty } from "@/components/common/empty";
 import {
-	ListHeader,
 	ListRows,
+	ListSummary,
 	RowActions,
 	RowDate,
 	RowText,
@@ -19,11 +19,10 @@ import { CreateToken, RevokeToken } from "@/components/vault/token";
 import type { People } from "@/vault/read";
 
 /**
- * The vault's tokens in /admin/vault/tokens, as a Linear list across the page: a group row saying
- * how many there are and what they do, then one dense row per token, the newest first; until there
- * is one, the page introduces them instead, with the way to make the first.
+ * The vault's tokens in /admin/vault/tokens, as a Linear list across the page: one dense row per
+ * token, the newest first, how many there are and what they do being in the navbar (TokensSummary);
+ * until there is one, the page introduces them instead, with the way to make the first.
  *
- *   2 tokens   Each pulls every setting in its environments, secrets included…
  *   ⚿  Ahmed's laptop  xv_hskyETUo…  Pulls Production and Local · never used       ⊘  (A)  20 Oct
  *   ⚿  CI  xv_9dKe31Vm…  Pulls Production · Revoked 3 days ago                        (S)   2 Oct
  */
@@ -37,11 +36,9 @@ export function TokenList({
 	/** The environment the new token's dialog starts with picked, when the link names one. */
 	env: VaultEnv | null;
 }) {
-	const t = useTranslations("admin.vault.tokens");
 	if (tokens.length === 0) return <NoTokens env={env} />;
 	return (
 		<section className="flex flex-col">
-			<ListHeader count={t("count", { count: tokens.length })} detail={t("description")} />
 			<ListRows>
 				{tokens.map((token) => (
 					<TokenRow key={token.id} token={token} people={people} />
@@ -49,6 +46,13 @@ export function TokenList({
 			</ListRows>
 		</section>
 	);
+}
+
+/** How many tokens there are and what they do, for the navbar; nothing before the first token. */
+export function TokensSummary({ tokens }: { tokens: VaultToken[] }) {
+	const t = useTranslations("admin.vault.tokens");
+	if (tokens.length === 0) return null;
+	return <ListSummary count={t("count", { count: tokens.length })} detail={t("description")} />;
 }
 
 /**

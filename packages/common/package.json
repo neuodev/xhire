@@ -23,7 +23,7 @@
 	"dependencies": {
 		"@types/ms": "2.1.0",
 		"diff": "9.0.0",
-		"ms": "3.0.0-canary.1",
+		"ms": "3.0.0-canary.202508261828",
 		"zod": "4.6.5"
 	}
 }

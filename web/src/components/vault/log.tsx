@@ -7,7 +7,6 @@ import { useLocale, useTranslations } from "next-intl";
 import {
 	ChipLink,
 	ListBar,
-	ListHeader,
 	ListNone,
 	ListRows,
 	RowDate,
@@ -23,12 +22,11 @@ import type { LogPage } from "@/vault/read";
 
 /**
  * The vault's access log in /admin/vault/log, as a Linear list across the page: chips for the
- * environments, with the action filter at the bar's end; a group row saying which page this is
- * and how long the log keeps; then one dense row per access, the newest first, and the way to the
- * pages around this one.
+ * environments, with the action filter at the bar's end; then one dense row per access, the newest
+ * first, and the way to the pages around this one. Which page this is and how long the log keeps is
+ * in the navbar over it (log/page.tsx).
  *
  *   (All) (Production) (Staging) (Local)                           [All actions ▾]
- *   Page 1   Every access to the vault in the last 30 days.
  *   ◉  Pulled APP_URL Local web  197.34.1.20 · Egypt · curl/8.7.1        (⚿)  24 Oct, 13:37
  *   ⚠  Denied  185.220.101.4 · T1                                         (⚿)  24 Oct, 13:36
  *   ◉  Viewed Production  ::1 · Mozilla/5.0 (Macintosh…                   (A)  24 Oct, 13:35
@@ -37,13 +35,10 @@ export function AccessLog({
 	log,
 	filter,
 	page,
-	retention,
 }: {
 	log: LogPage;
 	filter: VaultFilter;
 	page: number;
-	/** How long the log keeps an access, as its group row says it. */
-	retention: string;
 }) {
 	const t = useTranslations("admin.vault");
 	return (
@@ -66,7 +61,6 @@ export function AccessLog({
 				))}
 				<ActionFilter filter={filter} />
 			</ListBar>
-			<ListHeader count={t("log.page", { page })} detail={retention} />
 			<Accesses log={log} />
 			<Paging filter={filter} page={page} more={log.more} />
 		</section>

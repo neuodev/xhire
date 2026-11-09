@@ -9,7 +9,7 @@ import { requireManagement } from "@/auth/management";
 import { ListNone } from "@/components/common/list";
 import { Navbar } from "@/components/navbar";
 import { AddEntry } from "@/components/vault/add";
-import { EntryList } from "@/components/vault/entries";
+import { EntriesSummary, EntryList } from "@/components/vault/entries";
 import { ImportEntries } from "@/components/vault/importer";
 import { readVault } from "@/vault/read";
 
@@ -55,6 +55,7 @@ export default async function VaultPage({
 	return (
 		<div className="flex min-h-full flex-col">
 			<Navbar crumbs={[{ label: t("title") }]}>
+				<EntriesSummary env={env} count={vault.entries.length} />
 				<ImportEntries env={env} entries={vault.entries} workspaces={vault.workspaces} />
 				<AddEntry env={env} workspaces={vault.workspaces} />
 			</Navbar>

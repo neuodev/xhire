@@ -1,4 +1,5 @@
 import { ApplicationIdSchema, JobIdSchema, newApplicationId } from "@xhire/common";
+import { ApplicationIdlePhaseSchema, ApplicationPhaseSchema } from "@xhire/workflows";
 import { describe, expect, it } from "vitest";
 
 import { type JobRunState, JobRunStateSchema, JobState, SIGNAL_BATCH } from "@/workflows/job/state";
@@ -152,6 +153,122 @@ describe("JobState signals", () => {
 
 		state.apply("credit-added", {});
 		expect(state.toObject().due).toBe(true);
+	});
+
+	it.each([
+		["analysis", "analyzed", "screening", "inviting"],
+		["screening", "evaluated", "assessment", "inviting"],
+		["screening", "abandoned", "assessment", "inviting"],
+		["screening", "completed", "assessment", "inviting"],
+		["screening", "dormant", "assessment", "inviting"],
+		["screening", "uninvited", "assessment", "inviting"],
+		["assessment", "submitted", "assessment", "holding"],
+		["assessment", "evaluated", "technical", "inviting"],
+	])("moves on by hand from %s, %s to %s, %s", (name, sub, toName, toSub) => {
+		const from = ApplicationIdlePhaseSchema.parse({ name, sub });
+		const to = ApplicationPhaseSchema.parse({ name: toName, sub: toSub });
+		const state = buildState({ phaseByApplication: { [first]: from } });
+
+		state.apply("advance-requested", { applicationId: first });
+
+		expect(state.toObject().advances).toEqual([{ applicationId: first, from, to }]);
+		expect(state.determinePhase()).toEqual({ name: "selection", sub: "advancing" });
+	});
+
+	it("queues a move by hand once, however often it is asked for", () => {
+		const state = buildState({ phaseByApplication: { [first]: ANALYZED } });
+
+		state.apply("advance-requested", { applicationId: first });
+		state.apply("advance-requested", { applicationId: first });
+
+		expect(state.toObject().advances).toEqual([advanceOf(first)]);
+	});
+
+	it("keeps the moves already queued for others when one is moved on by hand", () => {
+		const state = buildState({
+			phaseByApplication: { [first]: ANALYZED },
+			advances: [advanceOf(second)],
+		});
+
+		state.apply("advance-requested", { applicationId: first });
+
+		expect(state.toObject().advances).toEqual([advanceOf(second), advanceOf(first)]);
+	});
+
+	it("does not move on by hand one with nowhere to go, or one it does not know", () => {
+		const state = buildState({
+			phaseByApplication: { [first]: { name: "screening", sub: "invited" } },
+		});
+
+		state.apply("advance-requested", { applicationId: first });
+		state.apply("advance-requested", { applicationId: second });
+
+		expect(state.toObject().advances).toEqual([]);
+	});
+
+	it("does not ask for a round when one is moved on by hand", () => {
+		const state = buildState({ phaseByApplication: { [first]: ANALYZED } });
+
+		state.apply("advance-requested", { applicationId: first });
+
+		expect(state.toObject().due).toBe(false);
+	});
+
+	it("releases by hand one still queued, ahead of the others, and only once", () => {
+		const reading = { name: "analysis", sub: "reading" } as const;
+		const state = buildState({
+			queue: [first, second],
+			phaseByApplication: { [first]: reading, [second]: reading },
+		});
+
+		state.apply("advance-requested", { applicationId: second });
+		state.apply("advance-requested", { applicationId: second });
+
+		expect(state.toObject()).toMatchObject({ queue: [first], toSignal: [second], advances: [] });
+		expect(state.determinePhase()).toEqual({ name: "selection", sub: "releasing" });
+	});
+
+	it("forgets a deleted application everywhere, leaving the others, and asks for a round", () => {
+		const state = buildState({
+			queue: [first, second],
+			toSignal: [first, second],
+			phaseByApplication: { [first]: ANALYZED, [second]: ANALYZED },
+			versionByApplication: { [first]: 1, [second]: 2 },
+			advances: [advanceOf(first), advanceOf(second)],
+		});
+
+		state.apply("application-deleted", { applicationId: first });
+
+		expect(state.toObject()).toMatchObject({
+			queue: [second],
+			toSignal: [second],
+			phaseByApplication: { [second]: ANALYZED },
+			versionByApplication: { [second]: 2 },
+			advances: [advanceOf(second)],
+			due: true,
+		});
+		expect(state.toObject().phaseByApplication[first]).toBeUndefined();
+		expect(state.toObject().versionByApplication[first]).toBeUndefined();
+	});
+
+	it("only asks for a round when the application deleted was never known", () => {
+		const state = buildState({ phaseByApplication: { [second]: ANALYZED } });
+
+		state.apply("application-deleted", { applicationId: first });
+
+		expect(state.toObject().phaseByApplication).toEqual({ [second]: ANALYZED });
+		expect(state.toObject().due).toBe(true);
+	});
+
+	it("does not move on by hand one already told to move", () => {
+		const state = buildState({ phaseByApplication: { [first]: ANALYZED } });
+
+		state.apply("advance-requested", { applicationId: first });
+		state.record("applications-advanced", { advances: [advanceOf(first)] });
+		state.apply("advance-requested", { applicationId: first });
+
+		expect(state.toObject().advances).toEqual([]);
+		expect(state.toObject().phaseByApplication[first]).toEqual(TO_SCREENING);
 	});
 });
 

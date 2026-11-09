@@ -5,25 +5,22 @@ import { useFormatter, useNow, useTranslations } from "next-intl";
 
 import type { TeamMember } from "@/blog/authors";
 import { Empty } from "@/components/common/empty";
-import { ListHeader, ListRows, rowVariants } from "@/components/common/list";
+import { ListRows, ListSummary, rowVariants } from "@/components/common/list";
 import { Tooltip } from "@/components/common/tooltip";
 import { CreateBlogToken, RevokeBlogToken } from "@/components/posts/token";
 
 /**
- * The blog's publishing tokens, as a Linear list across the page: a group row saying how many
- * there are and what they do, then one dense row per token, the newest first; until there is
- * one, the page introduces them instead, with the way to make the first.
+ * The blog's publishing tokens, as a Linear list across the page: one dense row per token, the
+ * newest first, how many there are and what they do being in the navbar (BlogTokensSummary); until
+ * there is one, the page introduces them instead, with the way to make the first.
  *
- *   2 tokens   Let another app write and publish posts, through Micropub.
- *   ⚿  Xsocial   xb_Lr7Wq0aP…   Made by Sara · last used 2 hours ago        [Revoke]   11 Oct
+ *   ⚿  Xsocial  xb_Lr7Wq0aP…   Made by Sara · last used 2 hours ago        [Revoke]   11 Oct
  *   ⚿  old test  xb_9dKe31Vm…   Made by Omar · never used          Revoked 3 days ago    2 Oct
  */
 export function BlogTokens({ tokens, team }: { tokens: BlogToken[]; team: TeamMember[] }) {
-	const t = useTranslations("admin.blog.tokens");
 	if (tokens.length === 0) return <NoTokens />;
 	return (
 		<section className="flex flex-col">
-			<ListHeader count={t("count", { count: tokens.length })} detail={t("description")} />
 			<ListRows>
 				{tokens.map((token) => (
 					<TokenRow key={token.id} token={token} team={team} />
@@ -31,6 +28,13 @@ export function BlogTokens({ tokens, team }: { tokens: BlogToken[]; team: TeamMe
 			</ListRows>
 		</section>
 	);
+}
+
+/** How many tokens there are and what they do, for the navbar; nothing before the first token. */
+export function BlogTokensSummary({ tokens }: { tokens: BlogToken[] }) {
+	const t = useTranslations("admin.blog.tokens");
+	if (tokens.length === 0) return null;
+	return <ListSummary count={t("count", { count: tokens.length })} detail={t("description")} />;
 }
 
 /**

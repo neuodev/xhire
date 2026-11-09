@@ -1,41 +1,82 @@
-import { isOrgId, route } from "@xhire/common";
-import { notFound } from "next/navigation";
-import { getTranslations } from "next-intl/server";
+import type { OrgId } from "@xhire/common";
+import { Suspense } from "react";
 
 import { requireManagement } from "@/auth/management";
-import { CompanyCredit, Members } from "@/components/admin/company";
-import { History } from "@/components/billing/history";
-import { Usage } from "@/components/billing/usage";
-import { Navbar } from "@/components/navbar";
-import { USAGE_DAYS } from "@/server/billing";
-import { readCompany } from "@/server/companies";
+import { CreditProperties } from "@/components/admin/company";
+import { MemberList } from "@/components/admin/members";
+import { CompanyTabSkeleton } from "@/components/admin/skeletons";
+import { type CompanyTab, CompanyTabSchema } from "@/components/admin/tab";
+import { TransactionList } from "@/components/admin/transactions";
+import { UsageList } from "@/components/admin/usage";
+import { readRecentUsage } from "@/server/billing";
+import { listMembers, listTransactions, readCredit } from "@/server/companies";
+import { requireParams } from "@/server/params";
+
+/** The first page of members starts at the first one. */
+const FIRST_MEMBER = 0;
 
 /**
- * One company, for management: its credit and the way to give it more, its members, what it
- * spent per job and stage lately, and its latest transactions, as its recruiters see them.
+ * A company's open tab (?tab=), under the navbar and chips of its layout. Only the open tab's data
+ * is read. Its boundary is keyed by the tab, so each tab is a new boundary that shows its skeleton
+ * at once, which `loading.tsx` does not do when only the query changes. Nothing is awaited here
+ * but the address, for that skeleton to arrive before any of the data.
  */
-export default async function CompanyPage({ params }: { params: Promise<{ id: string }> }) {
-	await requireManagement();
-	const t = await getTranslations("admin");
-	const orgId = (await params).id;
-	if (!isOrgId(orgId)) notFound();
-	const company = await readCompany(orgId, Date.now());
-	if (company === null) notFound();
-
+export default async function CompanyPage({
+	params,
+	searchParams,
+}: {
+	params: Promise<{ id: string }>;
+	searchParams: Promise<{ tab?: string }>;
+}) {
+	const { id } = await requireParams("adminCompany", params);
+	const tab = CompanyTabSchema.parse((await searchParams).tab);
 	return (
-		<>
-			<Navbar
-				crumbs={[{ label: t("companies.title"), href: route("admin") }, { label: company.name }]}
-			/>
-			<section className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-8 py-8">
-				<h1 className="text-heading-lg text-ink">
-					<bdi>{company.name}</bdi>
-				</h1>
-				<CompanyCredit companyId={company.id} balance={company.billing.balance} />
-				<Members members={company.members} />
-				<Usage usage={company.billing.usage} days={USAGE_DAYS} />
-				<History history={company.billing.history} />
-			</section>
-		</>
+		<Suspense key={tab} fallback={<CompanyTabSkeleton tab={tab} />}>
+			<OpenTab tab={tab} companyId={id} />
+		</Suspense>
+	);
+}
+
+/** The tab asked for. */
+function OpenTab({ tab, companyId }: { tab: CompanyTab; companyId: OrgId }) {
+	if (tab === "usage") return <Usage companyId={companyId} />;
+	if (tab === "transactions") return <Transactions companyId={companyId} />;
+	return <Members companyId={companyId} />;
+}
+
+/** A company's members, for management, as a list that loads more as it scrolls. */
+async function Members({ companyId }: { companyId: OrgId }) {
+	await requireManagement();
+	const initial = await listMembers({ orgId: companyId, from: FIRST_MEMBER });
+	return <MemberList companyId={companyId} initial={initial} />;
+}
+
+/** What a company spent lately, for management, per job and stage, up to this moment. */
+async function Usage({ companyId }: { companyId: OrgId }) {
+	await requireManagement();
+	const usage = await readRecentUsage(companyId, Date.now());
+	return <UsageList usage={usage} />;
+}
+
+/**
+ * A company's transactions, for management, the latest first, as a list across the page beside the
+ * column of its credit, as a record's properties sit beside it (common/document.tsx). The list keeps
+ * the pages it has loaded, so it is keyed by its newest transaction: credit just added brings a new
+ * one, and a list started afresh from it.
+ */
+async function Transactions({ companyId }: { companyId: OrgId }) {
+	await requireManagement();
+	/** The list's first page and the credit, side by side, as neither needs the other. */
+	const [initial, balance] = await Promise.all([
+		listTransactions({ orgId: companyId, after: null }),
+		readCredit(companyId),
+	]);
+	return (
+		<div className="grid flex-1 lg:grid-cols-[minmax(0,1fr)_22rem]">
+			<div>
+				<TransactionList key={initial.items.at(0)?.id} companyId={companyId} initial={initial} />
+			</div>
+			<CreditProperties balance={balance} />
+		</div>
 	);
 }

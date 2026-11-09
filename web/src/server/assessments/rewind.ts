@@ -1,3 +1,9 @@
+/**
+ * Development only: the command palette's "Rewind the application to the assessment"
+ * (components/dev/assessment.tsx). A server action is an endpoint anyone can call, so it refuses
+ * outside `next dev`, and acts only on an application to the recruiter's own organization's job,
+ * or the candidate's own application (requireDevApplication).
+ */
 "use server";
 
 import { storage } from "@xhire/common";
@@ -5,15 +11,8 @@ import { models } from "@xhire/db/worker";
 
 import { readScreeningPhase } from "@/server/assessments/screening";
 import { deleteAll } from "@/server/bucket";
-import { type DevTarget, devApplication } from "@/server/scope";
+import { type DevTarget, requireDevApplication } from "@/server/scope";
 import { workflows } from "@/server/workflows";
-
-/**
- * Development only: the command palette's "Rewind the application to the assessment"
- * (components/dev/assessment.tsx). A server action is an endpoint anyone can call, so it refuses
- * outside `next dev`, and acts only on an application to the recruiter's own organization's job,
- * or the candidate's own application (devApplication).
- */
 
 /**
  * Why an application rewound to its assessment had its run ended, as Temporal's history shows
@@ -41,9 +40,12 @@ const REWIND_ASSESSMENT_REASON =
  * CV.
  */
 export async function rewindToAssessment(target: DevTarget): Promise<void> {
-	const checked = await devApplication(target);
+	/** The application, refused unless this user may act on it. */
+	const checked = await requireDevApplication(target);
+	/** Step 1: nothing has changed yet when one never assigned is refused. */
 	const assigned = await models.assessments.submissions.readSubmission(checked.applicationId);
 	if (assigned === null) throw new Error("The assessment was never assigned to this candidate");
+	/** Steps 2 to 5, in that order: the run ended before anything it could write is deleted. */
 	await workflows().application.terminate(checked.applicationId, REWIND_ASSESSMENT_REASON);
 	await models.dev.rewindToAssessment(checked.applicationId);
 	await deleteAll([

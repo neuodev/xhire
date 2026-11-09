@@ -11,7 +11,7 @@ import { config } from "@/config";
 /**
  * Apify runs an actor (a hosted scraper) and returns what it collected. One request runs the
  * actor and waits for its items: Apify holds it open for up to 300 seconds, longer than a
- * profile, 20 posts or 20 comments take.
+ * profile, 10 posts or 10 comments take.
  *
  * Actors are named "publisher/name", as on apify.com; the API wants "publisher~name".
  */

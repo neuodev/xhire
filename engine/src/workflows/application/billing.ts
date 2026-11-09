@@ -6,8 +6,8 @@ import { newTxId } from "@/workflows/ids";
 /**
  * Runs a stage's work paid for from the organisation's credit, per candidate:
  *
- *   1. hold the stage's price (holdCharge), waiting, however long it takes, until the
- *      organisation has the credit; a stage whose budget is taken does no work and gives null;
+ *   1. hold the stage's price (holdCharge); a stage whose budget is taken does no work and gives
+ *      null, and credit that falls short fails the run;
  *   2. do the work;
  *   3. settle the charge once the work is done, or cancel it, freeing the credit, when the work
  *      fails, then fail as the work did.

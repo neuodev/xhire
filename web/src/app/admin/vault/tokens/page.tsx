@@ -6,7 +6,7 @@ import { z } from "zod";
 import { requireManagement } from "@/auth/management";
 import { Navbar } from "@/components/navbar";
 import { CreateToken } from "@/components/vault/token";
-import { TokenList } from "@/components/vault/tokens";
+import { TokenList, TokensSummary } from "@/components/vault/tokens";
 import { readTokens } from "@/vault/read";
 
 /**
@@ -45,6 +45,7 @@ export default async function VaultTokensPage({
 			<Navbar
 				crumbs={[{ label: t("title"), href: route("adminVault") }, { label: t("tokens.title") }]}
 			>
+				<TokensSummary tokens={tokens} />
 				<CreateToken env={env} startOpen={token} />
 			</Navbar>
 			<TokenList tokens={tokens} people={people} env={env} />

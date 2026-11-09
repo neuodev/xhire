@@ -80,6 +80,7 @@ import {
 import type { ScreeningEvidence } from "@/interview/screening/state";
 import { VERSION as TECHNICAL_EVALUATION_VERSION } from "@/interview/technical/criteria";
 import type { PlanAnswer as TechnicalAnswer } from "@/interview/technical/plan";
+import { VERSION as LINKEDIN_VERSION } from "@/linkedin/criteria";
 import { VERSION as SCORE_VERSION } from "@/scoring/analysis";
 import { VERSION as ASSESSMENT_SCORE_VERSION } from "@/scoring/assessment";
 import { VERSION as SCREENING_SCORE_VERSION } from "@/scoring/screening";
@@ -1068,7 +1069,11 @@ describe("the application workflow", () => {
 
 		expect(saved).toHaveLength(SOURCES);
 		expect(saved).toContainEqual(
-			expect.objectContaining({ source: "linkedin", version: 3, report: expect.anything() }),
+			expect.objectContaining({
+				source: "linkedin",
+				version: LINKEDIN_VERSION,
+				report: expect.anything(),
+			}),
 		);
 		expect(report(saved, "linkedin")).toMatchObject({
 			skipped: null,
@@ -1499,26 +1504,23 @@ describe("the application workflow's billing", () => {
 		expect(charges.cancelled).toEqual([]);
 	});
 
-	it("waits until the organisation has the credit, then analyzes", async () => {
-		let attempts = 0;
-		const { activities, calls, saved, paid } = stub({
-			holdCharge: async (args) => {
-				if (args.stage !== "analysis") return heldCharge(args);
-				attempts += 1;
-				// Short of credit twice, as an organisation that tops up after a while.
-				if (attempts <= 2)
-					throw ApplicationFailure.retryable("Not enough credit", "InsufficientCredit");
-				return heldCharge(args);
+	it("fails the run on the first try, reading nothing, when the credit falls short", async () => {
+		const { activities, calls, saved } = stub({
+			holdCharge: async () => {
+				throw ApplicationFailure.nonRetryable("Not enough credit", "InsufficientCredit");
 			},
 		});
 
-		await run(activities, APPLIED, () => skipUntil(paid));
+		await run(activities, APPLIED, async (handle) => {
+			await expect(handle.result()).rejects.toMatchObject({
+				cause: { cause: { type: "InsufficientCredit" } },
+			});
+		});
 
-		const analyzed = analysisCalls(calls);
-		expect(attempts).toBe(3);
-		expect(analyzed.filter((name) => name === "holdCharge")).toHaveLength(3);
-		expect(analyzed.indexOf("loadApplication")).toBeGreaterThan(analyzed.lastIndexOf("holdCharge"));
-		expect(saved).toHaveLength(SOURCES);
+		// Every call the run made, as analysisCalls reads only up to a settled charge and none is.
+		expect(calls.filter((name) => name === "holdCharge")).toHaveLength(1);
+		expect(calls).not.toContain("loadApplication");
+		expect(saved).toEqual([]);
 	});
 
 	it("rests unread, with nothing read or paid, when the job's reads have filled", async () => {

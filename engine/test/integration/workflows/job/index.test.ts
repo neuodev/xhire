@@ -406,6 +406,107 @@ describe("the job workflow", () => {
 		});
 	});
 
+	it("moves on by hand one no round would, writing the move down before sending it", async () => {
+		const { applicationId, jobId } = await buildAnalyzed();
+
+		await runWorker(async () => {
+			await workflows().job.signal(jobId, "advance-requested", { applicationId });
+			await waitUntil(async () => (await countSignals(applicationId, "advance")) === 1);
+			await waitUntilSettled(jobHandle(jobId));
+			await endRun(jobId);
+		});
+
+		expect(await readSignals(applicationWorkflowId(applicationId))).toContainEqual({
+			name: "advance",
+			input: { from: ANALYZED },
+		});
+		expect(await real.readJobDbState(jobId)).toMatchObject({
+			applications: [{ id: applicationId, phase: TO_SCREENING }],
+		});
+	});
+
+	it("sends a move by hand once when asked twice before it goes out", async () => {
+		const { applicationId, jobId } = await buildAnalyzed();
+		const state = buildHandedState(jobId, {
+			pendingSignals: [
+				{ signal: "advance-requested", payload: { applicationId } },
+				{ signal: "advance-requested", payload: { applicationId } },
+			],
+			phaseByApplication: { [applicationId]: ANALYZED },
+		});
+
+		await runWorker(async () => {
+			await startHanded(jobId, state);
+			await waitUntil(async () => (await countSignals(applicationId, "advance")) === 1);
+			await waitUntilSettled(jobHandle(jobId));
+			expect(await countSignals(applicationId, "advance")).toBe(1);
+			await endRun(jobId);
+		});
+	});
+
+	it("releases by hand one no round has released", async () => {
+		const { applicationId, jobId } = await buildJobWithoutCredit();
+		const other = newApplicationId();
+		const state = buildHandedState(jobId, {
+			pendingSignals: [{ signal: "advance-requested", payload: { applicationId } }],
+			queue: [other, applicationId],
+			phaseByApplication: buildQueuedPhases([other, applicationId]),
+		});
+
+		await runWorker(async () => {
+			await startHanded(jobId, state);
+			await waitUntil(async () => (await countSignals(applicationId, "applied")) === 1);
+			await waitUntilSettled(jobHandle(jobId));
+			expect(await countSignals(other, "applied")).toBe(0);
+			await endRun(jobId);
+		});
+	});
+
+	it("forgets a deleted application, signalling it nothing, and runs a round without it", async () => {
+		const { applicationId, jobId } = await buildAnalyzed();
+		const { activities, asked } = watchActivities();
+		const state = buildHandedState(jobId, {
+			pendingSignals: [{ signal: "application-deleted", payload: { applicationId } }],
+			queue: [applicationId],
+			toSignal: [applicationId],
+			phaseByApplication: { [applicationId]: ANALYZED },
+			versionByApplication: { [applicationId]: 1 },
+			advances: [{ applicationId, from: ANALYZED, to: TO_SCREENING }],
+		});
+
+		await runWorker(
+			async () => {
+				await startHanded(jobId, state);
+				await waitUntil(() => asked.length === 1);
+				await waitUntilSettled(jobHandle(jobId));
+				expect(asked.at(0)).toMatchObject({ phaseByReleasedApplication: {}, unreleasedCount: 0 });
+				expect(await readSignals(applicationWorkflowId(applicationId))).toEqual([]);
+				await endRun(jobId);
+			},
+			{ activities },
+		);
+	});
+
+	it("moves on by hand neither one with nowhere to go nor one it does not know", async () => {
+		const jobId = newJobId();
+		const flagged = newApplicationId();
+
+		await runWorker(async () => {
+			await startHanded(
+				jobId,
+				buildHandedState(jobId, { phaseByApplication: { [flagged]: FLAGGED } }),
+			);
+			await workflows().job.signal(jobId, "advance-requested", { applicationId: flagged });
+			await workflows().job.signal(jobId, "advance-requested", {
+				applicationId: newApplicationId(),
+			});
+			await waitUntilSettled(jobHandle(jobId));
+			await endRun(jobId);
+		});
+
+		expect(await countSignals(flagged, "advance")).toBe(0);
+	});
+
 	it("keeps a report that arrives while its move is sent over where the move leaves it", async () => {
 		const { applicationId, jobId } = await buildScored();
 		const watched = watchActivities();

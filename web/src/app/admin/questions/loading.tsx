@@ -24,6 +24,7 @@ export default function Loading() {
 			<ListSkeleton
 				chips={CHIPS}
 				filters={FILTERS}
+				header={false}
 				row={["icon", "number", "name", "details", "difficulty"]}
 				rows={ROWS}
 				paging

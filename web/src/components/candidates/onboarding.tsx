@@ -135,9 +135,10 @@ function ShownStep({ name, job, step }: { name: OnboardingStep; job: string; ste
 }
 
 /**
- * A step's save: sends its values to the server, says it is busy meanwhile, and goes on once they
- * are saved. What the server finds wrong goes to the step's fields; no answer at all (`failed`)
- * leaves the step to be sent again.
+ * A step's save: sends its values to the server and goes on once they are saved. What the server
+ * finds wrong goes to the step's fields; no answer at all (`failed`) leaves the step to be sent again.
+ * The wait is the form's own (`form.submitting`), as useForm sends inside a transition, which holds
+ * back any state set in it until it is over.
  */
 function useStepSave<Values>({
 	save,
@@ -148,21 +149,18 @@ function useStepSave<Values>({
 	onProblems(errors: ProfileErrors): void;
 	onDone(values: Values): void;
 }) {
-	const [busy, setBusy] = useState(false);
 	const [failed, setFailed] = useState(false);
 
 	async function submit(values: Values) {
-		setBusy(true);
 		setFailed(false);
 		const answer = await safe(() => save(values));
-		setBusy(false);
 		if (answer.errored()) return setFailed(true);
 		const errors = answer.unwrap();
 		if (Object.keys(errors).length > 0) return onProblems(errors);
 		onDone(values);
 	}
 
-	return { busy, failed, submit };
+	return { failed, submit };
 }
 
 /** Who they are and where they live. */
@@ -182,7 +180,7 @@ function AboutStep({ values, saved, place, onDone, onBack }: StepProps) {
 	return (
 		<StepForm
 			place={place}
-			busy={save.busy}
+			busy={form.submitting}
 			failed={save.failed}
 			onSubmit={form.handleSubmit}
 			onBack={() => onBack(form.state)}
@@ -216,7 +214,7 @@ function ExperienceStep({ values, saved, place, onDone, onBack }: StepProps) {
 	return (
 		<StepForm
 			place={place}
-			busy={save.busy}
+			busy={form.submitting}
 			failed={save.failed}
 			onSubmit={form.handleSubmit}
 			onBack={() => onBack(form.state)}
@@ -245,7 +243,7 @@ function LinksStep({ values, saved, place, onDone, onBack }: StepProps) {
 	return (
 		<StepForm
 			place={place}
-			busy={save.busy}
+			busy={form.submitting}
 			failed={save.failed}
 			onSubmit={form.handleSubmit}
 			onBack={() => onBack(form.state)}

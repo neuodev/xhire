@@ -14,13 +14,14 @@ import { models, type Transaction } from "@xhire/db/node";
  * the same on every attempt.
  *
  * A stage whose budget is taken gives null: filling up is normal, so the application goes back to
- * waiting for the job (see Budgets). Credit that falls short (InsufficientCredit) passes once the
- * organisation tops up, so the workflow's retry policy tries again, well spaced and without end. An
- * application that does not exist fails without retry: holding again finds nothing more.
+ * waiting for the job (see Budgets). Credit that falls short (InsufficientCredit) fails without retry,
+ * and with it the workflow's run: the job releases only what the credit covers, so this is not normal,
+ * and it should show as a failed run rather than wait unseen. An application that does not exist fails
+ * without retry too: holding again finds nothing more.
  *
  *   room and credit    → the charge
  *   stage's cap taken  → null
- *   credit short       → InsufficientCredit, tried again
+ *   credit short       → InsufficientCredit, the run fails
  */
 export async function holdCharge({
 	id,
@@ -31,14 +32,17 @@ export async function holdCharge({
 	applicationId: ApplicationId;
 	stage: Stage;
 }): Promise<Transaction | null> {
+	/** The hold, which gives nothing when it was refused, without saying why. */
 	const charge = await models.transactions.hold({ id, applicationId, stage });
 	if (charge !== null) return charge;
+	/** Why it was refused, the application first: there is no job to ask about without one. */
 	const application = await models.applications.byId(applicationId);
 	if (application === null)
 		throw ApplicationFailure.nonRetryable(`No application ${applicationId}`, "ApplicationNotFound");
+	/** A full stage is normal, and sends the application back to wait; anything else is the credit. */
 	const full = await models.budgets.isStageFull({ jobId: application.jobId, stage });
 	if (full) return null;
-	throw ApplicationFailure.retryable(
+	throw ApplicationFailure.nonRetryable(
 		`Not enough credit for ${stage} of application ${applicationId}`,
 		"InsufficientCredit",
 	);

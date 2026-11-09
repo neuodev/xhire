@@ -15,10 +15,10 @@ import { type MouseEvent, type ReactNode, useState, useTransition } from "react"
 import {
 	ChipLink,
 	ListBar,
-	ListHeader,
 	ListNone,
 	ListRows,
 	ListSkeleton,
+	ListSummary,
 	RowActions,
 	RowDate,
 	RowText,
@@ -36,11 +36,10 @@ import type { People } from "@/vault/read";
 
 /**
  * An environment's settings in /admin/vault, as a Linear list across the page: chips for the
- * environments, with the search at the bar's end; a group row saying how many settings match and
- * in what order; then one dense row per setting, by name.
+ * environments, with the search at the bar's end; then one dense row per setting, by name. How many
+ * the environment holds and in what order is in the navbar (EntriesSummary).
  *
  *   (Production) (Staging) (Local)                                [LIVEKIT_URL      ]
- *   12 settings   Production's, by name.
  *   ⚿  ANTHROPIC_API_KEY  engine  ••••a1b2 · The team key                   ⧉ ✎ 🗑  (A)  20 Oct
  *   ◇  APP_URL  https://xhire.net · Web's public address                            (S)  24 Oct
  *
@@ -103,13 +102,20 @@ export function EntryList({
 				<Search query={query} onQuery={setQuery} />
 			</ListBar>
 			<Body loading={loading}>
-				<ListHeader
-					count={t("count", { count: shown.length })}
-					detail={t("order", { env: t(`envs.${env}`) })}
-				/>
 				<Rows entries={entries} shown={shown} workspaces={workspaces} people={people} />
 			</Body>
 		</section>
+	);
+}
+
+/**
+ * How many settings the environment holds and in what order, for the navbar: every one of them, as
+ * the search that narrows the list runs in the list, under it.
+ */
+export function EntriesSummary({ env, count }: { env: VaultEnv; count: number }) {
+	const t = useTranslations("admin.vault");
+	return (
+		<ListSummary count={t("count", { count })} detail={t("order", { env: t(`envs.${env}`) })} />
 	);
 }
 
@@ -119,7 +125,7 @@ const LOADING_ROWS = ["one", "two", "three", "four", "five", "six"];
 /** The list under the bar: its skeleton while another environment loads, else the list itself. */
 function Body({ loading, children }: { loading: boolean; children: ReactNode }) {
 	const t = useTranslations("admin.vault");
-	if (loading) return <ListSkeleton rows={LOADING_ROWS} label={t("loading")} />;
+	if (loading) return <ListSkeleton header={false} rows={LOADING_ROWS} label={t("loading")} />;
 	return children;
 }
 

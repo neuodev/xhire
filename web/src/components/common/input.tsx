@@ -13,9 +13,18 @@ import { SaveMark, textSide } from "@/components/common/saving";
  *     text also keeps iOS from zooming in on focus.
  */
 export const control = cva(
-	"w-full text-ink placeholder:text-faint focus-visible:outline-2 focus-visible:outline-link aria-invalid:border-error disabled:opacity-50",
+	"w-full text-ink placeholder:overflow-visible placeholder:text-faint focus-visible:outline-2 focus-visible:outline-link aria-invalid:border-error disabled:opacity-50",
 	{
 		variants: {
+			/**
+			 * Lifts text showing in Arabic level with English (showsArabic): Rubik's metrics leave Arabic low,
+			 * and 0.2em of padding under it raises it 0.1em, 1.3px at 13px. Measured pixel by pixel in Chrome
+			 * at 13px with the app's Rubik: the centre of the ink's mass, against the box's centre (+ is low),
+			 * averaged over six Arabic words, goes from +1.92px to +0.42px, where "english" sits at +0.44px;
+			 * 0.3em overshoots to -0.08px. Decided here from the text, as the build turns CSS's `:dir(rtl)`
+			 * into a test of the page's language, which lifts English too.
+			 */
+			arabic: { true: "pb-[0.2em]", false: "" },
 			look: {
 				field: "rounded-[8px] border-[0.5px] border-input-edge bg-raised px-3 text-menu",
 				property:
@@ -23,7 +32,7 @@ export const control = cva(
 				pill: "rounded-pill border border-hairline bg-canvas-elevated px-4 text-body-lg",
 			},
 		},
-		defaultVariants: { look: "field" },
+		defaultVariants: { look: "field", arabic: false },
 	},
 );
 
@@ -31,10 +40,33 @@ export const control = cva(
 export type ControlLook = "field" | "property" | "pill";
 
 /**
- * An input's height in each look: a field is DESIGN.md's 32px, a property 36px, and a pill as tall as
- * the large button (44px).
+ * An input's height in each look, with a line as tall: a field is DESIGN.md's 32px, a property 36px,
+ * and a pill as tall as the large button (44px). The line fills the input so Arabic stays whole: Rubik's
+ * descending letters (reh, ain) reach 0.37em under the baseline, past the 0.23em its metrics declare,
+ * and Chrome clips an input's text to those metrics unless the line is the input's full height (at 32px
+ * high, a 31px line clips and a 32px one does not). A placeholder ignores the line height, so it is let
+ * overflow instead (control). Measured in Chrome with the app's Rubik at each look's size.
  */
-const HEIGHT: Record<ControlLook, string> = { field: "h-8", property: "h-9", pill: "h-11" };
+const HEIGHT: Record<ControlLook, string> = {
+	field: "h-8 leading-8",
+	property: "h-9 leading-9",
+	pill: "h-11 leading-11",
+};
+
+/**
+ * Whether an input is showing Arabic: its value, or its placeholder while it is empty.
+ *   (Arabic text, "5,000")  → true
+ *   ("english", Arabic)     → false
+ *   ("", Arabic text)       → true
+ *   ("", "5,000")           → false: digits are not Arabic
+ */
+export function showsArabic(
+	value: ComponentProps<"input">["value"],
+	placeholder: string | undefined,
+): boolean {
+	const shown = value === undefined || value === "" ? placeholder : value;
+	return textSide(undefined, shown) === "rtl";
+}
 
 /**
  * Typed text takes its direction from what is typed (dir="auto"), so Arabic and English both
@@ -67,7 +99,11 @@ export function Input({ className, look = "field", saving, saved, ...props }: In
 	const input = (
 		<input
 			dir={textDirection(props.value)}
-			className={control({ look, className: [HEIGHT[look], roomForSpinner(saving), className] })}
+			className={control({
+				look,
+				arabic: showsArabic(props.value, props.placeholder),
+				className: [HEIGHT[look], roomForSpinner(saving), className],
+			})}
 			{...props}
 		/>
 	);

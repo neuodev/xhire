@@ -646,9 +646,11 @@
 			"credit": "الرصيد",
 			"available": "المتاح",
 			"balance": "الإجمالي",
-			"held": "محجوز لمرشحين في إحدى المراحل",
+			"held": "محجوز",
 			"members": "الأعضاء",
 			"noName": "بدون اسم بعد",
+			"noMembers": "لا يوجد أعضاء بعد.",
+			"candidates": "{count, plural, one {مرشح واحد} two {مرشحان} few {# مرشحين} many {# مرشحًا} other {# مرشح}}",
 			"roles": {
 				"admin": "مسؤول",
 				"member": "عضو"
@@ -659,7 +661,7 @@
 			"amountPlaceholder": "5,000",
 			"note": "السبب",
 			"notePlaceholder": "تجربة: أول وظيفتين لهم",
-			"submit": "حفظ",
+			"submit": "أضف رصيدًا",
 			"errors": {
 				"required": "املأ هذا الحقل.",
 				"tooLarge": "أضف {max} ج.م على الأكثر في المرة الواحدة.",
@@ -886,6 +888,7 @@
 		"viewAsCandidate": "اعرض الطلب من حساب المرشح",
 		"viewAsRecruiter": "اعرض الطلب من حساب ال Recruiter",
 		"advanceToNextStage": "انقل إلى المرحلة التالية",
+		"deleteApplication": "احذف الطلب، كأني لم أقدّم على الوظيفة",
 		"moveToAssessment": "انقل إلى الاختبار العملي",
 		"rewindToAssessment": "أرجِع الطلب إلى الاختبار العملي",
 		"moveToTechnicalInterview": "انقل إلى المقابلة التقنية",
@@ -960,6 +963,31 @@
 		"copied": "تم النسخ",
 		"download": "تنزيل",
 		"close": "إغلاق",
+		"usage": {
+			"tabs": {
+				"cost": "التكلفة",
+				"json": "JSON"
+			},
+			"rate": "1 USD = {rate} EGP، شامل رسوم البطاقة",
+			"stage": "المرحلة",
+			"requests": "الطلبات",
+			"task": "Task",
+			"model": "Model",
+			"used": "الاستهلاك",
+			"when": "الوقت",
+			"usd": "USD",
+			"egp": "EGP",
+			"total": "الإجمالي",
+			"batch": "batch",
+			"amounts": {
+				"input": "{amount} in",
+				"output": "{amount} out",
+				"cacheWrite": "{amount} cache write",
+				"cacheRead": "{amount} cache read",
+				"audio": "{seconds}s audio",
+				"characters": "{amount} characters"
+			}
+		},
 		"session": {
 			"title": "فحص المحادثة",
 			"command": "افحص محادثة ال Agent",
@@ -1786,7 +1814,6 @@
 		"useFailed": "لم نتمكن من إضافة السؤال. حاول مرة أخرى."
 	},
 	"notFound": {
-		"eyebrow": "404",
 		"title": "الصفحة غير موجودة",
 		"description": "الرابط غير صحيح أو لم يعد متاحًا.",
 		"home": "العودة إلى الرئيسية"

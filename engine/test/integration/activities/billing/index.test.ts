@@ -40,7 +40,7 @@ describe("holdCharge", () => {
 		});
 	});
 
-	it("fails as InsufficientCredit, to be tried again, when the credit falls short", async () => {
+	it("fails as InsufficientCredit, without retry, when the credit falls short", async () => {
 		const { applicationId } = await funded(egp(7.99));
 
 		const failure = await holdCharge({
@@ -50,7 +50,7 @@ describe("holdCharge", () => {
 		}).catch((error: unknown) => error);
 
 		expect(failure).toBeInstanceOf(ApplicationFailure);
-		expect(failure).toMatchObject({ type: "InsufficientCredit", nonRetryable: false });
+		expect(failure).toMatchObject({ type: "InsufficientCredit", nonRetryable: true });
 	});
 
 	it("gives null once the job took the stage's cap, as a full stage is normal", async () => {

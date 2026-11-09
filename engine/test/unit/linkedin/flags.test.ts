@@ -142,6 +142,38 @@ describe("flags", () => {
 		});
 	});
 
+	it("leaves short roles held alongside another job out of job hopping", () => {
+		const contributor = profile({
+			recommendations: [recommendation("Mona")],
+			positions: [
+				role("Panther", "2021-04", "2024-05"),
+				role("Synthetix", "2023-02", "2023-07"),
+				role("Gosub", "2023-09", "2023-12"),
+				role("B", "2024-06", "2025-01"),
+				role("C", "2025-02", "present"),
+			],
+		});
+
+		expect(flags({ ...quiet, profile: contributor })).toEqual([]);
+	});
+
+	it("still counts short jobs that overlap only at the handover", () => {
+		const hopper = profile({
+			recommendations: [recommendation("Mona")],
+			positions: [
+				role("A", "2023-01", "2023-08"),
+				role("B", "2023-07", "2024-02"),
+				role("C", "2024-02", "2024-09"),
+				role("D", "2024-10", "present"),
+			],
+		});
+
+		expect(flags({ ...quiet, profile: hopper })).toContainEqual({
+			flag: "job-hopping",
+			details: { stints: 3 },
+		});
+	});
+
 	it("flags a gap over 6 months that nothing covers, with its dates", () => {
 		const gapped = profile({
 			recommendations: [recommendation("Mona")],

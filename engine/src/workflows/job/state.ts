@@ -35,6 +35,14 @@ const PendingSignalSchema = z.discriminatedUnion("signal", [
 	z.strictObject({ signal: z.literal("resume"), payload: JOB_SIGNALS.resume }),
 	z.strictObject({ signal: z.literal("phase-reached"), payload: JOB_SIGNALS["phase-reached"] }),
 	z.strictObject({ signal: z.literal("credit-added"), payload: JOB_SIGNALS["credit-added"] }),
+	z.strictObject({
+		signal: z.literal("advance-requested"),
+		payload: JOB_SIGNALS["advance-requested"],
+	}),
+	z.strictObject({
+		signal: z.literal("application-deleted"),
+		payload: JOB_SIGNALS["application-deleted"],
+	}),
 ]);
 
 /** A pending signal of these names: PendingSignal<"applied"> carries `applied`'s payload. */
@@ -118,6 +126,31 @@ const APPLIED_PHASE: ApplicationPhase = { name: "analysis", sub: "reading" };
 /** The phase of an application refused a read: released once more when a round can take it. */
 const UNREAD_PHASE: ApplicationPhase = { name: "analysis", sub: "unread" };
 
+/** Where a move on to the screening interview leaves an application, until it reports. */
+const TO_SCREENING: ApplicationPhase = { name: "screening", sub: "inviting" };
+
+/** Where a move on to the assessment leaves an application, until it reports. */
+const TO_ASSESSMENT: ApplicationPhase = { name: "assessment", sub: "inviting" };
+
+/** Where a move on to the technical interview leaves an application, until it reports. */
+const TO_TECHNICAL: ApplicationPhase = { name: "technical", sub: "inviting" };
+
+/**
+ * Every phase an application can be moved on from by hand, and where that leaves it. These are the
+ * phases its own workflow moves on from (`advance` in application.ts of @xhire/workflows), so more than
+ * the gates' (selection.ts): a screening that ended with no report has no gate, and can still be moved on.
+ */
+const HAND_MOVES: readonly Pick<Advance, "from" | "to">[] = [
+	{ from: { name: "analysis", sub: "analyzed" }, to: TO_SCREENING },
+	{ from: { name: "screening", sub: "evaluated" }, to: TO_ASSESSMENT },
+	{ from: { name: "screening", sub: "abandoned" }, to: TO_ASSESSMENT },
+	{ from: { name: "screening", sub: "completed" }, to: TO_ASSESSMENT },
+	{ from: { name: "screening", sub: "dormant" }, to: TO_ASSESSMENT },
+	{ from: { name: "screening", sub: "uninvited" }, to: TO_ASSESSMENT },
+	{ from: { name: "assessment", sub: "submitted" }, to: { name: "assessment", sub: "holding" } },
+	{ from: { name: "assessment", sub: "evaluated" }, to: TO_TECHNICAL },
+];
+
 /** What each signal changes. */
 const ON_SIGNAL: SignalChanges = {
 	/**
@@ -159,6 +192,47 @@ const ON_SIGNAL: SignalChanges = {
 	"credit-added": (data) => {
 		data.due = true;
 	},
+	/**
+	 * Queues the move from where the run knows the application stands, for the advancing sub-phase to carry
+	 * out as it does a round's: written to D1, then sent, then counted. It skips the gates, and goes first,
+	 * as a round is only decided once the moves queued are sent. Asked twice, it is queued once. One the run
+	 * does not know, or that has nowhere to be moved on to, stays where it is:
+	 *   a at analysis, analyzed                       → advances [a: analyzed → screening, inviting]
+	 *   a at analysis, analyzed; asked twice          → advances [a: analyzed → screening, inviting]
+	 *   a at screening, invited: the call is not over → no change
+	 *   a unknown                                     → no change
+	 * One still in the queue has not been released to be read, which is the first gate, so it is released:
+	 *   queue [a, b] + a → queue [b], toSignal [a]
+	 */
+	"advance-requested": (data, { applicationId }) => {
+		if (data.queue.includes(applicationId)) {
+			data.queue = data.queue.filter((id) => id !== applicationId);
+			data.toSignal.push(applicationId);
+			return;
+		}
+		const phase = data.phaseByApplication[applicationId];
+		if (phase === undefined) return;
+		const move = HAND_MOVES.find((each) => isSamePhase(each.from, phase));
+		if (move === undefined) return;
+		data.advances = [
+			...data.advances.filter((advance) => advance.applicationId !== applicationId),
+			{ applicationId, from: move.from, to: move.to },
+		];
+	},
+	/**
+	 * Forgets the application everywhere the run holds it, so no later step signals a workflow with nothing
+	 * behind it, and asks for a round, as its seat and credit are free again:
+	 *   queue [a, b], toSignal [a], advances [a], a known + a → queue [b], toSignal [], advances [], a unknown
+	 *   a unknown + a                                         → only a round asked for
+	 */
+	"application-deleted": (data, { applicationId }) => {
+		data.queue = data.queue.filter((id) => id !== applicationId);
+		data.toSignal = data.toSignal.filter((id) => id !== applicationId);
+		data.advances = data.advances.filter((advance) => advance.applicationId !== applicationId);
+		delete data.phaseByApplication[applicationId];
+		delete data.versionByApplication[applicationId];
+		data.due = true;
+	},
 };
 
 /** What each step the run has just done changes. */
@@ -186,6 +260,7 @@ const ON_STEP: StepChanges = {
 		data.advances = [...advances];
 		data.wakeAt = wakeAt;
 	},
+	/** A round is due, and the deadline is spent: the round sets the next one, if anyone still waits. */
 	"deadline-passed": (data) => {
 		data.due = true;
 		data.wakeAt = null;
@@ -271,6 +346,7 @@ export class JobState {
 		return this.data;
 	}
 
+	/** The job this run is for. */
 	get jobId(): JobId {
 		return this.data.jobId;
 	}

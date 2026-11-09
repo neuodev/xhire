@@ -24,8 +24,17 @@ export type Billing = { balance: Balance; usage: StageUsage[]; history: Transact
 export async function readBilling(orgId: OrgId, now: number): Promise<Billing> {
 	const [balance, usage, history] = await Promise.all([
 		models.transactions.readBalance(orgId),
-		models.transactions.readUsage({ orgId, from: now - USAGE_DAYS * DAY_MS, to: now + 1 }),
+		readRecentUsage(orgId, now),
 		models.transactions.readHistory({ orgId, limit: HISTORY_LIMIT }),
 	]);
 	return { balance, usage, history };
+}
+
+/**
+ * What the organisation spent per job and stage over the last USAGE_DAYS days up to `now`, `now`
+ * included:
+ *   now 2026-10-17 12:00 → from 2026-09-17 12:00 up to now
+ */
+export async function readRecentUsage(orgId: OrgId, now: number): Promise<StageUsage[]> {
+	return models.transactions.readUsage({ orgId, from: now - USAGE_DAYS * DAY_MS, to: now + 1 });
 }

@@ -37,12 +37,12 @@ function Entries({ history }: { history: Transaction[] }) {
  */
 function Entry({ transaction }: { transaction: Transaction }) {
 	const format = useFormatter();
-	const what = useWhat(transaction);
+	const what = useTransactionName(transaction);
 	const when = format.dateTime(transaction.createdAt, { dateStyle: "medium", timeStyle: "short" });
 	return (
 		<SettingRow label={what} hint={when}>
 			<span className="flex shrink-0 items-center gap-3">
-				<Status transaction={transaction} />
+				<TransactionStatus transaction={transaction} />
 				<span
 					data-status={transaction.status}
 					className="text-ui-label text-ink tabular-nums data-[status=cancelled]:text-faint data-[status=cancelled]:line-through"
@@ -55,7 +55,7 @@ function Entry({ transaction }: { transaction: Transaction }) {
 }
 
 /** What moved the credit: a stage charged for a candidate, credit given by us, or bought. */
-function useWhat(transaction: Transaction): string {
+export function useTransactionName(transaction: Transaction): string {
 	const t = useTranslations("billing");
 	if (transaction.stage !== null)
 		return t("history.charge", { stage: t(`stages.${transaction.stage}`) });
@@ -67,7 +67,7 @@ function useWhat(transaction: Transaction): string {
  * while its stage runs, or freed once the stage could not be done; a purchase waiting on its
  * payment, or one that never arrived.
  */
-function Status({ transaction }: { transaction: Transaction }) {
+export function TransactionStatus({ transaction }: { transaction: Transaction }) {
 	const t = useTranslations("billing.history.statuses");
 	if (transaction.status === "settled") return null;
 	return (

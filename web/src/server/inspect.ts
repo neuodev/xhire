@@ -1,3 +1,16 @@
+/**
+ * Development only: everything we hold on one application, for the inspector on the recruiter's
+ * applicant page and the candidate's pages of it (components/dev/inspector.tsx), opened from the
+ * command palette. D1's rows as they are read, and every file kept in the bucket for it: each
+ * model request's text, schema and whole request, attempt by attempt, failed ones too
+ * (engine/src/shared/prompts.ts), each interview's plan, the assessment's archive, and each
+ * call the agent held, with its last request to Claude, its transcript and its recordings
+ * (agents/src/archive.ts), played from app/dev/files. And rewinding it, to run its workflow again
+ * from the start (rewindToCandidateAnalysis), or from its screening interview
+ * (rewindPreScreeningPlan). A server action is an endpoint anyone can call, so each one
+ * refuses outside `next dev`, and serves only an application to the recruiter's own
+ * organization's job, or the candidate's own application (requireDevApplication).
+ */
 "use server";
 
 import {
@@ -12,22 +25,8 @@ import { models } from "@xhire/db/worker";
 import { z } from "zod";
 
 import { bucket, deleteAll, listAll } from "@/server/bucket";
-import { type DevTarget, devApplication } from "@/server/scope";
+import { type DevTarget, requireDevApplication } from "@/server/scope";
 import { workflows } from "@/server/workflows";
-
-/**
- * Development only: everything we hold on one application, for the inspector on the recruiter's
- * applicant page and the candidate's pages of it (components/dev/inspector.tsx), opened from the
- * command palette. D1's rows as they are read, and every file kept in the bucket for it: each
- * model request's text, schema and whole request, attempt by attempt, failed ones too
- * (engine/src/shared/prompts.ts), each interview's plan, the assessment's archive, and each
- * call the agent held, with its last request to Claude, its transcript and its recordings
- * (agents/src/archive.ts), played from app/dev/files. And rewinding it, to run its workflow again
- * from the start (rewindToCandidateAnalysis), or from its screening interview
- * (rewindPreScreeningPlan). A server action is an endpoint anyone can call, so each one
- * refuses outside `next dev`, and serves only an application to the recruiter's own
- * organization's job, or the candidate's own application (devApplication).
- */
 
 /**
  * Why an application rewound to candidate analysis had its run ended, as Temporal's history
@@ -64,7 +63,14 @@ const REWIND_PRE_SCREENING_EVALUATION_REASON =
 export type Section = "application" | Stage;
 
 /** A row, or rows, of D1 about the application, under the name and section it is listed by. */
-export type InspectedRecord = { id: string; section: Section; value: unknown };
+export type InspectedRecord = {
+	/** The name it is listed by: `analysis/github`, `interview/screening`. */
+	id: string;
+	/** Where the inspector lists it. */
+	section: Section;
+	/** The row or rows, as they are read. */
+	value: unknown;
+};
 
 /**
  * What a file in a group is, from its name:
@@ -92,7 +98,16 @@ export type FilePart =
  * One file of a group: what it is, its key in the bucket, its size in bytes, and when it was
  * written, in ms since the epoch.
  */
-export type InspectedFile = { part: FilePart; key: string; size: number; uploaded: number };
+export type InspectedFile = {
+	/** What the file is. */
+	part: FilePart;
+	/** Its key in the bucket. */
+	key: string;
+	/** Its size, in bytes. */
+	size: number;
+	/** When it was written, in ms since the epoch. */
+	uploaded: number;
+};
 
 /**
  * The files of one request, one answer, or one interview's calls, named by their path under the
@@ -107,19 +122,54 @@ export type InspectedFile = { part: FilePart; key: string; size: number; uploade
  *   applications/<application>/assessment/repo.bundle                → assessment/repo.bundle
  *   applications/<application>/interviews/screening/audio-….ogg      → calls/screening
  */
-export type FileGroup = { name: string; section: Section; updated: number; files: InspectedFile[] };
+export type FileGroup = {
+	/** The path it is named by: `github/pick`, `calls/screening`. */
+	name: string;
+	/** Where the inspector lists it. */
+	section: Section;
+	/** When its newest file was written, in ms since the epoch. */
+	updated: number;
+	/** Its files, in fileOrder. */
+	files: InspectedFile[];
+};
 
-export type Inspection = { records: InspectedRecord[]; groups: FileGroup[] };
+/** Everything the inspector shows of one application. */
+export type Inspection = {
+	/** D1's rows on it. */
+	records: InspectedRecord[];
+	/** The bucket's files on it, grouped. */
+	groups: FileGroup[];
+};
 
 /**
  * A file's content: JSON parsed, text as it is, a call's audio or camera as the address that
  * plays it (app/dev/files), or for anything else only what it is.
  */
 export type FileContent =
-	| { kind: "json"; value: unknown }
-	| { kind: "text"; text: string }
-	| { kind: "media"; url: string }
-	| { kind: "binary"; size: number };
+	| {
+			/** JSON that parsed. */
+			kind: "json";
+			/** What it parsed to. */
+			value: unknown;
+	  }
+	| {
+			/** A prompt, or JSON that did not parse. */
+			kind: "text";
+			/** The file's text, as it is. */
+			text: string;
+	  }
+	| {
+			/** A call's audio or camera. */
+			kind: "media";
+			/** The address that plays it (app/dev/files). */
+			url: string;
+	  }
+	| {
+			/** Anything else. */
+			kind: "binary";
+			/** Its size, in bytes. */
+			size: number;
+	  };
 
 /**
  * The endings a file's part is read from, the longest first, as `.json` ends the others too: a request's
@@ -154,7 +204,9 @@ const MEDIA_PARTS = new Set<FilePart>(["audio", "video"]);
 
 /** Everything D1 and the bucket hold on the application. */
 export async function inspectApplication(target: DevTarget): Promise<Inspection> {
-	const checked = await devApplication(target);
+	/** The application, refused unless this user may act on it. */
+	const checked = await requireDevApplication(target);
+	/** D1 and the bucket are read side by side, as neither needs the other. */
 	const [records, groups] = await Promise.all([
 		readRecords(checked.applicationId, checked.applicant),
 		listGroups(checked.applicationId),
@@ -176,7 +228,9 @@ export async function inspectApplication(target: DevTarget): Promise<Inspection>
  * The application, the candidate and their CV stay.
  */
 export async function rewindToCandidateAnalysis(target: DevTarget): Promise<void> {
-	const checked = await devApplication(target);
+	/** The application, refused unless this user may act on it. */
+	const checked = await requireDevApplication(target);
+	/** Steps 1 to 4, in that order: the run ended before anything it could write is deleted. */
 	await workflows().application.terminate(checked.applicationId, REWIND_CANDIDATE_ANALYSIS_REASON);
 	await models.dev.rewindToCandidateAnalysis(checked.applicationId);
 	await deleteAll([storage.applications.folder(checked.applicationId)]);
@@ -199,10 +253,13 @@ export async function rewindToCandidateAnalysis(target: DevTarget): Promise<void
  * What analysis wrote stays, and so do the application, the candidate and their CV.
  */
 export async function rewindPreScreeningPlan(target: DevTarget): Promise<void> {
-	const checked = await devApplication(target);
+	/** The application, refused unless this user may act on it. */
+	const checked = await requireDevApplication(target);
+	/** Step 1: nothing has changed yet when one not analyzed is refused. */
 	const analyzed = await models.dev.isAnalysisDone(checked.applicationId);
 	if (!analyzed)
 		throw new Error("Not analyzed yet: rewind the application to candidate analysis instead");
+	/** Steps 2 to 5, in that order: the run ended before anything it could write is deleted. */
 	await workflows().application.terminate(checked.applicationId, REWIND_PRE_SCREENING_PLAN_REASON);
 	await models.dev.rewindPreScreeningPlan(checked.applicationId);
 	await deleteAll(analyzedFolders(checked.applicationId));
@@ -228,13 +285,16 @@ export async function rewindPreScreeningPlan(target: DevTarget): Promise<void> {
  * What analysis wrote stays, and so do the application, the candidate and their CV.
  */
 export async function rewindPostScreeningInterviewInvitation(target: DevTarget): Promise<void> {
-	const checked = await devApplication(target);
+	/** The application, refused unless this user may act on it. */
+	const checked = await requireDevApplication(target);
 	const applicationId = checked.applicationId;
+	/** Step 1: nothing has changed yet when one with no screening interview is refused. */
 	const screening = await models.interviews.readByKind({ applicationId, kind: "screening" });
 	if (screening === null)
 		throw new Error(
 			"No screening interview yet: rewind to before the screening interview's plan instead",
 		);
+	/** Steps 2 to 5, in that order: the run ended before anything it could write is wiped. */
 	await workflows().application.terminate(
 		checked.applicationId,
 		REWIND_POST_SCREENING_INTERVIEW_INVITATION_REASON,
@@ -270,13 +330,16 @@ export async function rewindPostScreeningInterviewInvitation(target: DevTarget):
  * What analysis wrote stays, and so do the application, the candidate and their CV.
  */
 export async function rewindPreScreeningEvaluation(target: DevTarget): Promise<void> {
-	const checked = await devApplication(target);
+	/** The application, refused unless this user may act on it. */
+	const checked = await requireDevApplication(target);
 	const applicationId = checked.applicationId;
+	/** Step 1: nothing has changed yet when an interview not ended is refused. */
 	const screening = await models.interviews.readByKind({ applicationId, kind: "screening" });
 	if (screening?.status !== "completed")
 		throw new Error(
 			"The screening interview has not ended yet: there is nothing to evaluate again",
 		);
+	/** Steps 2 to 5, in that order: the run ended before anything it could write is deleted. */
 	await workflows().application.terminate(applicationId, REWIND_PRE_SCREENING_EVALUATION_REASON);
 	await models.dev.rewindPreScreeningEvaluation(applicationId);
 	await deleteAll([
@@ -292,7 +355,8 @@ const INTERVIEWS = storage.applications.interviews;
 
 /** One of the application's files in the bucket; a key outside its folders is refused. */
 export async function inspectFile(target: DevTarget & { key: string }): Promise<FileContent> {
-	const checked = await devApplication(target);
+	/** The application, refused unless this user may act on it, and the key the browser sent. */
+	const checked = await requireDevApplication(target);
 	const key = z.string().parse(target.key);
 	/** Only a key inside its folder, and with no way out of it. */
 	const inside = isInside(key, storage.applications.folder(checked.applicationId));
@@ -320,6 +384,7 @@ export async function inspectFile(target: DevTarget & { key: string }): Promise<
  */
 function isInside(key: string, folder: string): boolean {
 	if (!key.startsWith(folder)) return false;
+	/** What follows the folder's name decides: "/cv.txt" → inside, "-other/cv.txt" → not. */
 	const after = key.slice(folder.length);
 	return after === "" || after.startsWith("/");
 }
@@ -358,6 +423,7 @@ async function readRecords(
 	applicationId: ApplicationId,
 	applicant: unknown,
 ): Promise<InspectedRecord[]> {
+	/** Every table is read side by side, as none needs another. */
 	const [application, linkedin, analyses, interviews, submission, evaluation, usage, transactions] =
 		await Promise.all([
 			models.applications.byId(applicationId),
@@ -396,6 +462,7 @@ async function readRecords(
 			.filter((evaluated) => evaluated !== null)
 			.map((evaluated) => ({ id: "assessment/evaluation", section: ASSESSMENT, value: evaluated })),
 	];
+	/** The application first, what it cost and was charged last, the stages between. */
 	return [
 		{ id: "application", section: "application", value: application },
 		{ id: "applicant", section: "application", value: applicant },
@@ -416,8 +483,10 @@ const ASSESSMENT: Section = "assessment";
  * the coding question, none for a screening interview; null before it was invited to.
  */
 async function readInterview(applicationId: ApplicationId, kind: (typeof INTERVIEW_KINDS)[number]) {
+	/** An interview never invited to has nothing else to read. */
 	const interview = await models.interviews.readByKind({ applicationId, kind });
 	if (interview === null) return null;
+	/** Its three tables are read side by side, as none needs another. */
 	const [sections, notes, solutions] = await Promise.all([
 		models.interviews.readSections(interview.id),
 		models.interviews.readNotes(interview.id),
@@ -439,6 +508,7 @@ const EGRESS_MANIFEST = /\/EG_[^/]+\.json$/u;
  * under in the inspector's side list, the files of one entry together, in name order.
  */
 async function listGroups(applicationId: ApplicationId): Promise<FileGroup[]> {
+	/** Each file but Egress's manifests, with the entry it goes under. */
 	const objects = await listAll(storage.applications.folder(applicationId));
 	const files = objects
 		.filter((object) => !EGRESS_MANIFEST.test(object.key))
@@ -467,16 +537,30 @@ async function listGroups(applicationId: ApplicationId): Promise<FileGroup[]> {
  *   [audio 21:02, transcript 21:05, transcript 20:40] → [transcript 20:40, transcript 21:05, audio]
  */
 function fileOrder(a: InspectedFile, b: InspectedFile): number {
+	/** Different parts go by PART_ORDER: transcript (0) before audio (5) → 0 − 5 = −5, a first. */
 	const byPart = PART_ORDER.indexOf(a.part) - PART_ORDER.indexOf(b.part);
 	if (byPart !== 0) return byPart;
+	/** The same part goes oldest first: written at 1000 and 3000 ms → 1000 − 3000 = −2000, a first. */
 	return a.uploaded - b.uploaded;
 }
 
 /** A file, the entry of the side list it goes under, and the section that entry is listed in. */
-type Entry = { object: R2Object; name: string; section: Section };
+type Entry = {
+	/** The file, as the bucket lists it. */
+	object: R2Object;
+	/** The entry it goes under. */
+	name: string;
+	/** The section that entry is listed in. */
+	section: Section;
+};
 
 /** An entry's files, and the section it is listed in. */
-type EntryGroup = { section: Section; members: Entry[] };
+type EntryGroup = {
+	/** The section it is listed in. */
+	section: Section;
+	/** Its files. */
+	members: Entry[];
+};
 
 /**
  * The files by the entry they go under, each entry with the section its files say, in the order first met:
@@ -506,12 +590,14 @@ function groupByEntry(files: readonly Entry[]): Map<string, EntryGroup> {
 function findEntry(object: R2Object, applicationId: ApplicationId): Entry {
 	const key = object.key;
 	const application = storage.applications;
+	/** A request analysis sent goes under its own folder's name. */
 	if (isInside(key, application.analysis.prompts.folder(applicationId)))
 		return {
 			object,
 			name: requestOf(key, application.analysis.prompts.folder(applicationId)),
 			section: ANALYSIS,
 		};
+	/** The assessment's evaluation is one request, listed as the assessment; its other files by name. */
 	if (isInside(key, application.assessment.prompts.folder(applicationId)))
 		return { object, name: ASSESSMENT, section: ASSESSMENT };
 	if (isInside(key, application.assessment.folder(applicationId)))
@@ -520,6 +606,7 @@ function findEntry(object: R2Object, applicationId: ApplicationId): Entry {
 			name: `assessment/${nameOf(key, application.assessment.folder(applicationId))}`,
 			section: ASSESSMENT,
 		};
+	/** What is left is an interview's, found by its folder, or the application's own. */
 	const kind = INTERVIEW_KINDS.find((each) =>
 		isInside(key, application.interviews[each].folder(applicationId)),
 	);
@@ -537,8 +624,10 @@ function findEntry(object: R2Object, applicationId: ApplicationId): Entry {
  *   …/technical/prompts/evaluation/review/answer.json  → interviews/technical/evaluation/review
  */
 function interviewEntry(key: string, applicationId: ApplicationId, kind: InterviewKind): string {
+	/** A call's files share one entry, however many times the candidate joined. */
 	const interview = storage.applications.interviews[kind];
 	if (isInside(key, interview.calls.folder(applicationId))) return `calls/${kind}`;
+	/** A request's files share its folder's name; anything else goes by its own. */
 	const prompts = interview.prompts.folder(applicationId);
 	if (isInside(key, prompts)) return `interviews/${kind}/${requestOf(key, prompts)}`;
 	return `interviews/${kind}/${nameOf(key, interview.folder(applicationId))}`;
@@ -553,9 +642,15 @@ function requestOf(key: string, prompts: string): string {
 	return path.slice(0, path.lastIndexOf("/"));
 }
 
-/** A file's group name: its key under the folder, without the slash after it or its part's ending. */
+/**
+ * A file's group name: its key under the folder, without the slash after it or its part's ending:
+ *   (…/assessment/issues.json, …/assessment) → issues
+ *   (…/assessment/repo.bundle, …/assessment) → repo.bundle
+ */
 function nameOf(key: string, folder: string): string {
+	/** Its path under the folder, the slash after the folder's name skipped. */
 	const path = key.slice(folder.length + 1);
+	/** A file of no known part keeps its whole name. */
 	const ending = PARTS.find(([suffix]) => path.endsWith(suffix));
 	if (ending === undefined) return path;
 	const [suffix] = ending;
@@ -581,12 +676,14 @@ const CALL_FILES: [string, FilePart][] = [
  *   prompts/7d3d/github/pick.schema.json          → schema
  */
 function partOf(key: string): FilePart {
+	/** A call's own JSON file goes by how its name starts. */
 	const name = key.slice(key.lastIndexOf("/") + 1);
 	const call = CALL_FILES.find(([start]) => name.startsWith(start) && name.endsWith(".json"));
 	if (call !== undefined) {
 		const [, part] = call;
 		return part;
 	}
+	/** Anything else goes by its ending; a file of no known ending is `other`. */
 	const ending = PARTS.find(([suffix]) => key.endsWith(suffix));
 	if (ending === undefined) return "other";
 	const [, part] = ending;

@@ -26,6 +26,27 @@ const TECHNICAL_TASKS = ["technical-interview", "technical-evaluation"] as const
  */
 export class Dev {
 	/**
+	 * Deletes an application and everything held on it, in one atomic batch, as if the candidate never
+	 * applied. Most of its rows go with it (ON DELETE CASCADE: analyses, scores, interviews, the assessment's
+	 * submission and evaluation, application_sync). Two tables would outlive it with a null application
+	 * (ON DELETE SET NULL), so they are deleted by hand first: a charge left behind stays spent.
+	 *
+	 *   model_usage   what its requests to models cost
+	 *   transactions  its charges, settled, pending or cancelled: the credit is the organisation's again
+	 *   applications  the application, and with it every row above
+	 *
+	 * The candidate and their CV stay: those are their profile's, not this application's.
+	 */
+	async deleteApplication(applicationId: ApplicationId): Promise<void> {
+		const id = ApplicationIdSchema.parse(applicationId);
+		await batch([
+			db.deleteFrom("modelUsage").where("applicationId", "=", id),
+			db.deleteFrom("transactions").where("applicationId", "=", id),
+			db.deleteFrom("applications").where("id", "=", id),
+		]);
+	}
+
+	/**
 	 * Takes an application back to the moment the candidate applied, before its first stage,
 	 * candidate analysis: every row the application workflow wrote for it is deleted, in one atomic
 	 * batch, so a fresh run can do it all again from its first event. The application stays, and

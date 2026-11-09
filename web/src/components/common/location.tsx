@@ -10,6 +10,7 @@ import {
 	type ControlLook,
 	control,
 	roomForSpinner,
+	showsArabic,
 	textDirection,
 } from "@/components/common/input";
 import { SaveMark, textSide } from "@/components/common/saving";
@@ -55,9 +56,12 @@ type Props = {
  * field-sizing (Firefox), its content's width is the input's default of 20 characters.
  */
 const SIZES: Record<ControlLook, { wrapper: string; input: string }> = {
-	field: { wrapper: "block", input: "h-8" },
-	pill: { wrapper: "block", input: "h-9" },
-	property: { wrapper: "block w-fit max-w-full", input: "h-7 max-w-fit field-sizing-content" },
+	field: { wrapper: "block", input: "h-8 leading-8" },
+	pill: { wrapper: "block", input: "h-9 leading-9" },
+	property: {
+		wrapper: "block w-fit max-w-full",
+		input: "h-7 leading-7 max-w-fit field-sizing-content",
+	},
 };
 
 /**
@@ -111,7 +115,11 @@ export function LocationInput({
 					placeholder={placeholder}
 					dir={textDirection(value.text)}
 					aria-invalid={invalid === true}
-					className={control({ look, className: [SIZES[look].input, roomForSpinner(saving)] })}
+					className={control({
+						look,
+						arabic: showsArabic(value.text, placeholder),
+						className: [SIZES[look].input, roomForSpinner(saving)],
+					})}
 				/>
 				<SaveMark saving={saving === true} saved={saved === true} />
 			</span>
