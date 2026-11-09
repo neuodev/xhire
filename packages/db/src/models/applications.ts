@@ -17,7 +17,6 @@ import { z } from "zod";
 
 import { CursorError, cutPage, decodeCursor, filterAfter, type OrderKeys, sortBy } from "@/cursor";
 import { db } from "@/db";
-import { takesApplications } from "@/models/budgets";
 import { listedSkills } from "@/models/candidates";
 import {
 	type Applicant,
@@ -526,10 +525,9 @@ export class Applications {
 	}
 
 	/**
-	 * Applies the candidate to an open job with a CV still on their list and the salary they ask
-	 * for. Anything else (a draft, a closed job, a job with all the applications its budget allows,
-	 * someone else's CV) gives null; an invalid salary throws (see SalarySchema). Applying again
-	 * changes nothing and gives the first application, even once the job is full.
+	 * Saves the candidate's application to the job, with the CV and the salary they ask for, and gives
+	 * it. Whether the job is open and the CV theirs is for the caller to check. Applying again changes
+	 * nothing and gives the first application. An invalid salary throws (see SalarySchema).
 	 */
 	async apply({
 		userId,
@@ -541,35 +539,28 @@ export class Applications {
 		jobId: JobId;
 		cvId: CvId;
 		salary: Salary;
-	}): Promise<Application | null> {
+	}): Promise<Application> {
 		const { salaryMin, salaryMax } = SalarySchema.parse(salary);
-		await db
+		const job = JobIdSchema.parse(jobId);
+
+		/**
+		 * The unique index keeps one application per candidate and job. The update changes nothing, and
+		 * makes applying again give the first row back.
+		 */
+		const row = await db
 			.insertInto("applications")
-			.columns(["id", "jobId", "userId", "cvId", "salaryMin", "salaryMax", "createdAt"])
-			.expression(
-				db
-					.selectFrom("jobs")
-					.innerJoin("cvs", (join) =>
-						join
-							.on("cvs.id", "=", CvIdSchema.parse(cvId))
-							.on("cvs.userId", "=", userId)
-							.on("cvs.removedAt", "is", null),
-					)
-					.select((eb) => [
-						eb.val(newApplicationId()).as("id"),
-						"jobs.id as jobId",
-						eb.val(userId).as("userId"),
-						"cvs.id as cvId",
-						eb.val(salaryMin).as("salaryMin"),
-						eb.val(salaryMax).as("salaryMax"),
-						eb.val(Date.now()).as("createdAt"),
-					])
-					.where("jobs.id", "=", JobIdSchema.parse(jobId))
-					.where("jobs.status", "=", "open")
-					.where((eb) => takesApplications(eb)),
-			)
-			.onConflict((conflict) => conflict.columns(["jobId", "userId"]).doNothing())
-			.execute();
-		return this.get(userId, jobId);
+			.values({
+				id: newApplicationId(),
+				jobId: job,
+				userId,
+				cvId: CvIdSchema.parse(cvId),
+				salaryMin,
+				salaryMax,
+				createdAt: Date.now(),
+			})
+			.onConflict((conflict) => conflict.columns(["jobId", "userId"]).doUpdateSet({ jobId: job }))
+			.returningAll()
+			.executeTakeFirstOrThrow();
+		return ApplicationSchema.parse(row);
 	}
 }

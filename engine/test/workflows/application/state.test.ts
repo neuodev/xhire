@@ -19,6 +19,12 @@ const jobId = JobIdSchema.parse("7c9e6679-7425-40de-944b-e07fc1f90ae7");
 const interviewId = InterviewIdSchema.parse("7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c");
 const chargeId = asTransactionId("3e2d1c0b-8a9f-4e7d-9c6b-5a4f3e2d1c0b");
 
+/** When a look found the interview over, in ms since the epoch. */
+const ENDED_AT = 5_000;
+
+/** The job releasing a submission to be evaluated. */
+const FROM_SUBMITTED = { from: { name: "assessment", sub: "submitted" } } as const;
+
 /** An interview no run here was invited to. */
 const OTHER_INTERVIEW = InterviewIdSchema.parse("3e2d1c0b-8a9f-4e7d-9c6b-5a4f3e2d1c0b");
 
@@ -45,7 +51,7 @@ function buildInvitedState(): ApplicationState {
 	const state = buildStateInAnalysis();
 	state.record("analyzed", {});
 	state.apply("advance", FROM_ANALYZED);
-	state.record("interview-invited", { id: interviewId, chargeId, lookAt: LOOK_AT });
+	state.record("interview-invited", { id: interviewId, lookAt: LOOK_AT });
 	return state;
 }
 
@@ -119,7 +125,7 @@ describe("ApplicationRunStateSchema", () => {
 	}
 
 	it("takes an evaluation's states for either interview", () => {
-		const ending = { id: interviewId, chargeId, reason: "covered" };
+		const ending = { id: interviewId, since: ENDED_AT, reason: "covered" };
 		const ended = { id: interviewId, reason: "covered" };
 
 		for (const name of ["screening", "technical"] as const) {
@@ -219,7 +225,6 @@ describe("ApplicationState's interview", () => {
 		expect(state.interview).toEqual({
 			status: "invited",
 			id: interviewId,
-			chargeId,
 			reminders: 0,
 			followUps: 0,
 			lookAt: LOOK_AT,
@@ -280,7 +285,6 @@ describe("ApplicationState's interview", () => {
 		expect(state.interview).toEqual({
 			status: "started",
 			id: interviewId,
-			chargeId,
 			reminders: 2,
 			followUps: 1,
 			lookAt: LOOK_AT + 1,
@@ -294,12 +298,12 @@ describe("ApplicationState's interview", () => {
 	it("evaluates when a look finds it ended", () => {
 		const state = buildInvitedState();
 
-		state.record("interview-ended", { reason: "covered" });
+		state.record("interview-ended", { reason: "covered", endedAt: ENDED_AT });
 
 		expect(state.interview).toEqual({
 			status: "evaluating",
 			id: interviewId,
-			chargeId,
+			since: ENDED_AT,
 			reason: "covered",
 		});
 		expect(state.deadline).toBeNull();
@@ -310,7 +314,7 @@ describe("ApplicationState's interview", () => {
 		"rests at %s once the evaluation says so, keeping why it ended and no charge",
 		(rest) => {
 			const state = buildInvitedState();
-			state.record("interview-ended", { reason: "out-of-time" });
+			state.record("interview-ended", { reason: "out-of-time", endedAt: ENDED_AT });
 
 			state.record("interview-evaluated", { rest });
 
@@ -332,7 +336,7 @@ describe("ApplicationState's interview", () => {
 		expect(analysis.interview).toBeNull();
 
 		const rested = buildInvitedState();
-		rested.record("interview-ended", { reason: "covered" });
+		rested.record("interview-ended", { reason: "covered", endedAt: ENDED_AT });
 		rested.record("interview-evaluated", { rest: "abandoned" });
 		rested.record("interview-evaluated", { rest: "evaluated" });
 		expect(rested.interview?.status).toBe("abandoned");
@@ -340,7 +344,7 @@ describe("ApplicationState's interview", () => {
 
 	it("is not closed while evaluating: only the evaluation ends that", () => {
 		const state = buildInvitedState();
-		state.record("interview-ended", { reason: "covered" });
+		state.record("interview-ended", { reason: "covered", endedAt: ENDED_AT });
 
 		state.record("interview-closed", {});
 
@@ -351,7 +355,7 @@ describe("ApplicationState's interview", () => {
 		const state = buildInvitedState();
 
 		state.record("interview-lapsed", {});
-		expect(state.interview).toEqual({ status: "cancelling", id: interviewId, chargeId });
+		expect(state.interview).toEqual({ status: "cancelling", id: interviewId });
 
 		state.record("interview-closed", {});
 		expect(state.interview).toEqual({ status: "dormant", id: interviewId });
@@ -371,7 +375,7 @@ describe("ApplicationState's interview", () => {
 
 	it("looks only at an interview not over, and closes only one cancelling", () => {
 		const state = buildInvitedState();
-		state.record("interview-ended", { reason: "out-of-time" });
+		state.record("interview-ended", { reason: "out-of-time", endedAt: ENDED_AT });
 
 		state.record("deadline-passed", {});
 		state.record("interview-look-began", {});
@@ -397,7 +401,7 @@ const OPENED_AT = 5_000;
 /** A state whose interview is over, its assessment assigned at ASSIGNED_AT. */
 function buildAssessingState(): ApplicationState {
 	const state = buildInvitedState();
-	state.record("interview-ended", { reason: "covered" });
+	state.record("interview-ended", { reason: "covered", endedAt: ENDED_AT });
 	state.record("interview-evaluated", { rest: "evaluated" });
 	state.apply("advance", FROM_SCREENED);
 	state.record("assessment-invited", { assignedAt: ASSIGNED_AT });
@@ -427,7 +431,7 @@ describe("ApplicationState's assessment", () => {
 		"moves on from an interview resting at %s, named by the advance",
 		(rest) => {
 			const state = buildInvitedState();
-			state.record("interview-ended", { reason: "covered" });
+			state.record("interview-ended", { reason: "covered", endedAt: ENDED_AT });
 			state.record("interview-evaluated", { rest });
 
 			expect(state.apply("advance", { from: { name: "screening", sub: rest } })).toBe(true);
@@ -450,7 +454,7 @@ describe("ApplicationState's assessment", () => {
 		const state = buildInvitedState();
 		const fromEvaluating = { from: { name: "screening", sub: "evaluating" } };
 		const parsed = APPLICATION_SIGNALS.advance.safeParse(fromEvaluating);
-		state.record("interview-ended", { reason: "covered" });
+		state.record("interview-ended", { reason: "covered", endedAt: ENDED_AT });
 
 		expect(parsed.success).toBe(false);
 		expect(state.apply("advance", FROM_SCREENED)).toBe(false);
@@ -530,19 +534,26 @@ describe("ApplicationState's assessment", () => {
 		expect(state.apply("assessment-submitted", {})).toBe(true);
 	});
 
-	it("holds the charge once submitted, once, then archives the repository and evaluates it", () => {
+	it("archives once submitted, once, waits for the job, then holds the charge and evaluates it", () => {
 		const state = buildAssessingState();
 		state.apply("assessment-opened", { openedAt: OPENED_AT });
+		expect(state.apply("advance", FROM_SUBMITTED)).toBe(false);
 
 		expect(state.apply("assessment-submitted", {})).toBe(true);
-		expect(state.assessment).toEqual({ status: "holding" });
+		expect(state.assessment).toEqual({ status: "pulling" });
 		expect(state.deadline).toBeNull();
 		expect(state.apply("assessment-submitted", {})).toBe(false);
 
-		state.record("assessment-charged", { chargeId });
-		expect(state.assessment).toEqual({ status: "archiving", chargeId });
+		state.record("assessment-pulled", {});
+		expect(state.assessment).toEqual({ status: "submitted" });
+		expect(state.determinePhase()).toEqual({ name: "assessment", sub: "submitted" });
 
-		state.record("assessment-archived", {});
+		expect(state.apply("advance", FROM_EVALUATED)).toBe(false);
+		expect(state.apply("advance", FROM_SUBMITTED)).toBe(true);
+		expect(state.assessment).toEqual({ status: "holding" });
+		expect(state.apply("advance", FROM_SUBMITTED)).toBe(false);
+
+		state.record("assessment-charged", { chargeId });
 		expect(state.assessment).toEqual({ status: "evaluating", chargeId });
 
 		state.record("assessment-evaluated", {});
@@ -554,7 +565,7 @@ describe("ApplicationState's assessment", () => {
 		const before = state.toObject();
 
 		state.record("assessment-charged", { chargeId });
-		state.record("assessment-archived", {});
+		state.record("assessment-pulled", {});
 		state.record("assessment-evaluated", {});
 
 		expect(state.toObject()).toEqual(before);
@@ -563,15 +574,15 @@ describe("ApplicationState's assessment", () => {
 
 /** The technical interview's id, its charge's, and when it is first looked at, in ms. */
 const TECHNICAL_ID = InterviewIdSchema.parse("5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a");
-const TECHNICAL_CHARGE = asTransactionId("9a8b7c6d-5e4f-4a3b-8c1d-0e9f8a7b6c5d");
 const TECHNICAL_LOOK_AT = 1_209_600_000;
 
 /** A state whose assessment is evaluated, the screening interview over. */
 function buildEvaluatedState(): ApplicationState {
 	const state = buildAssessingState();
 	state.apply("assessment-submitted", {});
+	state.record("assessment-pulled", {});
+	state.apply("advance", FROM_SUBMITTED);
 	state.record("assessment-charged", { chargeId });
-	state.record("assessment-archived", {});
 	state.record("assessment-evaluated", {});
 	return state;
 }
@@ -582,7 +593,6 @@ function buildStateInvitedToTechnical(): ApplicationState {
 	state.apply("advance", FROM_EVALUATED);
 	state.record("interview-invited", {
 		id: TECHNICAL_ID,
-		chargeId: TECHNICAL_CHARGE,
 		lookAt: TECHNICAL_LOOK_AT,
 	});
 	return state;
@@ -620,7 +630,6 @@ describe("ApplicationState's technical interview", () => {
 		expect(state.interview).toMatchObject({
 			status: "invited",
 			id: TECHNICAL_ID,
-			chargeId: TECHNICAL_CHARGE,
 			lookAt: TECHNICAL_LOOK_AT,
 		});
 		expect(state.deadline).toBe(TECHNICAL_LOOK_AT);
@@ -632,7 +641,7 @@ describe("ApplicationState's technical interview", () => {
 		state.record("interview-evaluated", { rest: "evaluated" });
 		expect(state.toObject()).toEqual(before);
 
-		state.record("interview-ended", { reason: "candidate-left" });
+		state.record("interview-ended", { reason: "candidate-left", endedAt: ENDED_AT });
 		state.record("interview-evaluated", { rest: "abandoned" });
 
 		expect(state.stage).toEqual({
@@ -648,11 +657,11 @@ describe("ApplicationState's technical interview", () => {
 		expect(state.apply("interview-changed", { interviewId: TECHNICAL_ID })).toBe(true);
 		expect(state.determinePhase()).toEqual({ name: "technical", sub: "probing" });
 
-		state.record("interview-ended", { reason: "covered" });
+		state.record("interview-ended", { reason: "covered", endedAt: ENDED_AT });
 		expect(state.interview).toEqual({
 			status: "evaluating",
 			id: TECHNICAL_ID,
-			chargeId: TECHNICAL_CHARGE,
+			since: ENDED_AT,
 			reason: "covered",
 		});
 		expect(state.determinePhase()).toEqual({ name: "technical", sub: "evaluating" });
@@ -680,11 +689,7 @@ describe("ApplicationState's technical interview", () => {
 		const state = buildStateInvitedToTechnical();
 
 		state.record("interview-lapsed", {});
-		expect(state.interview).toEqual({
-			status: "cancelling",
-			id: TECHNICAL_ID,
-			chargeId: TECHNICAL_CHARGE,
-		});
+		expect(state.interview).toEqual({ status: "cancelling", id: TECHNICAL_ID });
 
 		state.record("interview-closed", {});
 		expect(state.interview).toEqual({ status: "dormant", id: TECHNICAL_ID });

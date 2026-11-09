@@ -159,7 +159,6 @@ describe("Jobs.getFullState", () => {
 		const { userId, cv } = await candidate();
 		const salary = { salaryMin: 20000, salaryMax: 30000 };
 		const applied = await applications.apply({ userId, jobId, cvId: cv.id, salary });
-		if (applied === null) throw new Error("the candidate should have applied");
 		return applied.id;
 	}
 

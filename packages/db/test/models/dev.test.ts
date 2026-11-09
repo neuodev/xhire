@@ -428,7 +428,7 @@ describe("Dev.rewindToCandidateAnalysis", () => {
 		});
 		expect(await applications.byId(applied.applicationId)).not.toBeNull();
 		// The charges are gone, so the credit they took is free again; the grant stays.
-		expect(await transactions.balance(applied.orgId)).toEqual({
+		expect(await transactions.readBalance(applied.orgId)).toEqual({
 			orgId: applied.orgId,
 			balance: GRANT,
 			held: 0,
@@ -560,7 +560,7 @@ describe("Dev.rewindPreScreeningPlan", () => {
 		});
 		// The interviews' charges are gone, so only analysis's settled 800 piastres are spent:
 		// 50,000 − 800 = 49,200, none of it held.
-		expect(await transactions.balance(applied.orgId)).toEqual({
+		expect(await transactions.readBalance(applied.orgId)).toEqual({
 			orgId: applied.orgId,
 			balance: 50_000 - STAGE_PRICES.analysis,
 			held: 0,
@@ -648,7 +648,7 @@ async function heldToTheEnd(applied: Applied) {
 		createdAt: 20,
 	});
 	await interviews.end({ id: screening.id, reason: "covered", endedAt: 30 });
-	const charges = await transactions.ofApplication(applicationId);
+	const charges = await transactions.readApplicationCharges(applicationId);
 	const charge = charges.find(({ stage }) => stage === "screening");
 	if (charge === undefined) throw new Error("the screening interview should be charged");
 	await transactions.settle(charge.id);
@@ -711,12 +711,12 @@ describe("Dev.rewindPostScreeningInterviewInvitation", () => {
 		const kept = await usage.ofApplication(applied.applicationId);
 		expect(kept.map(({ task }) => task).sort()).toEqual(["cv", "interview-plan"]);
 		// The interview's charge is held again: analysis's 800 piastres spent, its own held.
-		const charges = await transactions.ofApplication(applied.applicationId);
+		const charges = await transactions.readApplicationCharges(applied.applicationId);
 		expect(charges.find(({ id }) => id === charge.id)).toMatchObject({
 			status: "pending",
 			resolvedAt: null,
 		});
-		expect(await transactions.balance(applied.orgId)).toMatchObject({
+		expect(await transactions.readBalance(applied.orgId)).toMatchObject({
 			balance: GRANT - STAGE_PRICES.analysis,
 			held: STAGE_PRICES.screening,
 		});
@@ -806,7 +806,7 @@ describe("Dev.rewindPreScreeningEvaluation", () => {
 		expect(tasks).toEqual(new Set(["cv", "interview-plan", "screening-interview"]));
 
 		/** The interview's charge is held again, so a fresh run evaluates it. */
-		const charges = await transactions.ofApplication(applicationId);
+		const charges = await transactions.readApplicationCharges(applicationId);
 		expect(charges.find(({ id }) => id === charge.id)).toMatchObject({
 			status: "pending",
 			resolvedAt: null,
@@ -952,7 +952,7 @@ describe("Dev.reopenTechnicalInterview", () => {
 			flags: [],
 			createdAt: 30,
 		});
-		const charges = await transactions.ofApplication(applicationId);
+		const charges = await transactions.readApplicationCharges(applicationId);
 		const charge = charges.find(({ stage }) => stage === "technical");
 		if (charge === undefined) throw new Error("the technical interview should be charged");
 		await transactions.settle(charge.id);
@@ -998,7 +998,7 @@ describe("Dev.reopenTechnicalInterview", () => {
 		expect(kept.map(({ task }) => task)).toContain("interview-plan");
 		expect(kept.map(({ task }) => task)).not.toContain("technical-interview");
 		expect(kept.map(({ task }) => task)).not.toContain("technical-evaluation");
-		const charges = await transactions.ofApplication(applied.applicationId);
+		const charges = await transactions.readApplicationCharges(applied.applicationId);
 		expect(charges.find(({ id: each }) => each === charge.id)).toMatchObject({
 			status: "pending",
 			resolvedAt: null,
@@ -1050,7 +1050,7 @@ describe("Dev.reopenTechnicalInterview", () => {
 			const tasks = (await usage.ofApplication(applicationId)).map(({ task }) => task);
 			expect(tasks).toContain("technical-interview");
 			expect(tasks).not.toContain("technical-evaluation");
-			const charges = await transactions.ofApplication(applicationId);
+			const charges = await transactions.readApplicationCharges(applicationId);
 			expect(charges.find(({ id: chargeId }) => chargeId === charge.id)).toMatchObject({
 				status: "pending",
 				resolvedAt: null,
@@ -1099,7 +1099,7 @@ describe("Dev.reopenTechnicalInterview", () => {
 			expect(tasks).toContain("technical-interview");
 			expect(tasks).not.toContain("technical-evaluation");
 			/** Its charge is held again, so a fresh run evaluates it. */
-			const charges = await transactions.ofApplication(applicationId);
+			const charges = await transactions.readApplicationCharges(applicationId);
 			expect(charges.find(({ id: chargeId }) => chargeId === charge.id)).toMatchObject({
 				status: "pending",
 				resolvedAt: null,
@@ -1152,7 +1152,7 @@ describe("Dev.rewindToAssessment", () => {
 		const applied = await application();
 		await granted(applied);
 		await interviewed(applied);
-		const before = await transactions.balance(applied.orgId);
+		const before = await transactions.readBalance(applied.orgId);
 		await assessed(applied);
 		await technical(applied);
 
@@ -1170,7 +1170,7 @@ describe("Dev.rewindToAssessment", () => {
 		});
 		// The assessment's and the technical interview's charges are gone, so their credit is free
 		// again; the earlier ones stay.
-		expect(await transactions.balance(applied.orgId)).toEqual(before);
+		expect(await transactions.readBalance(applied.orgId)).toEqual(before);
 	});
 
 	it("leaves another application's assessment as it was", async () => {
@@ -1206,7 +1206,7 @@ describe("Dev.rewindPreTechnicalPlan", () => {
 		await granted(applied);
 		await worked(applied);
 		const before = await rowsOf(applicationId);
-		const balance = await transactions.balance(applied.orgId);
+		const balance = await transactions.readBalance(applied.orgId);
 		await technical(applied);
 		const invited = await interviews.readByKind({ applicationId, kind: "technical" });
 		if (invited === null) throw new Error("the technical interview should be saved");
@@ -1221,7 +1221,7 @@ describe("Dev.rewindPreTechnicalPlan", () => {
 
 		expect(await interviews.readByKind({ applicationId, kind: "technical" })).toBeNull();
 		expect(await rowsOf(applicationId)).toEqual(before);
-		expect(await transactions.balance(applied.orgId)).toEqual(balance);
+		expect(await transactions.readBalance(applied.orgId)).toEqual(balance);
 	});
 
 	it("does nothing for an application never invited to it, and refuses an id no uuid", async () => {

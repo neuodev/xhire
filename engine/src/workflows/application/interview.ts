@@ -29,9 +29,9 @@ import {
 	cancelCharge,
 	collectPlan,
 	endInterview,
-	holdCharge,
 	judgeScreening,
 	loadApplication,
+	readPendingCharge,
 	readPlanSources,
 	readScreeningEvidence,
 	recordUsage,
@@ -51,17 +51,15 @@ import {
 	REMINDER_INTERVAL_MS,
 } from "@/workflows/application/state";
 import { usageRows } from "@/workflows/application/usage";
-import { CALL_IDS, newInterviewId, newTxId } from "@/workflows/ids";
+import { CALL_IDS, newInterviewId } from "@/workflows/ids";
 
 /**
  * The screening interview's phases, and the closing ones both interviews share: evaluating, and
- * cancelling. Every candidate advanced is invited while the job's budget
- * for the stage allows: the charge is held first, and holding waits, retried without end, while
- * the budget or the organisation's credit falls short (activities.ts, CREDIT). Then Sonnet
- * writes the plan, and the candidate is invited for INVITATION_DAYS and emailed. The charge is held
- * until the interview is over, which the probe finds out (probe.ts): once it ended it is evaluated, and
- * the charge settled, or cancelled with nothing to evaluate, as when they never reached a question or no
- * plan could be written.
+ * cancelling. An invitation is free: Sonnet writes the plan, and the candidate is invited for
+ * INVITATION_DAYS and emailed. The stage's charge is held only when they join (web/src/server/calls.ts),
+ * so a candidate who never shows up holds nothing. Once the probe finds the interview over (probe.ts) it
+ * is evaluated, and the charge settled, or cancelled with nothing to evaluate, as when they never reached
+ * a question, or when the evaluation kept failing for GIVE_UP_EVALUATING_MS.
  */
 
 /** How long the candidate may take to join the interview, in days. */
@@ -70,59 +68,45 @@ export const INVITATION_DAYS = 7;
 /** How long the invitation stays open, in ms: 7 × 86,400,000 = 604,800,000. */
 export const INVITATION_MS = INVITATION_DAYS * DAY_MS;
 
+/** How long an evaluation that keeps failing is tried, from the interview's end, in ms: a day. */
+export const GIVE_UP_EVALUATING_MS = DAY_MS;
+
 /**
- * The inviting phase: holds the stage's charge, writes the plan, invites the candidate and emails
- * them. With no plan kept after MAX_PLAN_ATTEMPTS (interview/attempts.ts), or none Claude could give
- * (drafting.ts), the charge is cancelled and the candidate not invited. Any other failure cancels
- * the charge too, then fails the run as it failed.
+ * The inviting phase: writes the plan, invites the candidate and emails them. With no plan kept after
+ * MAX_PLAN_ATTEMPTS (interview/attempts.ts), or none Claude could give (drafting.ts), the candidate is
+ * not invited. Any other failure fails the run as it failed.
  */
 export async function inviteToScreening(state: ApplicationState): Promise<void> {
-	/** Held first, so no plan is paid for without a slot to invite into. */
-	const charge = await holdCharge({
-		id: newTxId(),
-		applicationId: state.applicationId,
-		stage: "screening",
-	});
+	const applicant = await loadApplication(state.applicationId);
+	const interviewId = newInterviewId();
+	const written = await writePlan(applicant, interviewId);
 
-	/** The plan and the invitation in D1: what it was invited to, or null with no plan to invite to. */
-	const result = await safe(async () => {
-		const applicant = await loadApplication(state.applicationId);
-		const interviewId = newInterviewId();
-		const written = await writePlan(applicant, interviewId);
-		if (written === null) return null;
-		// The workflow's clock, which replays the same.
-		const invitedAt = Date.now();
-		const expiresAt = invitedAt + INVITATION_MS;
-		await saveInterview({
-			id: interviewId,
-			applicationId: state.applicationId,
-			kind: "screening",
-			plan: written.key,
-			invitedAt,
-			expiresAt,
-			sections: callSections(written.sections, CALL_IDS),
-		});
-
-		/** Nothing can be due before the first reminder, unless something says to look. */
-		return { id: interviewId, lookAt: invitedAt + REMINDER_INTERVAL_MS };
-	});
-
-	/** A failure leaves nothing to pay for. */
-	if (result.errored()) {
-		await cancelCharge(charge.id);
-		throw result.error();
-	}
-
-	/** No plan: nothing to pay for, and nobody to email. */
-	const invited = result.unwrap();
-	if (invited === null) {
-		await cancelCharge(charge.id);
+	/** No plan: nobody to email. */
+	if (written === null) {
 		state.record("interview-uninvited", {});
 		return;
 	}
 
-	/** Invited before the email goes, so whatever arrives while it is sent finds them invited. */
-	state.record("interview-invited", { ...invited, chargeId: charge.id });
+	// The workflow's clock, which replays the same.
+	const invitedAt = Date.now();
+	await saveInterview({
+		id: interviewId,
+		applicationId: state.applicationId,
+		kind: "screening",
+		plan: written.key,
+		invitedAt,
+		expiresAt: invitedAt + INVITATION_MS,
+		sections: callSections(written.sections, CALL_IDS),
+	});
+
+	/**
+	 * Invited before the email goes, so whatever arrives while it is sent finds them invited. Nothing can
+	 * be due before the first reminder, unless something says to look.
+	 */
+	state.record("interview-invited", {
+		id: interviewId,
+		lookAt: invitedAt + REMINDER_INTERVAL_MS,
+	});
 	await emailInvitation(state.applicationId);
 }
 
@@ -245,18 +229,24 @@ export type Evaluation<J> = {
 /**
  * The evaluating sub-phase, of either interview: records its end, judges it, saves what that found, and
  * resolves its charge (docs/interview/screening/evaluation.md, docs/interview/technical/evaluation.md). A
- * call cannot be held again, so no failure fails the run or cancels the charge:
+ * call cannot be held again, so no failure fails the run:
  *
- *   the end or the save fails  → logged, and this phase tried again in 5 minutes
- *   reading or Clef fails      → logged as an error, the charge left pending, and this phase tried again
- *                                in an hour, so it recovers by itself once Clef or a fix is back
+ *   the end or the save fails          → logged, and this phase tried again in 5 minutes
+ *   reading or Clef fails              → logged as an error, the charge left pending, and this phase
+ *                                        tried again in an hour, so it recovers once Clef or a fix is back
+ *   and it has failed for a whole day  → the charge cancelled, and the interview rests at completed
  */
 export async function evaluateInterview<J>(
 	state: ApplicationState,
 	evaluation: Evaluation<J>,
 ): Promise<void> {
-	const interview = state.interview;
-	if (interview?.status !== "evaluating") throw new Error("No interview is evaluating");
+	const stage = state.stage;
+	if (
+		(stage.name !== "screening" && stage.name !== "technical") ||
+		stage.interview.status !== "evaluating"
+	)
+		throw new Error("No interview is evaluating");
+	const interview = stage.interview;
 	const applicationId = state.applicationId;
 
 	/** Written first, so the row says it is over whatever happens next. */
@@ -268,6 +258,9 @@ export async function evaluateInterview<J>(
 	const judged = await safe(evaluation.judge(applicationId));
 	if (judged.errored()) {
 		log.error("Could not evaluate the interview", { id: interview.id, error: judged.error() });
+		// The workflow's clock, which replays the same.
+		if (Date.now() - interview.since >= GIVE_UP_EVALUATING_MS)
+			return await giveUpEvaluating({ state, stage: stage.name });
 		await sleep(EVALUATE_AGAIN_MS);
 		return;
 	}
@@ -275,6 +268,42 @@ export async function evaluateInterview<J>(
 	const saved = await safe(evaluation.save({ applicationId, interview, judged: judged.unwrap() }));
 	if (saved.errored()) return await waitToTryAgain(saved.error());
 	state.record("interview-evaluated", { rest: saved.unwrap() });
+}
+
+/**
+ * Stops trying an evaluation that kept failing: the charge is cancelled, as we cannot show what it paid
+ * for, and the interview rests at completed. A cancel that fails is tried again.
+ */
+async function giveUpEvaluating({
+	state,
+	stage,
+}: {
+	/** The application's state. */
+	state: ApplicationState;
+	/** The interview's stage. */
+	stage: InterviewStage;
+}): Promise<void> {
+	const cancelled = await safe(cancelHeldCharge({ applicationId: state.applicationId, stage }));
+	if (cancelled.errored()) return await waitToTryAgain(cancelled.error());
+	state.record("interview-evaluated", { rest: "completed" });
+}
+
+/** A stage held as an interview. */
+type InterviewStage = "screening" | "technical";
+
+/** The stage's charge held at the join, and where to find it. */
+type HeldCharge = { applicationId: ApplicationId; stage: InterviewStage };
+
+/** Cancels the charge held at the join; a candidate who never joined holds none. */
+async function cancelHeldCharge(held: HeldCharge): Promise<void> {
+	const charge = await readPendingCharge(held);
+	if (charge !== null) await cancelCharge(charge.id);
+}
+
+/** Settles the charge held at the join. */
+async function settleHeldCharge(held: HeldCharge): Promise<void> {
+	const charge = await readPendingCharge(held);
+	if (charge !== null) await settleCharge(charge.id);
 }
 
 /** What a judged interview scored, by its stage's rubric, and what judging it cost. */
@@ -305,7 +334,7 @@ export async function resolveEvaluatedCharge({
 	/** The application. */
 	applicationId: ApplicationId;
 	/** The interview's stage, which its score is saved under. */
-	stage: "screening" | "technical";
+	stage: InterviewStage;
 	/** The interview, as the run follows it. */
 	interview: EvaluatingInterview;
 	/** What it scored; null when Clef was not asked. */
@@ -314,7 +343,7 @@ export async function resolveEvaluatedCharge({
 	now: number;
 }): Promise<InterviewRest> {
 	if (scored === null) {
-		await cancelCharge(interview.chargeId);
+		await cancelHeldCharge({ applicationId, stage });
 		return "completed";
 	}
 	const applicant = await loadApplication(applicationId);
@@ -329,7 +358,7 @@ export async function resolveEvaluatedCharge({
 		}),
 		recordUsage(usageRows({ applicant, phase: "interview", spent: scored.spent, now })),
 	]);
-	await settleCharge(interview.chargeId);
+	await settleHeldCharge({ applicationId, stage });
 	return determineInterviewRest({ evaluated: true, reason: interview.reason });
 }
 
@@ -407,10 +436,15 @@ async function waitToTryAgain(error: Error): Promise<void> {
 
 /**
  * The cancelling sub-phase, of either interview: they never reached a question in time, which D1
- * already says, so all that is left is to cancel the charge.
+ * already says, so all that is left is to cancel the charge, if they joined and one was held.
  */
 export async function cancelInterviewCharge(state: ApplicationState): Promise<void> {
-	const interview = state.interview;
-	if (interview?.status !== "cancelling") throw new Error("No interview is cancelling");
-	await closeInterview(state, () => cancelCharge(interview.chargeId));
+	const stage = state.stage;
+	if (
+		(stage.name !== "screening" && stage.name !== "technical") ||
+		stage.interview.status !== "cancelling"
+	)
+		throw new Error("No interview is cancelling");
+	const held = { applicationId: state.applicationId, stage: stage.name };
+	await closeInterview(state, () => cancelHeldCharge(held));
 }

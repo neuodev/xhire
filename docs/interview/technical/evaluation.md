@@ -34,7 +34,8 @@ in it costs nothing.
 | `covered`, `out-of-time` | Yes | Settled | `evaluated`: the final gate in [gates.md](../../job/gates.md) |
 | `candidate-left`, `candidate-asked` | Yes | Settled | `abandoned`: no gate |
 | Neither half judged (below) | `skipped`, no score | Cancelled | `completed`: no gate |
-| Reading or Clef failing for good | None yet | Stays pending | `evaluating`, tried again every hour |
+| Reading or Clef failing | None yet | Stays pending | `evaluating`, tried again every hour |
+| Still failing a day after it ended | None | Cancelled | `completed`: no gate |
 
 **A half is judged** when it left something to judge:
 

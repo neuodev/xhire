@@ -45,6 +45,19 @@ export async function holdCharge({
 	);
 }
 
+/**
+ * The stage's charge still to settle or cancel; null when none is. An interview's is held when the
+ * candidate joins, outside the workflow, which finds it here:
+ *   joined           → the charge
+ *   never showed up  → null
+ */
+export async function readPendingCharge(held: {
+	applicationId: ApplicationId;
+	stage: Stage;
+}): Promise<Transaction | null> {
+	return await models.transactions.readPendingCharge(held);
+}
+
 /** Spends a held charge, its stage done; one settled or cancelled already is left as it was. */
 export async function settleCharge(id: TransactionId): Promise<void> {
 	await models.transactions.settle(id);

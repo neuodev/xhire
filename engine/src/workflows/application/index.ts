@@ -3,11 +3,11 @@ import type { ApplicationArgs, ApplicationIdlePhase, ApplicationWorkPhase } from
 import { readApplicationDbState, signalPhaseReached } from "@/workflows/application/activities";
 import { analyze } from "@/workflows/application/analysis";
 import {
-	archiveAssessment,
 	evaluateAssessment,
 	giveUpOnAssessment,
 	holdAssessmentCharge,
 	inviteToAssessment,
+	pullAssessment,
 	remindOfAssessment,
 } from "@/workflows/application/assessment";
 import { charged } from "@/workflows/application/billing";
@@ -115,8 +115,10 @@ async function sleep(state: ApplicationState, phase: ApplicationIdlePhase): Prom
 	if (deadline === null) return await condition(moved);
 	// The workflow's clock, which replays the same. A deadline already past needs no timer.
 	const left = deadline - Date.now();
-	const movedInTime = left > 0 && (await condition(moved, left));
-	if (movedInTime) return;
+	if (left > 0) {
+		const movedInTime = await condition(moved, left);
+		if (movedInTime) return;
+	}
 	state.record("deadline-passed", {});
 }
 
@@ -145,7 +147,7 @@ const WORK: {
 		reminding: remindOfAssessment,
 		lapsing: giveUpOnAssessment,
 		holding: holdAssessmentCharge,
-		archiving: archiveAssessment,
+		pulling: pullAssessment,
 		evaluating: evaluateAssessment,
 	},
 	technical: {

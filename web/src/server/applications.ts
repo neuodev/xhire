@@ -1,6 +1,6 @@
 "use server";
 
-import { CvIdSchema, type JobId, route } from "@xhire/common";
+import { CvIdSchema, route } from "@xhire/common";
 import { type Cv, JOB_CODE, models, type Salary, SalarySchema } from "@xhire/db/worker";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -18,11 +18,11 @@ import { workflows } from "@/server/workflows";
  */
 
 /**
- * Why an application did not go through: the job stopped taking applications ("closed": closed,
- * or it has all the applications its budget allows), or the CV picked is no longer on the
- * candidate's list ("cvGone"; removed from another tab, say).
+ * Why an application did not go through, each an error the form shows (posting.apply.errors): the job
+ * does not take applications, or the CV picked is no longer on the candidate's list (removed from
+ * another tab, say).
  */
-export type ApplyProblem = "closed" | "cvGone";
+export type ApplyProblem = "job-closed" | "cv-gone";
 
 /** Checked again here, since anyone can call this action without the form. */
 const ApplySchema = z.strictObject({
@@ -48,25 +48,18 @@ export async function apply(input: {
 }): Promise<ApplyProblem> {
 	const { userId } = await requireCandidate();
 	const { code, cvId, salary } = ApplySchema.parse(input);
-	const job = await models.jobs.getPublished(code);
-	if (job === null || job.status !== "open") return "closed";
+	const [job, cv] = await Promise.all([
+		models.jobs.getPublished(code),
+		models.cvs.get(userId, cvId),
+	]);
+	if (job === null || job.status !== "open") return "job-closed";
+	if (cv === null) return "cv-gone";
 
 	const application = await models.applications.apply({ userId, jobId: job.id, cvId, salary });
-	if (application === null) return determineRefusal(job.id);
 	await workflows().job.signal(job.id, "applied", { applicationId: application.id });
 	revalidatePath(route("cJob", { code }));
 	revalidatePath(route("cApplications"));
 	redirect(route("cApplication", { id: application.id }));
-}
-
-/**
- * Why the application was refused: the job filled up its budget's applications, just now or
- * before ("closed"), or else the CV went ("cvGone").
- */
-async function determineRefusal(jobId: JobId): Promise<ApplyProblem> {
-	const full = await models.budgets.isFull(jobId);
-	if (full) return "closed";
-	return "cvGone";
 }
 
 /**

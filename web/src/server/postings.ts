@@ -15,19 +15,15 @@ export type Posting = { code: string; id: JobId; details: JobDetails; open: bool
 
 /**
  * The published job with this code. A draft is not public yet, so its code finds nothing; a
- * closed job still shows, and so does an open one with all the applications its budget allows,
- * which takes no more, as if closed (see Budgets).
+ * closed job still shows. An open one takes applications however many it has, as applying is free.
  */
 export async function findPosting(code: string): Promise<Posting> {
 	if (!JOB_CODE.test(code)) notFound();
 	const job = await models.jobs.getPublished(code);
 	if (job === null) notFound();
-	const [details, full] = await Promise.all([
-		models.jobs.details(job.orgId, job.id),
-		models.budgets.isFull(job.id),
-	]);
+	const details = await models.jobs.details(job.orgId, job.id);
 	if (details === null) notFound();
-	return { code, id: job.id, details, open: job.status === "open" && !full };
+	return { code, id: job.id, details, open: job.status === "open" };
 }
 
 /**

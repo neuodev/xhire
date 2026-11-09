@@ -50,8 +50,6 @@ export const REMINDER_INTERVAL_MS = 2 * DAY_MS;
 const LiveInterviewFields = {
 	/** The interview. */
 	id: InterviewIdSchema,
-	/** The charge held until it is over. */
-	chargeId: TransactionIdSchema,
 	/** The invitation's reminders sent so far. */
 	reminders: z.number().int().min(0),
 	/** The follow-ups sent since they were last found gone. */
@@ -67,16 +65,17 @@ const LiveInterviewFields = {
 };
 
 /**
- * An interview, screening or technical, as the workflow follows it, with the charge for the stage it
- * holds until the interview is over and evaluated (docs/interview/screening/evaluation.md,
- * docs/interview/technical/evaluation.md):
+ * An interview, screening or technical, as the workflow follows it. Its charge is held when the
+ * candidate joins, so the workflow keeps no id for it, and finds the charge in D1 when it is time to
+ * resolve it (docs/interview/screening/evaluation.md, docs/interview/technical/evaluation.md):
  *
- *   inviting    its charge is to hold, and its plan to write
- *   uninvited   no plan could be written; the charge was cancelled
+ *   inviting    its plan is to write
+ *   uninvited   no plan could be written
  *   invited     no question yet; looked at when `lookAt` passes, or when something says to
  *   started     the first question began, as the last look found; looked at as `invited` is
- *   evaluating  it ended (reason); the end is to record, it is to evaluate, and the charge to resolve
- *   cancelling  they never reached a question in time; the charge is to cancel
+ *   evaluating  it ended (reason) at `since`; the end is to record, it is to evaluate, and the charge to
+ *               resolve
+ *   cancelling  they never reached a question in time; any charge the join held is to cancel
  *   evaluated   a report, and it ended as it should: the job moves them on from screening
  *   abandoned   a report, and it was cut short: only a person moves them on
  *   completed   ended, with nothing to judge them by
@@ -90,14 +89,10 @@ const InterviewRunStateSchema = z.discriminatedUnion("status", [
 	z.strictObject({
 		status: z.literal("evaluating"),
 		id: InterviewIdSchema,
-		chargeId: TransactionIdSchema,
 		reason: z.enum(INTERVIEW_END_REASONS),
+		since: z.number().int(),
 	}),
-	z.strictObject({
-		status: z.literal("cancelling"),
-		id: InterviewIdSchema,
-		chargeId: TransactionIdSchema,
-	}),
+	z.strictObject({ status: z.literal("cancelling"), id: InterviewIdSchema }),
 	z.strictObject({
 		status: z.literal("evaluated"),
 		id: InterviewIdSchema,
@@ -135,16 +130,17 @@ export function isLiveInterview(interview: InterviewRunState): interview is Live
 const ReminderTypeSchema = z.enum(["start", "submit"]) satisfies z.ZodType<ReminderType>;
 
 /**
- * The candidate's assessment, as the workflow follows it, with the stage's charge held once they
- * submit:
+ * The candidate's assessment, as the workflow follows it, with the stage's charge held once the job
+ * releases their submission:
  *
  *   inviting    assigned; inviting them and emailing the invitation
  *   invited     reminded by `type`, to start it until they open it, then to submit it, every
  *               REMINDER_INTERVAL_MS from `since` (assignedAt, then openedAt); `due` once a
  *               reminder is, and `dormant` once MAX_REMINDERS went unanswered, with none after
- *   holding     submitted; the receipt is to email, and the charge to hold
- *   archiving   the charge held; the repository is to archive
- *   evaluating  the charge held, and the repository archived; it is to evaluate
+ *   pulling     submitted; the receipt is to email, and the repository to pull into our archive
+ *   submitted   archived; it waits, free, for the job to release it
+ *   holding     released; the charge is to hold
+ *   evaluating  the charge held; it is to evaluate
  *   evaluated   evaluated, the charge settled, or cancelled when nothing could be read
  */
 const AssessmentRunStateSchema = z.discriminatedUnion("status", [
@@ -157,8 +153,9 @@ const AssessmentRunStateSchema = z.discriminatedUnion("status", [
 		due: z.boolean(),
 		dormant: z.boolean(),
 	}),
+	z.strictObject({ status: z.literal("pulling") }),
+	z.strictObject({ status: z.literal("submitted") }),
 	z.strictObject({ status: z.literal("holding") }),
-	z.strictObject({ status: z.literal("archiving"), chargeId: TransactionIdSchema }),
 	z.strictObject({ status: z.literal("evaluating"), chargeId: TransactionIdSchema }),
 	z.strictObject({ status: z.literal("evaluated") }),
 ]);
@@ -249,10 +246,10 @@ function determineInterviewSub<I extends InterviewRunState>(interview: I): "prob
  *   const state = ApplicationState.from({ applicationId, jobId, stage, reported: null });
  *   state.record("analyzed", {});  // analysis, analyzed
  *   state.apply("advance", { from: { name: "analysis", sub: "analyzed" } });  // screening, inviting
- *   state.record("interview-invited", { id, chargeId, lookAt });  // screening, invited
+ *   state.record("interview-invited", { id, lookAt });  // screening, invited
  *   state.recordPhaseReported({ name: "screening", sub: "invited" });  // the job knows
  *   state.apply("interview-changed", { interviewId: id });  // probing
- *   state.record("interview-ended", { reason: "covered" });  // evaluating
+ *   state.record("interview-ended", { reason: "covered", endedAt });  // evaluating
  *   state.record("interview-evaluated", { rest: "evaluated" });  // evaluated
  *   state.apply("advance", { from: { name: "screening", sub: "evaluated" } });  // assessment, inviting
  *   continueAsNew({ applicationId, state: state.toObject() });
@@ -349,7 +346,7 @@ export class ApplicationState {
 	 *
 	 *   analysis, reading          → analysis, reading
 	 *   screening, inviting        → screening, inviting (determineInterviewSub)
-	 *   assessment, holding        → assessment, holding (determineAssessmentSub)
+	 *   assessment, submitted      → assessment, submitted (determineAssessmentSub)
 	 *   technical, invited, due    → technical, probing
 	 */
 	determinePhase(): ApplicationPhase {

@@ -34,6 +34,18 @@ describe("selectAdvancing", () => {
 		]);
 	});
 
+	it("releases a submission waiting to be evaluated", () => {
+		const applicationId = newApplicationId();
+
+		expect(selectAdvancing({ [applicationId]: { name: "assessment", sub: "submitted" } })).toEqual([
+			{
+				applicationId,
+				from: { name: "assessment", sub: "submitted" },
+				to: { name: "assessment", sub: "holding" },
+			},
+		]);
+	});
+
 	it.each([
 		{ name: "analysis", sub: "reading" },
 		{ name: "screening", sub: "invited" },

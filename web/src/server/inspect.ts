@@ -367,7 +367,7 @@ async function readRecords(
 			models.assessments.submissions.get(applicationId),
 			models.assessments.evaluations.get(applicationId),
 			models.usage.ofApplication(applicationId),
-			models.transactions.ofApplication(applicationId),
+			models.transactions.readApplicationCharges(applicationId),
 		]);
 	/**
 	 * What candidate analysis read and wrote, each interview the candidate was invited to, and the

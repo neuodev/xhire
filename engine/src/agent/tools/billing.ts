@@ -28,8 +28,12 @@ export const getBilling = tool({
 	async run({ session }) {
 		const now = Date.now();
 		const [balance, usage] = await Promise.all([
-			models.transactions.balance(session.orgId),
-			models.transactions.usage({ orgId: session.orgId, from: now - USAGE_DAYS * DAY_MS, to: now }),
+			models.transactions.readBalance(session.orgId),
+			models.transactions.readUsage({
+				orgId: session.orgId,
+				from: now - USAGE_DAYS * DAY_MS,
+				to: now,
+			}),
 		]);
 		const output = {
 			balance: toEgp(balance.balance),
@@ -53,7 +57,7 @@ export const listTransactions = tool({
 	description: `List the company's credit movements, the latest first, a page of ${TRANSACTIONS_PAGE} at most: each its kind (purchase, grant, charge), status, amount in EGP, stage and job; and the cursor of the next page, null after the last.`,
 	input: z.strictObject({ after: AfterInput }),
 	async run({ session }, { after }) {
-		const page = await models.transactions.page({
+		const page = await models.transactions.readPage({
 			orgId: session.orgId,
 			limit: TRANSACTIONS_PAGE,
 			after: after ?? null,

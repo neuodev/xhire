@@ -6,6 +6,7 @@ import {
 	DEFAULT_VOICE,
 	type InterviewKind,
 	type Locale,
+	newTransactionId,
 	type UserId,
 	type VoiceSetup,
 	VoiceSetupSchema,
@@ -53,6 +54,12 @@ async function candidateOf(userId: UserId): Promise<{ name: string | null }> {
 }
 
 /**
+ * What a join is answered: the call to connect to, or "filled" when the stage has no seat left for
+ * them, or the organisation no credit, so the page says so instead of opening the call.
+ */
+export type JoinAnswer = Connection | "filled";
+
+/**
  * The screening interview the candidate was invited to, while it is open (@xhire/db,
  * interviewStanding): the page offers the call only then, and this checks again, as the
  * invitation may run out with the page open. Each connect is marked, and holds the invitation open
@@ -62,9 +69,10 @@ async function candidateOf(userId: UserId): Promise<{ name: string | null }> {
 export async function connectScreening(
 	applicationId: ApplicationId,
 	voice: unknown,
-): Promise<Connection> {
+): Promise<JoinAnswer> {
 	const { userId } = await requireApplication(applicationId);
 	const interview = await joinInterview(applicationId, "screening");
+	if (interview === "filled") return "filled";
 	return agentConnection(userId, {
 		task: "screening-interview",
 		applicationId: ApplicationIdSchema.parse(applicationId),
@@ -82,9 +90,10 @@ export async function connectScreening(
 export async function connectTechnical(
 	applicationId: ApplicationId,
 	voice: unknown,
-): Promise<Connection> {
+): Promise<JoinAnswer> {
 	const { userId } = await requireApplication(applicationId);
 	const interview = await joinInterview(applicationId, "technical");
+	if (interview === "filled") return "filled";
 	return agentConnection(userId, {
 		task: "technical-interview",
 		applicationId: ApplicationIdSchema.parse(applicationId),
@@ -96,21 +105,29 @@ export async function connectTechnical(
 }
 
 /**
- * The application's interview of this kind, joined; throws unless open. The join's own answer is what
- * counts, as the engine may close the interview between the read and the write. The workflow is told to
- * look once the candidate has their token: a call must not depend on Temporal, so a failure only delays
- * that look.
+ * The application's interview of this kind, joined, or "filled" when no seat could be held for it;
+ * throws unless open. The candidate showing up is what takes a seat, so the charge is held here, and the
+ * workflow finds it when it settles or cancels; holding again, on a rejoin, gives the same charge.
+ * The join's own answer is what counts, as the engine may close the interview between the read and the
+ * write, when a charge this call made is given back. The workflow is told to look once the candidate
+ * has their token: a call must not depend on Temporal, so a failure only delays that look.
  */
 async function joinInterview(
 	applicationId: ApplicationId,
 	kind: InterviewKind,
-): Promise<Interview> {
+): Promise<Interview | "filled"> {
 	const interview = await models.interviews.readByKind({ applicationId, kind });
 	const now = Date.now();
 	if (interview === null || interviewStanding(interview, now) !== "open")
 		throw new Error(`The ${kind} interview is not open`);
+	const id = newTransactionId();
+	const charge = await models.transactions.hold({ id, applicationId, stage: kind });
+	if (charge === null) return "filled";
 	const joined = await models.interviews.join({ id: interview.id, now });
-	if (!joined) throw new Error(`The ${kind} interview is not open`);
+	if (!joined) {
+		if (charge.id === id) await models.transactions.cancel(id);
+		throw new Error(`The ${kind} interview is not open`);
+	}
 	after(() =>
 		workflows().application.signal(applicationId, "interview-changed", {
 			interviewId: interview.id,

@@ -5,7 +5,7 @@ import { models, NO_CAPS } from "@xhire/db/node";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { loadApplication } from "@/activities/application";
-import { cancelCharge, holdCharge, settleCharge } from "@/activities/billing";
+import { cancelCharge, holdCharge, readPendingCharge, settleCharge } from "@/activities/billing";
 
 beforeAll(() => {
 	memoryDb();
@@ -34,7 +34,10 @@ describe("holdCharge", () => {
 
 		expect(await holdCharge(args)).toEqual(charge);
 		expect(charge).toMatchObject({ status: "pending", amount: -800 });
-		expect(await models.transactions.balance(orgId)).toMatchObject({ held: 800, available: 9_200 });
+		expect(await models.transactions.readBalance(orgId)).toMatchObject({
+			held: 800,
+			available: 9_200,
+		});
 	});
 
 	it("fails as InsufficientCredit, to be tried again, when the credit falls short", async () => {
@@ -75,6 +78,18 @@ describe("holdCharge", () => {
 	});
 });
 
+describe("readPendingCharge", () => {
+	it("finds the charge held at the join, and nothing for a candidate who never joined", async () => {
+		const { applicationId } = await funded(10_000);
+		const stage = "screening";
+
+		expect(await readPendingCharge({ applicationId, stage })).toBeNull();
+
+		const charge = await holdCharge({ id: newTransactionId(), applicationId, stage });
+		expect(await readPendingCharge({ applicationId, stage })).toEqual(charge);
+	});
+});
+
 describe("settleCharge and cancelCharge", () => {
 	it("spends a settled charge", async () => {
 		const { applicationId, orgId } = await funded(10_000);
@@ -86,7 +101,7 @@ describe("settleCharge and cancelCharge", () => {
 
 		await settleCharge(charge.id);
 
-		expect(await models.transactions.balance(orgId)).toEqual({
+		expect(await models.transactions.readBalance(orgId)).toEqual({
 			orgId,
 			balance: 9_200,
 			held: 0,
@@ -104,7 +119,7 @@ describe("settleCharge and cancelCharge", () => {
 
 		await cancelCharge(charge.id);
 
-		expect(await models.transactions.balance(orgId)).toEqual({
+		expect(await models.transactions.readBalance(orgId)).toEqual({
 			orgId,
 			balance: 10_000,
 			held: 0,

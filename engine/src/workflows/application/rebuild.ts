@@ -59,14 +59,12 @@ function hasOnlyCancelledCharges(charges: readonly StoredCharge[], stage: Stage)
 
 /**
  * The interview from a row that is not completed, and its stage's charge still pending. A row not over is
- * looked at straight away, and the look works out the rest:
+ * looked at straight away, and the look works out the rest, whether or not they have joined and been
+ * charged:
  *
- *   invited, pending  → invited or started, a look due, the sends the clock says have gone
+ *   invited           → invited or started, a look due, the sends the clock says have gone
  *   dormant, pending  → cancelling: its charge is still to cancel
  *   dormant, none     → dormant
- *
- * An invited row with no charge is one no run follows, as development's old bare invitations left
- * in a local D1: null, so the run leaves it alone.
  */
 function rebuildOpenInterview({
 	interview,
@@ -79,16 +77,14 @@ function rebuildOpenInterview({
 	pending: StoredCharge | null;
 	/** The workflow's clock, in ms since the epoch. */
 	now: number;
-}) {
+}): InterviewRunState {
 	if (interview.status === "dormant") {
-		if (pending === null) return { status: "dormant" as const, id: interview.id };
-		return { status: "cancelling" as const, id: interview.id, chargeId: pending.id };
+		if (pending === null) return { status: "dormant", id: interview.id };
+		return { status: "cancelling", id: interview.id };
 	}
-	if (pending === null) return null;
 	return {
-		status: interview.startedAt === null ? ("invited" as const) : ("started" as const),
+		status: interview.startedAt === null ? "invited" : "started",
 		id: interview.id,
-		chargeId: pending.id,
 		reminders: countRemindersDue({ since: interview.invitedAt, now }),
 		followUps: interview.leftAt === null ? 0 : countFollowUpsDue({ leftAt: interview.leftAt, now }),
 		lookAt: now,
@@ -126,11 +122,12 @@ function rebuildFromRow({
 	interview: StoredInterview;
 	/** The workflow's clock, in ms since the epoch. */
 	now: number;
-}): InterviewRunState | null {
+}): InterviewRunState {
 	const pending = findPendingCharge(dbState.charges, stage);
 	if (interview.status !== "completed") return rebuildOpenInterview({ interview, pending, now });
 	const ended = { id: interview.id, reason: interview.endReason };
-	if (pending !== null) return { status: "evaluating", chargeId: pending.id, ...ended };
+	/** Evaluating again from now: a fresh run gets its full day of trying. */
+	if (pending !== null) return { status: "evaluating", since: now, ...ended };
 	const evaluated = stage === "screening" ? dbState.screeningEvaluated : dbState.technicalEvaluated;
 	const rest = determineInterviewRest({ evaluated, reason: interview.endReason });
 	return { status: rest, ...ended };
@@ -148,11 +145,11 @@ function hasScreeningBegun(dbState: ApplicationFullState): boolean {
 }
 
 /**
- * The screening interview, once it has begun. With no row, every charge cancelled means no plan could
- * be written. Otherwise the candidate is still to be invited, which holding the charge again carries
- * on with:
+ * The screening interview, once it has begun. With no row, a charge can only be an older build's, held
+ * at the invitation:
  *
- *   no row, pending        → inviting, with the charge already held
+ *   a row                  → as the row says
+ *   no row, pending        → inviting
  *   no row, all cancelled  → uninvited
  */
 function rebuildScreeningInterview({
@@ -165,15 +162,8 @@ function rebuildScreeningInterview({
 	now: number;
 }): InterviewRunState {
 	const stage = "screening";
-	if (dbState.screening !== null) {
-		const interview = rebuildFromRow({
-			dbState,
-			stage,
-			interview: dbState.screening,
-			now,
-		});
-		if (interview !== null) return interview;
-	}
+	if (dbState.screening !== null)
+		return rebuildFromRow({ dbState, stage, interview: dbState.screening, now });
 	if (hasOnlyCancelledCharges(dbState.charges, stage)) return { status: "uninvited" };
 	return { status: "inviting" };
 }
@@ -205,12 +195,13 @@ function rebuildTechnicalInterview({
 
 /**
  * The assessment, once it is assigned. Assigned and not submitted, it is invited, with the type of
- * reminder the opening says. Submitted, the evaluation and the charge say how far it went:
+ * reminder the opening says. Submitted, the evaluation and the charge say how far it went. A charge
+ * means the job released it, after it was archived:
  *
  *   evaluated, pending      → evaluating: it is still to settle, asking Clef again
  *   evaluated, none         → evaluated
- *   not evaluated, pending  → archiving: archiving again overwrites the same keys
- *   not evaluated, none     → holding: the receipt and the charge, a failed evaluation tried again
+ *   not evaluated, pending  → evaluating
+ *   not evaluated, none     → pulling: the receipt and the archive again, then waiting for the job
  */
 function rebuildAssessment({
 	dbState,
@@ -234,12 +225,9 @@ function rebuildAssessment({
 		};
 	}
 	const pending = findPendingCharge(dbState.charges, "assessment");
-	if (dbState.assessmentEvaluated) {
-		if (pending === null) return { status: "evaluated" };
-		return { status: "evaluating", chargeId: pending.id };
-	}
-	if (pending === null) return { status: "holding" };
-	return { status: "archiving", chargeId: pending.id };
+	if (pending !== null) return { status: "evaluating", chargeId: pending.id };
+	if (dbState.assessmentEvaluated) return { status: "evaluated" };
+	return { status: "pulling" };
 }
 
 /**

@@ -22,7 +22,7 @@ import { Button, ButtonLink } from "@/components/common/button";
 import { VoiceCommands } from "@/components/dev/voice";
 import { useLatest } from "@/hooks/latest";
 import { useVoiceSetup } from "@/hooks/setup";
-import type { Connection } from "@/server/livekit";
+import type { JoinAnswer } from "@/server/calls";
 
 /**
  * How a call ends: the agent finished the interview, the user left, it dropped, the agent never
@@ -31,7 +31,7 @@ import type { Connection } from "@/server/livekit";
 export type Ending = "finished" | "left" | "failed" | "unavailable" | "paused";
 
 /** Where the call is: before joining, in it, or out of it, and why. */
-type Stage = "lobby" | "in-call" | Ending;
+type Stage = "lobby" | "in-call" | "filled" | Ending;
 
 /** Milliseconds in a second. */
 const MS_PER_SECOND = 1000;
@@ -63,7 +63,7 @@ export function Call({
 	panel,
 }: {
 	task: CallTask;
-	connect: (voice: VoiceSetup) => Promise<Connection>;
+	connect: (voice: VoiceSetup) => Promise<JoinAnswer>;
 	title: string;
 	progress: InterviewProgress | null;
 	topics?: boolean;
@@ -74,9 +74,18 @@ export function Call({
 	/** What the call talks through: the default, unless development's palette picks another. */
 	const [voice, setVoice] = useVoiceSetup();
 	const voiceNow = useLatest(voice);
+	/** Whether the join was refused for want of a seat, which the failed join below then shows. */
+	const filled = useRef(false);
 	// Made once: a server re-render (e.g. a theme switch) passes a new `connect`, which must not
 	// start a new session and end the call. It reads the voice when it joins, not when it was made.
-	const [tokens] = useState(() => joinTokens(() => connect(voiceNow.current.setup)));
+	const [tokens] = useState(() =>
+		joinTokens(async () => {
+			const answer = await connect(voiceNow.current.setup);
+			if (answer !== "filled") return answer;
+			filled.current = true;
+			throw new Error("No seat is left in this round");
+		}),
+	);
 	const [room] = useState(() => new LiveKitRoom(ROOM_OPTIONS));
 	const session = useSession(tokens.source, { room });
 	const [stage, setStage] = useState<Stage>("lobby");
@@ -108,8 +117,9 @@ export function Call({
 		await session.end();
 		camera.stop();
 		microphone.stop();
-		track("call-failed", { task, reason: "unreachable" });
-		setStage("failed");
+		const refused = filled.current;
+		track("call-failed", { task, reason: refused ? "filled" : "unreachable" });
+		setStage(refused ? "filled" : "failed");
 	}
 
 	// Leaves the room screen first, so closing the connection does not read as a drop.
@@ -208,7 +218,7 @@ function Screen({
 				/>
 			</SessionProvider>
 		);
-	if (stage === "finished") return <Finished back={back} />;
+	if (stage === "finished" || stage === "filled") return <Over message={t(stage)} back={back} />;
 	if (stage === "lobby")
 		return (
 			<>
@@ -221,13 +231,13 @@ function Screen({
 	return <Notice message={t(stage)} action={t("retry")} onAction={rejoin} />;
 }
 
-/** The agent finished the interview: that it is over, and the way back to the application. */
-function Finished({ back }: { back: string }) {
+/** Nothing more can happen here, the interview finished or no seat left: why, and the way back. */
+function Over({ message, back }: { message: string; back: string }) {
 	const t = useTranslations("call");
 	return (
 		<Centered>
 			<p role="status" className="max-w-sm text-body-lg text-body">
-				{t("finished")}
+				{message}
 			</p>
 			<ButtonLink href={back} variant="secondary" track="back-to-application">
 				{t("backToApplication")}
