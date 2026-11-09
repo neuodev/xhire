@@ -885,6 +885,7 @@
 		"signInAsNamed": "الدخول بحساب {name} ({email})",
 		"viewAsCandidate": "اعرض الطلب من حساب المرشح",
 		"viewAsRecruiter": "اعرض الطلب من حساب ال Recruiter",
+		"advanceToNextStage": "انقل إلى المرحلة التالية",
 		"moveToAssessment": "انقل إلى الاختبار العملي",
 		"rewindToAssessment": "أرجِع الطلب إلى الاختبار العملي",
 		"moveToTechnicalInterview": "انقل إلى المقابلة التقنية",
