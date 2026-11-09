@@ -241,8 +241,6 @@ export const {
 	saveVideo,
 	storePlanPrompt,
 	storePlan,
-	storeTechnicalPlanPrompt,
-	storeTechnicalPlan,
 	parseAndSaveLinkedin,
 	assignAssessment,
 	markAssessmentDormant,

@@ -1,46 +1,15 @@
-import { gunzipSync } from "node:zlib";
-import { ApplicationFailure, heartbeat } from "@temporalio/activity";
-import {
-	type ApplicationId,
-	type ClaudeBatchId,
-	type InterviewId,
-	readTarball,
-	storage,
-} from "@xhire/common";
-import { type InterviewSection, type InterviewSession, models } from "@xhire/db/node";
-
-import { type Applicant, loadApplication } from "@/activities/application";
-import { readArchivedPlanFiles } from "@/activities/assessment";
-import { collectBatchAnswer, sendToClaude } from "@/clients/anthropic";
-import { getObject, putObject } from "@/clients/r2";
-import type { FileText } from "@/github/repository";
-import type { Asked } from "@/interview/attempts";
-import type { Feedback, Plan, PlanAnswer, StoredPlan } from "@/interview/technical/plan";
-import { renderPlanMessage } from "@/interview/technical/prompt";
-import { renderCodingQuestions, renderReviewQuestions } from "@/interview/technical/questions";
-import { buildPlanRequest, PLAN_FORMAT, readPlanAnswer } from "@/interview/technical/request";
-import {
-	canJudgeCoding,
-	canJudgeReview,
-	renderCodingState,
-	renderReviewState,
-	type TechnicalEvidence,
-} from "@/interview/technical/state";
-import { type Halves, splitAtHandover, splitCalls } from "@/interview/transcript";
-import { type Judgement, judge } from "@/shared/judge";
-
 /**
  * The technical interview's activities, each one step of inviting the candidate or of evaluating the
  * interview once it is over, and each safe to retry (workflows/application/technical.ts). Saving, ending
  * and expiring the interview, and saving its evaluation, are the screening interview's own
  * (activities/interview).
  *
- * Inviting: reading what the assessment review's plan is written from, storing the text Sonnet reads,
- * asking Sonnet, collecting a batched answer, storing the plan, and emailing the invitation.
+ * Inviting: reading what the assessment review's plan is written from, asking Sonnet, and collecting a
+ * batched answer. Storing the plan is shared with the screening interview (activities/interview).
  *
- *   readTechnicalPlanSources → storeTechnicalPlanPrompt → askForTechnicalPlan ─┬─ answered (development)
- *                                                                              └─ batched → collectTechnicalPlan
- *                            → storeTechnicalPlan
+ *   readTechnicalPlanSources → storePlanPrompt → askForTechnicalPlan ─┬─ answered (development)
+ *                                                                     └─ batched → collectTechnicalPlan
+ *                            → storePlan
  *
  * An answer comes back read and reviewed against the files Sonnet read: the workflow keeps a plan
  * that breaks no rule, and asks again otherwise.
@@ -51,18 +20,31 @@ import { type Judgement, judge } from "@/shared/judge";
  *
  *   readTechnicalEvidence → judgeTechnical: the review, and the coding question
  */
+import { gunzipSync } from "node:zlib";
+import { ApplicationFailure } from "@temporalio/activity";
+import { type ApplicationId, type InterviewId, readTarball, storage } from "@xhire/common";
+import { type InterviewSection, type InterviewSession, models } from "@xhire/db/node";
 
-/** How the text Sonnet read is stored. */
-const TEXT_TYPE = "text/plain; charset=utf-8";
-
-/** How the plan, its schema and its request are stored. */
-const JSON_TYPE = "application/json";
-
-/** The indent the stored schema and request are written with, for a person to read them. */
-const JSON_INDENT = 2;
-
-/** Turns the texts stored in the bucket into UTF-8 bytes. */
-const encoder = new TextEncoder();
+import { type Applicant, loadApplication } from "@/activities/application";
+import { readArchivedPlanFiles } from "@/activities/assessment";
+import { received } from "@/clients/anthropic";
+import { getObject } from "@/clients/r2";
+import type { FileText } from "@/github/repository";
+import type { Feedback, Plan, PlanAnswer } from "@/interview/technical/plan";
+import { renderPlanMessage } from "@/interview/technical/prompt";
+import { renderCodingQuestions, renderReviewQuestions } from "@/interview/technical/questions";
+import { buildPlanRequest, readPlanAnswer } from "@/interview/technical/request";
+import {
+	canJudgeCoding,
+	canJudgeReview,
+	renderCodingState,
+	renderReviewState,
+	type TechnicalEvidence,
+} from "@/interview/technical/state";
+import { type Halves, splitAtHandover, splitCalls } from "@/interview/transcript";
+import { askAndCheck } from "@/shared/ask";
+import type { Asked } from "@/shared/attempts";
+import { type Judgement, judge } from "@/shared/judge";
 
 /** Turns the bucket's bytes back into text: a call's transcript, a repository's file. */
 const decoder = new TextDecoder();
@@ -103,29 +85,6 @@ export async function readTechnicalPlanSources(
 }
 
 /**
- * Keeps the text Sonnet reads in the bucket, and the JSON schema it answers in beside it, under the keys
- * the workflow names (storage.applications.interviews.technical.prompts.plan, @xhire/common).
- */
-export async function storeTechnicalPlanPrompt({
-	prompt,
-	schema,
-	text,
-}: {
-	/** Where the text goes: …/interviews/technical/prompts/plan/prompt.txt. */
-	prompt: string;
-	/** Where the schema goes: …/interviews/technical/prompts/plan/schema.json. */
-	schema: string;
-	/** The text Sonnet reads. */
-	text: string;
-}): Promise<void> {
-	const format = JSON.stringify(PLAN_FORMAT.schema, null, JSON_INDENT);
-	await Promise.all([
-		putObject({ key: prompt, bytes: encoder.encode(text), contentType: TEXT_TYPE }),
-		putObject({ key: schema, bytes: encoder.encode(format), contentType: JSON_TYPE }),
-	]);
-}
-
-/**
  * Asks Sonnet for the plan, from `message`, as config.anthropic's mode says (clients/anthropic.ts):
  * asked directly (development, the preview deployment), the answer comes back read and reviewed
  * against `files`; for main in production, the request goes in a batch, which collectTechnicalPlan
@@ -151,13 +110,12 @@ export async function askForTechnicalPlan({
 	/** The files Sonnet read, which the answer's anchors are checked against. */
 	files: readonly FileText[];
 }): Promise<Asked<Plan>> {
-	const request = buildPlanRequest(message, feedback);
-	const kept = JSON.stringify(request, null, JSON_INDENT);
-	await putObject({ key: requestKey, bytes: encoder.encode(kept), contentType: JSON_TYPE });
-	/** Each event Sonnet streams is a heartbeat, so a slow answer runs on and a stalled one stops. */
-	const sent = await sendToClaude({ id: interviewId, request, see: () => heartbeat() });
-	if (sent.kind === "batched") return sent;
-	return { kind: "answered", answer: readPlanAnswer(sent.message, files) };
+	return await askAndCheck({
+		id: interviewId,
+		request: buildPlanRequest(message, feedback),
+		requestKey,
+		check: (answer) => readPlanAnswer(answer, files),
+	});
 }
 
 /**
@@ -176,24 +134,21 @@ export async function collectTechnicalPlan({
 	return readPlanAnswer(await collectBatchAnswer(batchId), files);
 }
 
-/** Keeps the plan in the bucket, under the key the workflow names. */
-export async function storeTechnicalPlan({
-	key,
-	plan,
-}: {
-	/** Where the plan goes in the bucket. */
-	key: string;
-	/** The plan, with how it was made. */
-	plan: StoredPlan;
-}): Promise<void> {
-	await putObject({ key, bytes: encoder.encode(JSON.stringify(plan)), contentType: JSON_TYPE });
-}
-
 /** An interview's evidence, and the interview it is of. */
-export type ReadTechnical = { interviewId: InterviewId; evidence: TechnicalEvidence };
+export type ReadTechnical = {
+	/** The interview. */
+	interviewId: InterviewId;
+	/** What it left. */
+	evidence: TechnicalEvidence;
+};
 
 /** What Clef answered about each half; a half not judged was asked nothing. */
-export type TechnicalJudgement = { review: Judgement; coding: Judgement };
+export type TechnicalJudgement = {
+	/** What it answered about the assessment review. */
+	review: Judgement;
+	/** What it answered about the coding question. */
+	coding: Judgement;
+};
 
 /** What a half not judged comes to: no answers, and nothing sent or spent. */
 const NOT_ASKED: Judgement = { answers: {}, prompt: null, request: null };

@@ -51,7 +51,7 @@ describe("buildPlanRequest", () => {
 		const plan = buildPlan();
 		const failed = [{ key: "anchors", rationale: "Line 2 is not what you copied." }];
 
-		const { messages } = buildPlanRequest("# Job", { plan, failed });
+		const { messages } = buildPlanRequest("# Job", { answer: plan, failed });
 
 		expect(messages.at(1)).toEqual({ role: "assistant", content: JSON.stringify(plan) });
 		expect(JSON.stringify(messages.at(2))).toContain("anchors: Line 2 is not what you copied.");
@@ -62,11 +62,11 @@ describe("readPlanAnswer", () => {
 	it("reads the plan and its tokens, breaking no rule", () => {
 		const plan = buildPlan();
 
-		const answer = readPlanAnswer(buildAnswerMessage(plan), FILES);
+		const checked = readPlanAnswer(buildAnswerMessage(plan), FILES);
 
-		expect(answer.plan).toEqual(plan);
-		expect(answer.failed).toEqual([]);
-		expect(answer.tokens).toEqual({
+		expect(checked.answer).toEqual(plan);
+		expect(checked.failed).toEqual([]);
+		expect(checked.tokens).toEqual({
 			inputTokens: 9_000,
 			outputTokens: 3_000,
 			cacheWriteTokens: 1_500,

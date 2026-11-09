@@ -5,6 +5,8 @@
  * what it writes (the prompts Clef read, the plans, offloaded payloads) is there for web too.
  *
  *   await putObject({ key: "prompts/0b6f…/cv.txt", bytes, contentType: "text/plain" });
+ *   await putText({ key: "prompts/0b6f…/cv.txt", text: "# Job" });
+ *   await putJson({ key: "prompts/0b6f…/schema.json", value: { type: "object" } });
  *   await getObject("prompts/0b6f…/cv.txt")   // the bytes, or null for no such key
  *   await downloadObject({ key: "applications/0b6f…/assessment/repo.bundle", file })   // false for no such key
  *   await listKeys("applications/0b6f…/interviews/screening/")   // every key under it
@@ -32,6 +34,18 @@ import { readCurrentDeployment } from "@/deployment";
 
 /** R2 takes any region and routes by the endpoint, but the S3 client still needs one named. */
 const R2_REGION = "auto";
+
+/** How text is stored. */
+const TEXT_TYPE = "text/plain; charset=utf-8";
+
+/** How JSON is stored. */
+export const JSON_TYPE = "application/json";
+
+/** The indent JSON is written with, for a person to read it. */
+const JSON_INDENT = 2;
+
+/** Turns text into the UTF-8 bytes the bucket keeps. */
+const encoder = new TextEncoder();
 
 /**
  * The S3 client, made once. Addressed as <endpoint>/<bucket>/<key> (path style), which r2dev
@@ -81,8 +95,11 @@ export async function downloadObject({
 	file,
 	signal,
 }: {
+	/** The object to read. */
 	key: string;
+	/** Where to write it. */
 	file: string;
+	/** Stops the download. */
 	signal?: AbortSignal;
 }): Promise<boolean> {
 	const body = await read(key, readDeploymentBucket());
@@ -137,8 +154,11 @@ export async function putObject({
 	contentType,
 	bucket = readDeploymentBucket(),
 }: {
+	/** Where it goes. */
 	key: string;
+	/** What it holds. */
 	bytes: Uint8Array;
+	/** How it is served. */
 	contentType: string;
 	bucket?: BucketName;
 }): Promise<void> {
@@ -148,6 +168,35 @@ export async function putObject({
 		),
 	);
 	if (result.errored()) throw rejected(result.error());
+}
+
+/** Stores text under the key as UTF-8, replacing any there; plain text unless told otherwise. */
+export async function putText({
+	key,
+	text,
+	contentType = TEXT_TYPE,
+}: {
+	/** Where it goes. */
+	key: string;
+	/** What it says. */
+	text: string;
+	/** How it is served. */
+	contentType?: string;
+}): Promise<void> {
+	await putObject({ key, bytes: encoder.encode(text), contentType });
+}
+
+/** Stores a value under the key as indented JSON, replacing any there. */
+export async function putJson({
+	key,
+	value,
+}: {
+	/** Where it goes. */
+	key: string;
+	/** What to write as JSON. */
+	value: unknown;
+}): Promise<void> {
+	await putText({ key, text: JSON.stringify(value, null, JSON_INDENT), contentType: JSON_TYPE });
 }
 
 /**

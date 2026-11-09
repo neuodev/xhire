@@ -25,14 +25,13 @@ import { models } from "@xhire/db/node";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type Applicant, loadApplication } from "@/activities/application";
+import { storePlan, storePlanPrompt } from "@/activities/interview";
 import {
 	askForTechnicalPlan,
 	collectTechnicalPlan,
 	judgeTechnical,
 	readTechnicalEvidence,
 	readTechnicalPlanSources,
-	storeTechnicalPlan,
-	storeTechnicalPlanPrompt,
 	type TechnicalPlanSources,
 } from "@/activities/interview/technical";
 import { PLAN_FORMAT } from "@/interview/technical/request";
@@ -173,9 +172,14 @@ describe("readTechnicalPlanSources", () => {
 	});
 });
 
-describe("storeTechnicalPlanPrompt", () => {
+describe("storePlanPrompt, for the technical interview", () => {
 	it("keeps the text Sonnet reads under the key the workflow names, and its schema next to it", async () => {
-		await storeTechnicalPlanPrompt({ prompt: PROMPT, schema: PLAN.schema(PLANNED), text: "# Job" });
+		await storePlanPrompt({
+			kind: "technical",
+			prompt: PROMPT,
+			schema: PLAN.schema(PLANNED),
+			text: "# Job",
+		});
 
 		expect(text(PROMPT)).toBe("# Job");
 		const schema = text(PLAN.schema(PLANNED));
@@ -205,7 +209,7 @@ describe("askForTechnicalPlan", () => {
 
 		expect(asked).toEqual({
 			kind: "answered",
-			answer: { plan: buildPlan(), failed: [], tokens: TOKENS },
+			checked: { answer: buildPlan(), failed: [], tokens: TOKENS },
 		});
 		const kept = text(REQUEST);
 		if (kept === null) throw new Error("The request was not kept");
@@ -233,8 +237,8 @@ describe("askForTechnicalPlan", () => {
 
 		expect(asked.kind).toBe("answered");
 		if (asked.kind !== "answered") throw new Error("Sonnet should have answered");
-		const reasons = asked.answer?.failed.map(({ rationale }) => rationale);
-		expect(reasons?.join()).toContain("src/gone.ts");
+		const reasons = asked.checked.failed.map(({ rationale }) => rationale);
+		expect(reasons.join()).toContain("src/gone.ts");
 	});
 });
 
@@ -242,13 +246,13 @@ describe("collectTechnicalPlan", () => {
 	it("reads and reviews the batched answer against the files", async () => {
 		serveClaude(buildPlan());
 
-		const answer = await collectTechnicalPlan({ batchId: BATCH_ID, files: FILES });
+		const checked = await collectTechnicalPlan({ batchId: "msgbatch_1", files: FILES });
 
-		expect(answer).toEqual({ plan: buildPlan(), failed: [], tokens: TOKENS });
+		expect(checked).toEqual({ answer: buildPlan(), failed: [], tokens: TOKENS });
 	});
 });
 
-describe("storeTechnicalPlan", () => {
+describe("storePlan, for the technical interview", () => {
 	it("keeps the plan under the key the workflow names", async () => {
 		const application = ApplicationIdSchema.parse("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90");
 		const key = storage.applications.interviews.technical.plan(application);
@@ -260,7 +264,7 @@ describe("storeTechnicalPlan", () => {
 			plan: buildPlan(),
 		};
 
-		await storeTechnicalPlan({ key, plan });
+		await storePlan({ key, plan });
 
 		const kept = text(key);
 		if (kept === null) throw new Error("The plan was not kept");

@@ -1,11 +1,18 @@
-import { log } from "@temporalio/workflow";
-import { type ApplicationId, type InterviewId, safe, storage } from "@xhire/common";
+/**
+ * The technical interview's phases. Once the assessment is evaluated and the candidate moves on, their
+ * HEAD is packed for the call, Sonnet writes the plan, and they are invited and emailed, all for free:
+ * the stage's charge is held only when they join (web/src/server/calls.ts). Once the probe finds the
+ * interview over (probe.ts) it is evaluated, both its halves, and the charge settled, or cancelled with
+ * neither half to judge, as when they never reached a question
+ * (docs/interview/technical/evaluation.md).
+ */
+import { type ApplicationId, type InterviewId, storage } from "@xhire/common";
 import type { InterviewRest, TechnicalReport, TechnicalSkipReason } from "@xhire/db/schemas";
 
 import type { Applicant } from "@/activities/application";
 import type { ReadTechnical, TechnicalJudgement } from "@/activities/interview/technical";
 import { spentOn } from "@/analysis/analyzed";
-import { PLAN_MODEL } from "@/interview/shared";
+import { PLAN_MODEL, PLAN_USAGE } from "@/interview/shared";
 import { VERSION as EVALUATION_VERSION } from "@/interview/technical/criteria";
 import {
 	buildCallSections,
@@ -25,13 +32,13 @@ import {
 	readTechnicalPlanSources,
 	saveInterview,
 	saveInterviewEvaluation,
-	sendInterviewInvitation,
-	storeTechnicalPlan,
-	storeTechnicalPlanPrompt,
+	storePlan,
+	storePlanPrompt,
 } from "@/workflows/application/activities";
-import { draftPlan } from "@/workflows/application/drafting";
+import { draftAnswer } from "@/workflows/application/drafting";
 import {
 	type EvaluatingInterview,
+	emailInvitation,
 	evaluateInterview,
 	INVITATION_MS,
 	resolveEvaluatedCharge,
@@ -42,18 +49,9 @@ import { type ApplicationState, REMINDER_INTERVAL_MS } from "@/workflows/applica
 import { CALL_IDS, newInterviewId } from "@/workflows/ids";
 
 /**
- * The technical interview's phases. Once the assessment is evaluated and the candidate moves on, their
- * HEAD is packed for the call, Sonnet writes the plan, and they are invited and emailed, all for free:
- * the stage's charge is held only when they join (web/src/server/calls.ts). Once the probe finds the
- * interview over (probe.ts) it is evaluated, both its halves, and the charge settled, or cancelled with
- * neither half to judge, as when they never reached a question
- * (docs/interview/technical/evaluation.md).
- */
-
-/**
- * The inviting-to-technical phase. With no repository in the archive, no plan kept after
- * MAX_PLAN_ATTEMPTS, or none Claude could give, the candidate is not invited. Any other failure fails
- * the run as it failed.
+ * The inviting-to-technical phase. With no repository in the archive, no plan kept after every
+ * attempt, or none Claude could give (drafting.ts), the candidate is not invited. Any other failure
+ * fails the run as it failed.
  */
 export async function inviteToTechnical(state: ApplicationState): Promise<void> {
 	const invited = await prepareInterview(state.applicationId);
@@ -66,7 +64,7 @@ export async function inviteToTechnical(state: ApplicationState): Promise<void> 
 
 	/** Invited before the email goes, so whatever arrives while it is sent finds them invited. */
 	state.record("interview-invited", invited);
-	await emailInvitation(state.applicationId);
+	await emailInvitation(state.applicationId, "technical");
 }
 
 /**
@@ -89,8 +87,7 @@ async function prepareInterview(applicationId: ApplicationId): Promise<{
 	const written = await writePlan(applicant, interviewId);
 	if (written === null) return null;
 
-	/** The invitation, open for INVITATION_MS. */
-	// The workflow's clock, which replays the same.
+	/** The invitation, open for INVITATION_MS on the workflow's clock, which replays the same. */
 	const invitedAt = Date.now();
 	await saveInterview({
 		id: interviewId,
@@ -129,25 +126,28 @@ async function writePlan(
 	if (sources === null) return null;
 	const request = storage.applications.interviews.technical.prompts.plan;
 	const prompt = request.prompt(applicant.applicationId);
-	await storeTechnicalPlanPrompt({
+	await storePlanPrompt({
+		kind: "technical",
 		prompt,
 		schema: request.schema(applicant.applicationId),
 		text: sources.message,
 	});
 
 	/** Step 2: the plan, or null once no attempt kept every rule. */
-	const plan = await draftPlan<Plan>(
-		{
-			applicant,
-			interviewId,
-			kind: "technical",
-			message: sources.message,
-			prompt,
-			askForPlan: (args) => askForTechnicalPlan({ ...args, files: sources.files }),
-			collectPlan: (batchId) => collectTechnicalPlan({ batchId, files: sources.files }),
-		},
-		{ attempt: 1, feedback: null },
-	);
+	const plan = await draftAnswer<Plan>({
+		applicant,
+		prompt,
+		usage: PLAN_USAGE,
+		ask: ({ number, feedback }) =>
+			askForTechnicalPlan({
+				interviewId,
+				message: sources.message,
+				feedback,
+				requestKey: request.attempt(applicant.applicationId, number),
+				files: sources.files,
+			}),
+		collect: (batchId) => collectTechnicalPlan({ batchId, files: sources.files }),
+	});
 	if (plan === null) return null;
 
 	/** Step 3: the plan, and how it was made. */
@@ -156,21 +156,12 @@ async function writePlan(
 		version: PLAN_VERSION,
 		model: PLAN_MODEL,
 		prompt,
-		// The workflow's clock, which replays the same.
+		/** The workflow's clock, which replays the same. */
 		createdAt: Date.now(),
 		plan,
 	};
-	await storeTechnicalPlan({ key, plan: stored });
+	await storePlan({ key, plan: stored });
 	return { key, plan };
-}
-
-/**
- * Emails the candidate their invitation. A send that fails for good is logged and the run goes on:
- * the invitation stands, and one email is not worth the application.
- */
-async function emailInvitation(applicationId: ApplicationId): Promise<void> {
-	const sent = await safe(sendInterviewInvitation({ applicationId, kind: "technical" }));
-	if (sent.errored()) log.warn("Could not email the candidate", { error: sent.error() });
 }
 
 /** What a finished technical evaluation has to save: the evidence, and what Clef answered about it. */
@@ -249,7 +240,7 @@ async function saveTechnicalEvaluation({
 	interview,
 	judged,
 }: Saving<JudgedTechnical>): Promise<InterviewRest> {
-	// The workflow's clock, which replays the same.
+	/** The workflow's clock, which replays the same. */
 	const now = Date.now();
 	await saveInterviewEvaluation({
 		interviewId: interview.id,

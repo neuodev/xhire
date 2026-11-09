@@ -345,6 +345,7 @@ describe("readPlanSources", () => {
 describe("storePlanPrompt", () => {
 	it("keeps the text Sonnet reads under the key the workflow names, and the schema it answers in beside it", async () => {
 		await storePlanPrompt({
+			kind: "screening",
 			prompt: PLAN.prompt(PLANNED),
 			schema: PLAN.schema(PLANNED),
 			text: "# Job",
@@ -375,7 +376,7 @@ describe("askForPlan", () => {
 
 		expect(asked).toEqual({
 			kind: "answered",
-			answer: { plan: plan(), failed: [], tokens: TOKENS },
+			checked: { answer: plan(), failed: [], tokens: TOKENS },
 		});
 		const [request] = posted;
 		// The whole request, as sent: what the test reads of the body, and the rest of it.
@@ -405,7 +406,7 @@ describe("askForPlan", () => {
 
 		expect(asked).toMatchObject({
 			kind: "answered",
-			answer: { failed: [{ key: "grounded", rationale: "The AI question is generic." }] },
+			checked: { failed: [{ key: "grounded", rationale: "The AI question is generic." }] },
 		});
 	});
 
@@ -422,7 +423,7 @@ describe("askForPlan", () => {
 		const again = await askInActivity({
 			interviewId: INTERVIEW,
 			message: "# Job",
-			feedback: { plan: plan(), failed },
+			feedback: { answer: plan(), failed },
 			requestKey: REQUEST_AGAIN,
 		});
 
@@ -465,8 +466,8 @@ describe("collectPlan", () => {
 	it("reads and reviews the answer of a batch that has ended", async () => {
 		serve(plan());
 
-		expect(await collectPlan({ batchId: BATCH_ID })).toEqual({
-			plan: plan(),
+		expect(await collectPlan({ batchId: "msgbatch_1" })).toEqual({
+			answer: plan(),
 			failed: [],
 			tokens: TOKENS,
 		});

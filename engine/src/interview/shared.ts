@@ -1,3 +1,8 @@
+/**
+ * What both interviews' plans share (screening/plan.ts, technical/plan.ts): the model that writes
+ * them, how its requests are recorded, the most minutes a question may take, what names a call's rows,
+ * and what Sonnet reads when it is asked again. How asking again goes is in workflows/application/drafting.ts.
+ */
 import {
 	type FailedCheck,
 	type InterviewQuestionId,
@@ -8,14 +13,17 @@ import {
 	section,
 } from "@xhire/common";
 
-/**
- * What both interviews' plans share (screening/plan.ts, technical/plan.ts): the model that writes
- * them, the most minutes a question may take, what names a call's rows, and what Sonnet reads when it
- * is asked again. How asking again goes is in attempts.ts.
- */
+import type { AttemptUsage } from "@/shared/attempts";
 
 /** The model that writes a plan. */
 export const PLAN_MODEL: Model = "claude-sonnet-5-5";
+
+/** What each request for a plan is recorded as, in model_usage. */
+export const PLAN_USAGE: AttemptUsage = {
+	model: PLAN_MODEL,
+	phase: "interview",
+	task: "interview-plan",
+};
 
 /** The most minutes one question may take, so no question eats the call: 5 of screening's 13. */
 export const MAX_QUESTION_MINUTES = 5;

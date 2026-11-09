@@ -1,24 +1,3 @@
-import {
-	type Check,
-	check,
-	type FailedCheck,
-	failedChecks,
-	QUESTION_PRIORITIES,
-	SCREENING_MINUTES,
-} from "@xhire/common";
-import type { NewInterviewSection } from "@xhire/db/schemas";
-import { z } from "zod";
-
-import type * as Attempts from "@/interview/attempts";
-import {
-	type CallSection,
-	CallSectionSchema,
-	FIXED_MUST_MINUTES,
-	FIXED_SECTIONS,
-	FIXED_TOPICS_TEXT,
-} from "@/interview/screening/fixed";
-import { type CallIds, MAX_QUESTION_MINUTES } from "@/interview/shared";
-
 /**
  * The screening interview's plan: what Sonnet writes before the call, from the job, the
  * candidate's sources and what the analysis found. Sonnet plans the sections that depend on the
@@ -35,6 +14,26 @@ import { type CallIds, MAX_QUESTION_MINUTES } from "@/interview/shared";
  * What the schema itself can enforce, it does: every section is a required key, and holds at
  * least one question (`section`).
  */
+import {
+	type Check,
+	check,
+	type FailedCheck,
+	failedChecks,
+	QUESTION_PRIORITIES,
+	SCREENING_MINUTES,
+} from "@xhire/common";
+import type { NewInterviewSection } from "@xhire/db/schemas";
+import { z } from "zod";
+
+import {
+	type CallSection,
+	CallSectionSchema,
+	FIXED_MUST_MINUTES,
+	FIXED_SECTIONS,
+	FIXED_TOPICS_TEXT,
+} from "@/interview/screening/fixed";
+import { type CallIds, MAX_QUESTION_MINUTES } from "@/interview/shared";
+import type * as Attempts from "@/shared/attempts";
 
 /**
  * The version of the plan's schema and prompt, saved with each plan. 2: the must minutes are
@@ -171,13 +170,16 @@ export const PlanSchema = z.strictObject({
 	roles: z
 		.array(
 			z.strictObject({
+				/** The role's title. */
 				title: z.string(),
+				/** Where they held it. */
 				company: z.string(),
 				period: z.string().describe("As the source gives it, such as 'Apr 2021 to Jan 2023'."),
 				responsibilities: z.string().describe("What they say they were responsible for."),
 				achievements: z
 					.string()
 					.describe("What they say they achieved, in their words; 'none stated' when none."),
+				/** Which source tells of it. */
 				source: z.enum(["cv", "linkedin", "both"]),
 				worthAsking: z
 					.boolean()
@@ -188,8 +190,11 @@ export const PlanSchema = z.strictObject({
 	projects: z
 		.array(
 			z.strictObject({
+				/** The project's name. */
 				name: z.string(),
+				/** Which source tells of it. */
 				source: z.enum(["cv", "linkedin", "github"]),
+				/** What they built there. */
 				whatTheyBuilt: z.string(),
 				angle: z
 					.string()
@@ -249,11 +254,11 @@ export const PlanSchema = z.strictObject({
 /** See PlanSchema. */
 export type Plan = z.infer<typeof PlanSchema>;
 
-/** What Sonnet is asked again with, when this plan broke a rule (`review`; interview/attempts.ts). */
+/** What Sonnet is asked again with, when this plan broke a rule (`review`; shared/attempts.ts). */
 export type Feedback = Attempts.Feedback<Plan>;
 
 /** Sonnet's answer, read: this plan, the rules it breaks (`review`), and the tokens it took. */
-export type PlanAnswer = Attempts.PlanAnswer<Plan>;
+export type PlanAnswer = Attempts.CheckedAnswer<Plan>;
 
 /**
  * A plan as it is kept in the bucket (storage.applications.interviews.screening.plan, @xhire/common), for
@@ -261,13 +266,17 @@ export type PlanAnswer = Attempts.PlanAnswer<Plan>;
  * call's sections (`callPlan`: Sonnet's, then ours), Sonnet's whole answer, and how it was made.
  */
 export const StoredPlanSchema = z.strictObject({
+	/** PLAN_VERSION as it was written. */
 	version: z.number().int().positive(),
+	/** The model that wrote it. */
 	model: z.string(),
 	/** The key of the text the model read: prompts/<application id>/interviews/<id>/plan.txt. */
 	prompt: z.string(),
 	/** When it was written, in ms since the epoch: the workflow's clock. */
 	createdAt: z.number().int(),
+	/** The call's sections: Sonnet's, then ours. */
 	sections: z.array(CallSectionSchema),
+	/** Sonnet's whole answer. */
 	plan: PlanSchema,
 });
 
