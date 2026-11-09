@@ -23,11 +23,20 @@
 			"dependsOn": ["^build"],
 			"cache": false,
 			"persistent": true,
-			"with": ["@xhire/web#explorer"]
+			"with": ["@xhire/web#explorer", "@xhire/web#storybook"]
 		},
 		"explorer": {
 			"cache": false,
 			"persistent": true
+		},
+		"storybook": {
+			"dependsOn": ["^build"],
+			"cache": false,
+			"persistent": true
+		},
+		"storybook:build": {
+			"dependsOn": ["^build"],
+			"outputs": ["storybook-static/**"]
 		},
 		"@xhire/engine#dev": {
 			"dependsOn": ["^build"],

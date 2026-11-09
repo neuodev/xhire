@@ -167,6 +167,8 @@
 	--syntax-string: light-dark(lch(59.8 65.8 74.4), lch(90.4 36 81.9));
 	--syntax-number: light-dark(lch(52.4 30.6 196.7), lch(82.2 29.3 197.6));
 	--syntax-keyword: light-dark(lch(54.9 61.5 336.4), lch(75.5 46.4 334.6));
+	/* The agent's disc in a call (components/call/agent.tsx): the surface, tinted with the accent. */
+	--orb-surface: color-mix(in srgb, var(--accent) 14%, var(--canvas-elevated));
 }
 
 [data-theme="light"] {
@@ -259,6 +261,7 @@
 	--color-on-primary: var(--on-primary);
 	--color-link: var(--link);
 	--color-link-soft: var(--link-soft);
+	--color-orb-surface: var(--orb-surface);
 	--color-syntax-property: var(--syntax-property);
 	--color-syntax-string: var(--syntax-string);
 	--color-syntax-number: var(--syntax-number);

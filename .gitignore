@@ -20,6 +20,9 @@ web/.next/
 web/.open-next/
 web/next-env.d.ts
 
+# Storybook's build output
+web/storybook-static/
+
 # Remotion renders and stills
 video/out/
 
