@@ -1,6 +1,6 @@
 /**
- * How far an applicant got: their stage, where they stand in it, and since when, as D1 works
- * them out (models/progress.ts).
+ * How far an applicant got: their stage, where they stand in it, and since when, as their
+ * application's workflow saves them (Applications.saveProgress).
  */
 
 import { STAGES } from "@xhire/common";
@@ -53,18 +53,21 @@ export const STATUS_BY_STATE: Record<ApplicantState, ApplicantStatus> = {
 	dormant: "stopped",
 };
 
-/**
- * An applicant's stage, their state in it, and since when they are at it, in ms; null while
- * they wait for an interview's invitation, which has no time yet.
- */
+/** An applicant's stage, their state in it, and since when they are at that stage, in ms. */
 export const ApplicantProgressSchema = z.strictObject({
 	stage: z.enum(STAGES),
 	state: z.enum(APPLICANT_STATES),
-	since: z.int().nullable(),
+	since: z.int(),
 });
 
 /** See ApplicantProgressSchema. */
 export type ApplicantProgress = z.infer<typeof ApplicantProgressSchema>;
+
+/** What a workflow says of an applicant; `since` follows from whether the stage moved. */
+export const ApplicantStandingSchema = ApplicantProgressSchema.pick({ stage: true, state: true });
+
+/** See ApplicantStandingSchema. */
+export type ApplicantStanding = z.infer<typeof ApplicantStandingSchema>;
 
 /** A row of a job's applicants list. */
 export type ListedApplicant = Applicant & { progress: ApplicantProgress };

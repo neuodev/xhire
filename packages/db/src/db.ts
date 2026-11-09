@@ -36,6 +36,7 @@ import type { Interview, InterviewQuestion, InterviewSession } from "@/schemas/i
 import type { Job } from "@/schemas/jobs";
 import type { LinkedinEmploymentType } from "@/schemas/linkedin";
 import type { Location } from "@/schemas/locations";
+import type { ApplicantState } from "@/schemas/progress";
 import type { Question, QuestionStatus } from "@/schemas/questions";
 import type { Skill } from "@/schemas/skills";
 import type { Transaction } from "@/schemas/transactions";
@@ -228,7 +229,7 @@ export type Tables = {
 		/** When they removed it from their list, in milliseconds; null while it is on it. */
 		removedAt: Generated<number | null>;
 	};
-	/** Candidates' applications, one per candidate per job (0012_application_salary.sql). */
+	/** Candidates' applications, one per candidate per job (0067_application_progress.sql). */
 	applications: {
 		/** A UUID. */
 		id: string;
@@ -242,6 +243,12 @@ export type Tables = {
 		salaryMin: number;
 		/** The salary asked, in whole EGP a month, up to: 25000; salaryMin's for one figure. */
 		salaryMax: number;
+		/** The stage it is at: "screening". */
+		stage: Stage;
+		/** Where it stands in the stage: "invited". */
+		state: ApplicantState;
+		/** When it reached the stage, in milliseconds. */
+		since: number;
 		/** When they applied, in milliseconds. */
 		createdAt: number;
 	};

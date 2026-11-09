@@ -416,6 +416,7 @@ const EVALUATED: ApplicationFullState = {
 /** The activities that only read or report, left out of the calls a test checks the order of. */
 const UNRECORDED: ReadonlySet<string> = new Set([
 	"readApplicationDbState",
+	"saveProgress",
 	"signalPhaseReached",
 	"readPendingCharge",
 ]);
@@ -551,6 +552,7 @@ async function answerAboutTechnical({
  */
 function stub(overrides: Partial<Activities> = {}) {
 	const calls: string[] = [];
+	const standings: Parameters<Activities["saveProgress"]>[1][] = [];
 	const reports: Parameters<Activities["signalPhaseReached"]>[0][] = [];
 	const kept: Parameters<Activities["parseAndSaveLinkedin"]>[0][] = [];
 	const saved: Analysis[] = [];
@@ -604,6 +606,9 @@ function stub(overrides: Partial<Activities> = {}) {
 	const activities: Activities = {
 		...real,
 		readApplicationDbState: async (applicationId) => ({ ...NOTHING_DONE, applicationId }),
+		saveProgress: async (_applicationId, standing) => {
+			standings.push(standing);
+		},
 		signalPhaseReached: async (report) => {
 			reports.push(report);
 			// As the job does: everyone analyzed moves on, and every submission is released (job/selection.ts).
@@ -805,6 +810,7 @@ function stub(overrides: Partial<Activities> = {}) {
 	return {
 		activities: recorded,
 		calls,
+		standings,
 		reports,
 		kept,
 		saved,
@@ -1147,6 +1153,23 @@ describe("the application workflow", () => {
 
 		expect(report(saved, "cv")).toEqual({ skipped: "empty", answers: {}, prompt: null });
 		expect(calls).not.toContain("judgeCv");
+	});
+
+	it("saves where it stands at each change, and only then", async () => {
+		const { activities, standings, invited } = stub();
+
+		await run(activities, APPLIED, async (handle) => {
+			await handle.signal("applied", {});
+			await invited;
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(standings).toEqual([
+			{ stage: "analysis", state: "reading" },
+			{ stage: "analysis", state: "analyzed" },
+			{ stage: "screening", state: "inviting" },
+			{ stage: "screening", state: "invited" },
+		]);
 	});
 
 	it("analyzes once however many times applied arrives", async () => {

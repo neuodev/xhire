@@ -224,6 +224,7 @@ export const { storeSlate, planVideo, renderSegment, renderAudio, composeVideo }
 export const {
 	loadApplication,
 	readApplicationDbState,
+	saveProgress,
 	saveAnalysis,
 	saveScore,
 	recordUsage,

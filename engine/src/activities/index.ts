@@ -14,7 +14,7 @@ export {
 	viewPage,
 } from "@/activities/agent";
 export { saveAnalysis } from "@/activities/analysis";
-export { loadApplication, readApplicationDbState } from "@/activities/application";
+export { loadApplication, readApplicationDbState, saveProgress } from "@/activities/application";
 export {
 	archiveHead,
 	archiveIssuesAndPulls,

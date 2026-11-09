@@ -17,7 +17,7 @@ import { InterviewSchema } from "@/schemas/interviews";
 import { JobSchema } from "@/schemas/jobs";
 import { ChosenLocationSchema } from "@/schemas/locations";
 import { json, NameSchema } from "@/schemas/names";
-import { APPLICANT_STATUSES } from "@/schemas/progress";
+import { APPLICANT_STATUSES, ApplicantProgressSchema } from "@/schemas/progress";
 import { ChosenSkillSchema } from "@/schemas/skills";
 import { TransactionFieldsSchema } from "@/schemas/transactions";
 
@@ -132,6 +132,7 @@ export const ApplicationSchema = z.strictObject({
 	userId: UserIdSchema,
 	cvId: CvIdSchema,
 	...salaryShape,
+	...ApplicantProgressSchema.shape,
 	createdAt: z.number().int(),
 });
 
@@ -257,7 +258,7 @@ export type ApplicantPlace = z.infer<typeof ApplicantPlaceSchema>;
 
 /** A row of a job's applicants list. Name, email and photo come from Clerk. */
 export const ApplicantSchema = z.strictObject({
-	...ApplicationSchema.omit({ cvId: true }).shape,
+	...ApplicationSchema.omit({ cvId: true, stage: true, state: true, since: true }).shape,
 	location: ChosenLocationSchema,
 	experienceYears: CandidateProfileSchema.shape.experienceYears,
 });

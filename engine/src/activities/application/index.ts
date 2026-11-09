@@ -1,6 +1,6 @@
 import { ApplicationFailure } from "@temporalio/activity";
 import type { ApplicationId, JobId, OrgId } from "@xhire/common";
-import type { ApplicationFullState } from "@xhire/db/node";
+import type { ApplicantStanding, ApplicationFullState } from "@xhire/db/node";
 import { models, skillLabel } from "@xhire/db/node";
 
 import type { JobBrief } from "@/shared/job";
@@ -60,6 +60,14 @@ export async function loadApplication(applicationId: ApplicationId): Promise<App
 		experienceYears: candidate.experienceYears,
 		cvKey: cv.key,
 	};
+}
+
+/** Saves where the application stands, for its job's applicants list. */
+export async function saveProgress(
+	applicationId: ApplicationId,
+	standing: ApplicantStanding,
+): Promise<void> {
+	await models.applications.saveProgress(applicationId, standing);
 }
 
 /**
