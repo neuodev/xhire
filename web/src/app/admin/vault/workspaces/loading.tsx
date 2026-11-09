@@ -22,9 +22,10 @@ export default function Loading() {
 					{ label: t("workspaces.title") },
 				]}
 			>
+				<Skeleton className="h-3 w-64" />
 				<Skeleton className="h-8 w-36 rounded-pill" />
 			</NavbarSkeleton>
-			<ListSkeleton rows={ROWS} label={t("workspaces.loading")} />
+			<ListSkeleton header={false} rows={ROWS} label={t("workspaces.loading")} />
 		</>
 	);
 }

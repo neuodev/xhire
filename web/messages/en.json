@@ -646,9 +646,11 @@
 			"credit": "Credit",
 			"available": "Available",
 			"balance": "Balance",
-			"held": "Held for candidates in a stage",
+			"held": "Held",
 			"members": "Members",
 			"noName": "No name yet",
+			"noMembers": "No members yet.",
+			"candidates": "{count, plural, one {# candidate} other {# candidates}}",
 			"roles": {
 				"admin": "Admin",
 				"member": "Member"
@@ -659,7 +661,7 @@
 			"amountPlaceholder": "5,000",
 			"note": "Why",
 			"notePlaceholder": "Pilot: their first two jobs",
-			"submit": "Save",
+			"submit": "Add credit",
 			"errors": {
 				"required": "Fill this in.",
 				"tooLarge": "Add at most {max} EGP at a time.",
@@ -886,6 +888,7 @@
 		"viewAsCandidate": "View the application as the candidate",
 		"viewAsRecruiter": "View the application as the recruiter",
 		"advanceToNextStage": "Advance to the next stage",
+		"deleteApplication": "Delete the application, as if I never applied",
 		"moveToAssessment": "Move to assessment",
 		"rewindToAssessment": "Rewind the application to the assessment",
 		"moveToTechnicalInterview": "Move to the technical interview",
@@ -960,6 +963,31 @@
 		"copied": "Copied",
 		"download": "Download",
 		"close": "Close",
+		"usage": {
+			"tabs": {
+				"cost": "Cost",
+				"json": "JSON"
+			},
+			"rate": "1 USD = {rate} EGP, with the card fee",
+			"stage": "Stage",
+			"requests": "Requests",
+			"task": "Task",
+			"model": "Model",
+			"used": "Used",
+			"when": "When",
+			"usd": "USD",
+			"egp": "EGP",
+			"total": "Total",
+			"batch": "batch",
+			"amounts": {
+				"input": "{amount} in",
+				"output": "{amount} out",
+				"cacheWrite": "{amount} cache write",
+				"cacheRead": "{amount} cache read",
+				"audio": "{seconds}s audio",
+				"characters": "{amount} characters"
+			}
+		},
 		"session": {
 			"title": "Inspect the agent session",
 			"command": "Inspect the agent session",

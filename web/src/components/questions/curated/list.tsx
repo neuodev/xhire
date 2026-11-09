@@ -7,10 +7,8 @@ import type {
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 
-import { useAmount } from "@/components/applications/salary";
 import {
 	ListBar,
-	ListHeader,
 	ListNone,
 	ListPaging,
 	ListRows,
@@ -24,13 +22,11 @@ import { QuestionNarrowing } from "@/components/questions/curated/filters";
 
 /**
  * Our questions in /admin/questions, as a Linear list across the page: chips filtering them by
- * status, how many each holds on hover, and the difficulty and topic at the bar's end; a group row
- * saying how many match and in what order; one dense row per question, opening its editor; then
- * the way to the other pages.
+ * status, each with how many it holds, and the difficulty and topic at the bar's end; one dense
+ * row per question, opening its editor; then the way to the other pages.
  *
- *   (All) (Drafts) (Published)                       Any difficulty ⌄  Any topic ⌄
- *   3,786 questions   By number.
- *   ✓  1     Two Sum                 Array, Hash Table              ▂░░
+ *   (All 3,786) (Drafts 1) (Published 3,785)         Any difficulty ⌄  Any topic ⌄
+ *   ✓  1     Two Sum                Array, Hash Table              ▂░░
  *   ✓  4     Median of Two Sorted…   Array, Binary Search           ▂▄▆
  *   ◌        Untitled
  *                              ‹  Page 1 of 76  ›
@@ -44,11 +40,6 @@ export function QuestionList({
 	filters: CuratedQuestionFilters;
 	topics: string[];
 }) {
-	const t = useTranslations("admin.questions");
-	const amount = useAmount();
-
-	/** How a count reads: 3786 → "3,786 questions". */
-	const counted = (count: number) => t("count", { count, shown: amount(count) });
 	return (
 		<section className="flex flex-col">
 			<ListBar>
@@ -56,12 +47,10 @@ export function QuestionList({
 					active={filters.status}
 					counts={list.counts}
 					href={(status) => listHref({ ...filters, status, page: 1 })}
-					hint={counted}
 					track="filter-questions"
 				/>
 				<QuestionNarrowing filters={filters} topics={topics} />
 			</ListBar>
-			<ListHeader count={counted(list.total)} detail={t("order")} />
 			<Rows questions={list.questions} />
 			<ListPaging
 				page={list.page}

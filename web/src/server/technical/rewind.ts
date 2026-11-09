@@ -1,18 +1,17 @@
+/**
+ * Development only: the command palette's four rewinds of the technical interview
+ * (components/dev/technical.tsx). A server action is an endpoint anyone can call, so each refuses
+ * outside `next dev`, and acts only on an application to the recruiter's own organization's job, or
+ * the candidate's own application (requireDevApplication).
+ */
 "use server";
 
 import { type InterviewId, isReviewPending, storage } from "@xhire/common";
 import { models } from "@xhire/db/worker";
 
 import { deleteAll } from "@/server/bucket";
-import { type DevTarget, devApplication } from "@/server/scope";
+import { type DevTarget, requireDevApplication } from "@/server/scope";
 import { workflows } from "@/server/workflows";
-
-/**
- * Development only: the command palette's four rewinds of the technical interview
- * (components/dev/technical.tsx). A server action is an endpoint anyone can call, so each refuses
- * outside `next dev`, and acts only on an application to the recruiter's own organization's job, or
- * the candidate's own application (devApplication).
- */
 
 /** Why an application rewound to before its technical interview had its run ended, as Temporal's history shows it. */
 const REWIND_PRE_TECHNICAL_REASON =
@@ -34,9 +33,12 @@ const REWIND_PRE_TECHNICAL_REASON =
  * candidate and their CV.
  */
 export async function rewindPreTechnicalPlan(target: DevTarget): Promise<void> {
-	const { applicationId } = await devApplication(target);
+	/** The application, refused unless this user may act on it. */
+	const { applicationId } = await requireDevApplication(target);
+	/** Step 1: nothing has changed yet when one never evaluated is refused. */
 	const evaluation = await models.assessments.evaluations.readEvaluation(applicationId);
 	if (evaluation === null) throw new Error("This candidate's assessment was never evaluated");
+	/** Steps 2 to 5, in that order: the run ended before anything it could write is deleted. */
 	await workflows().application.terminate(applicationId, REWIND_PRE_TECHNICAL_REASON);
 	await models.dev.rewindPreTechnicalPlan(applicationId);
 	await deleteAll([
@@ -72,13 +74,16 @@ const REOPEN_TECHNICAL_REASON =
  *      the call.
  */
 export async function rewindPostTechnicalInterviewInvitation(target: DevTarget): Promise<void> {
-	const { applicationId } = await devApplication(target);
+	/** The application, refused unless this user may act on it. */
+	const { applicationId } = await requireDevApplication(target);
+	/** Step 1: a plan of no sections means no planned invitation to go back to. */
 	const interview = await models.interviews.readByKind({ applicationId, kind: "technical" });
 	const sections = await readPlannedSections(interview?.id);
 	if (sections === 0)
 		throw new Error(
 			"This application has no planned technical interview to go back to: rewind to before the technical interview's plan instead",
 		);
+	/** Steps 2 to 5, in that order: the run ended before anything it could write is wiped. */
 	await workflows().application.terminate(applicationId, REOPEN_TECHNICAL_REASON);
 	await models.dev.reopenTechnicalInterview({ applicationId, now: Date.now() });
 	await deleteAll([
@@ -108,13 +113,16 @@ const REWIND_PRE_CODING_QUESTION_REASON =
  * The calls' files stay in the bucket, as the review's were recorded in them.
  */
 export async function rewindPreCodingQuestion(target: DevTarget): Promise<void> {
-	const { applicationId } = await devApplication(target);
+	/** The application, refused unless this user may act on it. */
+	const { applicationId } = await requireDevApplication(target);
+	/** Step 1: nothing has changed yet when a review still going is refused. */
 	const interview = await models.interviews.readByKind({ applicationId, kind: "technical" });
 	const ended = await isReviewEnded(interview?.id);
 	if (!ended)
 		throw new Error(
 			"The assessment review has not ended: there is no coding question to go back to",
 		);
+	/** Steps 2 to 4, in that order: the run ended before anything it could write is wiped. */
 	await workflows().application.terminate(applicationId, REWIND_PRE_CODING_QUESTION_REASON);
 	await models.dev.rewindPreCodingQuestion({ applicationId, now: Date.now() });
 	await workflows().application.signal(applicationId, "resume", {});
@@ -138,12 +146,15 @@ const REWIND_PRE_TECHNICAL_EVALUATION_REASON =
  *      it evaluates it again.
  */
 export async function rewindPreTechnicalEvaluation(target: DevTarget): Promise<void> {
-	const { applicationId } = await devApplication(target);
+	/** The application, refused unless this user may act on it. */
+	const { applicationId } = await requireDevApplication(target);
+	/** Step 1: nothing has changed yet when an interview not ended is refused. */
 	const interview = await models.interviews.readByKind({ applicationId, kind: "technical" });
 	if (interview?.status !== "completed")
 		throw new Error(
 			"The technical interview has not ended yet: there is nothing to evaluate again",
 		);
+	/** Steps 2 to 5, in that order: the run ended before anything it could write is deleted. */
 	await workflows().application.terminate(applicationId, REWIND_PRE_TECHNICAL_EVALUATION_REASON);
 	await models.dev.rewindPreTechnicalEvaluation(applicationId);
 	await deleteAll([TECHNICAL.prompts.evaluation.folder(applicationId)]);
@@ -156,6 +167,7 @@ export async function rewindPreTechnicalEvaluation(target: DevTarget): Promise<v
  */
 async function isReviewEnded(interviewId: InterviewId | undefined): Promise<boolean> {
 	if (interviewId === undefined) return false;
+	/** A plan of no sections has no review to end: [] → false, every question done → true. */
 	const sections = await models.interviews.readSections(interviewId);
 	return sections.length > 0 && !isReviewPending(sections);
 }

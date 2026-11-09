@@ -97,7 +97,6 @@ function EditForm({
 	const t = useTranslations("admin.vault");
 	const router = useRouter();
 	const message = useErrorMessage();
-	const [busy, setBusy] = useState(false);
 	const [failure, setFailure] = useState<string | null>(null);
 	const secret = entry.kind === "secret";
 	const Icon = KIND_ICONS[entry.kind];
@@ -106,10 +105,8 @@ function EditForm({
 		schema: ChangeFormSchema,
 		defaults: defaultsOf(entry),
 		onSubmit: async (values) => {
-			setBusy(true);
 			const change = { ...values, value: sentValue(entry, values.value) };
 			const changed = await safe(changeEntry({ id: entry.id, form: change }));
-			setBusy(false);
 			if (changed.errored()) return setFailure(t("errors.failed"));
 			const outcome = changed.unwrap();
 			if (outcome === "missing") return setFailure(t("errors.missing"));
@@ -134,12 +131,12 @@ function EditForm({
 			onOpenChange={onOpenChange}
 			crumbs={[t("title"), t(`envs.${entry.env}`), entry.name]}
 			onSubmit={form.handleSubmit}
-			busy={busy}
+			busy={form.submitting}
 			footer={
 				<ModalActions
 					label={t("form.save")}
 					track="change-vault-entry"
-					busy={busy}
+					busy={form.submitting}
 					onCancel={() => onOpenChange(false)}
 				/>
 			}

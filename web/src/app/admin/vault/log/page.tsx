@@ -3,6 +3,7 @@ import { LOG_RETENTION_DAYS } from "@xhire/db/worker";
 import { getTranslations } from "next-intl/server";
 
 import { requireManagement } from "@/auth/management";
+import { ListSummary } from "@/components/common/list";
 import { Navbar } from "@/components/navbar";
 import { AccessLog } from "@/components/vault/log";
 import { LogQuerySchema } from "@/components/vault/query";
@@ -29,13 +30,13 @@ export default async function VaultLogPage({
 		<div className="flex min-h-full flex-col">
 			<Navbar
 				crumbs={[{ label: t("title"), href: route("adminVault") }, { label: t("log.title") }]}
-			/>
-			<AccessLog
-				log={log}
-				filter={filter}
-				page={page}
-				retention={t("log.retention", { days: String(LOG_RETENTION_DAYS) })}
-			/>
+			>
+				<ListSummary
+					count={t("log.page", { page })}
+					detail={t("log.retention", { days: String(LOG_RETENTION_DAYS) })}
+				/>
+			</Navbar>
+			<AccessLog log={log} filter={filter} page={page} />
 		</div>
 	);
 }

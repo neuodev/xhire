@@ -4,23 +4,24 @@ import { z } from "zod";
 import { requireManagement } from "@/auth/management";
 import { CompanyList } from "@/components/admin/companies";
 import { ListSearch } from "@/components/admin/search";
+import { ListSummary } from "@/components/common/list";
 import { Navbar } from "@/components/navbar";
 import { listCompanies } from "@/server/companies";
 
 /**
- * What the companies page reads from its URL: the search, and the page, from 1. Anything else
- * there (a typo, an old link) is the first page of every company:
- *   ?query=nile&page=2  → { query: "nile", page: 2 }
- *   ?page=0, ?page=abc  → { query: "", page: 1 }
+ * What the companies page reads from its URL: the search. Anything else there (a typo, an old link)
+ * is every company:
+ *   ?query=nile  → { query: "nile" }
+ *   ?page=2      → { query: "" }
  */
-const SearchSchema = z.object({
-	query: z.string().trim().catch(""),
-	page: z.coerce.number().int().positive().catch(1),
-});
+const SearchSchema = z.object({ query: z.string().trim().catch("") });
+
+/** The first page starts at the first company. */
+const FIRST_COMPANY = 0;
 
 /**
- * Every company on the platform, newest first, a page at a time, as a Linear list across the
- * page, found by name with the search in the navbar.
+ * Every company on the platform, newest first, as a Linear list across the page that loads more as
+ * it scrolls, with how many there are and the search to find one by name in the navbar.
  */
 export default async function AdminPage({
 	searchParams,
@@ -29,20 +30,22 @@ export default async function AdminPage({
 }) {
 	await requireManagement();
 	const t = await getTranslations("admin.companies");
-	const { query, page } = SearchSchema.parse(await searchParams);
-	const list = await listCompanies({ query, page });
+	/** The search in the URL, and the first page it finds. */
+	const search = SearchSchema.parse(await searchParams);
+	const list = await listCompanies({ query: search.query, from: FIRST_COMPANY });
 
 	return (
 		<div className="flex min-h-full flex-col">
 			<Navbar crumbs={[{ label: t("title") }]}>
+				<ListSummary count={t("count", { count: list.total })} detail={t("order")} />
 				<ListSearch
 					to="admin"
-					query={query}
+					query={search.query}
 					label={t("search")}
 					placeholder={t("searchPlaceholder")}
 				/>
 			</Navbar>
-			<CompanyList list={list} query={query} />
+			<CompanyList key={search.query} initial={list} query={search.query} />
 		</div>
 	);
 }

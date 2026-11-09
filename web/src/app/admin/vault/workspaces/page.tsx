@@ -4,7 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { requireManagement } from "@/auth/management";
 import { Navbar } from "@/components/navbar";
 import { AddWorkspace } from "@/components/vault/workspace";
-import { WorkspaceList } from "@/components/vault/workspaces";
+import { WorkspaceList, WorkspacesSummary } from "@/components/vault/workspaces";
 import { readWorkspaces } from "@/vault/read";
 
 /**
@@ -25,6 +25,7 @@ export default async function VaultWorkspacesPage() {
 					{ label: t("workspaces.title") },
 				]}
 			>
+				<WorkspacesSummary workspaces={workspaces} />
 				<AddWorkspace />
 			</Navbar>
 			<WorkspaceList workspaces={workspaces} people={people} />

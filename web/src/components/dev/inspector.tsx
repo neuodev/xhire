@@ -17,6 +17,7 @@ import { Skeleton } from "@/components/common/skeleton";
 import { useCommand } from "@/components/dev/commands";
 import { entryLabel } from "@/components/dev/entries";
 import { type Fold, FoldAll, Json, useFold } from "@/components/dev/json";
+import { UsageCosts } from "@/components/dev/usage";
 import { isDev } from "@/env";
 import { useCopy } from "@/hooks/copy";
 import { useLatest } from "@/hooks/latest";
@@ -394,7 +395,8 @@ function SideSection({ title, children }: { title: string; children: ReactNode }
 
 /**
  * A record or group in the side list, by what it is in words (EntryName), its id or path shown
- * on hover.
+ * on hover. Drawn as a sidebar item (DESIGN.md §7, as sidebar.tsx's): at least 28px tall, 13px at
+ * weight 500, 8px corners; a long name wraps and the row grows.
  */
 function SideItem({
 	name,
@@ -415,7 +417,7 @@ function SideItem({
 				aria-current={selected}
 				data-track="inspect-item"
 				onClick={onSelect}
-				className="w-full break-words rounded-sm px-2 py-1 text-start text-body text-body-sm hover:bg-hairline-soft aria-[current=true]:bg-hairline-soft aria-[current=true]:text-ink"
+				className="flex min-h-7 w-full items-center break-words rounded-[8px] ps-2 pe-[9px] text-start text-sidebar-text text-ui-label transition-colors duration-150 hover:bg-nav-hover hover:text-ink aria-[current=true]:bg-nav-active aria-[current=true]:text-ink"
 			>
 				<EntryName name={name} />
 			</button>
@@ -459,11 +461,95 @@ function Shown({
 }
 
 /**
- * One of D1's records as a tree, its actions (fold, copy, download) at the end of the tree's first
- * row. It saves as the application's id and the record's, slashes as dashes:
- * 7d3d…-analysis-github.json.
+ * One of D1's records: as a tree, or for what the requests to models cost, as two tabs (UsageView).
  */
 function RecordView({ target, record }: { target: Target; record: InspectedRecord }) {
+	if (record.id === MODEL_USAGE_RECORD) return <UsageView target={target} record={record} />;
+	return (
+		<div className="flex flex-col gap-3">
+			<ShownHeader title={record.id} />
+			<RecordTree target={target} record={record} />
+		</div>
+	);
+}
+
+/** The record of what the application's requests to models cost (server/inspect.ts). */
+const MODEL_USAGE_RECORD = "model-usage";
+
+/** The tabs of the model usage record, in their order. */
+const USAGE_TABS = ["cost", "json"] as const;
+
+/** A tab of the model usage record. */
+type UsageTab = (typeof USAGE_TABS)[number];
+
+/**
+ * What the requests to models cost, one tab at a time, starting on the costs: a table of them
+ * (dev/usage.tsx), or the rows as a tree. The arrow keys reach the tabs as a file's (TABS_ZONE):
+ * → from the side list, ← → across them, each showing as the keys reach it.
+ */
+function UsageView({ target, record }: { target: Target; record: InspectedRecord }) {
+	const [tab, setTab] = useState<UsageTab>("cost");
+	return (
+		<div className="flex flex-col gap-3">
+			<div {...TABS_ZONE} className="flex flex-wrap gap-1">
+				{USAGE_TABS.map((each) => (
+					<UsageTabButton
+						key={each}
+						tab={each}
+						selected={each === tab}
+						onSelect={() => setTab(each)}
+					/>
+				))}
+			</div>
+			<ShownHeader title={record.id} />
+			<UsageTabShown tab={tab} target={target} record={record} />
+		</div>
+	);
+}
+
+/** A tab of the model usage record, by its name, reached by the arrow keys. */
+function UsageTabButton({
+	tab,
+	selected,
+	onSelect,
+}: {
+	tab: UsageTab;
+	selected: boolean;
+	onSelect(): void;
+}) {
+	const t = useTranslations("inspect.usage.tabs");
+	return (
+		<Button
+			variant="ghost"
+			track="inspect-usage-tab"
+			{...arrowItem(selected)}
+			aria-pressed={selected}
+			onClick={onSelect}
+		>
+			{t(tab)}
+		</Button>
+	);
+}
+
+/** The tab chosen: the rows as a tree, or what they cost. */
+function UsageTabShown({
+	tab,
+	target,
+	record,
+}: {
+	tab: UsageTab;
+	target: Target;
+	record: InspectedRecord;
+}) {
+	if (tab === "json") return <RecordTree target={target} record={record} />;
+	return <UsageCosts value={record.value} />;
+}
+
+/**
+ * A record as a tree, its actions (fold, copy, download) at the end of the tree's first row. It
+ * saves as the application's id and the record's, slashes as dashes: 7d3d…-analysis-github.json.
+ */
+function RecordTree({ target, record }: { target: Target; record: InspectedRecord }) {
 	const fold = useFold(TREE_OPEN);
 	const saved: Saved = {
 		name: `${target.applicationId}-${record.id.replaceAll("/", "-")}.json`,
@@ -471,18 +557,15 @@ function RecordView({ target, record }: { target: Target; record: InspectedRecor
 		type: JSON_TYPE,
 	};
 	return (
-		<div className="flex flex-col gap-3">
-			<ShownHeader title={record.id} />
-			<Json
-				value={record.value}
-				fold={fold}
-				actions={
-					<Actions saved={saved}>
-						<FoldAll value={record.value} fold={fold} />
-					</Actions>
-				}
-			/>
-		</div>
+		<Json
+			value={record.value}
+			fold={fold}
+			actions={
+				<Actions saved={saved}>
+					<FoldAll value={record.value} fold={fold} />
+				</Actions>
+			}
+		/>
 	);
 }
 

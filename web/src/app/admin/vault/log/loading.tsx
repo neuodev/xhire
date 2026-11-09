@@ -2,6 +2,7 @@ import { route } from "@xhire/common";
 import { useTranslations } from "next-intl";
 
 import { ListSkeleton } from "@/components/common/list";
+import { Skeleton } from "@/components/common/skeleton";
 import { NavbarSkeleton } from "@/components/navbar";
 
 /** Keys for the placeholder chips, filter and rows, which have no ids of their own. */
@@ -20,10 +21,13 @@ export default function Loading() {
 		<>
 			<NavbarSkeleton
 				crumbs={[{ label: t("title"), href: route("adminVault") }, { label: t("log.title") }]}
-			/>
+			>
+				<Skeleton className="h-3 w-64" />
+			</NavbarSkeleton>
 			<ListSkeleton
 				chips={CHIPS}
 				filters={FILTERS}
+				header={false}
 				row={["icon", "name", "details", "who", "time"]}
 				rows={ROWS}
 				label={t("log.loading")}

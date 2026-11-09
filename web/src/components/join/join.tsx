@@ -56,16 +56,13 @@ function Content({ joined, onJoin }: { joined: boolean; onJoin: () => void }) {
  */
 function Waitlist({ onJoin }: { onJoin: () => void }) {
 	const t = useTranslations();
-	const [busy, setBusy] = useState(false);
 	const [failed, setFailed] = useState(false);
 
 	const form = useForm({
 		schema: JoinSchema,
 		defaults: NEW_JOIN,
 		onSubmit: async (values) => {
-			setBusy(true);
 			const joined = await safe(joinWaitlist(values));
-			setBusy(false);
 			setFailed(joined.errored());
 			if (joined.errored()) return;
 			track("waitlist-joined", {});
@@ -77,11 +74,22 @@ function Waitlist({ onJoin }: { onJoin: () => void }) {
 		<>
 			<Heading title={t("join.title")} description={t("join.description")} />
 			<div className="mt-8 w-full max-w-sm">
-				<Form onSubmit={form.handleSubmit} noValidate busy={busy} className="flex flex-col gap-3">
+				<Form
+					onSubmit={form.handleSubmit}
+					noValidate
+					busy={form.submitting}
+					className="flex flex-col gap-3"
+				>
 					<EmailField form={form} />
 					<LinkedinField form={form} />
 					<Failed show={failed} />
-					<Button type="submit" size="lg" track="join-waitlist" busy={busy} className="mt-1">
+					<Button
+						type="submit"
+						size="lg"
+						track="join-waitlist"
+						busy={form.submitting}
+						className="mt-1"
+					>
 						{t("home.cta")}
 					</Button>
 				</Form>

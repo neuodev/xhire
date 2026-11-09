@@ -45,7 +45,6 @@ export function OrganizationForm() {
 	const t = useTranslations("onboarding");
 	const { setActive } = useClerk();
 	const router = useRouter();
-	const [busy, setBusy] = useState(false);
 	const [failed, setFailed] = useState(false);
 
 	/** The form, creating the workspace once valid; a failure leaves it to be sent again. */
@@ -53,29 +52,35 @@ export function OrganizationForm() {
 		schema: OrganizationSchema,
 		defaults: NEW_ORGANIZATION,
 		onSubmit: async (values) => {
-			setBusy(true);
 			const created = await safe(async () => {
 				const organization = await createOrganization(values);
 				await setActive({ organization });
 			});
 			setFailed(created.errored());
-			if (created.errored()) {
-				setBusy(false);
-				return;
-			}
-			// Stays busy while the next page loads, so the form is not sent twice.
+			if (created.errored()) return;
+			// `submitting` holds through this, so the form is not sent twice while the next page loads.
 			router.replace(route("rJobs"));
 		},
 	});
 
 	return (
 		<div className="w-full max-w-[400px] rounded-[10px] bg-card p-4 shadow-card">
-			<Form onSubmit={form.handleSubmit} noValidate busy={busy} className="flex flex-col gap-4">
+			<Form
+				onSubmit={form.handleSubmit}
+				noValidate
+				busy={form.submitting}
+				className="flex flex-col gap-4"
+			>
 				<NameField form={form} />
 				<WebsiteField form={form} />
 				<SizeField form={form} />
 				<Failed show={failed} />
-				<Button type="submit" track="create-company" busy={busy} className="mt-2 self-end">
+				<Button
+					type="submit"
+					track="create-company"
+					busy={form.submitting}
+					className="mt-2 self-end"
+				>
 					{t("submit")}
 				</Button>
 			</Form>

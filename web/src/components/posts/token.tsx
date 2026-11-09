@@ -75,7 +75,6 @@ function TokenForm({
 	const t = useTranslations("admin.blog.tokens");
 	const router = useRouter();
 	const message = useErrorMessage();
-	const [busy, setBusy] = useState(false);
 	const [failed, setFailed] = useState(false);
 
 	/** The name's field, which the dialog focuses as it opens. */
@@ -85,9 +84,7 @@ function TokenForm({
 		schema: TokenFormSchema,
 		defaults: NEW_TOKEN,
 		onSubmit: async (values) => {
-			setBusy(true);
 			const made = await safe(createBlogToken({ form: values }));
-			setBusy(false);
 			setFailed(made.errored());
 			if (made.errored()) return;
 			onSecret(made.unwrap());
@@ -105,10 +102,10 @@ function TokenForm({
 			onOpenChange={onOpenChange}
 			crumbs={[t("title"), t("createTitle")]}
 			onSubmit={form.handleSubmit}
-			busy={busy}
+			busy={form.submitting}
 			initialFocus={field}
 			footer={
-				<Button type="submit" track="confirm-create-blog-token" busy={busy}>
+				<Button type="submit" track="confirm-create-blog-token" busy={form.submitting}>
 					{t("createConfirm")}
 				</Button>
 			}

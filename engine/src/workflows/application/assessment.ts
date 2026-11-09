@@ -63,10 +63,10 @@ export async function giveUpOnAssessment(state: ApplicationState): Promise<void>
 }
 
 /**
- * The holding-assessment-charge phase: the job released the submission, so its price is held, waiting,
- * however long it takes, until the organisation has the credit. A stage filled since it was released
- * sends the submission back to wait, unpaid. The charge's id comes from the workflow's uuid4, which
- * replays the same, so a retried hold finds the charge it made.
+ * The holding-assessment-charge phase: the job released the submission, so its price is held. A stage
+ * filled since it was released sends the submission back to wait, unpaid, and credit that falls short
+ * fails the run. The charge's id comes from the workflow's uuid4, which replays the same, so a retried
+ * hold finds the charge it made.
  */
 export async function holdAssessmentCharge(state: ApplicationState): Promise<void> {
 	const { applicationId } = state;

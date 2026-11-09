@@ -9,60 +9,116 @@ import { GRANT_ERRORS, GrantFormSchema, MAX_GRANT_EGP, NEW_GRANT } from "@/compo
 import { AmountInput } from "@/components/common/amount";
 import { Button } from "@/components/common/button";
 import { Field } from "@/components/common/field";
-import { Form } from "@/components/common/form";
 import { Input } from "@/components/common/input";
+import { Modal, ModalNote } from "@/components/common/modal";
 import { useForm } from "@/hooks/form";
 import { grantCredit } from "@/server/admin";
 
-type GrantForm = ReturnType<typeof useForm<typeof GrantFormSchema>>;
+/** The grant form, as the fields read and write it. */
+type GrantFormState = ReturnType<typeof useForm<typeof GrantFormSchema>>;
+
+/** What opens the dialog, and which company it gives credit to. */
+type GrantCreditProps = {
+	/** The company given the credit. */
+	companyId: OrgId;
+	/** Its name, the dialog's first crumb. */
+	name: string;
+};
 
 /**
- * Gives a company free credit: an amount in whole pounds and why. Once granted, the page
- * reloads its data, so the credit and the transaction show at once, and a fresh, empty form
- * takes this one's place (a new key), ready for the next grant.
+ * Gives a company free credit: a button in the navbar opening Linear's narrow dialog, an amount in
+ * whole pounds and why. Once granted, the dialog closes and the page reloads its data, so the credit
+ * and the transaction show at once, and a fresh, empty form takes this one's place (a new key).
+ *
+ *   (Xhire) › Add credit                                ×
+ *   Credit to add (EGP)   [5,000                     ]
+ *   Why                   [Pilot: their first two jobs]
+ *                                          (Add credit)
  */
-export function GrantForm({ companyId }: { companyId: OrgId }) {
+export function GrantCredit({ companyId, name }: GrantCreditProps) {
+	const t = useTranslations("admin.grant");
 	const router = useRouter();
+	const [open, setOpen] = useState(false);
 	const [granted, setGranted] = useState(0);
 
+	/** Closes on the new form, and reads the page again. */
 	function onGranted() {
+		setOpen(false);
 		setGranted((count) => count + 1);
 		router.refresh();
 	}
 
-	return <Grant key={granted} companyId={companyId} onGranted={onGranted} />;
+	return (
+		<>
+			<Button variant="secondary" track="open-grant-credit" onClick={() => setOpen(true)}>
+				{t("submit")}
+			</Button>
+			<GrantDialog
+				key={granted}
+				companyId={companyId}
+				name={name}
+				open={open}
+				onOpenChange={setOpen}
+				onGranted={onGranted}
+			/>
+		</>
+	);
 }
 
-function Grant({ companyId, onGranted }: { companyId: OrgId; onGranted: () => void }) {
+/** The dialog's props. */
+type GrantDialogProps = GrantCreditProps & {
+	/** Whether it shows. */
+	open: boolean;
+	/** Told when it asks to open or close. */
+	onOpenChange(open: boolean): void;
+	/** Told once the credit is granted. */
+	onGranted(): void;
+};
+
+/**
+ * The dialog and its form: its two fields, why granting failed, and the way to send it, spinning while
+ * it sends. The wait is the form's own (`submitting`): useForm sends inside a React transition, which
+ * holds back any state set in it, so a flag of this dialog's would only show once it was over.
+ */
+function GrantDialog({ companyId, name, open, onOpenChange, onGranted }: GrantDialogProps) {
 	const t = useTranslations("admin.grant");
-	const [busy, setBusy] = useState(false);
 	const [failed, setFailed] = useState(false);
 
 	const form = useForm({
 		schema: GrantFormSchema,
 		defaults: NEW_GRANT,
 		onSubmit: async (values) => {
-			setBusy(true);
 			const granted = await safe(grantCredit({ companyId, form: values }));
 			setFailed(granted.errored());
-			setBusy(false);
 			if (granted.succeeded()) onGranted();
 		},
 	});
 
 	return (
-		<Form onSubmit={form.handleSubmit} noValidate busy={busy} className="flex flex-col gap-4">
-			<AmountField form={form} />
-			<NoteField form={form} />
-			<Failed show={failed} />
-			<Button type="submit" track="grant-credit" busy={busy} className="self-start">
-				{t("submit")}
-			</Button>
-		</Form>
+		<Modal
+			open={open}
+			onOpenChange={onOpenChange}
+			crumbs={[name, t("submit")]}
+			onSubmit={form.handleSubmit}
+			busy={form.submitting}
+			size="narrow"
+			footer={
+				<Button type="submit" track="grant-credit" busy={form.submitting}>
+					{t("submit")}
+				</Button>
+			}
+		>
+			<div className="flex flex-col gap-4">
+				<AmountField form={form} />
+				<NoteField form={form} />
+				<Failed show={failed} />
+			</div>
+		</Modal>
 	);
 }
 
-function AmountField({ form }: { form: GrantForm }) {
+/** How much to add, formatted as it is typed. */
+function AmountField({ form }: { form: GrantFormState }) {
 	const t = useTranslations("admin.grant");
 	const message = useErrorMessage();
 	return (
@@ -78,7 +134,8 @@ function AmountField({ form }: { form: GrantForm }) {
 	);
 }
 
-function NoteField({ form }: { form: GrantForm }) {
+/** Why it is given, kept on the transaction. */
+function NoteField({ form }: { form: GrantFormState }) {
 	const t = useTranslations("admin.grant");
 	const message = useErrorMessage();
 	return (
@@ -98,11 +155,7 @@ function NoteField({ form }: { form: GrantForm }) {
 function Failed({ show }: { show: boolean }) {
 	const t = useTranslations("admin.grant.errors");
 	if (!show) return null;
-	return (
-		<p role="alert" className="text-body-sm text-error">
-			{t("failed")}
-		</p>
-	);
+	return <ModalNote text={t("failed")} tone="error" />;
 }
 
 /** A field's error, as its message in the page's language. */

@@ -18,10 +18,11 @@ export function VaultSkeleton() {
 	return (
 		<>
 			<NavbarSkeleton crumbs={[{ label: t("title") }]}>
+				<Skeleton className="h-3 w-36" />
 				<Skeleton className="h-8 w-24 rounded-pill" />
 				<Skeleton className="h-8 w-20 rounded-pill" />
 			</NavbarSkeleton>
-			<ListSkeleton chips={CHIPS} rows={ROWS} label={t("loading")} />
+			<ListSkeleton chips={CHIPS} header={false} rows={ROWS} label={t("loading")} />
 		</>
 	);
 }

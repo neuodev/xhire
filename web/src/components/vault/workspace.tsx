@@ -64,7 +64,6 @@ function WorkspaceForm({
 	const t = useTranslations("admin.vault");
 	const router = useRouter();
 	const message = useErrorMessage();
-	const [busy, setBusy] = useState(false);
 	const [failure, setFailure] = useState<string | null>(null);
 
 	/** The name's field, which the dialog focuses as it opens. */
@@ -74,9 +73,7 @@ function WorkspaceForm({
 		schema: WorkspaceFormSchema,
 		defaults: NEW_WORKSPACE,
 		onSubmit: async (values) => {
-			setBusy(true);
 			const added = await safe(addWorkspace({ form: values }));
-			setBusy(false);
 			if (added.errored()) return setFailure(t("errors.failed"));
 			if (added.unwrap() === "taken") return setFailure(t("workspaces.taken"));
 			router.refresh();
@@ -93,13 +90,13 @@ function WorkspaceForm({
 			onOpenChange={onOpenChange}
 			crumbs={[t("title"), t("workspaces.title"), t("workspaces.addTitle")]}
 			onSubmit={form.handleSubmit}
-			busy={busy}
+			busy={form.submitting}
 			initialFocus={field}
 			footer={
 				<ModalActions
 					label={t("form.save")}
 					track="save-vault-workspace"
-					busy={busy}
+					busy={form.submitting}
 					onCancel={() => onOpenChange(false)}
 				/>
 			}

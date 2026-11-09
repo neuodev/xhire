@@ -211,6 +211,7 @@ A job's fresh run reads D1, which an application can be about to change. Three t
 - **Versions.** Each report counts up in `application_sync`, and the job ignores one no newer than it knows.
 - **Reserved moves.** A move is written before it is sent, so a restart still counts the candidate as moved; their next report clears it.
 - **Reports again.** A fresh run signals those released, and any at rest tells it again where it stands.
+- **Moves by hand.** They go through the job too (`advance-requested`), so they are reserved and counted like a round's.
 
 ## What changes in the code
 

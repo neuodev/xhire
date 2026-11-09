@@ -11,12 +11,9 @@ import { Tooltip } from "@/components/common/tooltip";
 
 /**
  * A list view, as Linear lays one out across its panel, under the navbar: a bar of chips that
- * filter it (how many each holds on hover), a group row saying how many it holds and in what
- * order, then one dense row per item, edge to edge, with hairlines between them.
+ * filter it, each with how many it holds, then one dense row per item, edge to edge.
  *
- *   (All) (Drafts) (Scheduled) (Published)
- *   ─────────────────────────────────────────────────────────────
- *   12 posts   The last changed first.
+ *   (All 12) (Drafts 3) (Scheduled 1) (Published 8)
  *   ○  How we hire in a week   /blog/hiring          EN AR   11 Oct
  *   ●  Hiring in Egypt          /blog/egypt                   9 Oct
  */
@@ -27,13 +24,12 @@ import { Tooltip } from "@/components/common/tooltip";
  */
 const GROUP = "bg-group bg-linear-to-r from-group-start to-group rtl:bg-linear-to-l";
 
-/** The bar of chips over the list, its 0.5px rule under it as the navbar's (navbar.tsx). */
+/**
+ * The bar of chips over the list, with no rule under it, as Linear's tabs over an issue list: what is
+ * under them starts 8px below the chips, 4px of the bar's and the 4px over a list's rows (ListRows).
+ */
 export function ListBar({ children }: { children: ReactNode }) {
-	return (
-		<nav className="flex flex-wrap items-center gap-1 border-b-[0.5px] border-panel-edge px-6 py-2.5">
-			{children}
-		</nav>
-	);
+	return <nav className="flex flex-wrap items-center gap-1 px-6 pt-2.5 pb-1">{children}</nav>;
 }
 
 /** A chip of the bar's props. */
@@ -43,10 +39,10 @@ type ChipLinkProps = {
 	/** What it filters to: "Drafts". */
 	label: string;
 	/**
-	 * What it holds, in a tooltip on hover and to screen readers, never on the chip: "3 posts". A
-	 * list that does not count them (the vault's environments) leaves it out.
+	 * How many it holds, in Western digits, on the chip after its label: "3". A list that does not
+	 * count them (the vault's environments) leaves it out.
 	 */
-	hint?: string;
+	count?: string;
 	/** Fills it, as the chip of the list shown. */
 	active: boolean;
 	/** Its analytics id, as `data-track`. */
@@ -57,37 +53,32 @@ type ChipLinkProps = {
 
 /**
  * A chip of the bar, as Linear's view tab (applicants/tabs.tsx, TAB's fills): a link to the list
- * filtered, its label only, what it holds on hover when it is told, filled (bg-tab), ghost-hover
- * while hovered, and the current one's own fill (tab-active) while it is the one shown.
- *   <ChipLink href="/admin/blog?status=draft" label="Drafts" hint="3 posts" active={false} track="…" />
+ * filtered, its label and how many it holds when it is told, filled (bg-tab), ghost-hover while
+ * hovered, and the current one's own fill (tab-active) while it is the one shown.
+ *   <ChipLink href="/admin/blog?status=draft" label="Drafts" count="3" active={false} track="…" />
  *   <ChipLink href="/admin/vault?env=local" label="Local" active track="…" />
  */
-export function ChipLink({ href, label, hint, active, track, onClick }: ChipLinkProps) {
+export function ChipLink({ href, label, count, active, track, onClick }: ChipLinkProps) {
 	/** The chip of the list shown is the current page's. */
 	const current = active ? "page" : undefined;
-
-	/** The chip's link: its label, then its hint for screen readers only. */
-	const link = (
+	return (
 		<Link
 			href={href}
 			data-track={track}
 			aria-current={current}
 			onClick={onClick}
-			className="flex h-7 items-center rounded-pill bg-tab px-2.5 text-button-md text-body transition-colors duration-150 hover:bg-ghost-hover hover:text-ink aria-[current=page]:bg-tab-active aria-[current=page]:text-ink"
+			className="flex h-7 items-center gap-1.5 rounded-pill bg-tab px-2.5 text-button-md text-body transition-colors duration-150 hover:bg-ghost-hover hover:text-ink aria-[current=page]:bg-tab-active aria-[current=page]:text-ink"
 		>
 			{label}
-			<Hint hint={hint} />
+			<ChipCount count={count} />
 		</Link>
 	);
-
-	if (hint === undefined) return link;
-	return <Tooltip content={hint}>{link}</Tooltip>;
 }
 
-/** What a chip holds, to screen readers; nothing when it is not told. */
-function Hint({ hint }: { hint: string | undefined }) {
-	if (hint === undefined) return null;
-	return <span className="sr-only">, {hint}</span>;
+/** How many a chip holds, in grey after its label; nothing when it is not told. */
+function ChipCount({ count }: { count: string | undefined }) {
+	if (count === undefined) return null;
+	return <span className="text-mute tabular-nums">{count}</span>;
 }
 
 /**
@@ -104,6 +95,21 @@ export function ListHeader({ count, detail }: { count: string; detail: ReactNode
 			<span className="shrink-0 text-ui-label text-ink">{count}</span>
 			<span className="truncate text-body-sm text-mute">{detail}</span>
 		</div>
+	);
+}
+
+/**
+ * What a list holds and in what order, in the navbar over it: a line of 12px grey at the navbar's end,
+ * its detail cut with an ellipsis past 576px, as a list's can be a sentence.
+ *   <ListSummary count="8 companies" detail="The newest first." /> → 8 companies · The newest first.
+ */
+export function ListSummary({ count, detail }: { count: string; detail: string }) {
+	return (
+		<span className="flex max-w-xl items-center gap-1.5 whitespace-nowrap text-body-sm text-mute tabular-nums">
+			<span className="shrink-0">{count}</span>
+			<span aria-hidden>·</span>
+			<span className="truncate">{detail}</span>
+		</span>
 	);
 }
 
@@ -176,6 +182,19 @@ export function RowStatus({ status, label }: { status: keyof typeof PUBLICATION;
 }
 
 /**
+ * A row's title, as an issue row's (DESIGN.md §7): 13px in weight 500, at most 45% of the row, cut
+ * with an ellipsis, read in its own direction.
+ *   <RowName>Ghait Foundation</RowName>
+ */
+export function RowName({ children }: { children: ReactNode }) {
+	return (
+		<span dir="auto" className="max-w-[45%] shrink-0 truncate text-ui-label text-ink">
+			<bdi>{children}</bdi>
+		</span>
+	);
+}
+
+/**
  * A row's text: its name, then what it says about it in grey, taking the room the row's end
  * leaves, so the grey runs on until it is cut with an ellipsis.
  *   <RowText name={<span>APP_URL</span>}>https://xhire.net · Web's public address</RowText>
@@ -243,6 +262,7 @@ export function RowDate({ at, time = false }: { at: number; time?: boolean }) {
  *   details     its line of grey, taking the room left
  *   skills      three skills' labels, from md up
  *   salary      the salary asked for, from sm up
+ *   amount      an amount of money
  *   difficulty  a question's difficulty column
  *   who         who did it: an avatar
  *   date        a day, short
@@ -256,6 +276,7 @@ type RowPart =
 	| "details"
 	| "skills"
 	| "salary"
+	| "amount"
 	| "difficulty"
 	| "who"
 	| "date"
@@ -294,6 +315,9 @@ const ROW_PARTS: Record<RowPart, (props: { index: number }) => ReactNode> = {
 		<span className="hidden shrink-0 sm:block">
 			<Skeleton className="h-3" width={varied(index, { min: 5, max: 7, unit: "rem" })} />
 		</span>
+	),
+	amount: ({ index }) => (
+		<Skeleton className="h-3 shrink-0" width={varied(index, { min: 2.5, max: 5, unit: "rem" })} />
 	),
 	difficulty: () => <Skeleton className="h-3 w-20 shrink-0" />,
 	who: () => <Skeleton className="size-4.5 shrink-0 rounded-full" />,

@@ -39,14 +39,13 @@ function pageOf(questions: CuratedQuestionSummary[], pages = 76): CuratedQuestio
 }
 
 describe("QuestionList", () => {
-	it("counts the matches and each status, the counts only on hover", () => {
+	it("shows how many each status holds on its chip, in Western digits", () => {
 		const html = renderInEnglish(
 			<QuestionList list={pageOf([TWO_SUM])} filters={FILTERS} topics={["Array"]} />,
 		);
 
-		expect(html).toContain(">3,786 questions<");
-		expect(html).toContain('All<span class="sr-only">, 3,786 questions</span>');
-		expect(html).toContain('Drafts<span class="sr-only">, 1 question</span>');
+		expect(html).toContain('All<span class="text-mute tabular-nums">3,786</span>');
+		expect(html).toContain('Drafts<span class="text-mute tabular-nums">1</span>');
 		expect(html).toContain('href="/admin/questions?status=published"');
 		expect(html).toContain('data-track="filter-questions"');
 	});

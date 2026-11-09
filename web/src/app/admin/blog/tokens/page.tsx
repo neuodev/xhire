@@ -6,7 +6,7 @@ import { getTranslations } from "next-intl/server";
 import { requireManagement } from "@/auth/management";
 import { Navbar } from "@/components/navbar";
 import { CreateBlogToken } from "@/components/posts/token";
-import { BlogTokens } from "@/components/posts/tokens";
+import { BlogTokens, BlogTokensSummary } from "@/components/posts/tokens";
 import { readTeam } from "@/server/team";
 
 /**
@@ -27,6 +27,7 @@ export default async function BlogTokensPage() {
 			<Navbar
 				crumbs={[{ label: t("title"), href: route("adminBlog") }, { label: t("tokens.title") }]}
 			>
+				<BlogTokensSummary tokens={tokens} />
 				<CreateBlogToken />
 			</Navbar>
 			<BlogTokens tokens={tokens} team={team} />

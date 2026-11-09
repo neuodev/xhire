@@ -118,7 +118,8 @@
 	--diff-add-word: light-dark(lch(86% 24 148), lch(30% 22 156));
 	--diff-remove-word: light-dark(lch(88% 16 18), lch(30% 24 12));
 	--ink: light-dark(#171717, #ededed);
-	--body: light-dark(#4d4d4d, #a1a1a1);
+	/* Linear's body text (DESIGN.md §2, body). */
+	--body: light-dark(lch(20 1 282), lch(90.826 1.425 272));
 	--mute: #8f8f8f;
 	--faint: light-dark(#a1a1a1, #6e6e6e);
 	--primary: light-dark(#171717, #ededed);
@@ -525,6 +526,19 @@
 	font-size: 15px;
 	line-height: 20px;
 	font-weight: 600;
+}
+
+/*
+ * Linear's editor body (DESIGN.md §8, Root), its tables' cells too: 15px on a 24px line, at weight 400
+ * as our body text is, as 450, measured on Linear's Inter, reads as bold in Rubik.
+ */
+@utility text-editor {
+	font-size: 15px;
+	line-height: 24px;
+	font-weight: 400;
+	&:lang(en) {
+		letter-spacing: -0.1px;
+	}
 }
 
 /* Linear's default UI label (DESIGN.md §3, §7): 13px at weight 500, a settings row's name. */

@@ -36,9 +36,15 @@ export type JobArgs = z.infer<typeof JobArgsSchema>;
  * - phase-reached: an application's workflow came to rest in this phase, and D1 already says so. Its
  *   version counts the application's reports, so the job can ignore one older than what it knows.
  * - credit-added: the organisation has more credit, so the job may afford more seats.
+ * - advance-requested: someone moved this application on by hand, past the gates. Only the job tells an
+ *   application to advance, so that where it stands, in the job's run and in D1, can never fall behind.
+ * - application-deleted: the application is gone from D1, as development's delete does, so the job
+ *   forgets it, and may give its seat to someone else.
  *
  *   signal "applied", payload { applicationId: "0b6f2c9e-…" }
  *   signal "credit-added", payload {}
+ *   signal "advance-requested", payload { applicationId: "0b6f2c9e-…" }
+ *   signal "application-deleted", payload { applicationId: "0b6f2c9e-…" }
  *   signal "phase-reached", payload {
  *     applicationId: "0b6f2c9e-…",
  *     phase: { name: "screening", sub: "dormant" },
@@ -54,6 +60,8 @@ const SCHEMAS = {
 		version: z.number().int().min(1),
 	}),
 	"credit-added": z.strictObject({}),
+	"advance-requested": z.strictObject({ applicationId: ApplicationIdSchema }),
+	"application-deleted": z.strictObject({ applicationId: ApplicationIdSchema }),
 };
 
 /** A job signal's name: "applied", "resume". */
@@ -76,4 +84,6 @@ export const JOB_SIGNAL_NAMES: readonly JobSignal[] = [
 	"resume",
 	"phase-reached",
 	"credit-added",
+	"advance-requested",
+	"application-deleted",
 ];

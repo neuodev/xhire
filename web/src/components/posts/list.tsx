@@ -9,7 +9,6 @@ import { Empty, EmptyCards } from "@/components/common/empty";
 import {
 	ChipLink,
 	ListBar,
-	ListHeader,
 	ListNone,
 	ListRows,
 	RowStatus,
@@ -20,11 +19,10 @@ import { toLocale } from "@/i18n/config";
 
 /**
  * The blog's posts in /admin/blog, as a Linear list across the page: chips filtering them by where
- * they stand, how many each holds on hover, a group row saying how many are shown and in what
- * order, then one dense row per post, the last changed first, each opening its editor.
+ * they stand, each with how many it holds, then one dense row per post, the last changed first, each
+ * opening its editor.
  *
- *   (All) (Drafts) (Scheduled) (Published)
- *   12 posts   The last changed first.
+ *   (All 12) (Drafts 3) (Scheduled 1) (Published 8)
  *   ◌  How we hire in a week   /blog/hiring-in-a-week                  AR EN   11 Oct
  *   ✓  Hiring in Egypt          /blog/hiring-in-egypt   Unpublished changes   EN   9 Oct
  */
@@ -36,23 +34,13 @@ export const POST_STATUSES = ["draft", "scheduled", "published"] as const;
 export type PostStatus = (typeof POST_STATUSES)[number];
 
 /**
- * Every post, or those of one status (`status`, null for all), under their chips and group row.
+ * Every post, or those of one status (`status`, null for all), under their chips.
  * `now` is the moment the page rendered, which tells a scheduled post from a public one.
  */
-export function PostList({
-	posts,
-	status,
-	now,
-}: {
-	posts: PostSummary[];
-	status: PostStatus | null;
-	now: number;
-}) {
+export function PostList({ posts, status, now }: ShownPosts) {
 	const t = useTranslations("admin.blog");
 	const amount = useAmount();
-
-	/** The posts the chip shown holds: all of them, or those of its status. */
-	const shown = posts.filter((post) => status === null || postStatus(post, now) === status);
+	const shown = pickShownPosts({ posts, status, now });
 
 	return (
 		<section className="flex flex-col">
@@ -60,7 +48,7 @@ export function PostList({
 				<ChipLink
 					href={route("adminBlog")}
 					label={t("filters.all")}
-					hint={t("count", { count: posts.length, shown: amount(posts.length) })}
+					count={amount(posts.length)}
 					active={status === null}
 					track="filter-posts"
 				/>
@@ -68,18 +56,22 @@ export function PostList({
 					<StatusChip key={each} status={each} posts={posts} now={now} active={status === each} />
 				))}
 			</ListBar>
-			<ListHeader
-				count={t("count", { count: shown.length, shown: amount(shown.length) })}
-				detail={t("order")}
-			/>
 			<Rows posts={shown} now={now} />
 		</section>
 	);
 }
 
+/** Which posts a list shows: every post, the chip filtering them, and the moment the page rendered. */
+type ShownPosts = { posts: PostSummary[]; status: PostStatus | null; now: number };
+
+/** The posts the chip shown holds: all of them, or those of its status. */
+function pickShownPosts({ posts, status, now }: ShownPosts): PostSummary[] {
+	return posts.filter((post) => status === null || postStatus(post, now) === status);
+}
+
 /**
- * A status's chip, linking to the list of its posts, how many on hover:
- *   draft, 3 of the posts → "Drafts", "3 posts" on hover
+ * A status's chip, linking to the list of its posts, with how many:
+ *   draft, 3 of the posts → (Drafts 3)
  */
 function StatusChip({
 	status,
@@ -102,7 +94,7 @@ function StatusChip({
 		<ChipLink
 			href={route("adminBlog", {}, { query: { status } })}
 			label={t(`filters.${status}`)}
-			hint={t("count", { count, shown: amount(count) })}
+			count={amount(count)}
 			active={active}
 			track="filter-posts"
 		/>

@@ -30,6 +30,12 @@ export const PANEL_LOOK =
  * stretch the document itself into a band of empty space below the shell. It lays the page out
  * as a column, so a part that fills the rest of it (flex-1, a document under its 44px navbar)
  * ends at the panel's foot instead of overflowing it by the navbar's height.
+ *
+ * A page's wrapper at least as tall as the panel (min-h-full) must not shrink, or the column squeezes
+ * it to one panel's height with its content overflowing it. Its sticky navbar can only stick within
+ * the wrapper, so it would scroll away once the page had moved one screen:
+ *   panel 300px, content 2,204px, scrolled 900px → shrinking: navbar 644px above the panel;
+ *                                                  not shrinking: navbar at the panel's top
  */
 export function Shell({
 	sidebar,
@@ -54,7 +60,9 @@ export function Shell({
 							bar === undefined && "md:mb-2",
 						)}
 					>
-						<div className="relative flex h-full flex-col overflow-y-auto">{children}</div>
+						<div className="relative flex h-full flex-col overflow-y-auto [&>.min-h-full]:shrink-0">
+							{children}
+						</div>
 					</main>
 					{panel}
 				</div>

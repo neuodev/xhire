@@ -3,13 +3,11 @@ import type { CuratedFilters, CuratedList, CuratedSummary } from "@xhire/db/sche
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 
-import { useAmount } from "@/components/applications/salary";
 import { listHref } from "@/components/assessments/curated/address";
 import { AssessmentNarrowing } from "@/components/assessments/curated/filters";
 import { labelOf, useLabels } from "@/components/assessments/labels";
 import {
 	ListBar,
-	ListHeader,
 	ListNone,
 	ListRows,
 	RowDate,
@@ -22,21 +20,15 @@ import { CuratedTitle, DifficultyColumn, StatusChips } from "@/components/curate
 
 /**
  * Our assessments in /admin/assessments, as a Linear list across the page: chips filtering them by
- * status, how many each holds on hover, and the category and level at the bar's end; a group row
- * saying how many match and in what order; then one dense row per assessment, opening its editor.
+ * status, each with how many it holds, and the category and level at the bar's end; then one dense
+ * row per assessment, opening its editor.
  *
- *   (All) (Drafts) (Published)                        Any category ⌄  Any level ⌄
- *   281 assessments   The last changed first.
+ *   (All 281) (Drafts 2) (Published 279)              Any category ⌄  Any level ⌄
  *   ◌  Webhook delivery service   Deliver webhooks with…   Backend   ▂▄░        Oct 24
  *   ✓  Payments ledger API        Record transfers in…     Backend   ▂▄▆  4/5   Oct 21
  */
 export function AssessmentList({ list, filters }: { list: CuratedList; filters: CuratedFilters }) {
-	const t = useTranslations("admin.assessments");
-	const amount = useAmount();
 	const { assessments, counts } = list;
-
-	/** How a count reads: 2 → "2 assessments". */
-	const counted = (count: number) => t("count", { count, shown: amount(count) });
 	return (
 		<section className="flex flex-col">
 			<ListBar>
@@ -44,12 +36,10 @@ export function AssessmentList({ list, filters }: { list: CuratedList; filters: 
 					active={filters.status}
 					counts={counts}
 					href={(status) => listHref({ ...filters, status })}
-					hint={counted}
 					track="filter-assessments"
 				/>
 				<AssessmentNarrowing filters={filters} />
 			</ListBar>
-			<ListHeader count={counted(assessments.length)} detail={t("order")} />
 			<Rows assessments={assessments} />
 		</section>
 	);

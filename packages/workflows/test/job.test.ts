@@ -32,6 +32,24 @@ describe("the job workflow's contract", () => {
 		expect(JOB_SIGNALS["credit-added"].safeParse({ applicationId }).success).toBe(false);
 	});
 
+	it("takes a move by hand with its application, and nothing else", () => {
+		const schema = JOB_SIGNALS["advance-requested"];
+
+		expect(schema.parse({ applicationId })).toEqual({ applicationId });
+		expect(schema.safeParse({}).success).toBe(false);
+		expect(schema.safeParse({ applicationId: "1" }).success).toBe(false);
+		expect(schema.safeParse({ applicationId, from: "analysis" }).success).toBe(false);
+	});
+
+	it("takes a deleted application with its id, and nothing else", () => {
+		const schema = JOB_SIGNALS["application-deleted"];
+
+		expect(schema.parse({ applicationId })).toEqual({ applicationId });
+		expect(schema.safeParse({}).success).toBe(false);
+		expect(schema.safeParse({ applicationId: "1" }).success).toBe(false);
+		expect(schema.safeParse({ applicationId, reason: "test" }).success).toBe(false);
+	});
+
 	it("takes an idle phase with its application, and only a phase that can be rested in", () => {
 		const schema = JOB_SIGNALS["phase-reached"];
 		const phase = { name: "screening", sub: "dormant" };

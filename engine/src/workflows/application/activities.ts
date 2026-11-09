@@ -79,22 +79,6 @@ const GITHUB: ActivityOptions = {
 };
 
 /**
- * Holding a stage's price from the organisation's credit. A failure is passing (D1), or the credit
- * falling short (InsufficientCredit), which passes once the organisation tops up: tried again without
- * end, a minute apart at first, then at most an hour, so the application waits. Retries add nothing to
- * the run's history while it waits.
- */
-const CREDIT: ActivityOptions = {
-	startToCloseTimeout: "2 minutes",
-	// No maximumAttempts: Temporal tries again without limit.
-	retry: {
-		initialInterval: "1 minute",
-		backoffCoefficient: 2,
-		maximumInterval: "1 hour",
-	},
-};
-
-/**
  * Cloning a submitted repository and bundling it into the bucket, or reading the bundle back:
  * seconds for most, minutes for one near the 200 MB a submission may be. A failure (the network,
  * GitHub, R2) is worth a few more tries, well spaced.
@@ -262,6 +246,7 @@ export const {
 	assignAssessment,
 	markAssessmentDormant,
 	saveEvaluation,
+	holdCharge,
 } = proxyActivities<typeof activities>(DATABASE);
 
 /** Emailing the candidate about a stage. */
@@ -285,9 +270,6 @@ export const { askForPlan, askForTechnicalPlan } = proxyActivities<typeof activi
 
 /** Collecting a batched plan: the retries are the poll. */
 export const { collectPlan, collectTechnicalPlan } = proxyActivities<typeof activities>(BATCH);
-
-/** Holding a stage's price, waiting for as long as the credit falls short. */
-export const { holdCharge } = proxyActivities<typeof activities>(CREDIT);
 
 /** Reading GitHub. */
 export const { readGithubProfile, readGithubRepository, archiveIssuesAndPulls } =
