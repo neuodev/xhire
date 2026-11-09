@@ -93,9 +93,18 @@ function holdsCaret(editor: Editor, node: Node, pos: number | undefined) {
 }
 
 /** A code block outside the editor: highlighted once its grammar loads, plain until then. */
-export function ViewedCode({ code, language }: { code: string; language: Language | null }) {
+export function ViewedCode({
+	code,
+	language,
+	start,
+}: {
+	code: string;
+	language: Language | null;
+	/** The first line's number, for lines out of a longer file. */
+	start?: number;
+}) {
 	const lines = useLines(code, language);
-	return <CodeBlock code={code} language={language} lines={lines} />;
+	return <CodeBlock code={code} language={language} lines={lines} start={start} />;
 }
 
 /**

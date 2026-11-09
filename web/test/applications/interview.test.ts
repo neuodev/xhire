@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { momentOf, pointsOf } from "@/applications/screening";
+import { anchorOf, excerptOf, momentOf, pointsOf } from "@/applications/interview";
 
 /** A minute, in ms. */
 const MINUTE = 60_000;
@@ -56,5 +56,25 @@ describe("pointsOf", () => {
 
 	it("counts nothing before it is finished", () => {
 		expect(pointsOf({ status: "done", heard: null })).toBeNull();
+	});
+});
+
+describe("anchorOf", () => {
+	it("writes a range of lines", () => {
+		expect(anchorOf({ path: "src/limiter.ts", from: 42, to: 67 })).toBe("src/limiter.ts:42-67");
+	});
+
+	it("writes one line once", () => {
+		expect(anchorOf({ path: "src/limiter.ts", from: 14, to: 14 })).toBe("src/limiter.ts:14");
+	});
+});
+
+describe("excerptOf", () => {
+	it("takes both ends of the lines asked for", () => {
+		expect(excerptOf("a\nb\nc", { path: "a.ts", from: 2, to: 3 })).toBe("b\nc");
+	});
+
+	it("is empty for lines the file does not have", () => {
+		expect(excerptOf("a", { path: "a.ts", from: 5, to: 6 })).toBe("");
 	});
 });

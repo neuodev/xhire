@@ -1,16 +1,19 @@
 import { clock, msOf } from "@xhire/common";
 import type {
+	AskedQuestion,
 	Interview,
 	InterviewNote,
 	InterviewQuestion,
 	InterviewReport,
 	InterviewSection,
 	InterviewSession,
+	InterviewSolution,
+	QuestionCode,
 } from "@xhire/db/schemas";
 
-/** What the recruiter's Screening tab reads of an interview, from what the stage left in D1. */
+/** What the recruiter's Screening and Technical tabs read of an interview, from what it left in D1. */
 
-/** What Clef was asked about the interview as a whole, in the order the list shows them. */
+/** What Clef was asked about a screening interview as a whole, in the order the list shows them. */
 export const SCREENING_QUESTIONS = [
 	"experience",
 	"ownership",
@@ -21,8 +24,8 @@ export const SCREENING_QUESTIONS = [
 	"stands-behind-cv",
 ];
 
-/** What the stage left of an application. */
-export type ScreeningRecord = {
+/** What an interview left of an application. */
+export type CallRecord = {
 	/** The interview itself. */
 	interview: Interview;
 	/** Its sections in order, each with its questions in order. */
@@ -33,11 +36,16 @@ export type ScreeningRecord = {
 	sessions: readonly InterviewSession[];
 	/** The time talked from its first question on, in ms. */
 	talkedMs: number;
+	/** The solutions the interviewer saved, simplest first; none in a screening interview. */
+	solutions: readonly InterviewSolution[];
 	/** What evaluating it found; null until that is written. */
 	report: InterviewReport | null;
 	/** What it found in a paragraph; null until that is written. */
 	summary: string | null;
 };
+
+/** What the technical interview left, and the coding question its job asks. */
+export type TechnicalRecord = CallRecord & { question: AskedQuestion | null };
 
 /**
  * How far into the interview a moment falls, as a clock reads it: the time its sessions talked from
@@ -83,4 +91,26 @@ export function pointsOf(
 		shown: question.heard.filter((point) => point.shown).length,
 		total: question.heard.length,
 	};
+}
+
+/**
+ * Where a question's lines are, as an editor writes it:
+ *   src/limiter.ts, 42 to 67 → "src/limiter.ts:42-67"
+ *   src/limiter.ts, 14 to 14 → "src/limiter.ts:14"
+ */
+export function anchorOf(code: QuestionCode): string {
+	if (code.from === code.to) return `${code.path}:${code.from}`;
+	return `${code.path}:${code.from}-${code.to}`;
+}
+
+/**
+ * A question's lines out of its file; empty for lines the file does not have:
+ *   "a\nb\nc", 2 to 3 → "b\nc"
+ *   "a", 5 to 6       → ""
+ */
+export function excerptOf(text: string, code: QuestionCode): string {
+	return text
+		.split("\n")
+		.slice(code.from - 1, code.to)
+		.join("\n");
 }

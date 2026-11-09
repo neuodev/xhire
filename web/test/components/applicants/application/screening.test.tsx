@@ -10,7 +10,7 @@ import type { Interview, InterviewQuestion, InterviewSection } from "@xhire/db/s
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import type { ScreeningRecord } from "@/applications/screening";
+import type { CallRecord } from "@/applications/interview";
 import {
 	ApplicationScreening,
 	ApplicationScreeningSkeleton,
@@ -99,7 +99,7 @@ function section(questions: InterviewQuestion[]): InterviewSection {
 }
 
 /** An interview held in one session, evaluated and summarised. */
-const HELD: ScreeningRecord = {
+const HELD: CallRecord = {
 	interview: INTERVIEW,
 	sections: [section([question({})])],
 	notes: [
@@ -128,6 +128,7 @@ const HELD: ScreeningRecord = {
 		},
 	],
 	talkedMs: 872_000,
+	solutions: [],
 	report: {
 		skipped: null,
 		summary: {
@@ -147,7 +148,7 @@ const HELD: ScreeningRecord = {
 };
 
 /** The tab for a record, as markup. */
-function screening(record: ScreeningRecord | null, state: "completed" | "invited" = "completed") {
+function screening(record: CallRecord | null, state: "completed" | "invited" = "completed") {
 	return renderInEnglish(<ApplicationScreening state={state} record={record} />);
 }
 
@@ -179,10 +180,11 @@ describe("ApplicationScreening", () => {
 		expect(html).toContain("Ended before the first question");
 	});
 
-	it("holds the video's place until it is built", () => {
+	it("holds the video's place until it is built, its words centred in the frame", () => {
 		const html = screening(HELD);
 		expect(html).toContain(">Video</h1>");
 		expect(html).toContain("Not ready yet");
+		expect(html).toContain("items-center text-center");
 	});
 
 	it("shows the summary and what Clef found, leaving out each question's own answer", () => {

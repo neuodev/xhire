@@ -8,6 +8,7 @@ import { ApplicationOverviewSkeleton } from "@/components/applicants/application
 import { ApplicationPagerSkeleton } from "@/components/applicants/application/pager";
 import { ApplicationScreeningSkeleton } from "@/components/applicants/application/screening";
 import { ApplicationTabsSkeleton } from "@/components/applicants/application/tabs";
+import { ApplicationTechnicalSkeleton } from "@/components/applicants/application/technical";
 import { Document, type LoadingProperty, PropertiesSkeleton } from "@/components/common/document";
 import { Skeleton } from "@/components/common/skeleton";
 import { NavbarSkeleton } from "@/components/navbar";
@@ -52,7 +53,7 @@ function skeletonOf(address: Address): ReactNode {
 	if (address.tab === "analysis") return <ApplicationAnalysisSkeleton />;
 	if (address.tab === "screening") return <ApplicationScreeningSkeleton />;
 	if (address.tab === "assessment") return <ApplicationAssessmentSkeleton view={address.view} />;
-	return <StageSkeleton />;
+	return <ApplicationTechnicalSkeleton />;
 }
 
 /**
@@ -79,15 +80,6 @@ function OverviewSkeleton() {
 			<Status />
 			<TitleSkeleton />
 			<ApplicationOverviewSkeleton />
-		</Document>
-	);
-}
-
-/** A stage's tab while it loads. */
-function StageSkeleton() {
-	return (
-		<Document>
-			<Status />
 		</Document>
 	);
 }

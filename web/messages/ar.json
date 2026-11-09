@@ -660,7 +660,7 @@
 					}
 				}
 			},
-			"screening": {
+			"interview": {
 				"held": "التاريخ",
 				"length": "المدة",
 				"ended": "سبب الانتهاء",
@@ -693,7 +693,28 @@
 					"technical-skills": "المهارات التقنية",
 					"ai-in-daily-work": "الـ AI في العمل",
 					"culture-fit": "أسلوب العمل",
-					"past-situations": "مواقف من العمل"
+					"past-situations": "مواقف من العمل",
+					"assessment-walkthrough": "الاختبار العملي",
+					"code-reading": "قراءة الكود",
+					"decisions": "القرارات التقنية",
+					"weak-spots": "نقاط الضعف",
+					"change": "تعديل على الكود",
+					"ownership": "المسؤولية عن العمل"
+				}
+			},
+			"technical": {
+				"coding": "سؤال الكود",
+				"noSolutions": "لا توجد حلول محفوظة",
+				"submission": "التسليم",
+				"time": "Time",
+				"space": "Space",
+				"approaches": {
+					"naive": "الأبسط",
+					"optimized": "الأفضل"
+				},
+				"statuses": {
+					"working": "يعمل",
+					"incomplete": "غير مكتمل"
 				}
 			},
 			"assessment": {
