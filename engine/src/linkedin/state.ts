@@ -16,7 +16,7 @@ import { truncateNullable, truncateText } from "@/shared/text";
  * The text Clef reads (its "state"): the job, then everything we read of the candidate's
  * LinkedIn, with their CV to compare it with. Recommendations are numbered to match their
  * questions (questions.ts). Long texts are cut so everything stays inside Clef's 64K-token
- * context: about 20 posts and 20 comments of 1,500 characters each come to some 15K tokens,
+ * context: about 10 posts and 10 comments of 1,500 characters each come to some 7.5K tokens,
  * and a CV cut at MAX_CV_CHARACTERS to at most some 20K.
  */
 

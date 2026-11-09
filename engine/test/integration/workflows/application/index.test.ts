@@ -80,6 +80,7 @@ import {
 import type { ScreeningEvidence } from "@/interview/screening/state";
 import { VERSION as TECHNICAL_EVALUATION_VERSION } from "@/interview/technical/criteria";
 import type { PlanAnswer as TechnicalAnswer } from "@/interview/technical/plan";
+import { VERSION as LINKEDIN_VERSION } from "@/linkedin/criteria";
 import { VERSION as SCORE_VERSION } from "@/scoring/analysis";
 import { VERSION as ASSESSMENT_SCORE_VERSION } from "@/scoring/assessment";
 import { VERSION as SCREENING_SCORE_VERSION } from "@/scoring/screening";
@@ -1068,7 +1069,11 @@ describe("the application workflow", () => {
 
 		expect(saved).toHaveLength(SOURCES);
 		expect(saved).toContainEqual(
-			expect.objectContaining({ source: "linkedin", version: 3, report: expect.anything() }),
+			expect.objectContaining({
+				source: "linkedin",
+				version: LINKEDIN_VERSION,
+				report: expect.anything(),
+			}),
 		);
 		expect(report(saved, "linkedin")).toMatchObject({
 			skipped: null,

@@ -161,6 +161,12 @@
 	--code-token-punctuation: var(--body);
 	--code-token-comment: var(--mute);
 	--code-token-link: var(--link);
+	/* JSON's colours in the dev tools' tree (components/dev/json.tsx): DESIGN.md's Code syntax,
+	   Linear Light then Linear Dark. A key is a property; true, false and null are keywords. */
+	--syntax-property: light-dark(lch(51.4 66.5 59.6), lch(81.6 37.9 64.9));
+	--syntax-string: light-dark(lch(59.8 65.8 74.4), lch(90.4 36 81.9));
+	--syntax-number: light-dark(lch(52.4 30.6 196.7), lch(82.2 29.3 197.6));
+	--syntax-keyword: light-dark(lch(54.9 61.5 336.4), lch(75.5 46.4 334.6));
 }
 
 [data-theme="light"] {
@@ -253,6 +259,10 @@
 	--color-on-primary: var(--on-primary);
 	--color-link: var(--link);
 	--color-link-soft: var(--link-soft);
+	--color-syntax-property: var(--syntax-property);
+	--color-syntax-string: var(--syntax-string);
+	--color-syntax-number: var(--syntax-number);
+	--color-syntax-keyword: var(--syntax-keyword);
 	--color-error: var(--error);
 	--color-warning: var(--warning);
 	--color-status-backlog: var(--status-backlog);
@@ -541,11 +551,12 @@
 	}
 }
 
-/* Linear's default UI label (DESIGN.md §3, §7): 13px at weight 500, a settings row's name. */
+/* Linear's default UI label (DESIGN.md §3, §7), a settings row's name: 13px, at 400 as the 500
+   measured on Linear's Inter reads as bold in Rubik. */
 @utility text-ui-label {
 	font-size: 13px;
 	line-height: 16px;
-	font-weight: 500;
+	font-weight: 400;
 }
 
 /* Linear's meta text (DESIGN.md §3, §7): 12px at its normal weight, 450, a label chip's words, a

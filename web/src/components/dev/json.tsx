@@ -18,9 +18,9 @@ import { Button } from "@/components/common/button";
  * A JSON value as a tree that folds, as xsocial's desktop app shows a transcript: each object
  * and array a row of its own that opens and closes (the browser's <details>, so nothing tracks
  * what is open), its count after its name ({3}, [6]), its children indented along a hairline.
- * Strings are quoted, numbers and booleans in the link colour, null faint. How far it is open
- * is its Fold (useFold), which the buttons that expand and collapse it all (FoldAll) share, so
- * they sit wherever the page puts them, beside its other actions.
+ * Strings are quoted, and keys and values take DESIGN.md's code syntax colours (Label, Leaf). How
+ * far it is open is its Fold (useFold), which the buttons that expand and collapse it all
+ * (FoldAll) share, so they sit wherever the page puts them, beside its other actions.
  *
  * `actions` (expand and collapse all, copy, download) sit at the end of the root's row, on the
  * line of its count, as Linear puts a row's actions at its end.
@@ -322,16 +322,31 @@ function Chevron() {
 	);
 }
 
+/** An object's key or an array's index in the property colour, its colon in the text's. */
 function Label({ label }: { label: string | null }) {
 	if (label === null) return null;
-	return <span className="text-ink">{label}: </span>;
+	return (
+		<span>
+			<span className="text-syntax-property">{label}</span>
+			<span className="text-body">: </span>
+		</span>
+	);
 }
 
-/** A value with no children: a string quoted, null faint, a number or boolean in link colour. */
+/**
+ * A value with no children, coloured by its JSON type:
+ *   "text"        → the string colour, quoted
+ *   3             → the number colour
+ *   true, false   → the keyword colour
+ *   null          → the keyword colour, as undefined is too (JSON has only null)
+ */
 function Leaf({ value }: { value: unknown }) {
-	if (typeof value === "string") return <span className="text-body">{JSON.stringify(value)}</span>;
-	if (value === null || value === undefined) return <span className="text-faint">null</span>;
-	return <span className="text-link">{String(value)}</span>;
+	if (typeof value === "string")
+		return <span className="text-syntax-string">{JSON.stringify(value)}</span>;
+	if (typeof value === "number") return <span className="text-syntax-number">{value}</span>;
+	if (value === null || value === undefined)
+		return <span className="text-syntax-keyword">null</span>;
+	return <span className="text-syntax-keyword">{String(value)}</span>;
 }
 
 /**

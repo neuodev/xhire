@@ -1,3 +1,4 @@
+import { msOf } from "@xhire/common";
 import type { LinkedinReport } from "@xhire/db/schemas";
 import {
 	JOB_HOPPING_STINTS,
@@ -39,9 +40,8 @@ const NOT_EMPLOYMENT: ReadonlySet<EmploymentType> = new Set(["internship", "free
  */
 const SAME_STINT_GAP_MONTHS = 1;
 
-const DAYS_PER_YEAR = 365.25;
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
-const MS_PER_MONTH = (DAYS_PER_YEAR / MONTHS_PER_YEAR) * MS_PER_DAY;
+/** Milliseconds in an average month, a twelfth of a 365.25-day year: 2,629,800,000. */
+const MS_PER_MONTH = msOf("1 month");
 
 /** The month `now` falls in, in UTC: 1 April 2024 is 2024 × 12 + 3. */
 export function monthOf(now: number): Month {
@@ -71,8 +71,7 @@ export function stints(positions: readonly Position[], currentMonth: Month): Sti
 			return [{ company, start, end, current: false }];
 		})
 		.sort((a, b) => a.start - b.start);
-	// Builds the merged list in place: each position either extends the stint before it or
-	// starts a new one.
+	/** Builds the merged list: each position either extends the stint before it or starts a new one. */
 	return dated.reduce<Stint[]>((merged, next) => {
 		const last = merged.at(-1);
 		if (
@@ -176,15 +175,31 @@ function newProfile(profile: Profile, seniority: Seniority | null, now: number):
 }
 
 /**
+ * Whether another stint runs for the whole of this one: a side role, such as open-source work,
+ * held alongside a job, so leaving it changed no job. A stint only partly overlapped, as when one
+ * job ends a month after the next begins, is not one.
+ *   Job 2021-04 to 2024-05, side role 2023-02 to 2023-07 → true
+ *   Job 2023-01 to 2023-08, next job 2023-07 to 2024-02  → false, for both
+ */
+function isAlongsideAnother(stint: Stint, all: readonly Stint[]): boolean {
+	return all.some(
+		(other) => other !== stint && other.start <= stint.start && other.end >= stint.end,
+	);
+}
+
+/**
  * JOB_HOPPING_STINTS or more finished stints shorter than SHORT_STINT_MONTHS, ending in the
- * last JOB_HOPPING_WINDOW_MONTHS.
+ * last JOB_HOPPING_WINDOW_MONTHS, leaving out those held alongside another job.
+ *   8 months at A, then 8 at B, then 8 at C, then a current job → { stints: 3 }
+ *   a 38-month job with two short side roles inside it          → nothing
  */
 function jobHopping(all: readonly Stint[], currentMonth: Month): Flag[] {
 	const short = all.filter(
 		(stint) =>
 			!stint.current &&
 			span(stint.start, stint.end) < SHORT_STINT_MONTHS &&
-			stint.end >= currentMonth - JOB_HOPPING_WINDOW_MONTHS,
+			stint.end >= currentMonth - JOB_HOPPING_WINDOW_MONTHS &&
+			!isAlongsideAnother(stint, all),
 	);
 	if (short.length < JOB_HOPPING_STINTS) return [];
 	return [{ flag: "job-hopping", details: { stints: short.length } }];

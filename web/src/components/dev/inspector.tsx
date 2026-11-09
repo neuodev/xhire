@@ -335,7 +335,11 @@ function SectionList({
 	const groups = inspection.groups.filter((group) => group.section === section);
 	const title = t(`sections.${section}`);
 	if (records.length === 0 && groups.length === 0)
-		return <SideSection title={title}>{t("nothing")}</SideSection>;
+		return (
+			<SideSection title={title}>
+				<li className="px-2">{t("nothing")}</li>
+			</SideSection>
+		);
 	return (
 		<SideSection title={title}>
 			{records.map((record) => (

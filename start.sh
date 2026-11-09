@@ -245,6 +245,9 @@ fi
 
 echo "Starting Docker services..."
 docker compose up -d
+# LiveKit's config holds LIVEKIT_NODE_IP, written above, and a running container keeps the address
+# it started with, so a new network would leave Egress unable to connect. Recreated on every run.
+docker compose up -d --force-recreate --no-deps livekit
 
 # On exit, including Ctrl-C: stop background jobs, and put the terminal back the way it
 # was, since a dev process killed mid-way can leave it in raw mode or with the cursor

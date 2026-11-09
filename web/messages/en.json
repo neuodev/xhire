@@ -1814,7 +1814,6 @@
 		"useFailed": "We couldn't add this question. Try again."
 	},
 	"notFound": {
-		"eyebrow": "404",
 		"title": "Page not found",
 		"description": "The link is wrong or no longer works.",
 		"home": "Back to home"
