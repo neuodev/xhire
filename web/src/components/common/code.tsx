@@ -47,11 +47,14 @@ export function CodeBlock({
 	code,
 	language,
 	lines,
+	start,
 	className,
 }: {
 	code: string;
 	language: Language | null;
 	lines: ThemedToken[][] | null;
+	/** The first line's number, for lines out of a longer file; 1 by default. */
+	start?: number;
 	className?: string;
 }) {
 	return (
@@ -61,7 +64,7 @@ export function CodeBlock({
 				<CopyCode code={code} />
 			</div>
 			<div className={CODE_BODY}>
-				<LineNumbers code={code} />
+				<LineNumbers code={code} start={start} />
 				<pre className={CODE_TEXT}>
 					<code>
 						<Lines code={code} lines={lines} />
@@ -75,9 +78,10 @@ export function CodeBlock({
 /**
  * The code's line numbers, a column beside it that the caret and a selection skip.
  *   "a\nb\n" → 1, 2, 3
+ *   "a\nb", from line 42 → 42, 43
  */
-export function LineNumbers({ code }: { code: string }) {
-	const numbers = Array.from({ length: code.split("\n").length }, (_, index) => index + 1);
+export function LineNumbers({ code, start = 1 }: { code: string; start?: number }) {
+	const numbers = Array.from({ length: code.split("\n").length }, (_, index) => index + start);
 	return (
 		<div
 			aria-hidden

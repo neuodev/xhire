@@ -1,4 +1,11 @@
+import { cva, type VariantProps } from "class-variance-authority";
 import type { ReactNode } from "react";
+
+/** How the block lines up: to its start, as an empty page's, or centred, inside a frame. */
+const block = cva("flex max-w-85 flex-col", {
+	variants: { align: { start: "items-start", center: "items-center text-center" } },
+	defaultVariants: { align: "start" },
+});
 
 /**
  * A page while it has nothing to list, as Linear introduces an empty page (DESIGN.md §13): in the
@@ -13,15 +20,16 @@ export function Empty({
 	title,
 	intro,
 	action,
+	align,
 }: {
 	picture: ReactNode;
 	title: string;
 	intro?: string;
 	action?: ReactNode;
-}) {
+} & VariantProps<typeof block>) {
 	return (
 		<section className="flex flex-1 items-center justify-center px-8 py-16">
-			<div className="flex max-w-85 flex-col items-start">
+			<div className={block({ align })}>
 				{picture}
 				<h1 className="mt-6 text-ink text-section">{title}</h1>
 				<Intro text={intro} />

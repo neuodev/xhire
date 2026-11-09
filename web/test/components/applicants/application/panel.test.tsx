@@ -23,6 +23,7 @@ function panel(address: Address, states = STATES): string {
 			analysis={(view) => `${view} findings`}
 			screening={(state) => `the interview, ${state}`}
 			assessment={(view, state) => `${view} of the submission, ${state}`}
+			technical={(state) => `the review, ${state}`}
 		/>,
 	);
 }
@@ -45,6 +46,12 @@ describe("ApplicationPanel", () => {
 	it("shows the assessment at its view and where the applicant stands in it", () => {
 		expect(panel({ tab: "assessment", view: "instructions" })).toBe(
 			"instructions of the submission, assigned",
+		);
+	});
+
+	it("shows the technical interview once the applicant is in the stage", () => {
+		expect(panel({ tab: "technical", view: null }, { ...STATES, technical: "invited" })).toBe(
+			"the review, invited",
 		);
 	});
 

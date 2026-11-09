@@ -13,8 +13,8 @@ import { Document } from "@/components/common/document";
 import { Empty } from "@/components/common/empty";
 
 /**
- * What the open tab shows: `overview` on the overview, `analysis`, `screening` and `assessment` at
- * their view once the applicant is in that stage, and a stage's document on its tab.
+ * What the open tab shows: `overview` on the overview, each stage at its view once the applicant
+ * is in it, and until then the stage's picture and where they stand.
  */
 export function ApplicationPanel({
 	address,
@@ -23,6 +23,7 @@ export function ApplicationPanel({
 	analysis,
 	screening,
 	assessment,
+	technical,
 }: {
 	address: Address;
 	states: StageStates;
@@ -30,12 +31,14 @@ export function ApplicationPanel({
 	analysis(view: AnalysisView): ReactNode;
 	screening(state: NonNullable<StageStates["screening"]>): ReactNode;
 	assessment(view: AssessmentView, state: NonNullable<StageStates["assessment"]>): ReactNode;
+	technical(state: NonNullable<StageStates["technical"]>): ReactNode;
 }) {
 	if (address.tab === "overview") return overview;
 	if (address.tab === "analysis" && states.analysis !== null) return analysis(address.view);
 	if (address.tab === "screening" && states.screening !== null) return screening(states.screening);
 	if (address.tab === "assessment" && states.assessment !== null)
 		return assessment(address.view, states.assessment);
+	if (address.tab === "technical" && states.technical !== null) return technical(states.technical);
 	return <StageEmpty stage={address.tab} state={states[address.tab]} />;
 }
 

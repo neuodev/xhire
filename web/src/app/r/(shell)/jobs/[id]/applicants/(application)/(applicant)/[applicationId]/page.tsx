@@ -16,6 +16,7 @@ import { ApplicationPager } from "@/components/applicants/application/pager";
 import { ApplicationPanel } from "@/components/applicants/application/panel";
 import { ApplicationScreening } from "@/components/applicants/application/screening";
 import { ApplicationTabs } from "@/components/applicants/application/tabs";
+import { ApplicationTechnical } from "@/components/applicants/application/technical";
 import { DISPLAY_COOKIE, readDisplay, stageOrderOf } from "@/components/applicants/display";
 import { displayName } from "@/components/applicants/person";
 import { ApplicantProperties, ApplicantTitle } from "@/components/applicants/profile";
@@ -34,9 +35,9 @@ import { jobTitle } from "@/components/jobs/overview";
 import { Navbar } from "@/components/navbar";
 import { loadFindings } from "@/server/analysis";
 import { loadAssessmentRecord } from "@/server/assessments/report";
+import { loadCall, loadTechnical } from "@/server/interview";
 import { loadOverview } from "@/server/overview";
 import { readPeople } from "@/server/people";
-import { loadScreening } from "@/server/screening";
 
 /** The page's address: the job's id, then the application's. */
 const ParamsSchema = z.strictObject({ id: JobIdSchema, applicationId: ApplicationIdSchema });
@@ -77,12 +78,13 @@ export default async function ApplicantPage({
 
 	/** Everything the tabs show, and the list's order for the pager, read together. */
 	const scope = { orgId, applicationId, assessmentId: job.assessmentId };
-	const [people, overview, findings, screening, record, turns, t] = await Promise.all([
+	const [people, overview, findings, screening, record, technical, turns, t] = await Promise.all([
 		readPeople([applicant.userId]),
 		loadOverview(scope),
 		loadFindings(applicationId),
-		loadScreening(applicationId),
+		loadCall(applicationId, "screening"),
 		loadAssessmentRecord(scope),
+		loadTechnical(applicationId),
 		models.applications.turnsForJob({ orgId, jobId: id, filters, sort: display.sort }),
 		getTranslations(),
 	]);
@@ -93,6 +95,9 @@ export default async function ApplicantPage({
 
 	/** The CV they sent, opened in place. */
 	const cv = { src: route("rApplicantCv", { id: job.id, applicationId }), name: applicant.cvName };
+
+	/** Where the viewers download the submitted repository. */
+	const head = route("rApplicantHead", { id: job.id, applicationId });
 
 	/** A part of the application. */
 	const panelOf = (address: Address) => (
@@ -123,11 +128,15 @@ export default async function ApplicantPage({
 			)}
 			screening={(state) => <ApplicationScreening state={state} record={screening} />}
 			assessment={(view, state) => (
-				<ApplicationAssessment
-					view={view}
+				<ApplicationAssessment view={view} state={state} record={record} head={head} />
+			)}
+			technical={(state) => (
+				<ApplicationTechnical
 					state={state}
-					record={record}
-					head={route("rApplicantHead", { id: job.id, applicationId })}
+					record={technical}
+					ids={{ id: job.id, applicationId }}
+					head={head}
+					submitted={record !== null && record.submission.submittedAt !== null}
 				/>
 			)}
 		/>

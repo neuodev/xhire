@@ -660,7 +660,7 @@
 					}
 				}
 			},
-			"screening": {
+			"interview": {
 				"held": "Date",
 				"length": "Length",
 				"ended": "Ended",
@@ -693,7 +693,28 @@
 					"technical-skills": "Technical skills",
 					"ai-in-daily-work": "AI at work",
 					"culture-fit": "Ways of working",
-					"past-situations": "Situations from work"
+					"past-situations": "Situations from work",
+					"assessment-walkthrough": "The assessment",
+					"code-reading": "Reading the code",
+					"decisions": "Technical decisions",
+					"weak-spots": "Weak spots",
+					"change": "A change to the code",
+					"ownership": "Ownership"
+				}
+			},
+			"technical": {
+				"coding": "Coding question",
+				"noSolutions": "No solutions saved",
+				"submission": "Submission",
+				"time": "Time",
+				"space": "Space",
+				"approaches": {
+					"naive": "Simplest",
+					"optimized": "Better"
+				},
+				"statuses": {
+					"working": "Works",
+					"incomplete": "Incomplete"
 				}
 			},
 			"assessment": {
