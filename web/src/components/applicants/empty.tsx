@@ -7,7 +7,7 @@
  *
  *   no one applied           applicant cards, the job's link (a chain), or a padlock once closed
  *   Candidate analysis       a CV, a magnifier
- *   Screening interview      applicant cards, a scanner's frame
+ *   Screening interview      applicant cards, a video camera, as the stage's icon
  *   Assessment               the code handed in, a clipboard of criteria ticked off
  *   Technical interview      a call beside code, a code tag (</>)
  *
