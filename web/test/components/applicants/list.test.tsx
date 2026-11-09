@@ -229,22 +229,27 @@ describe("ApplicantList", () => {
 		expect(html).toContain("Applied Oct 24");
 	});
 
-	it("lists the stages no one is at under Hidden columns, or as columns when asked", () => {
+	it("lists the stages no one is at under Hidden columns only when asked", () => {
 		const rows = [row("Ahmed Ali", { stage: "screening", state: "invited" })];
-		const hidden = listOf(rows, { layout: "columns" });
-		const shown = listOf(rows, { layout: "columns", empty: true });
+		const asked: Partial<Display> = { layout: "columns", empty: true };
+		const html = listOf(rows, asked);
 
-		expect(hidden.indexOf("Hidden columns")).toBeLessThan(hidden.indexOf("Technical interview"));
-		expect(shown).not.toContain("Hidden columns");
-		expect(shown).toContain("No one has reached this stage yet.");
+		expect(html.indexOf("Ahmed Ali")).toBeLessThan(html.indexOf("Hidden columns"));
+		expect(html.indexOf("Hidden columns")).toBeLessThan(html.indexOf("Technical interview"));
+		expect(html).not.toContain("No one has reached this stage yet.");
+		expect(listOf(rows, { layout: "columns" })).not.toContain("Hidden columns");
+		expect(listOf(rows, asked, { statuses: ["todo"] })).not.toContain("Hidden columns");
 	});
 
-	it("shows on a card its state, place and years, and the day they applied, each while asked", () => {
+	it("shows on a card its place and years, state, and the day they applied, each while asked", () => {
 		const applied = row("Ahmed Ali", { stage: "analysis", state: "reading" });
+		const card = listOf([applied], { layout: "columns" });
 		const all = listOf([applied], { layout: "columns", properties: ["salary", "time"] });
 		const none = listOf([applied], { layout: "columns", properties: [] });
 
-		expect(listOf([applied], { layout: "columns" })).toContain("Maadi, Cairo, 6 yrs");
+		expect(card.indexOf("Maadi, Cairo, 6 yrs")).toBeGreaterThan(card.indexOf("Ahmed Ali"));
+		expect(card.indexOf("Analysing")).toBeGreaterThan(card.indexOf("Maadi, Cairo, 6 yrs"));
+		expect(card.indexOf("Applied Oct 24")).toBeGreaterThan(card.indexOf("Analysing"));
 		expect(all).not.toContain("EGP/month");
 		expect(all).not.toMatch(/>\d+ (days?|hr|min)</);
 		expect(none).not.toContain("Analysing");

@@ -37,7 +37,7 @@ import { useFormatter, useNow, useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
 
 import { Avatar } from "@/components/applicants/avatar";
-import { Board, BoardSkeleton } from "@/components/applicants/board";
+import { Board } from "@/components/applicants/board";
 import { type Display, groupingOf } from "@/components/applicants/display";
 import { EmptyApplicants, EmptyStage } from "@/components/applicants/empty";
 import { useApplicantFilters } from "@/components/applicants/filters";
@@ -53,6 +53,7 @@ import {
 import { toQuery } from "@/components/applicants/query";
 import { JobTabs } from "@/components/applicants/tabs";
 import { useAmount, useShortSalary } from "@/components/applications/salary";
+import { BoardSkeleton } from "@/components/common/board";
 import { Empty } from "@/components/common/empty";
 import { FilterChips, FilterMenu, NoFilterMatches, NoMatches } from "@/components/common/filters";
 import {
@@ -318,7 +319,7 @@ const UNGROUPED_ROWS = ["one", "two", "three", "four", "five"];
 /** The applicants while they load, in their layout's and grouping's shape. */
 function ApplicantsSkeleton({ display }: { display: Display }) {
 	const t = useTranslations("applicants");
-	if (display.layout === "columns") return <BoardSkeleton />;
+	if (display.layout === "columns") return <BoardSkeleton label={t("loading")} />;
 	if (display.grouping === "stage") return <StagesSkeleton />;
 	return (
 		<ListSkeleton header={false} row={SKELETON_ROW} rows={UNGROUPED_ROWS} label={t("loading")} />
