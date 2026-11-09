@@ -463,8 +463,8 @@
 					"name": "ملاءمة الخبرة للوظيفة",
 					"options": {
 						"unrelated": "لا علاقة لها بالوظيفة",
-						"transferable": "مهارات تفيد في الوظيفة",
-						"adjacent": "وظيفة قريبة في نفس المجال",
+						"transferable": "مهارات مفيدة",
+						"adjacent": "وظيفة قريبة",
 						"same-role": "نفس الوظيفة"
 					}
 				},
@@ -488,7 +488,7 @@
 					}
 				},
 				"gap": {
-					"name": "أطول فجوة وظيفية",
+					"name": "أطول انقطاع عن العمل",
 					"options": {
 						"no-dates": "التواريخ غير كافية",
 						"none": "أقل من 6 أشهر",
@@ -528,9 +528,9 @@
 					"name": "المنشورات والتعليقات",
 					"options": {
 						"off-field": "خارج مجال العمل",
-						"surface": "إعادة نشر وتهانٍ",
-						"engaged": "آراء خاصة في المجال",
-						"expert": "شرح وتعليم للآخرين"
+						"surface": "إعادة نشر وتهنئة",
+						"engaged": "آراء في المجال",
+						"expert": "شرح وتعليم"
 					}
 				},
 				"photo": {
@@ -544,7 +544,7 @@
 				"relationship": {
 					"options": {
 						"managed-directly": "مدير مباشر",
-						"senior": "زميل أعلى منصبًا",
+						"senior": "زميل أقدم",
 						"client": "عميل",
 						"teammate": "زميل في الفريق",
 						"reported": "موظف تحت إدارته",
@@ -561,20 +561,20 @@
 				},
 				"kind": {
 					"options": {
-						"docs": "توثيق",
-						"maintenance": "صيانة",
-						"fix": "إصلاح خطأ",
-						"feature": "ميزة جديدة"
+						"docs": "Documentation",
+						"maintenance": "Maintenance",
+						"fix": "Bug fix",
+						"feature": "Feature"
 					}
 				},
 				"complexity": {
 					"name": "نوع المشروع",
 					"options": {
-						"tutorial": "مشروع تعليمي",
+						"tutorial": "Tutorial",
 						"utility": "أداة صغيرة",
 						"application": "تطبيق كامل",
-						"library": "مكتبة برمجية",
-						"infrastructure": "بنية تحتية"
+						"library": "Library",
+						"infrastructure": "Infrastructure"
 					}
 				},
 				"commits": {
@@ -582,7 +582,7 @@
 					"options": { "dumps": "كبيرة وغير واضحة", "mixed": "متفاوتة", "logical": "صغيرة وواضحة" }
 				},
 				"docs": {
-					"name": "التوثيق",
+					"name": "Documentation",
 					"options": {
 						"none": "لا يوجد",
 						"minimal": "محدود",
@@ -591,7 +591,7 @@
 					}
 				},
 				"structure": {
-					"name": "تنظيم الكود",
+					"name": "Code structure",
 					"options": {
 						"flat": "بلا تنظيم",
 						"loose": "تنظيم ضعيف",
@@ -600,7 +600,7 @@
 					}
 				},
 				"testing": {
-					"name": "اختبارات الكود",
+					"name": "Tests",
 					"options": {
 						"none": "لا توجد",
 						"token": "شكلية فقط",
@@ -609,19 +609,19 @@
 					}
 				},
 				"error-handling": {
-					"name": "معالجة الأخطاء",
+					"name": "Error handling",
 					"options": {
 						"unclear": "لا يمكن الحكم",
-						"ignored": "غير معالَجة",
+						"ignored": "بلا معالجة",
 						"basic": "أساسية",
 						"deliberate": "مدروسة"
 					}
 				},
 				"security": {
-					"name": "الأمان",
+					"name": "Security",
 					"options": {
 						"unclear": "لا يمكن الحكم",
-						"risky": "به مخاطر",
+						"risky": "فيه مخاطر",
 						"basic": "أساسي",
 						"deliberate": "مدروس"
 					}
@@ -701,7 +701,7 @@
 				"built": "طريقة التنفيذ",
 				"repository": "الـ Repository",
 				"filesRead": "الملفات المقروءة",
-				"secrets": "قد تحتوي على بيانات سرية",
+				"secrets": "بيانات سرية محتملة",
 				"failed": "لم نتمكن من تحميل الكود.",
 				"missing": "الكود غير جاهز بعد",
 				"unreadable": "لم نتمكن من قراءة الـ Repository",
@@ -728,12 +728,12 @@
 				"fileCounts": "{files}، منها {tests} للاختبارات",
 				"conventional": "Conventional commits",
 				"ofTotal": "{done} من {total}",
-				"secret": "يبدو أنه ملف بيانات سرية",
-				"changes": "‎+{additions} ‎-{deletions} في{count, plural, one {ملف واحد} two {ملفين} few {{files} ملفات} many {{files} ملفًا} other {{files} ملف}}، {date}",
+				"secret": "قد يحتوي على بيانات سرية",
+				"changes": "‎+{additions} ‎-{deletions} في {count, plural, one {ملف واحد} two {ملفين} few {{files} ملفات} many {{files} ملفًا} other {{files} ملف}}، {date}",
 				"states": { "open": "مفتوح", "closed": "مغلق", "merged": "تم الدمج" },
 				"year": "النشاط في آخر سنة",
 				"halfYear": "النشاط في آخر 6 أشهر",
-				"openSource": "المساهمة في المصادر المفتوحة",
+				"openSource": "مساهمات Open source",
 				"activity": {
 					"none": "لا يوجد",
 					"rare": "نادرًا",
@@ -751,17 +751,17 @@
 					"cv": {
 						"unreadable": "لم نتمكن من فتح ملف PDF",
 						"empty": "ملف PDF لا يحتوي على نص",
-						"unread": "لم تتم قراءة السيرة الذاتية"
+						"unread": "لم نقرأ السيرة الذاتية"
 					},
 					"linkedin": {
-						"no-linkedin": "لا يوجد حساب LinkedIn في الطلب",
+						"no-linkedin": "لا يوجد حساب LinkedIn",
 						"unreadable": "لم نتمكن من قراءة الحساب",
-						"unread": "لم تتم قراءة الحساب"
+						"unread": "لم نقرأ الحساب"
 					},
 					"github": {
-						"no-github": "لا يوجد حساب GitHub في الطلب",
+						"no-github": "لا يوجد حساب GitHub",
 						"unreadable": "لم نتمكن من قراءة الحساب",
-						"unread": "لم تتم قراءة الحساب"
+						"unread": "لم نقرأ الحساب"
 					}
 				}
 			},
@@ -782,7 +782,7 @@
 			"flags": {
 				"title": "التنبيهات",
 				"names": {
-					"gap": "فجوة وظيفية",
+					"gap": "انقطاع عن العمل",
 					"new-profile": "حساب جديد",
 					"job-hopping": "وظائف قصيرة",
 					"silent-profile": "حساب بلا نشاط",
