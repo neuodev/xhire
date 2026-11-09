@@ -29,7 +29,7 @@ export const loadInterview = cache(async (applicationId: ApplicationId, kind: In
 /** The title of the job's assessment; null for a job without one. */
 async function loadTitle(orgId: OrgId, id: AssessmentId | null): Promise<string | null> {
 	if (id === null) return null;
-	const assessment = await models.assessments.get(orgId, id);
+	const assessment = await models.assessments.readOrgAssessment(orgId, id);
 	if (assessment === null) return null;
 	return assessment.title;
 }
@@ -52,8 +52,8 @@ export async function loadOverview({
 		models.scores.get(applicationId, "analysis"),
 		loadInterview(applicationId, "screening"),
 		loadInterview(applicationId, "technical"),
-		models.assessments.submissions.get(applicationId),
-		models.assessments.evaluations.get(applicationId),
+		models.assessments.submissions.readSubmission(applicationId),
+		models.assessments.evaluations.readEvaluation(applicationId),
 		loadTitle(orgId, assessmentId),
 	]);
 

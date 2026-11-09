@@ -28,7 +28,7 @@ const APPLICATION_ID = newApplicationId();
 
 /** Keeps a repository of these files as the application's HEAD. */
 function keep(files: Readonly<Record<string, string>>) {
-	objects.set(storage.assessment.head(APPLICATION_ID), gzippedTar(files));
+	objects.set(storage.applications.assessment.head(APPLICATION_ID), gzippedTar(files));
 }
 
 beforeEach(() => {

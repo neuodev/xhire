@@ -20,9 +20,9 @@ export async function loadAssessmentRecord({
 }): Promise<AssessmentRecord | null> {
 	if (assessmentId === null) return null;
 	const [submission, evaluation, assessment] = await Promise.all([
-		models.assessments.submissions.get(applicationId),
-		models.assessments.evaluations.get(applicationId),
-		models.assessments.get(orgId, assessmentId),
+		models.assessments.submissions.readSubmission(applicationId),
+		models.assessments.evaluations.readEvaluation(applicationId),
+		models.assessments.readOrgAssessment(orgId, assessmentId),
 	]);
 	if (submission === null || assessment === null) return null;
 	return {
