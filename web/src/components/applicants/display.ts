@@ -38,7 +38,7 @@ export const DisplaySchema = z.strictObject({
 	grouping: z.enum(GROUPINGS),
 	/** The order they are listed in, inside each group. */
 	sort: z.enum(APPLICANT_SORTS),
-	/** Whether a stage no one is at still shows, saying so. */
+	/** Whether a stage no one is at still shows. */
 	empty: z.boolean(),
 	/** What each line or card shows, in PROPERTIES' order. */
 	properties: z.array(z.enum(PROPERTIES)),

@@ -17,12 +17,9 @@
  *   └ [Salary] [Applied] [Time in stage] ┘
  */
 
-import { Popover } from "@base-ui/react/popover";
 import { APPLICANT_SORTS } from "@xhire/db/schemas";
-import { cx } from "class-variance-authority";
-import { SlidersHorizontal } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useId, useState } from "react";
+import { useId, useState } from "react";
 
 import {
 	DISPLAY_COOKIE,
@@ -33,11 +30,9 @@ import {
 	PROPERTIES,
 	type Property,
 } from "@/components/applicants/display";
-import { Button } from "@/components/common/button";
 import { ChipGroup, ToggleChip } from "@/components/common/chip";
-import { menuSurface, Select } from "@/components/common/select";
-import { Switch } from "@/components/common/switch";
-import { Tooltip } from "@/components/common/tooltip";
+import { DisplayPopover, Setting, ShowEmpty } from "@/components/common/display";
+import { Select } from "@/components/common/select";
 import { keepCookie } from "@/panes/cookie";
 
 /**
@@ -65,34 +60,13 @@ export function DisplayMenu({
 	display: Display;
 	onUpdate(change: Partial<Display>): void;
 }) {
-	const t = useTranslations("applicants");
 	return (
-		<Popover.Root>
-			<Tooltip content={t("display.label")}>
-				<Popover.Trigger
-					render={
-						<Button
-							variant="ghost"
-							size="icon"
-							track="display-applicants"
-							aria-label={t("display.label")}
-						/>
-					}
-				>
-					<SlidersHorizontal className="size-4" aria-hidden />
-				</Popover.Trigger>
-			</Tooltip>
-			<Popover.Portal>
-				<Popover.Positioner align="end" sideOffset={6} className="z-50">
-					<Popover.Popup className={cx(menuSurface, "w-76 p-2")}>
-						<Grouping display={display} onUpdate={onUpdate} />
-						<Ordering display={display} onUpdate={onUpdate} />
-						<EmptyStages display={display} onUpdate={onUpdate} />
-						<Properties display={display} onUpdate={onUpdate} />
-					</Popover.Popup>
-				</Popover.Positioner>
-			</Popover.Portal>
-		</Popover.Root>
+		<DisplayPopover track="display-applicants">
+			<Grouping display={display} onUpdate={onUpdate} />
+			<Ordering display={display} onUpdate={onUpdate} />
+			<EmptyStages display={display} onUpdate={onUpdate} />
+			<Properties display={display} onUpdate={onUpdate} />
+		</DisplayPopover>
 	);
 }
 
@@ -154,30 +128,13 @@ function Ordering({ display, onUpdate }: PartProps) {
 
 /** Whether a stage no one is at still shows; only while they are grouped by stage. */
 function EmptyStages({ display, onUpdate }: PartProps) {
-	const t = useTranslations("applicants.display");
-	const id = useId();
 	if (groupingOf(display) !== "stage") return null;
 	return (
-		<Setting id={id} label={t("empty")}>
-			<Switch
-				id={id}
-				checked={display.empty}
-				onChange={(empty) => onUpdate({ empty })}
-				track="show-empty-stages"
-			/>
-		</Setting>
-	);
-}
-
-/** A choice's row: its label, then its control at the row's end. */
-function Setting({ id, label, children }: { id: string; label: string; children: ReactNode }) {
-	return (
-		<div className="flex h-9 items-center justify-between gap-3 px-1">
-			<label htmlFor={id} className="text-body-sm text-body">
-				{label}
-			</label>
-			{children}
-		</div>
+		<ShowEmpty
+			checked={display.empty}
+			onChange={(empty) => onUpdate({ empty })}
+			track="show-empty-stages"
+		/>
 	);
 }
 

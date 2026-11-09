@@ -38,7 +38,7 @@ export function EmptyApplicants({ closed: isClosed }: { closed: boolean }) {
 
 /**
  * A stage no one is at, as Linear's empty pane: its picture over a caption in grey, right under
- * the stage's header, in the list as on the board.
+ * the stage's header in the list.
  */
 export function EmptyStage({ stage }: { stage: Stage }) {
 	const t = useTranslations("applicants");

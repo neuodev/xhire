@@ -287,13 +287,11 @@
 			"salary": "Lowest salary"
 		},
 		"display": {
-			"label": "Display",
 			"grouping": "Grouping",
 			"groupings": {
 				"stage": "Stage",
 				"none": "No grouping"
 			},
-			"empty": "Show empty stages",
 			"properties": "Details shown"
 		},
 		"search": {
@@ -1505,7 +1503,9 @@
 		"label": "View",
 		"list": "List",
 		"columns": "Columns",
-		"hidden": "Hidden columns"
+		"hidden": "Hidden columns",
+		"display": "Display",
+		"empty": "Show empty stages"
 	},
 	"pages": {
 		"loading": "Loading more",
