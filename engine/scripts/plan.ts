@@ -18,12 +18,12 @@ import { SENIORITIES } from "@xhire/db/schemas";
 import { z } from "zod";
 
 import { git } from "@/assessment/git";
-import { openClone, type Repository } from "@/assessment/repository";
+import { type CloneReader, openClone } from "@/assessment/repository";
 import { ask, type ClaudeRequest } from "@/clients/anthropic";
 import type { FileText } from "@/github/repository";
 import type { Feedback, PlanAnswer } from "@/interview/technical/plan";
 import { renderPlanMessage } from "@/interview/technical/prompt";
-import { buildReport } from "@/interview/technical/report";
+import { buildPlanReport } from "@/interview/technical/report";
 import { buildPlanRequest, PLAN_FORMAT, readPlanAnswer } from "@/interview/technical/request";
 import { readPlanFiles, SOURCE_CHARACTERS } from "@/interview/technical/source";
 
@@ -113,7 +113,7 @@ async function draftPlan({
  */
 async function withClone<T>(
 	source: string,
-	use: (repository: Repository) => Promise<T>,
+	use: (repository: CloneReader) => Promise<T>,
 ): Promise<T> {
 	const folder = await mkdtemp(join(tmpdir(), "plan-"));
 	const clone = join(folder, "repo.git");
@@ -149,6 +149,6 @@ await writeJson({ folder, name: "plan.schema.json", value: PLAN_FORMAT.schema })
 
 /** The plan, and the document an engineer checks it by. */
 const answer = await draftPlan({ folder, message, files });
-await writeFile(join(folder, "review.md"), buildReport(answer.plan, files).print());
+await writeFile(join(folder, "review.md"), buildPlanReport(answer.plan, files).print());
 console.log(answer.failed.length === 0 ? "Kept every rule." : "Broke rules after every attempt.");
 console.log(`Read ${join(folder, "review.md")}`);

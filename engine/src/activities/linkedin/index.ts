@@ -16,7 +16,7 @@ import type { CvDocument } from "@/cv/document";
 import { MAX_COMMENTS, MAX_POSTS } from "@/linkedin/criteria";
 import type { Comment, Post, Profile } from "@/linkedin/profile";
 import { linkedinQuestions, readRecommendations } from "@/linkedin/questions";
-import { state } from "@/linkedin/state";
+import { renderLinkedinState } from "@/linkedin/state";
 import type { JobBrief } from "@/shared/job";
 import { type Judgement, judge } from "@/shared/judge";
 
@@ -47,7 +47,7 @@ function profileUrl(username: string): string {
  * HarvestAPI's items parsed, or a failure without retry: a payload in a shape we do not read
  * is the same on every attempt, so it needs a fix, not another run.
  */
-function parsed<T>(schema: z.ZodType<T>, items: unknown, what: string): T {
+function parseItems<T>(schema: z.ZodType<T>, items: unknown, what: string): T {
 	const result = schema.safeParse(items);
 	if (!result.success)
 		throw ApplicationFailure.nonRetryable(
@@ -60,7 +60,7 @@ function parsed<T>(schema: z.ZodType<T>, items: unknown, what: string): T {
 /**
  * The item the profile actor returned, as it returned it; null when HarvestAPI could not read
  * one: a private profile, or a username that names none. Analysis then reports the LinkedIn as
- * unreadable. Only fetched here: keepLinkedin reads it.
+ * unreadable. Only fetched here: parseAndSaveLinkedin reads it.
  */
 export async function scrapeLinkedinProfile(username: string): Promise<NamedItem | null> {
 	const items = await runActor(ACTOR.profile, {
@@ -75,7 +75,7 @@ export async function scrapeLinkedinProfile(username: string): Promise<NamedItem
 /**
  * The items the posts actor returned, as it returned them: their posts from the last year, at
  * most MAX_POSTS, their own and the ones they shared with their own commentary; a plain repost
- * says nothing about them. Only fetched here: keepLinkedin reads them.
+ * says nothing about them. Only fetched here: parseAndSaveLinkedin reads them.
  */
 export async function scrapeLinkedinPosts(username: string): Promise<unknown[]> {
 	return runActor(ACTOR.posts, {
@@ -90,7 +90,7 @@ export async function scrapeLinkedinPosts(username: string): Promise<unknown[]> 
 /**
  * The items the comments actor returned, as it returned them: their comments on others' posts
  * from the last year, at most MAX_COMMENTS, each with the post it answers. Only fetched here:
- * keepLinkedin reads them.
+ * parseAndSaveLinkedin reads them.
  */
 export async function scrapeLinkedinComments(username: string): Promise<unknown[]> {
 	return runActor(ACTOR.comments, {
@@ -113,13 +113,13 @@ export type LinkedinRead = { profile: Profile; posts: Post[]; comments: Comment[
  * A post or comment with no text is kept, but left out of what analysis reads, so it never
  * counts as activity. Items in a shape we do not read fail without retry, keeping nothing.
  */
-export async function keepLinkedin(scraped: Scraped): Promise<LinkedinRead> {
+export async function parseAndSaveLinkedin(scraped: Scraped): Promise<LinkedinRead> {
 	const read: LinkedinRead = {
-		profile: parsed(ProfileSchema, scraped.profile, "profile"),
-		posts: parsed(z.array(PostSchema), scraped.posts, "posts")
+		profile: parseItems(ProfileSchema, scraped.profile, "profile"),
+		posts: parseItems(z.array(PostSchema), scraped.posts, "posts")
 			.filter(({ text }) => text.trim().length > 0)
 			.slice(0, MAX_POSTS),
-		comments: parsed(z.array(CommentSchema), scraped.comments, "comments")
+		comments: parseItems(z.array(CommentSchema), scraped.comments, "comments")
 			.filter(({ text }) => text.trim().length > 0)
 			.slice(0, MAX_COMMENTS),
 	};
@@ -159,7 +159,7 @@ export async function judgeLinkedin({
 	const recommendations = readRecommendations(profile);
 	const image = await photo(profile);
 	const questions = linkedinQuestions.render({ cv, posts, comments, recommendations, image });
-	const read = state({
+	const read = renderLinkedinState({
 		brief,
 		linkedin: profile,
 		cv,

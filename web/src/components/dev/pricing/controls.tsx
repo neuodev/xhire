@@ -97,7 +97,7 @@ function StageMargin({ stage, onChange }: { stage: JobStage; onChange(margin: nu
 		<Setting
 			label={`${stage.name}: ${percent(stage.grossMargin)}`}
 			value={Math.round(stage.grossMargin * 100)}
-			note={`Costs ${exactEgp(stage.costPerCandidateEgp)}, priced at ${egp(stage.pricePerCandidateEgp)} per candidate`}
+			note={`Costs ${exactEgp(stage.costPerCandidate)}, priced at ${egp(stage.pricePerCandidate)} per candidate`}
 			min={0}
 			max={LIMITS.mostMarginPercent}
 			onChange={(percentValue) => onChange(percentValue / 100)}

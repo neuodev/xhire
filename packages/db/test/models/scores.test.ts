@@ -12,13 +12,13 @@ const scores = new Scores();
 const SCORE: Omit<StageScore, "applicationId"> = {
 	stage: "analysis",
 	version: 1,
-	score: points(87.5).toUnits(),
-	confidence: fraction(0.8).toUnits(),
+	score: points(87.5).units,
+	confidence: fraction(0.8).units,
 	parts: [
 		{
 			id: "experience-relevance",
-			weight: points(20).toUnits(),
-			value: fraction(0.94).toUnits(),
+			weight: points(20).units,
+			value: fraction(0.94).units,
 		},
 	],
 	flags: [],
@@ -52,13 +52,13 @@ describe("Scores", () => {
 		await scores.save({
 			...SCORE,
 			applicationId,
-			score: points.zero.toUnits(),
+			score: points.zero.units,
 			flags: ["empty-github"],
 			createdAt: 2,
 		});
 
 		expect(await scores.get(applicationId, "analysis")).toMatchObject({
-			score: points.zero.toUnits(),
+			score: points.zero.units,
 			flags: ["empty-github"],
 			createdAt: 2,
 		});
@@ -71,7 +71,7 @@ describe("Scores", () => {
 			...SCORE,
 			applicationId,
 			score: null,
-			confidence: fraction.zero.toUnits(),
+			confidence: fraction.zero.units,
 			parts: [],
 		});
 
@@ -82,10 +82,10 @@ describe("Scores", () => {
 		const { applicationId } = await application();
 
 		await expect(
-			scores.save({ ...SCORE, applicationId, score: points(101).toUnits() }),
+			scores.save({ ...SCORE, applicationId, score: points(101).units }),
 		).rejects.toThrow();
 		await expect(
-			scores.save({ ...SCORE, applicationId, confidence: fraction(1.5).toUnits() }),
+			scores.save({ ...SCORE, applicationId, confidence: fraction(1.5).units }),
 		).rejects.toThrow();
 	});
 

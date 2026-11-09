@@ -245,6 +245,6 @@ export const analysis: Stage = {
 		}),
 	],
 	pricing: {
-		roundUpToEgp: 1,
+		roundUpTo: 1,
 	},
 };

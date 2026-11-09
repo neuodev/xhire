@@ -13,8 +13,8 @@ const NONE = { succeeded: 0, total: 0 };
 
 /** A job that has seen nothing yet. */
 const EMPTY: StageOutcomes = {
-	show: { analysis: NONE, screening: NONE, assessment: NONE, technical: NONE },
-	pass: { analysis: NONE, screening: NONE, assessment: NONE },
+	showCountByStage: { analysis: NONE, screening: NONE, assessment: NONE, technical: NONE },
+	passCountByStage: { analysis: NONE, screening: NONE, assessment: NONE },
 };
 
 describe("readStageRates", () => {
@@ -25,48 +25,53 @@ describe("readStageRates", () => {
 	it("keeps the default until a stage has enough outcomes", () => {
 		const outcomes = {
 			...EMPTY,
-			pass: { ...EMPTY.pass, screening: { succeeded: 1, total: MIN_OUTCOMES_FOR_OWN_RATE - 1 } },
+			passCountByStage: {
+				...EMPTY.passCountByStage,
+				screening: { succeeded: 1, total: MIN_OUTCOMES_FOR_OWN_RATE - 1 },
+			},
 		};
 
-		expect(readStageRates(outcomes).passRate.screening).toBe(DEFAULT_RATES.passRate.screening);
+		expect(readStageRates(outcomes).passRateByStage.screening).toBe(
+			DEFAULT_RATES.passRateByStage.screening,
+		);
 	});
 
 	it("uses the job's own rate once it has enough outcomes", () => {
 		const outcomes = {
-			show: { ...EMPTY.show, technical: { succeeded: 9, total: 10 } },
-			pass: { ...EMPTY.pass, assessment: { succeeded: 3, total: 10 } },
+			showCountByStage: { ...EMPTY.showCountByStage, technical: { succeeded: 9, total: 10 } },
+			passCountByStage: { ...EMPTY.passCountByStage, assessment: { succeeded: 3, total: 10 } },
 		};
 
 		const rates = readStageRates(outcomes);
 
-		expect(rates.showRate.technical).toBe(90);
-		expect(rates.passRate.assessment).toBe(30);
+		expect(rates.showRateByStage.technical).toBe(90);
+		expect(rates.passRateByStage.assessment).toBe(30);
 	});
 
 	it("rounds a job's own rate to the nearest percent", () => {
 		const outcomes = {
 			...EMPTY,
-			pass: { ...EMPTY.pass, screening: { succeeded: 2, total: 11 } },
+			passCountByStage: { ...EMPTY.passCountByStage, screening: { succeeded: 2, total: 11 } },
 		};
 
-		expect(readStageRates(outcomes).passRate.screening).toBe(18);
+		expect(readStageRates(outcomes).passRateByStage.screening).toBe(18);
 	});
 
 	it("never takes a show rate below the minimum", () => {
 		const outcomes = {
 			...EMPTY,
-			show: { ...EMPTY.show, screening: { succeeded: 2, total: 10 } },
+			showCountByStage: { ...EMPTY.showCountByStage, screening: { succeeded: 2, total: 10 } },
 		};
 
-		expect(readStageRates(outcomes).showRate.screening).toBe(MIN_SHOW_RATE);
+		expect(readStageRates(outcomes).showRateByStage.screening).toBe(MIN_SHOW_RATE);
 	});
 
 	it("lets a pass rate fall to 0", () => {
 		const outcomes = {
 			...EMPTY,
-			pass: { ...EMPTY.pass, analysis: { succeeded: 0, total: 10 } },
+			passCountByStage: { ...EMPTY.passCountByStage, analysis: { succeeded: 0, total: 10 } },
 		};
 
-		expect(readStageRates(outcomes).passRate.analysis).toBe(0);
+		expect(readStageRates(outcomes).passRateByStage.analysis).toBe(0);
 	});
 });

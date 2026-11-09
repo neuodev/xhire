@@ -24,7 +24,7 @@ async function applied(locale: "ar" | "en" = "en") {
 	const applicationId = await application({ linkedin: "sara-ahmed" });
 	const found = await models.applications.byId(applicationId);
 	if (found === null) throw new Error("the application should exist");
-	const job = await models.jobs.byId(found.jobId);
+	const job = await models.jobs.readJob(found.jobId);
 	if (job === null) throw new Error("the job should exist");
 	const context = { session: { ...session(locale), orgId: job.orgId }, id: crypto.randomUUID() };
 	return { context, jobId: job.id, applicationId, userId: found.userId };

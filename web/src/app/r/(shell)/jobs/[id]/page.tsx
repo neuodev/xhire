@@ -36,7 +36,7 @@ export default async function JobPage({
 	const { tab } = await searchParams;
 
 	const [job, applicants] = await Promise.all([
-		models.jobs.details(orgId, id.data),
+		models.jobs.readOrgJobDetails(orgId, id.data),
 		models.applications.countForJob(orgId, id.data),
 	]);
 	if (job === null) notFound();
@@ -46,7 +46,9 @@ export default async function JobPage({
 
 	if (job.status !== "draft") {
 		const assessment =
-			job.assessmentId === null ? null : await models.assessments.get(orgId, job.assessmentId);
+			job.assessmentId === null
+				? null
+				: await models.assessments.readOrgAssessment(orgId, job.assessmentId);
 		return (
 			<Overview
 				job={job}
@@ -61,7 +63,7 @@ export default async function JobPage({
 	}
 
 	const [budget, assessment] = await Promise.all([
-		models.budgets.get(orgId, job.id),
+		models.budgets.readOrgJobBudget(orgId, job.id),
 		job.assessmentId === null ? null : getAssessment(job.assessmentId),
 	]);
 	if (budget === null) notFound();
@@ -69,7 +71,7 @@ export default async function JobPage({
 	return (
 		<JobDraft
 			jobId={job.id}
-			initial={toJobForm({ job, caps: budget.caps, locale })}
+			initial={toJobForm({ job, capByStage: budget.capByStage, locale })}
 			assessment={assessment}
 			question={view}
 			language={language}

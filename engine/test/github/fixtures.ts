@@ -64,7 +64,7 @@ export function commit(headline: string, overrides: Partial<Commit> = {}): Commi
 		committedAt: Date.UTC(2026, 8, 1),
 		additions: 20,
 		deletions: 4,
-		files: 2,
+		changedFileCount: 2,
 		...overrides,
 	};
 }
@@ -97,7 +97,7 @@ export function code(overrides: Partial<RepositoryCode> = {}): RepositoryCode {
 		tests: [{ path: "test/refunds.test.ts", text: "test('refund')", bytes: 14 }],
 		commits: [
 			commit("feat: accept refunds", { body: "Cards and wallets." }),
-			commit("fix: round down", { files: null }),
+			commit("fix: round down", { changedFileCount: null }),
 		],
 		commitCount: 12,
 		...overrides,

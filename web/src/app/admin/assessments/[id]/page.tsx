@@ -15,8 +15,8 @@ export default async function AdminAssessmentPage({ params }: { params: Promise<
 	const id = AssessmentIdSchema.safeParse((await params).id);
 	if (!id.success) notFound();
 	const [assessment, usage] = await Promise.all([
-		models.assessments.curated.get(id.data),
-		models.assessments.curated.usage(id.data),
+		models.assessments.curated.readCurated(id.data),
+		models.assessments.curated.readUsage(id.data),
 	]);
 	if (assessment === null) notFound();
 	return <AssessmentEditor initial={assessment} usage={usage} />;

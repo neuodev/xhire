@@ -47,7 +47,7 @@ function Entry({ transaction }: { transaction: Transaction }) {
 					data-status={transaction.status}
 					className="text-ui-label text-ink tabular-nums data-[status=cancelled]:text-faint data-[status=cancelled]:line-through"
 				>
-					<Money piastres={transaction.amount} signed />
+					<Money egp={transaction.amount} signed />
 				</span>
 			</span>
 		</SettingRow>

@@ -38,13 +38,15 @@ describe("0052_assessment_sources", () => {
 
 		await migrate();
 
-		expect(await assessments.get(orgId, source.id)).toMatchObject({ kind: "curated" });
-		expect(await assessments.get(orgId, copy.id)).toMatchObject({
+		expect(await assessments.readOrgAssessment(orgId, source.id)).toMatchObject({
+			kind: "curated",
+		});
+		expect(await assessments.readOrgAssessment(orgId, copy.id)).toMatchObject({
 			kind: "custom",
 			basedOn: source.id,
 		});
-		expect(await jobs.get(orgId, draft.id)).toMatchObject({ assessmentId: source.id });
-		expect(await jobs.get(orgId, open.id)).toMatchObject({ assessmentId: copy.id });
+		expect(await jobs.readOrgJob(orgId, draft.id)).toMatchObject({ assessmentId: source.id });
+		expect(await jobs.readOrgJob(orgId, open.id)).toMatchObject({ assessmentId: copy.id });
 	});
 
 	it("leaves the table's rules to the code", async () => {

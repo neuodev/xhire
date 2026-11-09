@@ -247,9 +247,9 @@ function buildPlanValues(sections: readonly InterviewSection[]) {
 async function readAppliedJob(applicationId: ApplicationId): Promise<JobDetails> {
 	const application = await models.applications.byId(applicationId);
 	if (application === null) throw new Error(`No application ${applicationId}`);
-	const applied = await models.jobs.byId(application.jobId);
+	const applied = await models.jobs.readJob(application.jobId);
 	if (applied === null) throw new Error(`No job ${application.jobId}`);
-	const details = await models.jobs.details(applied.orgId, applied.id);
+	const details = await models.jobs.readOrgJobDetails(applied.orgId, applied.id);
 	if (details === null) throw new Error(`No job ${applied.id}`);
 	return details;
 }

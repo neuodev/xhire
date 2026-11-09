@@ -43,8 +43,8 @@ describe("an edit to a draft's assessment", () => {
 			tags: source.tags,
 			rubric: ["Returns 429", "Refills at 1/s"],
 		});
-		expect(await jobs.get(orgId, draft.id)).toMatchObject({ assessmentId: copy?.id });
-		expect(await assessments.get(orgId, source.id)).toMatchObject({
+		expect(await jobs.readOrgJob(orgId, draft.id)).toMatchObject({ assessmentId: copy?.id });
+		expect(await assessments.readOrgAssessment(orgId, source.id)).toMatchObject({
 			title: source.title,
 			rubric: source.rubric,
 		});
@@ -58,7 +58,7 @@ describe("an edit to a draft's assessment", () => {
 		const edited = await edit({ orgId, jobId: draft.id }, { durationMinutes: 300 });
 
 		expect(edited).toMatchObject({ id: copy.id, durationMinutes: 300, title: "Ours now" });
-		expect(await jobs.get(orgId, draft.id)).toMatchObject({ assessmentId: copy.id });
+		expect(await jobs.readOrgJob(orgId, draft.id)).toMatchObject({ assessmentId: copy.id });
 	});
 
 	it.each([
@@ -75,9 +75,11 @@ describe("an edit to a draft's assessment", () => {
 
 		expect(fork).toMatchObject({ basedOn: source.id, title: "Ours now", rubric: ["Returns 429"] });
 		expect(fork?.id).not.toBe(copy.id);
-		expect(await jobs.get(orgId, draft.id)).toMatchObject({ assessmentId: fork?.id });
-		expect(await jobs.get(orgId, other.id)).toMatchObject({ assessmentId: copy.id });
-		expect(await assessments.get(orgId, copy.id)).toMatchObject({ rubric: source.rubric });
+		expect(await jobs.readOrgJob(orgId, draft.id)).toMatchObject({ assessmentId: fork?.id });
+		expect(await jobs.readOrgJob(orgId, other.id)).toMatchObject({ assessmentId: copy.id });
+		expect(await assessments.readOrgAssessment(orgId, copy.id)).toMatchObject({
+			rubric: source.rubric,
+		});
 	});
 
 	it("copies nothing when it changes nothing", async () => {
@@ -120,7 +122,7 @@ describe("an edit to a draft's assessment", () => {
 		vi.mocked(batch).mockImplementationOnce(repointTo(first.id));
 
 		expect(await edit({ orgId, jobId: draft.id }, { title: "Lost" })).toBeNull();
-		expect(await jobs.get(orgId, draft.id)).toMatchObject({ assessmentId: first.id });
+		expect(await jobs.readOrgJob(orgId, draft.id)).toMatchObject({ assessmentId: first.id });
 	});
 
 	it("returns null for a published job, another organization's, and one with no assessment", async () => {

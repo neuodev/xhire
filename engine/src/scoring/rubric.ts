@@ -35,10 +35,10 @@ import type { Answers } from "@/clients/clef";
 export const SAYS_NOTHING = 0.5;
 
 /** What each option of a question is worth, from 0 to 1. */
-export type Values<Options> = { [Option in keyof Options]: number };
+export type WorthByOption<Options> = { [Option in keyof Options]: number };
 
 /** A question that counts, how much it weighs, and what its options are worth. */
-export type Question = { id: string; weight: number; values: Record<string, number> };
+export type Question = { id: string; weight: number; worthByOption: Record<string, number> };
 
 /** What a question came to: `value` from 0 to 1. */
 type Part = { id: string; weight: Points; value: Fraction };
@@ -62,13 +62,13 @@ const FULL_MARKS = points(100);
  */
 function scoreAnswer({
 	answer,
-	values,
+	worthByOption,
 }: {
 	answer: Record<string, number>;
-	values: Question["values"];
+	worthByOption: Question["worthByOption"];
 }): FractionQ {
 	const options = Object.entries(answer).flatMap(([option, likelihood]) => {
-		const worth = values[option];
+		const worth = worthByOption[option];
 		if (worth === undefined) return [];
 		return [{ worth: fraction(worth), weight: fraction(likelihood) }];
 	});
@@ -91,20 +91,20 @@ function scoreQuestion(question: Question, sets: readonly Answers[]): Part | nul
 	});
 	if (answers.length === 0) return null;
 	const scored = answers.map((answer) => ({
-		worth: scoreAnswer({ answer, values: question.values }),
+		worth: scoreAnswer({ answer, worthByOption: question.worthByOption }),
 		weight: ALL_OF_IT,
 	}));
 	const average = weightedAverage(fraction, scored, (answer) => answer.worth);
 	return {
 		id: question.id,
-		weight: points(question.weight).toUnits(),
-		value: Q.min(average, ALL_OF_IT).toUnits(),
+		weight: points(question.weight).units,
+		value: Q.min(average, ALL_OF_IT).units,
 	};
 }
 
 /** The points of these weights, added up: 20 + 7 = 27. */
 function sumWeights(weights: readonly Points[]): PointsQ {
-	return Q.sum(points.zero, ...weights.map((weight) => points.fromUnits(weight)));
+	return Q.sum(points.zero, ...weights.map((weight) => points.of(weight)));
 }
 
 /** What each question comes to, reading its answers from `read`, and the score they make together. */
@@ -129,18 +129,18 @@ export function scoreRubric<Asked extends Question>({
 	 *   possible 100;  answered 20 + 7 = 27
 	 *   score (90 × 20 + 100 × 7) / 27 ≈ 92.59;  confidence 27 / 100 = 0.27
 	 */
-	const possible = sumWeights(questions.map(({ weight }) => points(weight).toUnits()));
+	const possible = sumWeights(questions.map(({ weight }) => points(weight).units));
 	const answered = sumWeights(parts.map(({ weight }) => weight));
-	if (answered.isZero()) return { score: null, confidence: fraction.zero.toUnits(), parts };
+	if (answered.isZero()) return { score: null, confidence: fraction.zero.units, parts };
 	const weighted = parts.map((part) => ({
-		value: fraction.fromUnits(part.value),
-		weight: points.fromUnits(part.weight),
+		value: fraction.of(part.value),
+		weight: points.of(part.weight),
 	}));
 	const score = weightedAverage(points, weighted, (part) => FULL_MARKS.times(part.value));
 	const confidence = fraction.ratio({
-		part: answered.toUnits(),
-		whole: possible.toUnits(),
+		part: answered.units,
+		whole: possible.units,
 		rounding: "nearest",
 	});
-	return { score: score.toUnits(), confidence: confidence.toUnits(), parts };
+	return { score: score.units, confidence: confidence.units, parts };
 }

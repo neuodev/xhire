@@ -2,9 +2,12 @@
  * The arithmetic behind every stage and job. A stage is a list of line items; each helper
  * below turns one kind of spend (a Claude call or live conversation, a Clef request, a
  * per-unit fee, container time) into a line item costing the expected USD for ONE
- * candidate. Stages and the job only declare inputs; all the maths lives here, so a
- * formula is written once and reads the same everywhere.
+ * candidate. Stages and the job only declare inputs; all the maths lives here, in the math
+ * module's whole numbers (cost/units.ts), so a formula is written once and reads the same
+ * everywhere.
  */
+
+import { count, type Egp, type EgpQ, egp, fraction, Q } from "@xhire/common";
 
 import {
 	batchMultiplier,
@@ -17,6 +20,16 @@ import {
 	currency,
 	monthly,
 } from "@/cost/rates";
+import {
+	type Candidates,
+	candidates as candidatesOf,
+	type Hours,
+	hours,
+	hundredths,
+	tokens,
+	type Usd,
+	usd,
+} from "@/cost/units";
 
 export type LineItem = {
 	name: string;
@@ -24,8 +37,8 @@ export type LineItem = {
 	why: string;
 	/** What went into the number, for the simulator. */
 	detail: string;
-	/** Expected cost for one candidate, in USD. */
-	usd: number;
+	/** Expected cost for one candidate. */
+	usd: Usd;
 };
 
 /**
@@ -34,7 +47,7 @@ export type LineItem = {
  */
 export type Pricing = {
 	/** Round the price up to a multiple of this many EGP, so it reads as a clean number. */
-	roundUpToEgp: number;
+	roundUpTo: number;
 };
 
 export type Stage = {
@@ -43,7 +56,30 @@ export type Stage = {
 	pricing: Pricing;
 };
 
-const MILLION = 1_000_000;
+/** The tokens a model's price is quoted for. */
+const MILLION_TOKENS = tokens(1_000_000);
+
+/** All of an amount, as a multiplier. */
+const WHOLE = fraction(1);
+
+/** The minutes in an hour. */
+const MINUTES_PER_HOUR = count(60);
+
+/**
+ * What a list of tokens-times-rates comes to: their sum, over the million tokens the rates are for.
+ *   usd(3).times(tokens(2_000)) + usd(15).times(tokens(1_000)) → (6,000 + 15,000) / 1,000,000 = $0.021
+ */
+function perMillionTokens(spend: readonly Q<"usd">[]): Q<"usd"> {
+	return Q.sum(usd.zero, ...spend).over(MILLION_TOKENS);
+}
+
+/**
+ * An amount with the calls we have to repeat added on.
+ *   $0.10 at an overhead of 0.05 → $0.105
+ */
+function withRetries(amount: Q<"usd">, overhead: number): Q<"usd"> {
+	return amount.times(WHOLE.plus(fraction(overhead)));
+}
 
 /**
  * One Claude call, made `callsPerCandidate` times (once per repository, say).
@@ -77,16 +113,21 @@ export function llm(call: {
 	callsPerCandidate: number;
 }): LineItem {
 	const price = claude[call.model];
-	const writtenTokens = call.cachedPrefixTokens / call.candidatesPerCacheWrite;
-	const readTokens = call.cachedPrefixTokens - writtenTokens;
-	const listUsd =
-		(writtenTokens * price.cacheWrite +
-			readTokens * price.cacheRead +
-			call.inputTokens * price.input +
-			(call.outputTokens + call.thinkingTokens) * price.output) /
-		MILLION;
-	const discount = call.batch ? batchMultiplier : 1;
-	const usdPerCall = listUsd * discount * (1 + call.retryOverhead);
+
+	/** Each candidate's part of the one cache write, and what they read: 9,000 over 3 → 3,000 and 6,000. */
+	const prefixTokens = tokens(call.cachedPrefixTokens);
+	const writtenTokens = prefixTokens.over(count(call.candidatesPerCacheWrite));
+	const readTokens = prefixTokens.minus(writtenTokens);
+
+	/** Each kind of token at its own rate, thinking billed as output. */
+	const listUsd = perMillionTokens([
+		usd(price.cacheWrite).times(writtenTokens),
+		usd(price.cacheRead).times(readTokens),
+		usd(price.input).times(tokens(call.inputTokens)),
+		usd(price.output).times(tokens(call.outputTokens).plus(tokens(call.thinkingTokens))),
+	]);
+	const discount = fraction(call.batch ? batchMultiplier : 1);
+	const usdPerCall = withRetries(listUsd.times(discount), call.retryOverhead);
 
 	const parts = [
 		call.model,
@@ -100,7 +141,7 @@ export function llm(call: {
 		name: call.name,
 		why: call.why,
 		detail: parts.join(" · "),
-		usd: usdPerCall * call.callsPerCandidate,
+		usd: usdPerCall.times(count(call.callsPerCandidate)).units,
 	};
 }
 
@@ -137,19 +178,24 @@ export function conversation(call: {
 	retryOverhead: number;
 }): LineItem {
 	const price = claude[call.model];
-	let context = 0;
-	let written = 0;
-	let read = 0;
+	let context = tokens.zero;
+	let written = tokens.zero;
+	let read = tokens.zero;
 	for (let turn = 1; turn <= call.turns; turn++) {
 		const before = turn === 1 ? call.promptTokens : call.answerTokensPerTurn;
-		const newTokens = before + call.candidateTokensPerTurn;
-		read += context;
-		written += newTokens;
-		context += newTokens;
+		const newTokens = tokens(before).plus(tokens(call.candidateTokensPerTurn));
+		read = read.plus(context);
+		written = written.plus(newTokens);
+		context = context.plus(newTokens);
 	}
-	const output = call.turns * (call.answerTokensPerTurn + call.thinkingTokensPerTurn);
-	const listUsd =
-		(written * price.cacheWrite + read * price.cacheRead + output * price.output) / MILLION;
+	const output = tokens(call.answerTokensPerTurn)
+		.plus(tokens(call.thinkingTokensPerTurn))
+		.times(count(call.turns));
+	const listUsd = perMillionTokens([
+		usd(price.cacheWrite).times(written),
+		usd(price.cacheRead).times(read),
+		usd(price.output).times(output),
+	]);
 
 	return {
 		name: call.name,
@@ -157,10 +203,10 @@ export function conversation(call: {
 		detail: [
 			call.model,
 			`${call.turns} turns`,
-			`${kilo(written)} written + ${kilo(read)} read from cache`,
-			`${kilo(output)} out`,
+			`${kilo(written.toNumber())} written + ${kilo(read.toNumber())} read from cache`,
+			`${kilo(output.toNumber())} out`,
 		].join(" · "),
-		usd: listUsd * (1 + call.retryOverhead),
+		usd: withRetries(listUsd, call.retryOverhead).units,
 	};
 }
 
@@ -186,32 +232,38 @@ export function decide(call: {
 	retryOverhead: number;
 	requestsPerCandidate: number;
 }): LineItem {
-	const inputTokens = call.stateTokens + call.questions * call.tokensPerQuestion;
+	const inputTokens = tokens(call.stateTokens).plus(
+		tokens(call.tokensPerQuestion).times(count(call.questions)),
+	);
+	const inputKilo = kilo(inputTokens.toNumber());
 	if (call.questions > CLEF_MAX_QUESTIONS)
 		throw new Error(`${call.name}: Clef takes at most ${CLEF_MAX_QUESTIONS} questions per request`);
-	if (inputTokens > CLEF_CONTEXT_TOKENS)
+	if (inputTokens.gt(CLEF_CONTEXT_TOKENS))
 		throw new Error(
-			`${call.name}: ${inputTokens} tokens exceed Clef's ${CLEF_CONTEXT_TOKENS}-token context`,
+			`${call.name}: ${inputTokens.toString()} tokens exceed Clef's ${CLEF_CONTEXT_TOKENS.toString()}-token context`,
 		);
 
 	const parts = [
 		call.model,
-		`${kilo(call.stateTokens)} state + ${call.questions} questions = ${kilo(inputTokens)} in`,
+		`${kilo(call.stateTokens)} state + ${call.questions} questions = ${inputKilo} in`,
 	];
 	if (call.requestsPerCandidate !== 1) parts.push(`× ${times(call.requestsPerCandidate)}`);
-	const usdPerRequest =
-		((inputTokens * clef[call.model].input) / MILLION) * (1 + call.retryOverhead);
+	const listUsd = perMillionTokens([usd(clef[call.model].input).times(inputTokens)]);
+	const usdPerRequest = withRetries(listUsd, call.retryOverhead);
 
 	return {
 		name: call.name,
 		why: call.why,
 		detail: parts.join(" · "),
-		usd: usdPerRequest * call.requestsPerCandidate,
+		usd: usdPerRequest.times(count(call.requestsPerCandidate)).units,
 	};
 }
 
+/** The most questions one Clef request takes. */
 const CLEF_MAX_QUESTIONS = 64;
-const CLEF_CONTEXT_TOKENS = 64_000;
+
+/** The most tokens one Clef request holds. */
+const CLEF_CONTEXT_TOKENS = tokens(64_000);
 
 /**
  * A fixed price per unit (a profile, a request, a minute of audio), paid for
@@ -229,7 +281,7 @@ export function fee(item: {
 		name: item.name,
 		why: item.why,
 		detail: `$${times(item.usdPerUse, 5)} per ${item.unit} × ${times(item.usesPerCandidate)}`,
-		usd: item.usdPerUse * item.usesPerCandidate,
+		usd: usd(item.usdPerUse).times(count(item.usesPerCandidate)).units,
 	};
 }
 
@@ -246,57 +298,77 @@ export function container(item: {
 	busyShare: number;
 }): LineItem {
 	const size = cloudflareContainers.instances[item.instance];
-	const memoryUsd = item.seconds * size.memoryGib * cloudflareContainers.usdPerGibSecond;
-	const cpuUsd = item.seconds * item.busyShare * size.vcpu * cloudflareContainers.usdPerVcpuSecond;
+
+	/** The usage first, as a rate per second is too small to multiply by a share: 120 s × 0.25 GiB → 30. */
+	const seconds = count(item.seconds);
+	const gibSeconds = seconds.times(count(size.memoryGib));
+	const vcpuSeconds = seconds.times(fraction(item.busyShare)).times(count(size.vcpu));
+	const memoryUsd = usd(cloudflareContainers.usdPerGibSecond).times(gibSeconds);
+	const cpuUsd = usd(cloudflareContainers.usdPerVcpuSecond).times(vcpuSeconds);
+
+	const busyPercent = fraction(item.busyShare).times(count(100)).toNumber();
 	return {
 		name: item.name,
 		why: item.why,
-		detail: `${item.instance} · ${item.seconds} s, busy ${item.busyShare * 100}%`,
-		usd: memoryUsd + cpuUsd,
+		detail: `${item.instance} · ${item.seconds} s, busy ${busyPercent}%`,
+		usd: memoryUsd.plus(cpuUsd).units,
 	};
 }
 
-/** What one USD costs us in EGP: the exchange rate plus the bank's card surcharge. */
-export function toEgp(usd: number): number {
-	return usd * currency.usdToEgp * (1 + currency.cardFxFee);
+/**
+ * What an amount of USD costs us in EGP: the exchange rate plus the bank's card surcharge.
+ *   $1 at 53 EGP and a 5% surcharge → 1 × 53 × 1.05 = 55.65 EGP
+ */
+export function toEgp(amount: Usd): Egp {
+	const surcharged = WHOLE.plus(fraction(currency.cardFxFee));
+	const perDollar = egp(currency.usdToEgp).times(surcharged);
+	return perDollar.times(usd.of(amount)).units;
 }
 
 /**
- * The price that keeps `grossMargin` of it after paying `costEgp`, rounded up. The gross
+ * The price that keeps `grossMargin` of it after paying `cost`, rounded up. The gross
  * margin is the share of our price we keep after paying vendors: 0.7 means the cost is
  * 30% of the price.
+ *
+ *   80.41 EGP at 0.63, in steps of 5 → 80.41 / (0.37 × 5) = 43.46… → 44 steps → 220 EGP
  */
-export function priceEgp({
-	costEgp,
+export function priceAtMargin({
+	cost,
 	grossMargin,
 	pricing,
 }: {
-	costEgp: number;
+	cost: Egp;
 	grossMargin: number;
 	pricing: Pricing;
-}): number {
-	const exact = costEgp / (1 - grossMargin);
-	return Math.ceil(exact / pricing.roundUpToEgp) * pricing.roundUpToEgp;
+}): Egp {
+	const kept = WHOLE.minus(fraction(grossMargin));
+	const step = count(pricing.roundUpTo);
+	const steps = egp.of(cost).div(kept.times(step)).roundUp();
+	return steps.times(step).units;
 }
 
 /**
- * The whole-percent gross margin that prices `stage` at `priceEgp` per candidate, or as close
+ * The whole-percent gross margin that prices `stage` at `price` per candidate, or as close
  * under it as whole percents and rounding allow; never below 0, for a price under cost. The
- * simulator opens on today's prices this way, since its sliders set margins.
+ * simulator opens on today's prices this way, since its sliders set margins, which it holds as
+ * plain shares.
+ *
+ *   a stage costing 80.41 EGP at 22,000 piastres → 80.41 / 220 = 0.3655…, up to 0.37 → 1 − 0.37 = 0.63
  */
-export function marginFor({ stage, priceEgp }: { stage: Stage; priceEgp: number }): number {
-	const exact = 1 - stageCostEgp(stage) / priceEgp;
-	return Math.max(0, Math.floor(exact * 100) / 100);
+export function marginFor({ stage, price }: { stage: Stage; price: EgpQ }): number {
+	const costShare = egp.of(stageCost(stage)).div(price).to(hundredths).roundUp();
+	return Q.max(hundredths.zero, hundredths(1).minus(costShare)).toNumber();
 }
 
-/** A stage's cost per candidate, in EGP. */
-export function stageCostEgp(stage: Stage): number {
-	return toEgp(stage.items.reduce((sum, item) => sum + item.usd, 0));
+/** A stage's cost per candidate. */
+export function stageCost(stage: Stage): Egp {
+	const items = stage.items.map((item) => usd.of(item.usd));
+	return toEgp(Q.sum(usd.zero, ...items).units);
 }
 
-/** What we charge per candidate for a stage at `grossMargin`, in EGP. */
-export function stagePriceEgp({ stage, grossMargin }: { stage: Stage; grossMargin: number }) {
-	return priceEgp({ costEgp: stageCostEgp(stage), grossMargin, pricing: stage.pricing });
+/** What we charge per candidate for a stage at `grossMargin`. */
+export function stagePrice({ stage, grossMargin }: { stage: Stage; grossMargin: number }): Egp {
+	return priceAtMargin({ cost: stageCost(stage), grossMargin, pricing: stage.pricing });
 }
 
 /**
@@ -311,18 +383,18 @@ export type JobEconomics = {
 	stages: {
 		name: string;
 		reached: string;
-		candidates: number;
+		candidates: Candidates;
 		grossMargin: number;
-		costPerCandidateEgp: number;
-		pricePerCandidateEgp: number;
-		costEgp: number;
-		revenueEgp: number;
+		costPerCandidate: Egp;
+		pricePerCandidate: Egp;
+		cost: Egp;
+		revenue: Egp;
 	}[];
-	overheadEgp: number;
-	costEgp: number;
-	revenueEgp: number;
-	profitEgp: number;
-	/** Profit as a share of revenue: a little under the gross margins, after overhead. */
+	overhead: Egp;
+	cost: Egp;
+	revenue: Egp;
+	profit: Egp;
+	/** Profit as a share of revenue, to the whole percent: a little under the gross margins, after overhead. */
 	margin: number;
 };
 
@@ -354,33 +426,50 @@ export function jobEconomics({
 	const stages = funnel.map(({ stage, share, reached }, index) => {
 		const grossMargin = grossMargins.at(index);
 		if (grossMargin === undefined) throw new Error(`${stage.name} has no gross margin`);
-		const candidates = applicants * share;
-		const costPerCandidateEgp = stageCostEgp(stage);
-		const pricePerCandidateEgp = stagePriceEgp({ stage, grossMargin });
+		const reaching = candidatesOf(applicants).times(fraction(share));
+		const costPerCandidate = stageCost(stage);
+		const pricePerCandidate = stagePrice({ stage, grossMargin });
 		return {
 			name: stage.name,
 			reached,
-			candidates,
+			candidates: reaching.units,
 			grossMargin,
-			costPerCandidateEgp,
-			pricePerCandidateEgp,
-			costEgp: candidates * costPerCandidateEgp,
-			revenueEgp: candidates * pricePerCandidateEgp,
+			costPerCandidate,
+			pricePerCandidate,
+			cost: egp.of(costPerCandidate).times(reaching).units,
+			revenue: egp.of(pricePerCandidate).times(reaching).units,
 		};
 	});
-	const overheadEgp = toEgp(monthly.vpsUsd + monthly.cloudflareUsd) / jobsPerMonth;
-	const costEgp = stages.reduce((sum, stage) => sum + stage.costEgp, overheadEgp);
-	const revenueEgp = stages.reduce((sum, stage) => sum + stage.revenueEgp, 0);
-	const profitEgp = revenueEgp - costEgp;
+
+	/** The fixed monthly bills, split across the month's jobs. */
+	const bills = usd(monthly.vpsUsd).plus(usd(monthly.cloudflareUsd)).units;
+	const overhead = egp.of(toEgp(bills)).over(count(jobsPerMonth));
+
+	/** The stages' totals, with the overhead on the costs. */
+	const stageCosts = stages.map((stage) => egp.of(stage.cost));
+	const stageRevenues = stages.map((stage) => egp.of(stage.revenue));
+	const cost = Q.sum(overhead, ...stageCosts);
+	const revenue = Q.sum(egp.zero, ...stageRevenues);
+	const profit = revenue.minus(cost);
+
 	return {
 		applicants,
 		stages,
-		overheadEgp,
-		costEgp,
-		revenueEgp,
-		profitEgp,
-		margin: revenueEgp === 0 ? 0 : profitEgp / revenueEgp,
+		overhead: overhead.units,
+		cost: cost.units,
+		revenue: revenue.units,
+		profit: profit.units,
+		margin: marginOf({ profit, revenue }),
 	};
+}
+
+/**
+ * Profit as a share of revenue, to the whole percent; none for no revenue.
+ *   4,000 of 5,000 EGP → 0.8
+ */
+function marginOf({ profit, revenue }: { profit: Q<"egp">; revenue: Q<"egp"> }): number {
+	if (revenue.isZero()) return 0;
+	return profit.div(revenue).to(hundredths).roundNearest().toNumber();
 }
 
 /** A number with at most `decimals` decimals, trailing zeros dropped: 0.75, 10.65. */
@@ -401,9 +490,9 @@ export type Task = {
 };
 
 export type CompanySavings = {
-	recruiterHours: number;
-	seniorHours: number;
-	savedEgp: number;
+	recruiterHours: Hours;
+	seniorHours: Hours;
+	saved: Egp;
 };
 
 /**
@@ -425,29 +514,42 @@ export function companySavings({
 	applicants: number;
 	interviewers: number;
 	tasks: Task[];
-	people: Record<Task["who"], { monthlySalaryEgp: number }>;
+	people: Record<Task["who"], { monthlySalary: number }>;
 	employment: { employerCostMultiplier: number; workingHoursPerMonth: number };
 }): CompanySavings {
-	const hoursFor = (who: Task["who"]) =>
-		tasks
+	/** 30 minutes × 100 applicants × a share of 0.5 → 1,500 minutes → 25 hours. */
+	const hoursFor = (who: Task["who"]) => {
+		const minutes = tasks
 			.filter((task) => task.who === who)
-			.reduce((sum, task) => {
-				const heads = task.perInterviewer ? interviewers : 1;
-				return sum + (task.minutes * applicants * task.share * heads) / 60;
-			}, 0);
-	const hourlyEgp = (who: Task["who"]) =>
-		(people[who].monthlySalaryEgp * employment.employerCostMultiplier) /
-		employment.workingHoursPerMonth;
+			.map((task) =>
+				count(task.minutes)
+					.times(count(applicants))
+					.times(fraction(task.share))
+					.times(count(task.perInterviewer ? interviewers : 1)),
+			);
+		return Q.sum(count.zero, ...minutes)
+			.div(MINUTES_PER_HOUR)
+			.to(hours)
+			.roundNearest();
+	};
+
+	/** 20,000 EGP a month × 1.2 / 176 working hours → 136.36 EGP an hour. */
+	const hourly = (who: Task["who"]) =>
+		egp(people[who].monthlySalary)
+			.times(hundredths(employment.employerCostMultiplier))
+			.over(hours(employment.workingHoursPerMonth));
 
 	const recruiterHours = hoursFor("recruiter");
 	const seniorHours = hoursFor("senior");
+	const recruiterCost = hourly("recruiter").times(recruiterHours);
+	const seniorCost = hourly("senior").times(seniorHours);
 	return {
-		recruiterHours,
-		seniorHours,
-		savedEgp: recruiterHours * hourlyEgp("recruiter") + seniorHours * hourlyEgp("senior"),
+		recruiterHours: recruiterHours.units,
+		seniorHours: seniorHours.units,
+		saved: recruiterCost.plus(seniorCost).units,
 	};
 }
 
-function kilo(tokens: number): string {
-	return `${(tokens / 1000).toFixed(1)}k`;
+function kilo(amount: number): string {
+	return `${(amount / 1000).toFixed(1)}k`;
 }

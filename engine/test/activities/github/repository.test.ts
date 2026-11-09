@@ -120,7 +120,7 @@ describe("readGithubRepository", () => {
 					committedAt: Date.UTC(2026, 8, 1, 10),
 					additions: 20,
 					deletions: 4,
-					files: 2,
+					changedFileCount: 2,
 				},
 				expect.objectContaining({ headline: "fix: round down", body: null }),
 			],

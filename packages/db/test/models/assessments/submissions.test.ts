@@ -46,7 +46,7 @@ describe("Submissions.get", () => {
 	it("gives null before the assessment is assigned", async () => {
 		const { applicationId } = await application();
 
-		expect(await submissions.get(applicationId)).toBeNull();
+		expect(await submissions.readSubmission(applicationId)).toBeNull();
 	});
 });
 
@@ -55,8 +55,8 @@ describe("Submissions.ofCandidate", () => {
 		const { userId, applicationId } = await application();
 		await submissions.assign({ applicationId, assignedAt: 1 });
 
-		expect(await submissions.ofCandidate({ userId, applicationId })).toEqual({
-			submission: await submissions.get(applicationId),
+		expect(await submissions.readCandidateSubmission({ userId, applicationId })).toEqual({
+			submission: await submissions.readSubmission(applicationId),
 			assessment: {
 				title: "Prepaid wallet metering API",
 				instructions: "## Context\n\nA metering service.",
@@ -70,9 +70,9 @@ describe("Submissions.ofCandidate", () => {
 		const other = await application();
 		await submissions.assign({ applicationId: other.applicationId, assignedAt: 1 });
 
-		expect(await submissions.ofCandidate({ userId, applicationId })).toBeNull();
+		expect(await submissions.readCandidateSubmission({ userId, applicationId })).toBeNull();
 		expect(
-			await submissions.ofCandidate({ userId, applicationId: other.applicationId }),
+			await submissions.readCandidateSubmission({ userId, applicationId: other.applicationId }),
 		).toBeNull();
 	});
 });
@@ -81,7 +81,7 @@ describe("Submissions.grading", () => {
 	it("gives the instructions and the checks the submission is graded against", async () => {
 		const applicationId = await assigned();
 
-		expect(await submissions.grading(applicationId)).toEqual({
+		expect(await submissions.readGrading(applicationId)).toEqual({
 			instructions: "## Context\n\nA metering service.",
 			rubric: ["Creating an account yields a balance of 0."],
 		});
@@ -90,7 +90,7 @@ describe("Submissions.grading", () => {
 	it("gives null before the assessment is assigned", async () => {
 		const { applicationId } = await application();
 
-		expect(await submissions.grading(applicationId)).toBeNull();
+		expect(await submissions.readGrading(applicationId)).toBeNull();
 	});
 });
 
@@ -100,7 +100,7 @@ describe("Submissions.open", () => {
 
 		await submissions.open({ applicationId, openedAt: 3 });
 
-		expect(await submissions.get(applicationId)).toMatchObject({ openedAt: 2 });
+		expect(await submissions.readSubmission(applicationId)).toMatchObject({ openedAt: 2 });
 	});
 });
 
@@ -111,7 +111,7 @@ describe("Submissions.submit", () => {
 		expect(
 			await submissions.submit({ applicationId, repositoryUrl: REPOSITORY_URL, submittedAt: 3 }),
 		).toBe(true);
-		expect(await submissions.get(applicationId)).toMatchObject({
+		expect(await submissions.readSubmission(applicationId)).toMatchObject({
 			repositoryUrl: REPOSITORY_URL,
 			submittedAt: 3,
 		});
@@ -123,7 +123,7 @@ describe("Submissions.submit", () => {
 		expect(
 			await submissions.submit({ applicationId, repositoryUrl: REPOSITORY_URL, submittedAt: 3 }),
 		).toBe(false);
-		expect(await submissions.get(applicationId)).toMatchObject({ repositoryUrl: null });
+		expect(await submissions.readSubmission(applicationId)).toMatchObject({ repositoryUrl: null });
 	});
 
 	it("refuses a second submission, keeping the first", async () => {
@@ -134,7 +134,7 @@ describe("Submissions.submit", () => {
 		expect(await submissions.submit({ applicationId, repositoryUrl: other, submittedAt: 4 })).toBe(
 			false,
 		);
-		expect(await submissions.get(applicationId)).toMatchObject({
+		expect(await submissions.readSubmission(applicationId)).toMatchObject({
 			repositoryUrl: REPOSITORY_URL,
 			submittedAt: 3,
 		});
@@ -156,7 +156,7 @@ describe("Submissions.markDormant", () => {
 		await submissions.markDormant({ applicationId, dormantAt: 9, type: "start" });
 		await submissions.markDormant({ applicationId, dormantAt: 10, type: "start" });
 
-		expect(await submissions.get(applicationId)).toMatchObject({ dormantAt: 9 });
+		expect(await submissions.readSubmission(applicationId)).toMatchObject({ dormantAt: 9 });
 	});
 
 	it("is woken by the candidate opening it", async () => {
@@ -165,7 +165,10 @@ describe("Submissions.markDormant", () => {
 
 		await submissions.open({ applicationId, openedAt: 10 });
 
-		expect(await submissions.get(applicationId)).toMatchObject({ openedAt: 10, dormantAt: null });
+		expect(await submissions.readSubmission(applicationId)).toMatchObject({
+			openedAt: 10,
+			dormantAt: null,
+		});
 	});
 
 	it("is woken by the candidate submitting", async () => {
@@ -174,7 +177,7 @@ describe("Submissions.markDormant", () => {
 
 		await submissions.submit({ applicationId, repositoryUrl: REPOSITORY_URL, submittedAt: 11 });
 
-		expect(await submissions.get(applicationId)).toMatchObject({
+		expect(await submissions.readSubmission(applicationId)).toMatchObject({
 			submittedAt: 11,
 			dormantAt: null,
 		});
@@ -185,7 +188,7 @@ describe("Submissions.markDormant", () => {
 
 		await submissions.markDormant({ applicationId, dormantAt: 10, type: "start" });
 
-		expect(await submissions.get(applicationId)).toMatchObject({ dormantAt: null });
+		expect(await submissions.readSubmission(applicationId)).toMatchObject({ dormantAt: null });
 	});
 
 	it("leaves a submitted one as it is", async () => {
@@ -194,6 +197,6 @@ describe("Submissions.markDormant", () => {
 
 		await submissions.markDormant({ applicationId, dormantAt: 10, type: "submit" });
 
-		expect(await submissions.get(applicationId)).toMatchObject({ dormantAt: null });
+		expect(await submissions.readSubmission(applicationId)).toMatchObject({ dormantAt: null });
 	});
 });

@@ -57,8 +57,8 @@ export async function probeInterview(state: ApplicationState): Promise<void> {
 	log.warn("Could not look at the interview", { id: interview.id, error: looked.error() });
 	state.record("interview-looked", {
 		started: interview.status === "started",
-		reminders: interview.reminders,
-		followUps: interview.followUps,
+		reminderCount: interview.reminderCount,
+		followUpCount: interview.followUpCount,
 		// The workflow's clock, which replays the same.
 		lookAt: Date.now() + LOOK_AGAIN_MS,
 		unknownSince: interview.unknownSince,
@@ -81,8 +81,8 @@ async function lookAtInterview(state: ApplicationState, interview: LiveInterview
 		evidence: {
 			...row,
 			room,
-			reminders: interview.reminders,
-			followUps: interview.followUps,
+			sentReminderCount: interview.reminderCount,
+			sentFollowUpCount: interview.followUpCount,
 		},
 		now,
 	});
@@ -114,17 +114,17 @@ function recordLook(
 	{ state, interview, row, room }: DecisionContext,
 	next: {
 		/** The invitation's reminders sent, with any this look sent. */
-		reminders?: number;
+		reminderCount?: number;
 		/** The follow-ups sent, with any this look sent. */
-		followUps?: number;
+		followUpCount?: number;
 		/** When to look next, in ms since the epoch. */
 		lookAt: number;
 	},
 ): void {
 	state.record("interview-looked", {
 		started: row.startedAt !== null,
-		reminders: next.reminders ?? interview.reminders,
-		followUps: next.followUps ?? interview.followUps,
+		reminderCount: next.reminderCount ?? interview.reminderCount,
+		followUpCount: next.followUpCount ?? interview.followUpCount,
 		lookAt: next.lookAt,
 		unknownSince: room.status === "unknown" ? room.since : null,
 	});
@@ -157,17 +157,17 @@ async function carryOut(decision: Decision, context: DecisionContext): Promise<v
 	}
 	if (decision.action === "mark-left") {
 		await markInterviewLeft({ id, leftAt: context.now });
-		recordLook(context, { followUps: 0, lookAt: decision.lookAt });
+		recordLook(context, { followUpCount: 0, lookAt: decision.lookAt });
 		return;
 	}
 	if (decision.action === "send-reminder") {
 		await emailReminder("start", context);
-		recordLook(context, { reminders: decision.sent, lookAt: decision.lookAt });
+		recordLook(context, { reminderCount: decision.sentCount, lookAt: decision.lookAt });
 		return;
 	}
 	if (decision.action === "send-follow-up") {
 		await emailReminder("resume", context);
-		recordLook(context, { followUps: decision.sent, lookAt: decision.lookAt });
+		recordLook(context, { followUpCount: decision.sentCount, lookAt: decision.lookAt });
 		return;
 	}
 	if (decision.action === "flag-stuck-call")

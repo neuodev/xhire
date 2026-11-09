@@ -1,6 +1,6 @@
 "use client";
 
-import { route } from "@xhire/common";
+import { type Egp, route } from "@xhire/common";
 import { cx } from "class-variance-authority";
 import { useTranslations } from "next-intl";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
@@ -13,6 +13,8 @@ import { Heading } from "@/components/landing/heading";
 import {
 	amount,
 	type Counts,
+	countStagePrice,
+	formatPounds,
 	limits,
 	PAID,
 	type PaidStage,
@@ -192,7 +194,7 @@ function Control({ stage, counts, onChange }: { stage: Stage; counts: Counts; on
 function Price({ stage }: { stage: Stage }) {
 	const t = useTranslations("pricing");
 	if (stage === "shortlist") return t("free");
-	return t("each", { price: PRICE[stage] });
+	return t("each", { price: formatPounds(PRICE[stage].units) });
 }
 
 /** The price, the first thing read, then the bill behind it and the way in. */
@@ -241,10 +243,10 @@ function Line({ stage, count }: { stage: PaidStage; count: number }) {
 		<tr className="border-b border-hairline-soft">
 			<td className="py-1.5 text-body">{t(`${stage}.line`)}</td>
 			<td dir="ltr" className="text-center font-mono text-mute">
-				{amount.format(count)} × {PRICE[stage]}
+				{amount.format(count)} × {formatPounds(PRICE[stage].units)}
 			</td>
 			<td className="text-end">
-				<Money value={count * PRICE[stage]} />
+				<Money value={countStagePrice({ stage, candidates: count })} />
 			</td>
 		</tr>
 	);
@@ -254,7 +256,7 @@ function Line({ stage, count }: { stage: PaidStage; count: number }) {
  * An amount in pounds, the currency after the number in both languages. A large amount (the
  * total) sits at the start of its line.
  */
-function Money({ value, large = false }: { value: number; large?: boolean }) {
+function Money({ value, large = false }: { value: Egp; large?: boolean }) {
 	const t = useTranslations("pricing");
 
 	return (
@@ -262,7 +264,7 @@ function Money({ value, large = false }: { value: number; large?: boolean }) {
 			<span
 				className={cx("font-mono text-ink", large ? "text-5xl font-medium tracking-tight" : "")}
 			>
-				{amount.format(value)}
+				{formatPounds(value)}
 			</span>
 			<small className={cx("text-mute", large ? "text-lg" : "text-body-sm")}>{t("currency")}</small>
 		</span>

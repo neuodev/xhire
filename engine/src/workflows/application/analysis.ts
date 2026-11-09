@@ -33,7 +33,7 @@ export async function analyze(applicationId: ApplicationId): Promise<boolean> {
 			`Application ${applicationId}'s job has no seniority`,
 			"SeniorityMissing",
 		);
-	const cv = await readCv(applicant.cv);
+	const cv = await readCv(applicant.cvKey);
 	const [linkedin, read, github] = await Promise.all([
 		analyzeLinkedin(applicant, cv),
 		analyzeCv(applicant, cv),
@@ -78,7 +78,7 @@ export async function analyze(applicationId: ApplicationId): Promise<boolean> {
 		...score,
 		createdAt,
 	});
-	const spent = [...linkedin.spent, ...read.spent, ...github.spent];
-	await recordUsage(usageRows({ applicant, phase: "analysis", spent, now }));
+	const requests = [...linkedin.requests, ...read.requests, ...github.requests];
+	await recordUsage(usageRows({ applicant, phase: "analysis", requests, now }));
 	return score.flags.length > 0;
 }

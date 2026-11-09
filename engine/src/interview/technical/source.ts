@@ -2,7 +2,7 @@ import { numberLines } from "@xhire/common";
 
 import { FILE_OVERHEAD_CHARACTERS } from "@/assessment/criteria";
 import { keepWhatFits, orderForReading, readable } from "@/assessment/pack";
-import type { Repository } from "@/assessment/repository";
+import type { CloneReader } from "@/assessment/repository";
 import type { FileText } from "@/github/repository";
 
 /**
@@ -34,7 +34,7 @@ function keepFilesThatFit(files: readonly FileText[]): FileText[] {
  * going first when they do not all fit. Sizes are read from the tree, so a repository far over the
  * limit is not read whole only to be cut; the numbered text is then measured exactly.
  */
-export async function readPlanFiles(repository: Repository): Promise<FileText[]> {
+export async function readPlanFiles(repository: CloneReader): Promise<FileText[]> {
 	const entries = await repository.tree();
 	const chosen = keepWhatFits({
 		items: orderForReading(readable(entries)),

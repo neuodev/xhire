@@ -159,6 +159,8 @@ describe("edit-question", () => {
 		await expect(
 			editQuestion.run(context, { jobId, edits: [{ field: "title", old: "Two Sum", new: "X" }] }),
 		).rejects.toThrow("not in the title");
-		expect(await models.jobs.get(context.session.orgId, jobId)).toMatchObject({ questionId: id });
+		expect(await models.jobs.readOrgJob(context.session.orgId, jobId)).toMatchObject({
+			questionId: id,
+		});
 	});
 });

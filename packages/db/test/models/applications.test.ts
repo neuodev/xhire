@@ -1,7 +1,8 @@
 import { newOrgId, newSha256 } from "@test/fixtures";
-import { candidate, job, type Profile } from "@test/seed";
+import { application, candidate, job, type Profile } from "@test/seed";
 import {
 	type ApplicationId,
+	egp,
 	type InterviewId,
 	type JobId,
 	newApplicationId,
@@ -496,7 +497,7 @@ describe("Applications.byId", () => {
 const EXPIRES_AT = 604_800_000;
 
 /** Credit enough for every stage, in piastres. */
-const CREDIT = 1_000_000;
+const CREDIT = egp(10_000).units;
 
 /** A fresh candidate's application to a fresh job, with the organisation hiring. */
 async function applyToFreshJob() {
@@ -550,7 +551,12 @@ describe("Applications.getFullState", () => {
 
 	it("reads every row a run rebuilds its Temporal state from, in one query", async () => {
 		const { orgId, userId, applicationId } = await applyToFreshJob();
-		await transactions.grant({ orgId, actorId: userId, amount: CREDIT, note: "Pilot" });
+		await transactions.grant({
+			orgId,
+			actorId: userId,
+			amount: CREDIT,
+			note: "Pilot",
+		});
 		const hold = () =>
 			transactions.hold({ id: newTransactionId(), applicationId, stage: "screening" });
 		const cancelled = await hold();
@@ -698,6 +704,60 @@ describe("Applications.getFullState", () => {
 		expect(await applications.getFullState(applicationId)).toMatchObject({
 			technicalEvaluated: false,
 		});
+	});
+});
+
+describe("Applications.recordPhaseReported and reserveAdvances", () => {
+	const MOVE = {
+		from: { name: "analysis", sub: "analyzed" },
+		to: { name: "screening", sub: "inviting" },
+	};
+
+	/** What a job's fresh run reads of the one application in this job. */
+	async function readSynced(jobId: JobId) {
+		const state = await new Jobs().readFullState(jobId);
+		const only = state?.applications.at(0);
+		if (only === undefined) throw new Error("the application should exist");
+		return { version: only.version, advance: only.advance };
+	}
+
+	it("gives each report a higher version, from 1", async () => {
+		const applied = await application();
+
+		expect(await applications.recordPhaseReported(applied.applicationId)).toBe(1);
+		expect(await applications.recordPhaseReported(applied.applicationId)).toBe(2);
+		expect(await readSynced(applied.jobId)).toEqual({ version: 2, advance: null });
+	});
+
+	it("keeps the move reserved, leaving the version as it was, however often it is written", async () => {
+		const applied = await application();
+		await applications.recordPhaseReported(applied.applicationId);
+
+		await applications.reserveAdvances([{ applicationId: applied.applicationId, ...MOVE }]);
+		await applications.reserveAdvances([{ applicationId: applied.applicationId, ...MOVE }]);
+
+		expect(await readSynced(applied.jobId)).toEqual({ version: 1, advance: MOVE });
+	});
+
+	it("reserves a move before any report", async () => {
+		const applied = await application();
+
+		await applications.reserveAdvances([{ applicationId: applied.applicationId, ...MOVE }]);
+
+		expect(await readSynced(applied.jobId)).toEqual({ version: 0, advance: MOVE });
+	});
+
+	it("clears the reserved move at the next report", async () => {
+		const applied = await application();
+		await applications.reserveAdvances([{ applicationId: applied.applicationId, ...MOVE }]);
+
+		expect(await applications.recordPhaseReported(applied.applicationId)).toBe(1);
+
+		expect(await readSynced(applied.jobId)).toEqual({ version: 1, advance: null });
+	});
+
+	it("does nothing for no moves", async () => {
+		await expect(applications.reserveAdvances([])).resolves.toBeUndefined();
 	});
 });
 

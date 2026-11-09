@@ -9,8 +9,8 @@ import { z } from "zod";
  *   Q<"egp">       with the math on it, only while calculating
  *
  *   const egp = Q.unit("egp", 2);
- *   const funds: Egp = egp(5_000).toUnits();                    // a typed whole number: 500,000
- *   egp.fromUnits(funds).div(egp(776)).roundDown().toNumber();  // calculates: 6
+ *   const funds: Egp = egp(5_000).units;                 // a typed whole number: 500,000
+ *   egp.of(funds).div(egp(776)).roundDown().toNumber();  // calculates: 6
  *
  * Each unit is its own type, so points cannot be added to a percent. `times` and `div` cross units, and
  * dividing a unit by itself cancels it into a count. Every operation throws rather than lose precision past
@@ -116,6 +116,22 @@ class Quotient<Result extends string> {
 		this.makeResult = makeResult;
 	}
 
+	/**
+	 * The same division, to be rounded to the decimals of another unit instead of a whole number:
+	 *   egp(55.65).div(egp(220)).to(hundredths).roundUp()   → hundredths 0.26 (55.65 / 220 = 0.2529…)
+	 *   count(90).div(count(60)).to(hours).roundNearest()   → hours 1.5
+	 */
+	to<Target extends string>(unit: QUnit<Target>): Quotient<Target> {
+		return new Quotient<Target>({
+			numerator: requireSafe(this.numerator * powerOfBase(unit.scale)),
+			denominator: this.denominator,
+			makeResult: (whole) => {
+				assertUnits<Target>(whole);
+				return unit.of(whole);
+			},
+		});
+	}
+
 	/** Rounded up to a whole number: 14.29 → 15. */
 	roundUp(): Q<Result> {
 		return this.round("up");
@@ -145,8 +161,8 @@ export class Q<Unit extends string> {
 	readonly unit: Unit;
 	/** The decimal places the units stand for: 2 for 87.50. */
 	readonly scale: number;
-	/** The whole number stored: 8,750 for 87.50. */
-	private readonly units: Units<Unit>;
+	/** The typed whole number, to store or pass on: 8,750 for 87.50. */
+	readonly units: Units<Unit>;
 
 	private constructor({ unit, scale, units }: { unit: Unit; scale: number; units: number }) {
 		const safe = requireSafe(units);
@@ -174,7 +190,7 @@ export class Q<Unit extends string> {
 		return Object.assign(fromValue, {
 			scale,
 			zero: fromUnits(0),
-			fromUnits,
+			of: fromUnits,
 			ratio: ({ part, whole, rounding }: { part: number; whole: number; rounding: Rounding }) =>
 				fromUnits(
 					divideWhole({
@@ -281,6 +297,29 @@ export class Q<Unit extends string> {
 		});
 	}
 
+	/**
+	 * Divides and keeps the decimals, where `div` gives a whole number. The answer is in this value's
+	 * unit and is rounded to its scale, to the nearest unless asked otherwise. Throws when dividing by
+	 * zero:
+	 *   egp(100).div(count(3)).roundDown()   → egp 33.00
+	 *   egp(100).over(count(3))              → egp 33.33
+	 *   egp(100).over(count(3), "up")        → egp 33.34
+	 *
+	 * The divisor's whole number is its real value times 10 to its scale, so the top is multiplied by
+	 * the same, and the two cancel:
+	 *   egp(100) is 10,000 units, count(3) at scale 4 is 30,000 units
+	 *   (10,000 × 10,000) / 30,000 = 3,333.33… → 3,333 units → 33.33 EGP
+	 */
+	over(divisor: Q<string>, rounding: Rounding = "nearest"): Q<Unit> {
+		return this.withUnits(
+			divideWhole({
+				numerator: requireSafe(this.units * powerOfBase(divisor.scale)),
+				denominator: divisor.units,
+				rounding,
+			}),
+		);
+	}
+
 	/** This value at a whole number of its unit, in the rounding asked. */
 	private toWhole(rounding: Rounding): Q<Unit> {
 		const whole = divideWhole({
@@ -348,14 +387,14 @@ export class Q<Unit extends string> {
 		return this.units < 0;
 	}
 
-	/** The typed whole number, to store or pass on: a value of 87.50 gives 8,750. */
-	toUnits(): Units<Unit> {
-		return this.units;
-	}
-
 	/** The real value as an ordinary number, to show it. Not for further math: 8,750 units → 87.5. */
 	toNumber(): number {
 		return this.units / powerOfBase(this.scale);
+	}
+
+	/** The real value as text, with only the decimals it has: 8,750 units → "87.5". */
+	toString(): string {
+		return String(this.toNumber());
 	}
 
 	/**
@@ -382,8 +421,8 @@ export type QUnit<Unit extends string> = ((value: number) => Q<Unit>) & {
 	scale: number;
 	/** Zero of this unit. */
 	zero: Q<Unit>;
-	/** A value from the whole number that is stored: at scale 2, 70 is 0.70. */
-	fromUnits(units: number): Q<Unit>;
+	/** A value from its stored whole number, of this unit only: at scale 2, 70 is 0.70. */
+	of(units: Units<Unit>): Q<Unit>;
 	/** How much a part is of a whole, in the rounding asked: at scale 2, 2 of 11, nearest → 0.18. */
 	ratio(input: { part: number; whole: number; rounding: Rounding }): Q<Unit>;
 	/**

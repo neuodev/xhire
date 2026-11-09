@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 
 import { withBundle } from "@/activities/assessment/repository";
 import { TITLE_CHARACTERS } from "@/assessment/criteria";
-import type { Repository } from "@/assessment/repository";
+import type { CloneReader } from "@/assessment/repository";
 import { COMMIT_BODY_CHARACTERS } from "@/github/criteria";
 
 /** The local bucket the archive is read from. */
@@ -27,7 +27,7 @@ const KEY = "applications/0b6f/assessment/repo.bundle";
 /** Runs `use` on a repository of these commits, archived under KEY. */
 async function inBundle<T>(
 	commits: readonly TestCommit[],
-	use: (repository: Repository) => Promise<T>,
+	use: (repository: CloneReader) => Promise<T>,
 ): Promise<T | null> {
 	put(KEY, await bundled(commits));
 	return withBundle({ key: KEY }, use);
@@ -90,7 +90,7 @@ describe("withBundle", () => {
 					committedAt: (FIRST_COMMIT + 1) * MS_PER_SECOND,
 					additions: 1,
 					deletions: 1,
-					files: 2,
+					changedFileCount: 2,
 				},
 				{
 					headline: "feat: limit requests",
@@ -98,7 +98,7 @@ describe("withBundle", () => {
 					committedAt: FIRST_COMMIT * MS_PER_SECOND,
 					additions: 2,
 					deletions: 0,
-					files: 1,
+					changedFileCount: 1,
 				},
 			],
 		});

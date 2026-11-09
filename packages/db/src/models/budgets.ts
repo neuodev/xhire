@@ -1,9 +1,66 @@
 import { type JobId, JobIdSchema, type OrgId, STAGES, type Stage } from "@xhire/common";
-import type { ExpressionBuilder } from "kysely";
+import { type ExpressionBuilder, sql } from "kysely";
 import { z } from "zod";
 
+import { jsonColumn } from "@/columns";
 import { batch, db, type Tables } from "@/db";
 import { byStage, type Caps, CapsSchema, type JobBudget, JobBudgetSchema } from "@/schemas/budgets";
+
+/** How many rows a read counted. */
+const CountSchema = z.number().int().nonnegative();
+
+/**
+ * The one row a job's budget is read as (`selectBudget`), its lists as JSON text:
+ *   { caps: '[{"stage":"assessment","maxCandidates":15}]', applications: 3,
+ *     charged: '[{"stage":"analysis","count":2}]' }
+ */
+export const BudgetRowSchema = z.strictObject({
+	caps: jsonColumn(z.array(z.strictObject({ stage: z.enum(STAGES), maxCandidates: CountSchema }))),
+	applications: CountSchema,
+	charged: jsonColumn(
+		z.array(z.strictObject({ stage: z.enum(STAGES).nullable(), count: CountSchema })),
+	),
+});
+
+/** The one row a job's budget is read as, parsed. */
+type BudgetRow = z.infer<typeof BudgetRowSchema>;
+
+/** The columns of a job's budget, for a query from `jobs`. */
+export function selectBudgetColumns() {
+	return [
+		sql<string>`(
+			select json_group_array(json_object('stage', stage, 'maxCandidates', max_candidates))
+			from job_budgets where job_id = jobs.id
+		)`.as("caps"),
+		sql<number>`(select count(*) from applications where job_id = jobs.id)`.as("applications"),
+		sql<string>`(
+			select json_group_array(json_object('stage', stage, 'count', count))
+			from (
+				select stage, count(*) as count from transactions
+				where job_id = jobs.id and kind = 'charge' and status != 'cancelled'
+				group by stage
+			)
+		)`.as("charged"),
+	] as const;
+}
+
+/**
+ * One query for a job's budget, from `jobs`, so a job that is not there gives no row: one trip to D1,
+ * and one moment, so the counts agree with each other.
+ */
+function selectBudget(id: JobId) {
+	return db.selectFrom("jobs").select(selectBudgetColumns()).where("jobs.id", "=", id);
+}
+
+/** The job's budget, from its parsed row. */
+export function toBudget(id: JobId, budget: BudgetRow): JobBudget {
+	return JobBudgetSchema.parse({
+		jobId: id,
+		capByStage: byStage((stage) => findCap(budget.caps, stage)),
+		applications: budget.applications,
+		chargedCountByStage: byStage((stage) => findChargedCount(budget.charged, stage)),
+	});
+}
 
 /**
  * Each job's budget (job_budgets): the most candidates the recruiter lets it take through each
@@ -12,41 +69,11 @@ import { byStage, type Caps, CapsSchema, type JobBudget, JobBudgetSchema } from 
  */
 export class Budgets {
 	/** The organization's job's budget, and what it has taken; null when it has no such job. */
-	async get(orgId: OrgId, jobId: JobId): Promise<JobBudget | null> {
+	async readOrgJobBudget(orgId: OrgId, jobId: JobId): Promise<JobBudget | null> {
 		const id = JobIdSchema.parse(jobId);
-		const job = await db
-			.selectFrom("jobs")
-			.select("id")
-			.where("id", "=", id)
-			.where("orgId", "=", orgId)
-			.executeTakeFirst();
-		if (job === undefined) return null;
-		const [caps, applications, charged] = await Promise.all([
-			db
-				.selectFrom("jobBudgets")
-				.select(["stage", "maxCandidates"])
-				.where("jobId", "=", id)
-				.execute(),
-			db
-				.selectFrom("applications")
-				.select((eb) => eb.fn.countAll<number>().as("count"))
-				.where("jobId", "=", id)
-				.executeTakeFirstOrThrow(),
-			db
-				.selectFrom("transactions")
-				.select((eb) => ["stage", eb.fn.countAll<number>().as("count")])
-				.where("jobId", "=", id)
-				.where("kind", "=", "charge")
-				.where("status", "!=", "cancelled")
-				.groupBy("stage")
-				.execute(),
-		]);
-		return JobBudgetSchema.parse({
-			jobId: id,
-			caps: byStage((stage) => capOf(caps, stage)),
-			applications: applications.count,
-			charged: byStage((stage) => countOf(charged, stage)),
-		});
+		const row = await selectBudget(id).where("orgId", "=", orgId).executeTakeFirst();
+		if (row === undefined) return null;
+		return toBudget(id, BudgetRowSchema.parse(row));
 	}
 
 	/**
@@ -54,17 +81,17 @@ export class Budgets {
 	 * no such job. A null cap lifts the stage's cap.
 	 *   { analysis: 100, assessment: 15, others null } → two rows
 	 */
-	async set({
+	async replaceCaps({
 		orgId,
 		jobId,
-		caps,
+		capByStage,
 	}: {
 		orgId: OrgId;
 		jobId: JobId;
-		caps: Caps;
+		capByStage: Caps;
 	}): Promise<JobBudget | null> {
 		const id = JobIdSchema.parse(jobId);
-		const parsed = CapsSchema.parse(caps);
+		const parsed = CapsSchema.parse(capByStage);
 		const now = Date.now();
 		const ownJob = db
 			.selectFrom("jobs")
@@ -96,7 +123,7 @@ export class Budgets {
 				];
 			}),
 		]);
-		return this.get(orgId, id);
+		return this.readOrgJobBudget(orgId, id);
 	}
 
 	/** Whether the job has charged as many candidates for the stage as its cap: the rest wait. */
@@ -142,7 +169,7 @@ export function takesCandidates(eb: ExpressionBuilder<Tables, "jobs">, stage: St
 }
 
 /** The stage's cap among the job's rows; a stage with no row has none. */
-function capOf(
+function findCap(
 	rows: readonly { stage: Stage; maxCandidates: number }[],
 	stage: Stage,
 ): number | null {
@@ -152,7 +179,10 @@ function capOf(
 }
 
 /** The candidates charged for the stage; a stage with no charges has no row, and 0 of them. */
-function countOf(rows: readonly { stage: Stage | null; count: number }[], stage: Stage): number {
+function findChargedCount(
+	rows: readonly { stage: Stage | null; count: number }[],
+	stage: Stage,
+): number {
 	const row = rows.find((each) => each.stage === stage);
 	if (row === undefined) return 0;
 	return row.count;

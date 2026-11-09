@@ -60,7 +60,7 @@ function renderPlanSection(name: PlannedSection, plan: Plan, files: readonly Fil
 }
 
 /** The plan, as Sonnet restated the work, then each section the call holds. */
-export function buildReport(plan: Plan, files: readonly FileText[]): Document {
+export function buildPlanReport(plan: Plan, files: readonly FileText[]): Document {
 	return md.document(
 		"Plan",
 		md.field("Asked", plan.assessmentInMyOwnWords),

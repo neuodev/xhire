@@ -41,7 +41,7 @@ export default async function ApplicantPage({
 	const { id, applicationId } = ids.data;
 
 	const [job, applicant] = await Promise.all([
-		models.jobs.get(orgId, id),
+		models.jobs.readOrgJob(orgId, id),
 		models.applications.viewForOrg({ orgId, jobId: id, id: applicationId }),
 	]);
 	if (job === null || applicant === null) notFound();

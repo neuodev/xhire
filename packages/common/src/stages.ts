@@ -1,4 +1,4 @@
-import { type Egp, egp } from "@/measures";
+import { type EgpQ, egp } from "@/measures";
 
 /**
  * The hiring stages a company pays for, and what each costs per candidate: the one price list
@@ -14,25 +14,14 @@ export const STAGES = ["analysis", "screening", "assessment", "technical"] as co
 export type Stage = (typeof STAGES)[number];
 
 /**
- * Piastres in one Egyptian pound. Money is kept in whole piastres, never fractions of a pound,
- * so sums never drift the way floating-point pounds would (0.1 + 0.2 ≠ 0.3).
+ * The price per candidate at each stage, with the math on it, as these are always calculated with. A
+ * charge copies its stage's price when it is made, so changing one here leaves past charges as they were.
  */
-export const PIASTRES_PER_EGP = 100;
-
-/**
- * The price per candidate at each stage, in piastres. A charge copies its stage's price when
- * it is made, so changing one here leaves past charges as they were.
- *
- *   analysis      8 EGP =    800 piastres
- *   screening    60 EGP =  6,000 piastres
- *   assessment   12 EGP =  1,200 piastres
- *   technical   220 EGP = 22,000 piastres
- */
-export const STAGE_PRICES: Record<Stage, Egp> = {
-	analysis: egp(8).toUnits(),
-	screening: egp(60).toUnits(),
-	assessment: egp(12).toUnits(),
-	technical: egp(220).toUnits(),
+export const PRICE_BY_STAGE: Record<Stage, EgpQ> = {
+	analysis: egp(8),
+	screening: egp(60),
+	assessment: egp(12),
+	technical: egp(220),
 };
 
 /**
@@ -40,7 +29,7 @@ export const STAGE_PRICES: Record<Stage, Egp> = {
  *   "analysis 8 EGP, screening 60 EGP, assessment 12 EGP, technical 220 EGP"
  */
 export function stagePriceList(): string {
-	return STAGES.map((stage) => `${stage} ${toEgp(STAGE_PRICES[stage])} EGP`).join(", ");
+	return STAGES.map((stage) => `${stage} ${PRICE_BY_STAGE[stage].toString()} EGP`).join(", ");
 }
 
 /** The most candidates one stage may be capped at: past any real job, so a slip is caught. */
@@ -70,24 +59,4 @@ export function mergeCaps(saved: StageCaps, sent: Partial<StageCaps>): StageCaps
 		assessment: after("assessment"),
 		technical: after("technical"),
 	};
-}
-
-/**
- * Piastres as pounds, for showing:
- *   toEgp(800)   → 8
- *   toEgp(1250)  → 12.5
- *   toEgp(-800)  → -8
- */
-export function toEgp(piastres: number): number {
-	return piastres / PIASTRES_PER_EGP;
-}
-
-/**
- * Pounds as piastres, rounded to the nearest piastre, for an amount typed in pounds:
- *   toPiastres(500)     → 50,000
- *   toPiastres(12.5)    → 1,250
- *   toPiastres(0.125)   → 13 (no fraction of a piastre)
- */
-export function toPiastres(egp: number): number {
-	return Math.round(egp * PIASTRES_PER_EGP);
 }

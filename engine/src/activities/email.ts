@@ -50,7 +50,7 @@ export async function sendStageEmail({
 
 	/** Who the email is to, and what it is about; each must be there to write it. */
 	const [job, candidate, recipient] = await Promise.all([
-		models.jobs.byId(application.jobId),
+		models.jobs.readJob(application.jobId),
 		models.candidates.get(application.userId),
 		readContact(application.userId),
 	]);

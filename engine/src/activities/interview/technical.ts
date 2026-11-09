@@ -79,7 +79,7 @@ export async function readTechnicalPlanSources(
 	applicant: Applicant,
 ): Promise<TechnicalPlanSources | null> {
 	const [grading, files] = await Promise.all([
-		models.assessments.submissions.grading(applicant.applicationId),
+		models.assessments.submissions.readGrading(applicant.applicationId),
 		readArchivedPlanFiles(applicant.applicationId),
 	]);
 	if (grading === null)
@@ -262,7 +262,7 @@ export async function readTechnicalEvidence(applicationId: ApplicationId): Promi
 		models.interviews.readNotes(interview.id),
 		readCalls(applicationId, sessions),
 		readShownFiles(applicationId, sections),
-		models.assessments.submissions.grading(applicationId),
+		models.assessments.submissions.readGrading(applicationId),
 		models.questions.readJudged(applicationId),
 		models.interviews.readSolutions(interview.id),
 		models.interviews.readTalkedMs(interview.id),

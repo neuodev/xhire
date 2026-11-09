@@ -31,13 +31,13 @@ export const NO_CAPS: Caps = {
 /**
  * The job's budget, and what it has taken of it: its applications, and the candidates charged
  * for each stage (pending or settled).
- *   { caps: { analysis: 100, … }, applications: 42, charged: { analysis: 40, screening: 0, … } }
+ *   { capByStage: { analysis: 100, … }, applications: 42, chargedCountByStage: { analysis: 40, screening: 0, … } }
  */
 export const JobBudgetSchema = z.strictObject({
 	jobId: JobIdSchema,
-	caps: CapsSchema,
+	capByStage: CapsSchema,
 	applications: z.number().int().nonnegative(),
-	charged: z.strictObject({
+	chargedCountByStage: z.strictObject({
 		analysis: z.number().int().nonnegative(),
 		screening: z.number().int().nonnegative(),
 		assessment: z.number().int().nonnegative(),

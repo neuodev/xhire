@@ -1,37 +1,47 @@
 import { ApplicationIdSchema, JobIdSchema } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
-import { isIdle, isSamePhase } from "@/workflows/job/phase";
-import { JobState } from "@/workflows/job/state";
+import { isIdle } from "@/workflows/job/phase";
+import { type JobRunState, JobState } from "@/workflows/job/state";
 
 const jobId = JobIdSchema.parse("7c9e6679-7425-40de-944b-e07fc1f90ae7");
 const applicationId = ApplicationIdSchema.parse("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90");
 
-describe("JobState.determinePhase", () => {
-	it("reads applications still to signal as signalling, with work to do", () => {
-		const phase = JobState.from({
-			jobId,
-			unsignalled: [applicationId],
-			phases: {},
-		}).determinePhase();
+/** The phase of a state with nothing in it unless a test says so. */
+function determinePhaseOf(overrides: Partial<JobRunState>) {
+	return JobState.from({
+		jobId,
+		pendingSignals: [],
+		queue: [],
+		toSignal: [],
+		phaseByApplication: {},
+		versionByApplication: {},
+		advances: [],
+		due: false,
+		wakeAt: null,
+		...overrides,
+	}).determinePhase();
+}
 
-		expect(phase).toEqual({ name: "intake", sub: "signalling" });
+describe("JobState.determinePhase", () => {
+	it("reads applications still to signal as releasing, with work to do", () => {
+		const phase = determinePhaseOf({ toSignal: [applicationId] });
+
+		expect(phase).toEqual({ name: "selection", sub: "releasing" });
 		expect(isIdle(phase)).toBe(false);
 	});
 
-	it("reads none left to signal as waiting, with nothing to do", () => {
-		const phase = JobState.from({ jobId, unsignalled: [], phases: {} }).determinePhase();
+	it("reads a round that is due as deciding, with work to do", () => {
+		const phase = determinePhaseOf({ due: true });
 
-		expect(phase).toEqual({ name: "intake", sub: "waiting" });
-		expect(isIdle(phase)).toBe(true);
+		expect(phase).toEqual({ name: "selection", sub: "deciding" });
+		expect(isIdle(phase)).toBe(false);
 	});
-});
 
-describe("isSamePhase", () => {
-	it("goes by the name and the sub-phase, never the object", () => {
-		const waiting = { name: "intake", sub: "waiting" } as const;
+	it("reads nothing left to do as waiting, with a queue or not", () => {
+		const phase = determinePhaseOf({ queue: [applicationId] });
 
-		expect(isSamePhase(waiting, { name: "intake", sub: "waiting" })).toBe(true);
-		expect(isSamePhase(waiting, { name: "intake", sub: "signalling" })).toBe(false);
+		expect(phase).toEqual({ name: "idle", sub: "waiting" });
+		expect(isIdle(phase)).toBe(true);
 	});
 });

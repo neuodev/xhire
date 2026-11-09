@@ -29,7 +29,7 @@ describe("Curated.add", () => {
 		const { levels, ...indexed } = newCuratedAssessment();
 		await ours.add([{ ...indexed, levels }]);
 
-		expect(await assessments.get(newOrgId(), indexed.id)).toEqual({
+		expect(await assessments.readOrgAssessment(newOrgId(), indexed.id)).toEqual({
 			...indexed,
 			kind: "curated",
 			status: "published",
@@ -47,7 +47,7 @@ describe("Curated.add", () => {
 		await ours.update(indexed.id, { title: "Edited by us" });
 
 		expect(await ours.add([{ ...indexed, quality: 5 }])).toBe(0);
-		expect(await ours.get(indexed.id)).toMatchObject({ title: "Edited by us", quality: 4 });
+		expect(await ours.readCurated(indexed.id)).toMatchObject({ title: "Edited by us", quality: 4 });
 	});
 
 	it("refuses a new one in a folder another holds", async () => {
@@ -71,7 +71,7 @@ describe("Curated.add", () => {
 		const indexed = { ...newCuratedAssessment(), ...fields };
 
 		await expect(ours.add([indexed])).rejects.toThrow();
-		expect(await ours.get(indexed.id)).toBeNull();
+		expect(await ours.readCurated(indexed.id)).toBeNull();
 	});
 
 	it("never overwrites a custom one with the same id", async () => {
@@ -80,7 +80,7 @@ describe("Curated.add", () => {
 
 		await ours.add([{ ...newCuratedAssessment(), id: own.id }]);
 
-		expect(await assessments.get(orgId, own.id)).toEqual(own);
+		expect(await assessments.readOrgAssessment(orgId, own.id)).toEqual(own);
 	});
 
 	it("adds nothing for no assessments", async () => {
@@ -137,7 +137,7 @@ describe("Curated.create and update", () => {
 
 		expect(await ours.update(own.id, { title: "Taken" })).toBeNull();
 		expect(await ours.update(newAssessmentId(), { title: "Missing" })).toBeNull();
-		expect(await assessments.get(orgId, own.id)).toMatchObject({ title: "O" });
+		expect(await assessments.readOrgAssessment(orgId, own.id)).toMatchObject({ title: "O" });
 	});
 
 	it("never empties a published one's text or checks, as a draft's may be", async () => {
@@ -148,7 +148,12 @@ describe("Curated.create and update", () => {
 		for (const [field, value] of Object.entries(emptied))
 			expect(await ours.update(published.id, { [field]: value })).toBeNull();
 		const { title, focus, instructions, rubric } = published;
-		expect(await ours.get(published.id)).toMatchObject({ title, focus, instructions, rubric });
+		expect(await ours.readCurated(published.id)).toMatchObject({
+			title,
+			focus,
+			instructions,
+			rubric,
+		});
 		expect(await ours.update(draft.id, emptied)).toMatchObject(emptied);
 	});
 });
@@ -178,7 +183,7 @@ describe("Curated.publish and unpublish", () => {
 			published: true,
 			assessment: { id: draft.id, status: "published" },
 		});
-		const library = await assessments.library(newOrgId());
+		const library = await assessments.listLibrary(newOrgId());
 		expect(library.map(({ id }) => id)).toContain(draft.id);
 	});
 
@@ -196,7 +201,7 @@ describe("Curated.publish and unpublish", () => {
 
 		await Promise.all([ours.publish(draft.id), ours.update(draft.id, { title: "" })]);
 
-		const stored = await ours.get(draft.id);
+		const stored = await ours.readCurated(draft.id);
 		expect(stored?.status === "published" && stored.title === "").toBe(false);
 	});
 
@@ -234,7 +239,7 @@ describe("Curated.remove", () => {
 		const draft = await ours.create({ title: "Mistake" });
 
 		expect(await ours.remove(draft.id)).toBe(true);
-		expect(await ours.get(draft.id)).toBeNull();
+		expect(await ours.readCurated(draft.id)).toBeNull();
 	});
 
 	it("keeps a published one, a draft a job uses, and one a company copied", async () => {
@@ -249,7 +254,7 @@ describe("Curated.remove", () => {
 
 		for (const { id } of [published, used, copied]) {
 			expect(await ours.remove(id)).toBe(false);
-			expect(await ours.get(id)).not.toBeNull();
+			expect(await ours.readCurated(id)).not.toBeNull();
 		}
 	});
 });
@@ -317,12 +322,12 @@ describe("Curated.usage", () => {
 		await draftUsing(newOrgId(), source.id);
 		await publishedUsing(newOrgId(), source.id);
 
-		expect(await ours.usage(source.id)).toEqual({ drafts: 1, published: 1 });
+		expect(await ours.readUsage(source.id)).toEqual({ drafts: 1, published: 1 });
 	});
 
 	it("counts nothing for one no job uses", async () => {
 		const draft = await ours.create({ title: "Unused" });
 
-		expect(await ours.usage(draft.id)).toEqual({ drafts: 0, published: 0 });
+		expect(await ours.readUsage(draft.id)).toEqual({ drafts: 0, published: 0 });
 	});
 });

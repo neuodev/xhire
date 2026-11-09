@@ -75,7 +75,7 @@ const NOTHING: Used = {
 export async function readChargedParty(applicationId: ApplicationId): Promise<Charged> {
 	const application = await models.applications.byId(applicationId);
 	if (application === null) throw new Error(`No application ${applicationId}`);
-	const job = await models.jobs.byId(application.jobId);
+	const job = await models.jobs.readJob(application.jobId);
 	if (job === null) throw new Error(`No job ${application.jobId}`);
 	return { orgId: job.orgId, jobId: job.id, applicationId };
 }

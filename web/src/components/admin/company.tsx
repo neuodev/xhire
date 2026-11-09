@@ -1,4 +1,4 @@
-import type { OrgId } from "@xhire/common";
+import type { Egp, OrgId } from "@xhire/common";
 import type { Balance } from "@xhire/db/schemas";
 import { useTranslations } from "next-intl";
 
@@ -16,9 +16,9 @@ export function CompanyCredit({ companyId, balance }: { companyId: OrgId; balanc
 	return (
 		<Section title={t("credit")}>
 			<dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-				<Figure label={t("available")} piastres={balance.available} />
-				<Figure label={t("balance")} piastres={balance.balance} />
-				<Figure label={t("held")} piastres={balance.held} />
+				<Figure label={t("available")} egp={balance.available} />
+				<Figure label={t("balance")} egp={balance.balance} />
+				<Figure label={t("held")} egp={balance.held} />
 			</dl>
 			<GrantForm companyId={companyId} />
 		</Section>
@@ -26,12 +26,12 @@ export function CompanyCredit({ companyId, balance }: { companyId: OrgId; balanc
 }
 
 /** One of the credit's figures: its name, and the amount. */
-function Figure({ label, piastres }: { label: string; piastres: number }) {
+function Figure({ label, egp }: { label: string; egp: Egp }) {
 	return (
 		<div className="flex flex-col gap-1">
 			<dt className="text-body-sm text-mute">{label}</dt>
 			<dd className="text-heading-md text-ink">
-				<Money piastres={piastres} />
+				<Money egp={egp} />
 			</dd>
 		</div>
 	);

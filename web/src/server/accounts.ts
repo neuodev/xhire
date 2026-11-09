@@ -224,7 +224,7 @@ export async function recruiterSignInUrl(applicationId: ApplicationId): Promise<
 	const { userId } = await requireCandidate();
 	const application = await models.applications.view(userId, id);
 	if (application === null) throw new Error("No such application of the candidate's");
-	const job = await models.jobs.byId(application.jobId);
+	const job = await models.jobs.readJob(application.jobId);
 	if (job === null) throw new Error("The application's job is gone");
 
 	const token = await signInToken({ userId: job.createdBy, orgId: job.orgId });

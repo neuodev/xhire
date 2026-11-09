@@ -364,8 +364,8 @@ async function readRecords(
 			models.linkedin.ofApplication(applicationId),
 			models.analyses.ofApplication(applicationId),
 			Promise.all(INTERVIEW_KINDS.map((kind) => readInterview(applicationId, kind))),
-			models.assessments.submissions.get(applicationId),
-			models.assessments.evaluations.get(applicationId),
+			models.assessments.submissions.readSubmission(applicationId),
+			models.assessments.evaluations.readEvaluation(applicationId),
 			models.usage.ofApplication(applicationId),
 			models.transactions.readApplicationCharges(applicationId),
 		]);

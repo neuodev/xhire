@@ -77,7 +77,7 @@ const LibraryCursorSchema = z.strictObject({
 });
 
 /**
- * search()'s order, key by key, each ascending; a later key only orders assessments the keys
+ * searchLibrary()'s order, key by key, each ascending; a later key only orders assessments the keys
  * before it tie on. Each matches a field of the cursor (LibraryCursorSchema), in this order:
  *   curated    kind = 'curated'   0 for the company's own, 1 for ours: its own first
  *   createdAt  -created_at        the newest first, as the negated time ascends
@@ -86,7 +86,7 @@ const LibraryCursorSchema = z.strictObject({
 const LIBRARY_KEYS: OrderKeys = [sql`kind = 'curated'`, sql`-created_at`, sql`id`];
 
 /**
- * suggested()'s order, key by key, each ascending: an assessment's rank for the job (rankOf),
+ * listSuggested()'s order, key by key, each ascending: an assessment's rank for the job (rankOf),
  * the higher first, so each is negated; then, among equals, the newest first and the id. Each
  * matches a field of the cursor (SuggestionCursorSchema), in this order.
  *   own 1, matches 2 → (-1, -2, …) comes before own 1, matches 1 → (-1, -1, …)
@@ -115,7 +115,7 @@ function summaryOf(row: Record<(typeof SUMMARY_COLUMNS)[number], unknown>): Asse
 
 /**
  * Every assessment, curated and custom, and the candidates' submissions with what evaluating them
- * found: models.assessments.get(...), .curated.add(...), .submissions.assign(...),
+ * found: models.assessments.readOrgAssessment(...), .curated.add(...), .submissions.assign(...),
  * .evaluations.save(...).
  */
 export class Assessments {
@@ -154,7 +154,7 @@ export class Assessments {
 	}
 
 	/** An assessment the organization can read (see visibleTo); null otherwise. */
-	async get(orgId: OrgId, id: AssessmentId): Promise<Assessment | null> {
+	async readOrgAssessment(orgId: OrgId, id: AssessmentId): Promise<Assessment | null> {
 		const row = await db
 			.selectFrom("assessments")
 			.selectAll()
@@ -168,7 +168,7 @@ export class Assessments {
 	 * What the organization can choose from: its custom ones, then the published curated ones,
 	 * each newest first.
 	 */
-	async library(orgId: OrgId): Promise<AssessmentSummary[]> {
+	async listLibrary(orgId: OrgId): Promise<AssessmentSummary[]> {
 		const rows = await db
 			.selectFrom("assessments")
 			.select(SUMMARY_COLUMNS)
@@ -186,7 +186,7 @@ export class Assessments {
 	 * each newest first (LIBRARY_KEYS), up to `limit`: the first with `after` null, then each after
 	 * the cursor the one before it gave (schemas/page.ts).
 	 */
-	async search({
+	async searchLibrary({
 		orgId,
 		query,
 		limit,
@@ -229,7 +229,7 @@ export class Assessments {
 	 * up to `limit`: the first with `after` null, then each after the cursor the one before it gave.
 	 * None for a job whose role and skills hold no word to match yet.
 	 */
-	async suggested({
+	async listSuggested({
 		orgId,
 		job,
 		limit,
@@ -292,9 +292,9 @@ export class Assessments {
 		const patch = AssessmentPatchSchema.parse(edit.patch);
 		return editDraft({
 			empty: Object.keys(patch).length === 0,
-			source: () => this.ofDraft(edit),
+			source: () => this.readDraftAssessment(edit),
 			batchOver: (source) => editBatch({ edit, patch, source }),
-			get: (id) => this.get(edit.orgId, id),
+			get: (id) => this.readOrgAssessment(edit.orgId, id),
 		});
 	}
 
@@ -303,7 +303,7 @@ export class Assessments {
 	 * one stays the company's. Null when the organization has no draft with this id using one of
 	 * its custom assessments copied from a curated one.
 	 */
-	async restore({ orgId, jobId }: JobScope): Promise<Assessment | null> {
+	async restoreCurated({ orgId, jobId }: JobScope): Promise<Assessment | null> {
 		/** The curated one the draft's assessment was copied from, when it is the company's own. */
 		const basedOn = (eb: ExpressionBuilder<Tables, "jobs">) =>
 			eb
@@ -321,11 +321,11 @@ export class Assessments {
 			.returning("assessmentId")
 			.executeTakeFirst();
 		if (row === undefined || row.assessmentId === null) return null;
-		return this.get(orgId, AssessmentIdSchema.parse(row.assessmentId));
+		return this.readOrgAssessment(orgId, AssessmentIdSchema.parse(row.assessmentId));
 	}
 
 	/** The assessment the organization's draft uses; null for no draft or no assessment. */
-	private async ofDraft({ orgId, jobId }: JobScope): Promise<Assessment | null> {
+	private async readDraftAssessment({ orgId, jobId }: JobScope): Promise<Assessment | null> {
 		const row = await db
 			.selectFrom("jobs")
 			.innerJoin("assessments", "assessments.id", "jobs.assessmentId")

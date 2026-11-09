@@ -1,6 +1,6 @@
 import { ApplicationFailure } from "@temporalio/activity";
 import { application, memoryDb } from "@test/db";
-import { newApplicationId, newTransactionId, UserIdSchema } from "@xhire/common";
+import { type EgpQ, egp, newApplicationId, newTransactionId, UserIdSchema } from "@xhire/common";
 import { models, NO_CAPS } from "@xhire/db/node";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -14,16 +14,16 @@ beforeAll(() => {
 /** The admin who gives the test organisations their credit. */
 const ADMIN = UserIdSchema.parse("user_2ZhireAdmin");
 
-/** A fresh application, its organisation given `credit` piastres. */
-async function funded(credit: number) {
+/** A fresh application, its organisation given `credit`. */
+async function funded(credit: EgpQ) {
 	const { applicationId, orgId } = await loadApplication(await application({ linkedin: null }));
-	await models.transactions.grant({ orgId, actorId: ADMIN, amount: credit, note: "Test" });
+	await models.transactions.grant({ orgId, actorId: ADMIN, amount: credit.units, note: "Test" });
 	return { applicationId, orgId };
 }
 
 describe("holdCharge", () => {
 	it("holds the stage's price from the organisation's credit, once however often", async () => {
-		const { applicationId, orgId } = await funded(10_000);
+		const { applicationId, orgId } = await funded(egp(100));
 		const args: Parameters<typeof holdCharge>[0] = {
 			id: newTransactionId(),
 			applicationId,
@@ -41,7 +41,7 @@ describe("holdCharge", () => {
 	});
 
 	it("fails as InsufficientCredit, to be tried again, when the credit falls short", async () => {
-		const { applicationId } = await funded(799);
+		const { applicationId } = await funded(egp(7.99));
 
 		const failure = await holdCharge({
 			id: newTransactionId(),
@@ -53,18 +53,14 @@ describe("holdCharge", () => {
 		expect(failure).toMatchObject({ type: "InsufficientCredit", nonRetryable: false });
 	});
 
-	it("fails as BudgetReached, to be tried again, once the job took the stage's cap", async () => {
-		const { applicationId, orgId } = await funded(10_000);
+	it("gives null once the job took the stage's cap, as a full stage is normal", async () => {
+		const { applicationId, orgId } = await funded(egp(100));
 		const { jobId } = await loadApplication(applicationId);
-		await models.budgets.set({ orgId, jobId, caps: { ...NO_CAPS, analysis: 0 } });
+		await models.budgets.replaceCaps({ orgId, jobId, capByStage: { ...NO_CAPS, analysis: 0 } });
 
-		const failure = await holdCharge({
-			id: newTransactionId(),
-			applicationId,
-			stage: "analysis",
-		}).catch((error: unknown) => error);
+		const charge = await holdCharge({ id: newTransactionId(), applicationId, stage: "analysis" });
 
-		expect(failure).toMatchObject({ type: "BudgetReached", nonRetryable: false });
+		expect(charge).toBeNull();
 	});
 
 	it("fails without retry for an application that does not exist", async () => {
@@ -80,7 +76,7 @@ describe("holdCharge", () => {
 
 describe("readPendingCharge", () => {
 	it("finds the charge held at the join, and nothing for a candidate who never joined", async () => {
-		const { applicationId } = await funded(10_000);
+		const { applicationId } = await funded(egp(100));
 		const stage = "screening";
 
 		expect(await readPendingCharge({ applicationId, stage })).toBeNull();
@@ -92,12 +88,13 @@ describe("readPendingCharge", () => {
 
 describe("settleCharge and cancelCharge", () => {
 	it("spends a settled charge", async () => {
-		const { applicationId, orgId } = await funded(10_000);
+		const { applicationId, orgId } = await funded(egp(100));
 		const charge = await holdCharge({
 			id: newTransactionId(),
 			applicationId,
 			stage: "analysis",
 		});
+		if (charge === null) throw new Error("the stage should be held");
 
 		await settleCharge(charge.id);
 
@@ -110,12 +107,13 @@ describe("settleCharge and cancelCharge", () => {
 	});
 
 	it("frees a cancelled charge's credit", async () => {
-		const { applicationId, orgId } = await funded(10_000);
+		const { applicationId, orgId } = await funded(egp(100));
 		const charge = await holdCharge({
 			id: newTransactionId(),
 			applicationId,
 			stage: "analysis",
 		});
+		if (charge === null) throw new Error("the stage should be held");
 
 		await cancelCharge(charge.id);
 

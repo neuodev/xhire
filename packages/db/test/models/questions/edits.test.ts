@@ -43,7 +43,7 @@ describe("an edit to a draft's question", () => {
 			statement: "Given a **sorted** array",
 			solution: ours.solution,
 		});
-		expect(await jobs.get(orgId, draft.id)).toMatchObject({ questionId: copy?.id });
+		expect(await jobs.readOrgJob(orgId, draft.id)).toMatchObject({ questionId: copy?.id });
 		expect(await questions.get(orgId, ours.id)).toEqual(ours);
 	});
 
@@ -55,7 +55,7 @@ describe("an edit to a draft's question", () => {
 		const edited = await edit({ orgId, jobId: draft.id }, { statement: "Edited" });
 
 		expect(edited).toMatchObject({ id: copy.id, statement: "Edited", title: "Ours now" });
-		expect(await jobs.get(orgId, draft.id)).toMatchObject({ questionId: copy.id });
+		expect(await jobs.readOrgJob(orgId, draft.id)).toMatchObject({ questionId: copy.id });
 	});
 
 	it.each([
@@ -72,8 +72,8 @@ describe("an edit to a draft's question", () => {
 
 		expect(fork).toMatchObject({ basedOn: ours.id, title: "Ours now", statement: "Forked" });
 		expect(fork?.id).not.toBe(copy.id);
-		expect(await jobs.get(orgId, draft.id)).toMatchObject({ questionId: fork?.id });
-		expect(await jobs.get(orgId, other.id)).toMatchObject({ questionId: copy.id });
+		expect(await jobs.readOrgJob(orgId, draft.id)).toMatchObject({ questionId: fork?.id });
+		expect(await jobs.readOrgJob(orgId, other.id)).toMatchObject({ questionId: copy.id });
 		expect(await questions.get(orgId, copy.id)).toMatchObject({ statement: ours.statement });
 	});
 
@@ -110,7 +110,7 @@ describe("an edit to a draft's question", () => {
 		vi.mocked(batch).mockImplementationOnce(repointTo(first.id));
 
 		expect(await edit({ orgId, jobId: draft.id }, { title: "Lost" })).toBeNull();
-		expect(await jobs.get(orgId, draft.id)).toMatchObject({ questionId: first.id });
+		expect(await jobs.readOrgJob(orgId, draft.id)).toMatchObject({ questionId: first.id });
 	});
 
 	it("returns null for a published job, another organization's, and one with no question", async () => {

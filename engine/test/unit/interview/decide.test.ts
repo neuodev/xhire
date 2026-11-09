@@ -56,8 +56,8 @@ const INVITED: Evidence = {
 	mustLeft: 3,
 	talkedMs: 0,
 	room: EMPTY,
-	reminders: 0,
-	followUps: 0,
+	sentReminderCount: 0,
+	sentFollowUpCount: 0,
 };
 
 /** The same, started two hours ago, and already found gone. */
@@ -229,7 +229,7 @@ describe("decideInterview", () => {
 		});
 
 		it("starts the follow-ups over, whatever was sent before they rejoined", () => {
-			expect(decideNow({ ...STARTED, leftAt: null, followUps: 2 })).toEqual({
+			expect(decideNow({ ...STARTED, leftAt: null, sentFollowUpCount: 2 })).toEqual({
 				action: "mark-left",
 				lookAt: NOW + HOUR_MS,
 			});
@@ -242,7 +242,7 @@ describe("decideInterview", () => {
 
 			expect(decideNow({ ...STARTED, leftAt })).toEqual({
 				action: "send-follow-up",
-				sent: 1,
+				sentCount: 1,
 				lookAt: leftAt + 2 * DAY_MS,
 			});
 		});
@@ -250,13 +250,13 @@ describe("decideInterview", () => {
 		it("sends one for two due, keeping the count the clock gives", () => {
 			const decision = decideNow({ ...STARTED, leftAt: NOW - 3 * DAY_MS });
 
-			expect(decision).toEqual({ action: "send-follow-up", sent: 2, lookAt: EXPIRES_AT });
+			expect(decision).toEqual({ action: "send-follow-up", sentCount: 2, lookAt: EXPIRES_AT });
 		});
 
 		it("sends none already sent", () => {
 			const leftAt = NOW - HOUR_MS;
 
-			expect(decideNow({ ...STARTED, leftAt, followUps: 1 })).toEqual({
+			expect(decideNow({ ...STARTED, leftAt, sentFollowUpCount: 1 })).toEqual({
 				action: "wait",
 				lookAt: leftAt + 2 * DAY_MS,
 			});
@@ -276,12 +276,12 @@ describe("decideInterview", () => {
 			["day 4", 4, 1, 2, 6],
 			["day 6", 6, 2, 3, null],
 			["asleep to day 5, one sent", 5, 1, 2, 6],
-		] as const)("sends one on %s", (_, day, reminders, sent, nextDay) => {
+		] as const)("sends one on %s", (_, day, sentReminderCount, sentCount, nextDay) => {
 			const now = INVITED_AT + day * DAY_MS;
 
-			expect(decideInterview({ evidence: { ...INVITED, reminders }, now })).toEqual({
+			expect(decideInterview({ evidence: { ...INVITED, sentReminderCount }, now })).toEqual({
 				action: "send-reminder",
-				sent,
+				sentCount,
 				lookAt: nextDay === null ? EXPIRES_AT : INVITED_AT + nextDay * DAY_MS,
 			});
 		});
@@ -289,11 +289,11 @@ describe("decideInterview", () => {
 		it("goes on for one who connected without reaching a question", () => {
 			const now = INVITED_AT + 4 * DAY_MS;
 			const joinedAt = INVITED_AT + 3 * DAY_MS;
-			const evidence = { ...INVITED, joinedAt, reminders: 1 };
+			const evidence = { ...INVITED, joinedAt, sentReminderCount: 1 };
 
 			expect(decideInterview({ evidence, now })).toMatchObject({
 				action: "send-reminder",
-				sent: 2,
+				sentCount: 2,
 			});
 		});
 	});
@@ -306,7 +306,7 @@ describe("decideInterview", () => {
 		it("waits for the invitation to run out once every reminder went", () => {
 			const now = INVITED_AT + 6 * DAY_MS;
 
-			expect(decideInterview({ evidence: { ...INVITED, reminders: 3 }, now })).toEqual({
+			expect(decideInterview({ evidence: { ...INVITED, sentReminderCount: 3 }, now })).toEqual({
 				action: "wait",
 				lookAt: EXPIRES_AT,
 			});

@@ -85,8 +85,9 @@ function rebuildOpenInterview({
 	return {
 		status: interview.startedAt === null ? "invited" : "started",
 		id: interview.id,
-		reminders: countRemindersDue({ since: interview.invitedAt, now }),
-		followUps: interview.leftAt === null ? 0 : countFollowUpsDue({ leftAt: interview.leftAt, now }),
+		reminderCount: countRemindersDue({ since: interview.invitedAt, now }),
+		followUpCount:
+			interview.leftAt === null ? 0 : countFollowUpsDue({ leftAt: interview.leftAt, now }),
 		lookAt: now,
 		due: true,
 		again: false,
@@ -219,7 +220,7 @@ function rebuildAssessment({
 			status: "invited",
 			type: submission.openedAt === null ? "start" : "submit",
 			since,
-			reminders: dormant ? MAX_REMINDERS : countRemindersDue({ since, now }),
+			reminderCount: dormant ? MAX_REMINDERS : countRemindersDue({ since, now }),
 			due: false,
 			dormant,
 		};
@@ -272,6 +273,6 @@ export function rebuildState({
 		applicationId: dbState.applicationId,
 		jobId: dbState.jobId,
 		stage: rebuildStage({ dbState, now }),
-		reported: null,
+		lastReportedPhase: null,
 	};
 }

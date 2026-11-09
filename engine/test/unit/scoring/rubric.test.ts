@@ -12,7 +12,7 @@ function scoreRubric(input: Parameters<typeof scoreQuestions>[0]) {
 const QUESTION = {
 	id: "testing",
 	weight: 10,
-	values: { none: 0, partial: 0.6, thorough: 1, unclear: SAYS_NOTHING },
+	worthByOption: { none: 0, partial: 0.6, thorough: 1, unclear: SAYS_NOTHING },
 };
 
 describe("scoreRubric", () => {

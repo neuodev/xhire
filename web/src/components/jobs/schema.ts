@@ -61,11 +61,11 @@ function toLocation(location: JobDetails["location"], locale: Locale): JobForm["
 /** The job and its budget's caps as the form shows them, in the recruiter's language. */
 export function toJobForm({
 	job,
-	caps,
+	capByStage,
 	locale,
 }: {
 	job: JobDetails;
-	caps: Caps;
+	capByStage: Caps;
 	locale: Locale;
 }): JobForm {
 	return {
@@ -76,6 +76,6 @@ export function toJobForm({
 		workplace: job.workplace,
 		location: toLocation(job.location, locale),
 		skills: job.skills,
-		budget: toBudgetForm(caps),
+		budget: toBudgetForm(capByStage),
 	};
 }

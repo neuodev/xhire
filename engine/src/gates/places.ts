@@ -13,29 +13,29 @@ import type { Gate } from "@/gates/score";
  */
 
 /** Where a stage stands this round, each a count of candidates. */
-export type StageState = {
+export type StageCounts = {
 	/** Every seat the stage has. */
-	seats: number;
+	seatCount: number;
 	/** The seats taken: charges pending or settled. */
-	taken: number;
+	takenSeatCount: number;
 	/** Invitations out and not answered. For analysis, its reads in progress. */
-	open: number;
+	openCount: number;
 	/** In the stage now, having taken a seat, with no result yet. */
-	inside: number;
+	insideCount: number;
 	/** At the gate into this stage and able to go through it. For analysis, the applicants unread. */
-	waiting: number;
+	waitingCount: number;
 };
 
 /** What a round works out, each a count of candidates. */
 export type RoundPlan = {
 	/** How many each stage can take now. For analysis, how many to read. */
-	places: Record<Stage, number>;
+	placesByStage: Record<Stage, number>;
 	/** How many submissions to evaluate now. */
-	evaluations: number;
+	evaluationCount: number;
 	/** How many more are expected at each gate, beyond those already waiting at it, rounded up. */
-	arriving: Record<Gate, number>;
+	arrivingCountByGate: Record<Gate, number>;
 	/** How many more submissions are expected, rounded up. */
-	submitting: number;
+	expectedSubmissionCount: number;
 };
 
 /** A round offers a third of a stage's seats, so it takes 3 rounds to offer them all. */
@@ -45,15 +45,15 @@ const ROUNDS_TO_OFFER_ALL_SEATS = count(3);
 const MIN_SEATS_OFFERED = count(5);
 
 /** How many candidates a gate wants to choose from for each place. */
-export const CANDIDATES_PER_PLACE = 2;
+export const CANDIDATES_PER_PLACE = count(2);
 
 /**
  * The seats no one has taken, never below none:
  *   5 seats, 3 taken → 2
  *   5 seats, 7 taken → 0
  */
-function countSeatsLeft(stage: StageState): CountQ {
-	return Q.max(count(stage.seats).minus(count(stage.taken)), count.zero);
+function countSeatsLeft(stage: StageCounts): CountQ {
+	return Q.max(count(stage.seatCount).minus(count(stage.takenSeatCount)), count.zero);
 }
 
 /**
@@ -67,13 +67,13 @@ function countInvitationsStageCanSend({
 	stage,
 	showRate,
 }: {
-	stage: StageState;
+	stage: StageCounts;
 	showRate: PercentQ;
 }): CountQ {
-	const shareOfSeats = count(stage.seats).div(ROUNDS_TO_OFFER_ALL_SEATS).roundUp();
+	const shareOfSeats = count(stage.seatCount).div(ROUNDS_TO_OFFER_ALL_SEATS).roundUp();
 	const seatsOffered = Q.min(countSeatsLeft(stage), Q.max(MIN_SEATS_OFFERED, shareOfSeats));
 	const invitationsWanted = seatsOffered.div(showRate).roundUp();
-	return Q.max(invitationsWanted.minus(count(stage.open)), count.zero);
+	return Q.max(invitationsWanted.minus(count(stage.openCount)), count.zero);
 }
 
 /**
@@ -86,12 +86,12 @@ function countPeopleExpectedToPass({
 	showRate,
 	passRate,
 }: {
-	stage: StageState;
+	stage: StageCounts;
 	showRate: PercentQ;
 	passRate: PercentQ;
 }): CountQ {
-	const fromInvited = count(stage.open).times(showRate).times(passRate);
-	const fromInside = count(stage.inside).times(passRate);
+	const fromInvited = count(stage.openCount).times(showRate).times(passRate);
+	const fromInside = count(stage.insideCount).times(passRate);
 	return fromInvited.plus(fromInside);
 }
 
@@ -147,15 +147,15 @@ function countCandidatesStageTakes({
 	showRate,
 	passRate,
 }: {
-	stage: StageState;
-	nextStage: StageState;
+	stage: StageCounts;
+	nextStage: StageCounts;
 	nextStageTakes: CountQ;
 	showRate: PercentQ;
 	passRate: PercentQ;
 }): CountQ {
 	const missing = countMissingPeople({
-		wanted: nextStageTakes.times(count(CANDIDATES_PER_PLACE)),
-		onTheirWay: count(nextStage.waiting).plus(
+		wanted: nextStageTakes.times(CANDIDATES_PER_PLACE),
+		onTheirWay: count(nextStage.waitingCount).plus(
 			countPeopleExpectedToPass({ stage, showRate, passRate }),
 		),
 	});
@@ -178,12 +178,14 @@ function countArrivingAtNextGate({
 	showRate,
 	passRate,
 }: {
-	stage: StageState;
+	stage: StageCounts;
 	stageTakes: CountQ;
 	showRate: PercentQ;
 	passRate: PercentQ;
 }): number {
-	const sentThisRound = Q.min(stageTakes, count(stage.waiting)).times(showRate).times(passRate);
+	const sentThisRound = Q.min(stageTakes, count(stage.waitingCount))
+		.times(showRate)
+		.times(passRate);
 	return countPeopleExpectedToPass({ stage, showRate, passRate })
 		.plus(sentThisRound)
 		.roundUp()
@@ -200,45 +202,45 @@ function countSubmissionsToEvaluate({
 	assessment,
 	technical,
 	technicalTakes,
-	submissions,
+	rankableSubmissionCount,
 	passRate,
 }: {
-	assessment: StageState;
-	technical: StageState;
+	assessment: StageCounts;
+	technical: StageCounts;
 	technicalTakes: CountQ;
-	submissions: number;
+	rankableSubmissionCount: number;
 	passRate: PercentQ;
 }): CountQ {
 	const missing = countMissingPeople({
-		wanted: technicalTakes.times(count(CANDIDATES_PER_PLACE)),
-		onTheirWay: count(technical.waiting).plus(count(assessment.inside).times(passRate)),
+		wanted: technicalTakes.times(CANDIDATES_PER_PLACE),
+		onTheirWay: count(technical.waitingCount).plus(count(assessment.insideCount).times(passRate)),
 	});
 	return countTriesNeeded({
 		missing,
 		successChance: count(1).times(passRate),
-		most: Q.min(countSeatsLeft(assessment), count(submissions)),
+		most: Q.min(countSeatsLeft(assessment), count(rankableSubmissionCount)),
 	});
 }
 
 /** The round's rates, ready for the math. */
 function readMathRates(rates: StageRates) {
 	return {
-		showRate: {
-			analysis: percent.fromUnits(rates.showRate.analysis),
-			screening: percent.fromUnits(rates.showRate.screening),
-			assessment: percent.fromUnits(rates.showRate.assessment),
-			technical: percent.fromUnits(rates.showRate.technical),
+		showRateByStage: {
+			analysis: percent.of(rates.showRateByStage.analysis),
+			screening: percent.of(rates.showRateByStage.screening),
+			assessment: percent.of(rates.showRateByStage.assessment),
+			technical: percent.of(rates.showRateByStage.technical),
 		},
-		passRate: {
-			analysis: percent.fromUnits(rates.passRate.analysis),
-			screening: percent.fromUnits(rates.passRate.screening),
-			assessment: percent.fromUnits(rates.passRate.assessment),
+		passRateByStage: {
+			analysis: percent.of(rates.passRateByStage.analysis),
+			screening: percent.of(rates.passRateByStage.screening),
+			assessment: percent.of(rates.passRateByStage.assessment),
 		},
 	};
 }
 
 /**
- * Plans the whole round, from the last stage back to the first. `submissions` are those waiting to be
+ * Plans the whole round, from the last stage back to the first. `rankableSubmissionCount` counts those waiting to be
  * evaluated: each has a seat spoken for and counts as in the stage, so nobody is invited for a seat
  * one of them will need. On a first round at 100 / 30 / 15 / 5, the default rates and nobody on
  * their way:
@@ -247,84 +249,88 @@ function readMathRates(rates: StageRates) {
 export function planRound({
 	stages,
 	rates,
-	submissions,
+	rankableSubmissionCount,
 }: {
-	stages: Record<Stage, StageState>;
+	stages: Record<Stage, StageCounts>;
 	rates: StageRates;
-	submissions: number;
+	rankableSubmissionCount: number;
 }): RoundPlan {
 	const mathRates = readMathRates(rates);
 
 	/** The assessment as invitations see it, with every submission waiting already in it. */
 	const assessment = {
 		...stages.assessment,
-		taken: count(stages.assessment.taken).plus(count(submissions)).toNumber(),
-		inside: count(stages.assessment.inside).plus(count(submissions)).toNumber(),
+		takenSeatCount: count(stages.assessment.takenSeatCount)
+			.plus(count(rankableSubmissionCount))
+			.toNumber(),
+		insideCount: count(stages.assessment.insideCount)
+			.plus(count(rankableSubmissionCount))
+			.toNumber(),
 	};
 
 	/** What each stage takes: technical is limited only by its seats, and each earlier one by the next. */
 	const technicalTakes = countInvitationsStageCanSend({
 		stage: stages.technical,
-		showRate: mathRates.showRate.technical,
+		showRate: mathRates.showRateByStage.technical,
 	});
 	const assessmentTakes = countCandidatesStageTakes({
 		stage: assessment,
 		nextStage: stages.technical,
 		nextStageTakes: technicalTakes,
-		showRate: mathRates.showRate.assessment,
-		passRate: mathRates.passRate.assessment,
+		showRate: mathRates.showRateByStage.assessment,
+		passRate: mathRates.passRateByStage.assessment,
 	});
 	const screeningTakes = countCandidatesStageTakes({
 		stage: stages.screening,
 		nextStage: assessment,
 		nextStageTakes: assessmentTakes,
-		showRate: mathRates.showRate.screening,
-		passRate: mathRates.passRate.screening,
+		showRate: mathRates.showRateByStage.screening,
+		passRate: mathRates.passRateByStage.screening,
 	});
 	const analysisTakes = countCandidatesStageTakes({
 		stage: stages.analysis,
 		nextStage: stages.screening,
 		nextStageTakes: screeningTakes,
-		showRate: mathRates.showRate.analysis,
-		passRate: mathRates.passRate.analysis,
+		showRate: mathRates.showRateByStage.analysis,
+		passRate: mathRates.passRateByStage.analysis,
 	});
 
 	return {
-		places: {
+		placesByStage: {
 			analysis: analysisTakes.toNumber(),
 			screening: screeningTakes.toNumber(),
 			assessment: assessmentTakes.toNumber(),
 			technical: technicalTakes.toNumber(),
 		},
-		evaluations: countSubmissionsToEvaluate({
+		evaluationCount: countSubmissionsToEvaluate({
 			assessment: stages.assessment,
 			technical: stages.technical,
 			technicalTakes,
-			submissions,
-			passRate: mathRates.passRate.assessment,
+			rankableSubmissionCount,
+			passRate: mathRates.passRateByStage.assessment,
 		}).toNumber(),
-		arriving: {
+		arrivingCountByGate: {
 			screening: countArrivingAtNextGate({
 				stage: stages.analysis,
 				stageTakes: analysisTakes,
-				showRate: mathRates.showRate.analysis,
-				passRate: mathRates.passRate.analysis,
+				showRate: mathRates.showRateByStage.analysis,
+				passRate: mathRates.passRateByStage.analysis,
 			}),
 			assessment: countArrivingAtNextGate({
 				stage: stages.screening,
 				stageTakes: screeningTakes,
-				showRate: mathRates.showRate.screening,
-				passRate: mathRates.passRate.screening,
+				showRate: mathRates.showRateByStage.screening,
+				passRate: mathRates.passRateByStage.screening,
 			}),
 			technical: countArrivingAtNextGate({
 				stage: assessment,
 				stageTakes: assessmentTakes,
-				showRate: mathRates.showRate.assessment,
-				passRate: mathRates.passRate.assessment,
+				showRate: mathRates.showRateByStage.assessment,
+				passRate: mathRates.passRateByStage.assessment,
 			}),
 		},
-		submitting: count(stages.assessment.open)
-			.times(mathRates.showRate.assessment)
+		expectedSubmissionCount: count(stages.assessment.openCount)
+			.times(mathRates.showRateByStage.assessment)
 			.roundUp()
 			.toNumber(),
 	};

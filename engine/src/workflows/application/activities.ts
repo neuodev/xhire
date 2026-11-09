@@ -77,11 +77,10 @@ const GITHUB: ActivityOptions = {
 };
 
 /**
- * Holding a stage's price from the organisation's credit. A failure is passing (D1), the credit
- * falling short (InsufficientCredit), which passes once the organisation tops up, or the job's
- * budget for the stage taken (BudgetReached), which passes once the recruiter raises it: tried
- * again without end, a minute apart at first, then at most an hour, so the application waits.
- * Retries add nothing to the run's history while it waits.
+ * Holding a stage's price from the organisation's credit. A failure is passing (D1), or the credit
+ * falling short (InsufficientCredit), which passes once the organisation tops up: tried again without
+ * end, a minute apart at first, then at most an hour, so the application waits. Retries add nothing to
+ * the run's history while it waits.
  */
 const CREDIT: ActivityOptions = {
 	startToCloseTimeout: "2 minutes",
@@ -211,7 +210,7 @@ export const {
 	storePlan,
 	storeTechnicalPlanPrompt,
 	storeTechnicalPlan,
-	keepLinkedin,
+	parseAndSaveLinkedin,
 	assignAssessment,
 	markAssessmentDormant,
 	saveEvaluation,
@@ -239,11 +238,11 @@ export const { askForPlan, askForTechnicalPlan } = proxyActivities<typeof activi
 /** Collecting a batched plan: the retries are the poll. */
 export const { collectPlan, collectTechnicalPlan } = proxyActivities<typeof activities>(BATCH);
 
-/** Holding a stage's price, waiting for as long as the credit or the budget falls short. */
+/** Holding a stage's price, waiting for as long as the credit falls short. */
 export const { holdCharge } = proxyActivities<typeof activities>(CREDIT);
 
 /** Reading GitHub. */
-export const { readGithubProfile, readGithubRepository, archiveIssues } =
+export const { readGithubProfile, readGithubRepository, archiveIssuesAndPulls } =
 	proxyActivities<typeof activities>(GITHUB);
 
 /** Reading the CV, what a plan is written from, and what an interview left to evaluate. */

@@ -3,7 +3,7 @@ import { commit } from "@test/github/fixtures";
 import { MAX_CHECK_LENGTH, MAX_CHECKS, MAX_INSTRUCTIONS_LENGTH } from "@xhire/db/schemas";
 import { describe, expect, it } from "vitest";
 
-import { budget, type Fileless } from "@/assessment/budget";
+import { countCharactersForFiles, type Fileless } from "@/assessment/budget";
 import {
 	CONTEXT_CHARACTERS,
 	DESCRIPTION_CHARACTERS,
@@ -53,21 +53,21 @@ function largest(): Submission {
 		pullRequests: {
 			latest: Array.from({ length: MAX_PULL_REQUESTS }, () => pullRequest(titled)),
 			total: MAX_PULL_REQUESTS,
-			merged: MAX_PULL_REQUESTS,
+			mergedCount: MAX_PULL_REQUESTS,
 		},
 		issues: {
 			latest: Array.from({ length: MAX_ISSUES }, () => issue(titled)),
 			total: MAX_ISSUES,
-			closed: 0,
+			closedCount: 0,
 		},
 	});
 }
 
-describe("budget", () => {
+describe("countCharactersForFiles", () => {
 	it("leaves the files the window the text and questions do not take, to the character", () => {
 		const base = submission();
 		const path = "src/limiter.ts";
-		const size = budget(fileless(base)) - path.length - FILE_OVERHEAD_CHARACTERS;
+		const size = countCharactersForFiles(fileless(base)) - path.length - FILE_OVERHEAD_CHARACTERS;
 		const read = [{ path, text: "x".repeat(size), bytes: size }];
 		const filled = { ...base, files: { read, unread: 0 } };
 
@@ -76,7 +76,7 @@ describe("budget", () => {
 	});
 
 	it("leaves the files room for a whole cut file even with every limit reached", () => {
-		expect(budget(fileless(largest()))).toBeGreaterThanOrEqual(
+		expect(countCharactersForFiles(fileless(largest()))).toBeGreaterThanOrEqual(
 			PATH_CHARACTERS + FILE_CHARACTERS + FILE_OVERHEAD_CHARACTERS,
 		);
 	});

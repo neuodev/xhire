@@ -7,7 +7,7 @@ import type {
 } from "@xhire/db/schemas";
 
 import { MAX_CV_CHARACTERS } from "@/cv/criteria";
-import { type Analyzed, analysisSection, buildFindings } from "@/interview/screening/prompt";
+import { analysisSection, buildFindings, type ReportBySource } from "@/interview/screening/prompt";
 import { buildJobValues, type JobBrief, jobSection } from "@/shared/job";
 import { truncateNullable } from "@/shared/text";
 
@@ -26,7 +26,7 @@ export type ScreeningEvidence = {
 	/** The text of the CV they applied with; null when it could not be read. */
 	cv: string | null;
 	/** What analysis found about their CV, LinkedIn and GitHub. */
-	analyzed: Analyzed;
+	analyzed: ReportBySource;
 	/** The plan's sections and questions, as the call left them. */
 	sections: readonly InterviewSection[];
 	/** The interviewer's notes, oldest first. */

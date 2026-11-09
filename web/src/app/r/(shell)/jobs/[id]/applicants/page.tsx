@@ -31,7 +31,7 @@ export default async function ApplicantsPage({
 	if (!id.success) notFound();
 	const sort = SortSchema.parse((await searchParams).sort);
 	const [job, applicants] = await Promise.all([
-		models.jobs.get(orgId, id.data),
+		models.jobs.readOrgJob(orgId, id.data),
 		models.applications.listForJob({ orgId, jobId: id.data, sort }),
 	]);
 	if (job === null || job.status === "draft") notFound();

@@ -1,7 +1,9 @@
 import {
 	ApplicationIdSchema,
+	egp,
 	JobIdSchema,
 	OrgIdSchema,
+	powerOfBase,
 	STAGES,
 	TransactionIdSchema,
 	UserIdSchema,
@@ -23,8 +25,22 @@ export const TRANSACTION_SOURCES = ["gateway", "system", "admin"] as const;
 /** Pending until settled or cancelled; a grant is settled at once. */
 export const TRANSACTION_STATUSES = ["pending", "settled", "cancelled"] as const;
 
-/** An amount of money, in whole piastres. */
-const PiastresSchema = z.number().int();
+/**
+ * The largest amount the ledger can hold exactly, either way, in pounds. Making it rounds back to the very
+ * largest safe whole number: 9,007,199,254,740,991 / 100 = 90,071,992,547,409.9 → 9,007,199,254,740,991.
+ */
+const MOST = egp(Number.MAX_SAFE_INTEGER / powerOfBase(egp.scale));
+const LEAST = egp(-Number.MAX_SAFE_INTEGER / powerOfBase(egp.scale));
+
+/** The smallest amount above nothing, and below it: one piastre. */
+const ONE_PIASTRE = egp(0.01);
+const MINUS_ONE_PIASTRE = egp(-0.01);
+
+/** An amount of money, signed, in whole piastres: -800 takes 8 EGP. */
+export const AmountSchema = egp.schema({ min: LEAST, max: MOST });
+
+/** Money that must be more than nothing: 800 is 8 EGP, 0 is refused. */
+const PositiveAmountSchema = egp.schema({ min: ONE_PIASTRE, max: MOST });
 
 /** A transaction's columns, each on its own: TransactionSchema adds what ties them together. */
 export const TransactionFieldsSchema = z.strictObject({
@@ -34,7 +50,7 @@ export const TransactionFieldsSchema = z.strictObject({
 	source: z.enum(TRANSACTION_SOURCES),
 	status: z.enum(TRANSACTION_STATUSES),
 	/** Signed: positive adds credit, negative (a charge) takes it. */
-	amount: PiastresSchema,
+	amount: AmountSchema,
 	/** The gateway a purchase went through, and the payment's id there; null otherwise. */
 	gateway: z.string().nullable(),
 	gatewayReference: z.string().nullable(),
@@ -125,7 +141,7 @@ export const HoldSchema = z.strictObject({
 	id: TransactionIdSchema,
 	applicationId: ApplicationIdSchema,
 	stage: z.enum(STAGES),
-	amount: PiastresSchema.negative(),
+	amount: egp.schema({ min: LEAST, max: MINUS_ONE_PIASTRE }),
 });
 
 /**
@@ -136,7 +152,7 @@ export const HoldSchema = z.strictObject({
 export const GrantSchema = z.strictObject({
 	orgId: OrgIdSchema,
 	actorId: UserIdSchema,
-	amount: PiastresSchema.positive(),
+	amount: PositiveAmountSchema,
 	note: z.string().trim().min(1),
 });
 
@@ -150,9 +166,9 @@ export type Grant = z.infer<typeof GrantSchema>;
  */
 export const BalanceSchema = z.strictObject({
 	orgId: OrgIdSchema,
-	balance: PiastresSchema,
-	held: PiastresSchema.nonnegative(),
-	available: PiastresSchema,
+	balance: AmountSchema,
+	held: egp.schema({ min: egp.zero, max: MOST }),
+	available: AmountSchema,
 });
 
 export type Balance = z.infer<typeof BalanceSchema>;
@@ -169,7 +185,7 @@ export const StageUsageSchema = z.strictObject({
 	role: z.string().nullable(),
 	stage: z.enum(STAGES),
 	candidates: z.number().int().positive(),
-	spent: PiastresSchema.positive(),
+	spent: PositiveAmountSchema,
 });
 
 export type StageUsage = z.infer<typeof StageUsageSchema>;

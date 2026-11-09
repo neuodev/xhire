@@ -4,7 +4,7 @@ import { readPdf } from "@/activities/cv/pdf";
 import { getObject } from "@/clients/r2";
 import type { CvDocument } from "@/cv/document";
 import { cvQuestions } from "@/cv/questions";
-import { state } from "@/cv/state";
+import { renderCvState } from "@/cv/state";
 import type { JobBrief } from "@/shared/job";
 import { type Judgement, judge } from "@/shared/judge";
 
@@ -48,5 +48,9 @@ export async function judgeCv({
 	/** Where the request's files are kept (storage in @xhire/common). */
 	files: ClefFiles;
 }): Promise<Judgement> {
-	return judge({ files, state: state({ brief, document, now }), questions: cvQuestions.render() });
+	return judge({
+		files,
+		state: renderCvState({ brief, document, now }),
+		questions: cvQuestions.render(),
+	});
 }

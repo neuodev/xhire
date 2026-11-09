@@ -1,5 +1,6 @@
 import { session } from "@test/agent/fixtures";
 import { memoryDb } from "@test/db";
+import { egp } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -15,7 +16,7 @@ async function granted(grants: number) {
 	for (let at = 0; at < grants; at++)
 		await models.transactions.grant({
 			orgId: context.session.orgId,
-			amount: 500_000,
+			amount: egp(5_000).units,
 			actorId: context.session.userId,
 			note: "Welcome credit",
 		});

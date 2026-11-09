@@ -19,10 +19,14 @@ export const { readJobDbState } = proxyActivities<typeof activities>({
 });
 
 /**
- * Signalling a batch of applications. Tried again without end while the server is away: a signal the
- * server accepted is safe, so sending until it is accepted is all the reliability this needs.
+ * Signalling a batch of applications, and deciding a round. Tried again without end while the server
+ * or D1 is away: a signal the server accepted is safe, so sending until it is accepted is all the
+ * reliability this needs, and a round repeated decides afresh and changes nothing. An unknown job ends
+ * the attempts at once.
  */
-export const { signalApplications, advanceApplications } = proxyActivities<typeof activities>({
+export const { signalApplications, advanceApplications, decideNextRound } = proxyActivities<
+	typeof activities
+>({
 	startToCloseTimeout: "1 minute",
 	// No maximumAttempts: Temporal tries again without limit.
 	retry: {

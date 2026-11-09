@@ -13,13 +13,13 @@ export type Applicant = {
 	jobId: JobId;
 	brief: JobBrief;
 	/** Their LinkedIn username, the slug of linkedin.com/in/<username>; null when they gave none. */
-	linkedin: string | null;
+	linkedinUsername: string | null;
 	/** Their GitHub username, of github.com/<username>; null when they gave none. */
-	github: string | null;
+	githubUsername: string | null;
 	/** The years of experience they told us; null when they did not say. */
 	experienceYears: number | null;
 	/** The key, in the bucket, of the CV they applied with: cvs/<user id>/<id>.pdf. */
-	cv: string;
+	cvKey: string;
 };
 
 /**
@@ -34,8 +34,8 @@ export async function loadApplication(applicationId: ApplicationId): Promise<App
 		throw ApplicationFailure.nonRetryable(`No application ${applicationId}`, "ApplicationNotFound");
 
 	const [job, skills, candidate, cv] = await Promise.all([
-		models.jobs.byId(application.jobId),
-		models.jobs.skills(application.jobId),
+		models.jobs.readJob(application.jobId),
+		models.jobs.readSkills(application.jobId),
 		models.candidates.get(application.userId),
 		models.cvs.stored(application.userId, application.cvId),
 	]);
@@ -55,10 +55,10 @@ export async function loadApplication(applicationId: ApplicationId): Promise<App
 			seniority: job.seniority,
 			skills: skills.map((skill) => skillLabel(skill, "en")),
 		},
-		linkedin: candidate.linkedin,
-		github: candidate.github,
+		linkedinUsername: candidate.linkedin,
+		githubUsername: candidate.github,
 		experienceYears: candidate.experienceYears,
-		cv: cv.key,
+		cvKey: cv.key,
 	};
 }
 

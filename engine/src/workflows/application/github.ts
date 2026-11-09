@@ -3,9 +3,13 @@ import { type ApplicationId, safe, storage } from "@xhire/common";
 import type { GithubReport } from "@xhire/db/schemas";
 
 import type { Applicant } from "@/activities/application";
-import { type Analyzed, spentOn } from "@/analysis/analyzed";
+import { type AnalyzedSource, spentOn } from "@/analysis/analyzed";
 import { GITHUB_RATE_LIMITED } from "@/github/limits";
-import { activities, conventionalCommits, openSourceLevel } from "@/github/measures";
+import {
+	conventionalCommits,
+	measureContributionActivity,
+	openSourceLevel,
+} from "@/github/measures";
 import type { GithubProfile, Repository } from "@/github/profile";
 import { picked } from "@/github/questions";
 import type { RepositoryCode } from "@/github/repository";
@@ -35,10 +39,10 @@ import {
 export async function analyzeGithub({
 	applicationId,
 	brief,
-	github,
-}: Applicant): Promise<Analyzed<GithubReport>> {
-	if (github === null) return buildSkipped("no-github");
-	const profile = await withinLimits(() => readGithubProfile(github));
+	githubUsername,
+}: Applicant): Promise<AnalyzedSource<GithubReport>> {
+	if (githubUsername === null) return buildSkipped("no-github");
+	const profile = await withinLimits(() => readGithubProfile(githubUsername));
 	if (profile === null) return buildSkipped("unreadable");
 
 	const { pullRequests } = profile.openSource;
@@ -55,14 +59,14 @@ export async function analyzeGithub({
 	]);
 	const read = await Promise.all(
 		picked(profile.repositories, pick.answers).map((repository) =>
-			closely({ applicationId, profile, repository }),
+			readAndJudgeRepository({ applicationId, profile, repository }),
 		),
 	);
 	const repositories = read.flat();
 
 	const report: GithubReport = {
 		skipped: null,
-		activity: activities(profile.calendar),
+		activity: measureContributionActivity(profile.calendar),
 		pick: {
 			repositories: profile.repositories.map(({ name }) => name),
 			answers: pick.answers,
@@ -81,12 +85,12 @@ export async function analyzeGithub({
 			prompt: kinds.prompt,
 		},
 	};
-	const spent = [
+	const requests = [
 		...spentOn("github-pick", pick),
 		...spentOn("github-pull-requests", kinds),
-		...repositories.flatMap((repository) => repository.spent),
+		...repositories.flatMap((repository) => repository.requests),
 	];
-	return { report, spent };
+	return { report, requests };
 }
 
 /** A repository's report, as GitHub's report holds it. */
@@ -149,7 +153,7 @@ function limitedUntil(error: Error): number | null {
  * or empty since it was listed. Every picked repository goes at once; a read GitHub's rate limit
  * stops waits it out on its own (`withinLimits`), and the others go on.
  */
-async function closely({
+async function readAndJudgeRepository({
 	applicationId,
 	profile,
 	repository,
@@ -157,7 +161,7 @@ async function closely({
 	applicationId: ApplicationId;
 	profile: GithubProfile;
 	repository: Repository;
-}): Promise<Analyzed<RepositoryReport>[]> {
+}): Promise<AnalyzedSource<RepositoryReport>[]> {
 	const code = await readCode(profile, repository);
 	return judge({ applicationId, repository, code });
 }
@@ -169,7 +173,7 @@ async function judge({
 	code,
 }: {
 	applicationId: ApplicationId;
-} & Read): Promise<Analyzed<RepositoryReport>[]> {
+} & Read): Promise<AnalyzedSource<RepositoryReport>[]> {
 	if (code === null) return [];
 	const judgement = await judgeGithubRepository({
 		repository,
@@ -188,13 +192,13 @@ async function judge({
 		answers: judgement.answers,
 		prompt: judgement.prompt,
 	};
-	return [{ report, spent: spentOn("github-repository", judgement) }];
+	return [{ report, requests: spentOn("github-repository", judgement) }];
 }
 
 /** A GitHub with nothing to report, and nothing spent: none given, or none we could read. */
-function buildSkipped(skipped: NonNullable<GithubReport["skipped"]>): Analyzed<GithubReport> {
+function buildSkipped(skipped: NonNullable<GithubReport["skipped"]>): AnalyzedSource<GithubReport> {
 	return {
 		report: { skipped, activity: null, pick: null, repositories: [], openSource: null },
-		spent: [],
+		requests: [],
 	};
 }

@@ -31,7 +31,7 @@ export class Evaluations {
 	}
 
 	/** What evaluating the application's submission found; null before it ran. */
-	async get(applicationId: ApplicationId): Promise<AssessmentEvaluation | null> {
+	async readEvaluation(applicationId: ApplicationId): Promise<AssessmentEvaluation | null> {
 		const row = await db
 			.selectFrom("assessmentEvaluations")
 			.selectAll()

@@ -10,7 +10,7 @@ import {
 	pullAssessment,
 	remindOfAssessment,
 } from "@/workflows/application/assessment";
-import { charged } from "@/workflows/application/billing";
+import { runCharged } from "@/workflows/application/billing";
 import {
 	cancelInterviewCharge,
 	evaluateScreening,
@@ -110,8 +110,12 @@ async function sleep(state: ApplicationState, phase: ApplicationIdlePhase): Prom
 		await continueOnNewestBuild({ applicationId: state.applicationId, state: state.toObject() });
 	// Read once, so the null check narrows it for the arithmetic below.
 	const deadline = state.deadline;
-	// An event may move the deadline without changing the phase: opening the assessment.
-	const moved = () => !isSamePhase(state.determinePhase(), phase) || state.deadline !== deadline;
+	// An event may move the deadline without changing the phase: opening the assessment. And a job's
+	// fresh run may ask to be told again where this application stands.
+	const moved = () =>
+		!isSamePhase(state.determinePhase(), phase) ||
+		state.deadline !== deadline ||
+		!state.hasReported(phase);
 	if (deadline === null) return await condition(moved);
 	// The workflow's clock, which replays the same. A deadline already past needs no timer.
 	const left = deadline - Date.now();
@@ -178,13 +182,15 @@ async function reportPhase(state: ApplicationState, phase: ApplicationIdlePhase)
 
 /**
  * The analysis phase: analyzes the candidate, paid for as candidate analysis, and records it, flagged
- * when their score raised a flag, which leaves them at a phase with no gate (job/selection.ts).
+ * when their score raised a flag, which leaves them at a phase with no gate (job/selection.ts). The
+ * job's reads filling up since it was released leaves them unread, to be released again.
  */
 async function analyzeAndCharge(state: ApplicationState): Promise<void> {
-	const flagged = await charged({
+	const flagged = await runCharged({
 		applicationId: state.applicationId,
 		stage: "analysis",
 		work: () => analyze(state.applicationId),
 	});
+	if (flagged === null) return state.record("analysis-refused", {});
 	state.record(flagged ? "flagged" : "analyzed", {});
 }

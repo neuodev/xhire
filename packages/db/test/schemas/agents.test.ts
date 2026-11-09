@@ -14,12 +14,12 @@ describe("toJobSnapshot", () => {
 	it("keeps a job's fields, its place and skills in both languages, its caps and its link", async () => {
 		const orgId = newOrgId();
 		const published = await job(orgId);
-		const details = await jobs.details(orgId, published.id);
+		const details = await jobs.readOrgJobDetails(orgId, published.id);
 		if (details === null) throw new Error("the job should exist");
-		const caps = { ...NO_CAPS, analysis: 150 };
+		const capByStage = { ...NO_CAPS, analysis: 150 };
 		const link = "https://xhire.net/ab12cd";
 
-		const snapshot = toJobSnapshot({ job: details, caps, link });
+		const snapshot = toJobSnapshot({ job: details, capByStage, link });
 
 		expect(snapshot).toEqual({
 			id: published.id,
@@ -35,7 +35,7 @@ describe("toJobSnapshot", () => {
 				parent: { name: { ar: "القاهرة", en: "Cairo" } },
 			},
 			skills: details.skills,
-			budget: caps,
+			budget: capByStage,
 			link,
 		});
 		expect(snapshot.skills.map((skill) => skill.name.en)).toEqual(["React"]);
@@ -45,11 +45,11 @@ describe("toJobSnapshot", () => {
 	it("leaves a draft's undecided place empty, and its link too", async () => {
 		const orgId = newOrgId();
 		const draft = await jobs.create(orgId, (await job(orgId)).createdBy);
-		const details = await jobs.details(orgId, draft.id);
-		const budget = await budgets.get(orgId, draft.id);
+		const details = await jobs.readOrgJobDetails(orgId, draft.id);
+		const budget = await budgets.readOrgJobBudget(orgId, draft.id);
 		if (details === null || budget === null) throw new Error("the draft should exist");
 
-		const snapshot = toJobSnapshot({ job: details, caps: budget.caps, link: null });
+		const snapshot = toJobSnapshot({ job: details, capByStage: budget.capByStage, link: null });
 
 		expect(snapshot).toMatchObject({ status: "draft", role: null, location: null, link: null });
 		expect(snapshot.skills).toEqual([]);

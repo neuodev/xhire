@@ -35,7 +35,7 @@ interviewers, our share of the market) only try out prices, they change nothing 
    - `decide()`: a Clef request, billed on input tokens only.
    - `fee()`: a price per unit: a profile, a minute of audio, 1,000 characters spoken.
 3. The stage total converts to EGP at `usdToEgp × (1 + cardFxFee)`.
-4. The price is `cost ÷ (1 − grossMargin)`, rounded up to `roundUpToEgp`. The simulator
+4. The price is `cost ÷ (1 − grossMargin)`, rounded up to `roundUpTo` EGP. The simulator
    compares every stage at each of `grossMargins` in `job.ts` (30%, 50%, 70%) side by
    side, next to the margins set on its sliders.
 5. A job multiplies each stage's cost and price by the candidates who reach it

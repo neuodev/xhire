@@ -24,7 +24,7 @@ export type Commit = {
 	additions: number;
 	deletions: number;
 	/** Files it changed; null when GitHub could not count them. */
-	files: number | null;
+	changedFileCount: number | null;
 };
 
 /**

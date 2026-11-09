@@ -69,11 +69,11 @@ function linkOf(job: Job): string | null {
  */
 export async function jobSnapshot(orgId: OrgId, jobId: JobId): Promise<JobSnapshot | null> {
 	const [job, budget] = await Promise.all([
-		models.jobs.details(orgId, jobId),
-		models.budgets.get(orgId, jobId),
+		models.jobs.readOrgJobDetails(orgId, jobId),
+		models.budgets.readOrgJobBudget(orgId, jobId),
 	]);
 	if (job === null || budget === null) return null;
-	return toJobSnapshot({ job, caps: budget.caps, link: linkOf(job) });
+	return toJobSnapshot({ job, capByStage: budget.capByStage, link: linkOf(job) });
 }
 
 /** The job as saved now, as the model reads it; a ToolError when the organisation has none. */
@@ -103,7 +103,10 @@ export function assessmentView(assessment: AssessmentSummary) {
  * solution); each null while it has none.
  */
 export async function readJobWhole(orgId: OrgId, jobId: JobId) {
-	const [job, saved] = await Promise.all([readJob(orgId, jobId), models.jobs.get(orgId, jobId)]);
+	const [job, saved] = await Promise.all([
+		readJob(orgId, jobId),
+		models.jobs.readOrgJob(orgId, jobId),
+	]);
 	if (saved === null) throw new ToolError(NO_SUCH_JOB);
 	const [assessment, question] = await Promise.all([
 		assessmentOf(orgId, saved.assessmentId),
@@ -135,7 +138,7 @@ export async function questionOf(orgId: OrgId, questionId: QuestionId | null) {
 /** The assessment a job uses, whole, as the model reads it; null for none. */
 async function assessmentOf(orgId: OrgId, assessmentId: AssessmentId | null) {
 	if (assessmentId === null) return null;
-	const assessment = await models.assessments.get(orgId, assessmentId);
+	const assessment = await models.assessments.readOrgAssessment(orgId, assessmentId);
 	if (assessment === null) return null;
 	const { instructions, rubric } = assessment;
 	return { ...assessmentView(assessment), instructions, rubric };
@@ -275,7 +278,7 @@ export const updateJob = tool({
 		workplace: z.enum(WORKPLACES).nullable().optional(),
 	}),
 	async run({ session }, { jobId, role, description, edits, ...patch }) {
-		const before = await models.jobs.get(session.orgId, jobId);
+		const before = await models.jobs.readOrgJob(session.orgId, jobId);
 		if (before === null || before.status !== "draft") throw new ToolError(NOT_A_DRAFT);
 		const texts = editedTexts({
 			fields: JOB_TEXT_FIELDS,
@@ -350,15 +353,15 @@ export const setBudget = tool({
 	}),
 	async run({ session }, { jobId, ...caps }) {
 		const [job, current] = await Promise.all([
-			models.jobs.get(session.orgId, jobId),
-			models.budgets.get(session.orgId, jobId),
+			models.jobs.readOrgJob(session.orgId, jobId),
+			models.budgets.readOrgJobBudget(session.orgId, jobId),
 		]);
 		if (job === null || current === null) throw new ToolError(NO_SUCH_JOB);
 		if (job.status !== "draft") throw new ToolError(NOT_A_DRAFT);
-		await models.budgets.set({
+		await models.budgets.replaceCaps({
 			orgId: session.orgId,
 			jobId,
-			caps: mergeCaps(current.caps, caps),
+			capByStage: mergeCaps(current.capByStage, caps),
 		});
 		return savedJob(session.orgId, jobId);
 	},

@@ -37,7 +37,7 @@ export const findAssessments = tool({
 	}),
 	async run({ session }, { jobId, query, after }) {
 		const { orgId } = session;
-		const job = await models.jobs.details(orgId, jobId);
+		const job = await models.jobs.readOrgJobDetails(orgId, jobId);
 		if (job === null) throw new ToolError(NO_SUCH_JOB);
 
 		const page = await found({ orgId, job, query, after: after ?? null });
@@ -61,8 +61,8 @@ function found({
 	after: string | null;
 }) {
 	if (query === undefined)
-		return models.assessments.suggested({ orgId, job, limit: SEARCH_LIMIT, after });
-	return models.assessments.search({ orgId, query, limit: SEARCH_LIMIT, after });
+		return models.assessments.listSuggested({ orgId, job, limit: SEARCH_LIMIT, after });
+	return models.assessments.searchLibrary({ orgId, query, limit: SEARCH_LIMIT, after });
 }
 
 /** choose-assessment: makes an assessment from the library a draft's. */
@@ -72,7 +72,7 @@ export const chooseAssessment = tool({
 		"Choose an assessment from find-assessments for a draft, in place of any it has. Only drafts can change.",
 	input: z.strictObject({ jobId: JobIdInput, assessmentId: AssessmentIdSchema }),
 	async run({ session }, { jobId, assessmentId }) {
-		if ((await models.assessments.get(session.orgId, assessmentId)) === null)
+		if ((await models.assessments.readOrgAssessment(session.orgId, assessmentId)) === null)
 			throw new ToolError("No such assessment; find one with find-assessments.");
 		if ((await models.jobs.update(session.orgId, jobId, { assessmentId })) === null)
 			throw new ToolError(NOT_A_DRAFT);
@@ -107,9 +107,9 @@ const EditInput = z.strictObject({
 
 /** The assessment the draft uses, whole; a ToolError when it has none to edit. */
 async function assessmentOfDraft(orgId: OrgId, jobId: JobId): Promise<Assessment> {
-	const job = await models.jobs.get(orgId, jobId);
+	const job = await models.jobs.readOrgJob(orgId, jobId);
 	if (job === null || job.assessmentId === null) throw new ToolError(NO_ASSESSMENT);
-	const assessment = await models.assessments.get(orgId, job.assessmentId);
+	const assessment = await models.assessments.readOrgAssessment(orgId, job.assessmentId);
 	if (assessment === null) throw new ToolError(NO_ASSESSMENT);
 	return assessment;
 }

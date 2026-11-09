@@ -49,7 +49,7 @@ export async function apply(input: {
 	const { userId } = await requireCandidate();
 	const { code, cvId, salary } = ApplySchema.parse(input);
 	const [job, cv] = await Promise.all([
-		models.jobs.getPublished(code),
+		models.jobs.readPublishedJob(code),
 		models.cvs.get(userId, cvId),
 	]);
 	if (job === null || job.status !== "open") return "job-closed";

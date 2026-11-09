@@ -65,7 +65,7 @@ export default async function TechnicalPage({ params }: { params: Promise<{ id: 
 		models.questions.ofApplication(id),
 		models.interviews.readCodes(interview.id),
 		models.questions.templates(id),
-		models.jobs.skills(application.job.id),
+		models.jobs.readSkills(application.job.id),
 		models.interviews.readSections(interview.id),
 		getTranslations("interviews"),
 	]);

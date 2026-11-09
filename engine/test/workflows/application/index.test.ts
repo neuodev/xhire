@@ -19,6 +19,7 @@ import {
 	type ApplicationId,
 	ApplicationIdSchema,
 	asTransactionId,
+	egp,
 	fraction,
 	type InterviewEndReason,
 	type InterviewId,
@@ -29,9 +30,9 @@ import {
 	newSectionId,
 	newTransactionId,
 	OrgIdSchema,
+	PRICE_BY_STAGE,
 	points,
 	pricesFor,
-	STAGE_PRICES,
 	type Stage,
 	safe,
 	storage,
@@ -83,8 +84,8 @@ import { VERSION as SCREENING_SCORE_VERSION } from "@/scoring/screening";
 import { VERSION as TECHNICAL_SCORE_VERSION } from "@/scoring/technical";
 import type { Judgement, ModelRequest } from "@/shared/judge";
 import { GIVE_UP_EVALUATING_MS } from "@/workflows/application/interview";
+import { isSamePhase } from "@/workflows/application/phase";
 import { MAX_REMINDERS, REMINDER_INTERVAL_MS } from "@/workflows/application/state";
-import { selectAdvancing } from "@/workflows/job/selection";
 
 /** Where the workflows are, for the bundle every test runs. */
 const WORKFLOWS = fileURLToPath(new URL("../../../src/workflows/index.ts", import.meta.url));
@@ -136,10 +137,10 @@ function applicant(applicationId: ApplicationId, overrides: Partial<Applicant> =
 		orgId: ORG,
 		jobId: JOB,
 		brief,
-		linkedin: "sara-ahmed",
-		github: "sara",
+		linkedinUsername: "sara-ahmed",
+		githubUsername: "sara",
 		experienceYears: 5,
-		cv: "cvs/user_2Z/cv.pdf",
+		cvKey: "cvs/user_2Z/cv.pdf",
 		...overrides,
 	};
 }
@@ -406,7 +407,7 @@ function heldCharge({ id, applicationId, stage }: Parameters<Activities["holdCha
 		kind: "charge",
 		source: "system",
 		status: "pending",
-		amount: -STAGE_PRICES[stage],
+		amount: egp.zero.minus(PRICE_BY_STAGE[stage]).units,
 		gateway: null,
 		gatewayReference: null,
 		actorId: null,
@@ -530,7 +531,7 @@ async function answerAboutTechnical({
 function stub(overrides: Partial<Activities> = {}) {
 	const calls: string[] = [];
 	const reports: Parameters<Activities["signalPhaseReached"]>[0][] = [];
-	const kept: Parameters<Activities["keepLinkedin"]>[0][] = [];
+	const kept: Parameters<Activities["parseAndSaveLinkedin"]>[0][] = [];
 	const saved: Analysis[] = [];
 	const usage: ModelUsage[] = [];
 	const scores: StageScore[] = [];
@@ -607,7 +608,7 @@ function stub(overrides: Partial<Activities> = {}) {
 		scrapeLinkedinProfile: async () => PROFILE_ITEM,
 		scrapeLinkedinPosts: async () => [POST_ITEM],
 		scrapeLinkedinComments: async () => [],
-		keepLinkedin: async (scraped) => {
+		parseAndSaveLinkedin: async (scraped) => {
 			kept.push(scraped);
 			return {
 				profile: profile(),
@@ -729,7 +730,7 @@ function stub(overrides: Partial<Activities> = {}) {
 			assessment.dormant.push(dormant);
 		},
 		archiveRepository: async () => {},
-		archiveIssues: async () => {},
+		archiveIssuesAndPulls: async () => {},
 		readSubmission: async () => submission(),
 		judgeSubmission: async ({ applicationId }) =>
 			judged(
@@ -1048,7 +1049,7 @@ describe("the application workflow", () => {
 		expect(linkedin.at(0)).toBe("scrapeLinkedinProfile");
 		expect(linkedin.slice(1, 3).sort()).toEqual(["scrapeLinkedinComments", "scrapeLinkedinPosts"]);
 		expect(linkedin.slice(3)).toEqual([
-			"keepLinkedin",
+			"parseAndSaveLinkedin",
 			"judgeLinkedin",
 			"saveAnalysis",
 			"saveAnalysis",
@@ -1117,7 +1118,8 @@ describe("the application workflow", () => {
 
 	it("reports a candidate with no LinkedIn, scraping nothing", async () => {
 		const { activities, calls, saved, paid } = stub({
-			loadApplication: async (applicationId) => applicant(applicationId, { linkedin: null }),
+			loadApplication: async (applicationId) =>
+				applicant(applicationId, { linkedinUsername: null }),
 		});
 
 		await run(activities, APPLIED, () => paid);
@@ -1152,10 +1154,10 @@ describe("the application workflow", () => {
 
 		expect(report(saved, "linkedin")).toMatchObject({ skipped: "unreadable" });
 		expect(calls).not.toContain("judgeLinkedin");
-		expect(calls).not.toContain("keepLinkedin");
+		expect(calls).not.toContain("parseAndSaveLinkedin");
 	});
 
-	it("hands what the actors returned to keepLinkedin, whole, before asking Clef", async () => {
+	it("hands what the actors returned to parseAndSaveLinkedin, whole, before asking Clef", async () => {
 		const { activities, kept, allSaved } = stub();
 
 		await run(activities, APPLIED, () => allSaved);
@@ -1184,7 +1186,7 @@ describe("the application workflow", () => {
 		});
 
 		expect(kept).toHaveLength(1);
-		expect(calls.indexOf("keepLinkedin")).toBeLessThan(calls.indexOf("judgeLinkedin"));
+		expect(calls.indexOf("parseAndSaveLinkedin")).toBeLessThan(calls.indexOf("judgeLinkedin"));
 	});
 
 	it("reports the GitHub: its levels, the pick, each picked repository, and its pull requests", async () => {
@@ -1338,7 +1340,7 @@ describe("the application workflow", () => {
 
 	it("reports a candidate with no GitHub, or a username naming no user, reading nothing more", async () => {
 		const none = stub({
-			loadApplication: async (applicationId) => applicant(applicationId, { github: null }),
+			loadApplication: async (applicationId) => applicant(applicationId, { githubUsername: null }),
 		});
 		await run(none.activities, APPLIED, () => none.allSaved);
 
@@ -1406,7 +1408,7 @@ describe("the application workflow", () => {
 	it("records nothing for a source Clef was not asked about", async () => {
 		const { activities, usage, allSaved } = stub({
 			loadApplication: async (applicationId) =>
-				applicant(applicationId, { linkedin: null, github: null }),
+				applicant(applicationId, { linkedinUsername: null, githubUsername: null }),
 			readCv: async () => null,
 		});
 
@@ -1475,6 +1477,31 @@ describe("the application workflow's billing", () => {
 		expect(analyzed.filter((name) => name === "holdCharge")).toHaveLength(3);
 		expect(analyzed.indexOf("loadApplication")).toBeGreaterThan(analyzed.lastIndexOf("holdCharge"));
 		expect(saved).toHaveLength(SOURCES);
+	});
+
+	it("rests unread, with nothing read or paid, when the job's reads have filled", async () => {
+		const reported: unknown[] = [];
+		let told: () => void = () => {};
+		const unread = new Promise<void>((resolve) => {
+			told = resolve;
+		});
+		const { activities, saved, charges } = stub({
+			holdCharge: async () => null,
+			signalPhaseReached: async (report) => {
+				reported.push(report.phase);
+				told();
+			},
+		});
+
+		await run(activities, APPLIED, async (handle) => {
+			await unread;
+			expect(await idle(handle)).toBe(true);
+			expect((await handle.describe()).status.name).toBe("RUNNING");
+		});
+
+		expect(reported).toEqual([{ name: "analysis", sub: "unread" }]);
+		expect(saved).toEqual([]);
+		expect(charges.settled).toEqual([]);
 	});
 
 	it("cancels the charge, freeing the credit, when analysis fails, and fails as it did", async () => {
@@ -1571,7 +1598,10 @@ describe("the screening interview", () => {
 			"sendInterviewInvitation",
 		]);
 		const [held] = heldFor(charges, "screening");
-		expect(held).toMatchObject({ amount: -STAGE_PRICES.screening, status: "pending" });
+		expect(held).toMatchObject({
+			amount: egp.zero.minus(PRICE_BY_STAGE.screening).units,
+			status: "pending",
+		});
 		expect(charges.settled).not.toContain(held?.id);
 		expect(charges.cancelled).toEqual([]);
 		expect(interviews.emailed).toEqual([held?.applicationId]);
@@ -2237,7 +2267,7 @@ describe("a run handed a state at continue-as-new", () => {
 			applicationId: crypto.randomUUID(),
 			jobId: JOB,
 			stage,
-			reported: { name: "assessment", sub: "evaluated" },
+			lastReportedPhase: { name: "assessment", sub: "evaluated" },
 		};
 
 		await runHanded(handed, activities, async () => {
@@ -2264,7 +2294,7 @@ describe("a run handed a state at continue-as-new", () => {
 			applicationId: crypto.randomUUID(),
 			jobId: JOB,
 			stage: { name: "screening", interview },
-			reported: null,
+			lastReportedPhase: null,
 		};
 
 		await runHanded(handed, stubbed.activities, async () => {
@@ -2292,7 +2322,7 @@ describe("a run handed a state at continue-as-new", () => {
 			applicationId: crypto.randomUUID(),
 			jobId: JOB,
 			stage: { name: "screening", interview },
-			reported: null,
+			lastReportedPhase: null,
 		};
 
 		await runHanded(handed, stubbed.activities, async () => {
@@ -2325,7 +2355,7 @@ describe("a run handed a state at continue-as-new", () => {
 			applicationId: crypto.randomUUID(),
 			jobId: JOB,
 			stage: { name: "technical", interview },
-			reported: null,
+			lastReportedPhase: null,
 		};
 
 		await runHanded(handed, stubbed.activities, async () => {
@@ -2754,7 +2784,7 @@ describe("the assessment", () => {
 		// The receipt goes first, then the archive, and the charge is held only once the job releases it.
 		const receipt = calls.lastIndexOf("sendAssessmentEmail");
 		const archiving = calls.slice(receipt + 1, receipt + 3);
-		expect(archiving.toSorted()).toEqual(["archiveIssues", "archiveRepository"]);
+		expect(archiving.toSorted()).toEqual(["archiveIssuesAndPulls", "archiveRepository"]);
 		expect(calls.lastIndexOf("archiveRepository")).toBeLessThan(calls.lastIndexOf("holdCharge"));
 
 		expect(assessment.emails).toEqual([
@@ -2764,7 +2794,10 @@ describe("the assessment", () => {
 		]);
 		expect(assessment.dormant).toEqual([]);
 		expect(heldFor(charges, "assessment")).toEqual([
-			expect.objectContaining({ amount: -STAGE_PRICES.assessment, status: "pending" }),
+			expect.objectContaining({
+				amount: egp.zero.minus(PRICE_BY_STAGE.assessment).units,
+				status: "pending",
+			}),
 		]);
 	});
 
@@ -3139,8 +3172,8 @@ describe("the technical interview", () => {
 			expect.objectContaining({
 				stage: "technical",
 				version: TECHNICAL_SCORE_VERSION,
-				score: points(100).toUnits(),
-				confidence: fraction(1).toUnits(),
+				score: points(100).units,
+				confidence: fraction(1).units,
 				flags: [],
 			}),
 		]);
@@ -3290,18 +3323,24 @@ describe("the technical interview", () => {
 	});
 });
 
+/** The phases the job moves a candidate on from. */
+const AT_A_GATE: readonly ApplicationIdlePhase[] = [
+	{ name: "analysis", sub: "analyzed" },
+	{ name: "screening", sub: "evaluated" },
+	{ name: "assessment", sub: "submitted" },
+	{ name: "assessment", sub: "evaluated" },
+];
+
 /**
- * The job, as far as a run can tell: it moves on everyone at a gate (job/selection.ts), and nobody else.
- * `rested` keeps each phase it is told of.
+ * The job, as far as a run can tell: it moves on everyone at a gate, and nobody else. `rested` keeps
+ * each phase it is told of.
  */
 function askTheJob(rested: ApplicationIdlePhase[]): Activities["signalPhaseReached"] {
 	return async (report) => {
 		rested.push(report.phase);
-		const advances = selectAdvancing({ [report.applicationId]: report.phase });
+		if (!AT_A_GATE.some((phase) => isSamePhase(phase, report.phase))) return;
 		const workflow = env.client.workflow.getHandle(applicationWorkflowId(report.applicationId));
-		await Promise.all(
-			advances.map((advance) => workflow.signal("advance", { from: advance.from })),
-		);
+		await workflow.signal("advance", { from: report.phase });
 	};
 }
 

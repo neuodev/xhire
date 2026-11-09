@@ -1,7 +1,7 @@
 # Gates
 
-Approved. How the job workflow decides who moves to the next stage, and how many. "Default" numbers are
-guesses to tune on real jobs. Today every candidate at a gate advances (`engine/src/workflows/job/selection.ts`).
+Approved. How the job workflow decides who moves to the next stage, and how many (`engine/src/workflows/job/selection.ts`).
+"Default" numbers are guesses to tune on real jobs.
 
 ## The idea
 
@@ -53,6 +53,8 @@ the 7 days the invitation lasts.
 - **Assessment:** a submission with no seat is kept, with no evaluation and no charge. Later, the recruiter will be asked
   for permission to spend on it.
 - **Analysis:** the application waits, unread and unpaid.
+- **A stage that fills after the job released someone:** the hold is refused, and they go back to waiting, at the front
+  of the queue for analysis.
 
 ## How many seats
 
@@ -202,11 +204,19 @@ never floating-point: rates, weights and scores are `Q` values (`packages/common
 scale, so 70% is 70 units of `percent` and 62.5 points is 6,250 units of `points`. Those whole numbers, each with its own
 type, are what the database and Temporal carry; `Q` appears only while calculating.
 
+## Staying in step
+
+A job's fresh run reads D1, which an application can be about to change. Three things keep them agreeing:
+
+- **Versions.** Each report counts up in `application_sync`, and the job ignores one no newer than it knows.
+- **Reserved moves.** A move is written before it is sent, so a restart still counts the candidate as moved; their next report clears it.
+- **Reports again.** A fresh run signals those released, and any at rest tells it again where it stands.
+
 ## What changes in the code
 
 - `selection.ts` holds the funnel, and `determinePhase` stops treating "someone is at a gate" as work, or a waiting
   candidate would spin the loop.
-- `unsignalled` becomes the queue for analysis. A fresh run treats an application with an analysis charge as released.
+- `toSignal` is what a run still has to signal, and `queue` waits for analysis. A fresh run signals again everyone with an analysis charge.
 - The interview's hold moves from `inviteToScreening` and its technical twin to the join.
 - Applying is no longer refused at the analysis cap: `takesApplications` and `isFull` go, from `Applications.apply`
   and from `web/src/server/applications.ts` and `postings.ts`.

@@ -13,6 +13,7 @@ import { Linkedin } from "@/models/linkedin";
 import { Locations } from "@/models/locations";
 import { Posts } from "@/models/posts";
 import { Questions } from "@/models/questions";
+import { Rounds } from "@/models/rounds";
 import { Scores } from "@/models/scores";
 import { Skills } from "@/models/skills";
 import { Transactions } from "@/models/transactions";
@@ -47,6 +48,7 @@ export {
 	Locations,
 	Posts,
 	Questions,
+	Rounds,
 	Scores,
 	Skills,
 	Transactions,
@@ -72,6 +74,7 @@ export const models = {
 	locations: new Locations(),
 	posts: new Posts(),
 	questions: new Questions(),
+	rounds: new Rounds(),
 	scores: new Scores(),
 	skills: new Skills(),
 	transactions: new Transactions(),

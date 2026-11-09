@@ -2,19 +2,20 @@ import { Section } from "@/components/common/section";
 import { egp, whole } from "@/components/dev/pricing/format";
 import { Bar } from "@/components/dev/pricing/parts";
 import type { Outcome } from "@/cost/simulate";
+import { hours } from "@/cost/units";
 
 /**
  * What the company's own people would cost for the same job (cost/savings.ts lists the
  * work), what it pays us instead, and the bar of how much of the saving we take.
  */
 export function Savings({ outcome }: { outcome: Outcome }) {
-	const { job, savings, netSavedEgp } = outcome;
+	const { job, savings, netSaved } = outcome;
 	const lines = [
-		{ label: "Recruiter hours", value: whole(savings.recruiterHours) },
-		{ label: "Senior hours", value: whole(savings.seniorHours) },
-		{ label: "Their time costs", value: egp(savings.savedEgp) },
-		{ label: "Our price", value: egp(job.revenueEgp) },
-		{ label: "Net saving", value: egp(netSavedEgp) },
+		{ label: "Recruiter hours", value: whole(hours.of(savings.recruiterHours).toNumber()) },
+		{ label: "Senior hours", value: whole(hours.of(savings.seniorHours).toNumber()) },
+		{ label: "Their time costs", value: egp(savings.saved) },
+		{ label: "Our price", value: egp(job.revenue) },
+		{ label: "Net saving", value: egp(netSaved) },
 	];
 
 	return (
@@ -24,7 +25,7 @@ export function Savings({ outcome }: { outcome: Outcome }) {
 					<Line key={line.label} label={line.label} value={line.value} />
 				))}
 			</dl>
-			<Bar part={job.revenueEgp} whole={savings.savedEgp} />
+			<Bar part={job.revenue} whole={savings.saved} />
 			<p className="text-body-sm text-mute">
 				Dark: our price. The rest: what the company keeps of what it saves.
 			</p>

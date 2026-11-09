@@ -14,6 +14,7 @@ import { Summary } from "@/components/dev/pricing/summary";
 import { toEgp } from "@/cost/calc";
 import { currency } from "@/cost/rates";
 import { simulate } from "@/cost/simulate";
+import { usd } from "@/cost/units";
 
 /**
  * The pricing simulator at /dev/pricing, development only (see this folder's README).
@@ -57,7 +58,7 @@ function Header() {
 			<p className="max-w-3xl text-body-md text-body">
 				Try prices against the cost model in web/src/cost. Costs come from the model as it stands;
 				change an assumption there and this page reloads with it. 1 USD = {currency.usdToEgp} EGP
-				plus a {percent(currency.cardFxFee)} card fee, so {exactEgp(toEgp(1))}.
+				plus a {percent(currency.cardFxFee)} card fee, so {exactEgp(toEgp(usd(1).units))}.
 			</p>
 		</header>
 	);

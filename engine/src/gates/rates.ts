@@ -15,28 +15,28 @@ export type OutcomeCount = { succeeded: number; total: number };
 
 /** What a job has seen so far, by stage. */
 export type StageOutcomes = {
-	show: Record<Stage, OutcomeCount>;
-	pass: Record<StageWithNextGate, OutcomeCount>;
+	showCountByStage: Record<Stage, OutcomeCount>;
+	passCountByStage: Record<StageWithNextGate, OutcomeCount>;
 };
 
 /** The rates a round works with, by stage. */
 export type StageRates = {
-	showRate: Record<Stage, Percent>;
-	passRate: Record<StageWithNextGate, Percent>;
+	showRateByStage: Record<Stage, Percent>;
+	passRateByStage: Record<StageWithNextGate, Percent>;
 };
 
 /** Rates for a job with no outcomes yet. Analysis invites nobody, so everyone released takes it up. */
 export const DEFAULT_RATES: StageRates = {
-	showRate: {
-		analysis: percent(1).toUnits(),
-		screening: percent(0.7).toUnits(),
-		assessment: percent(0.5).toUnits(),
-		technical: percent(0.8).toUnits(),
+	showRateByStage: {
+		analysis: percent(1).units,
+		screening: percent(0.7).units,
+		assessment: percent(0.5).units,
+		technical: percent(0.8).units,
 	},
-	passRate: {
-		analysis: percent(0.55).toUnits(),
-		screening: percent(0.5).toUnits(),
-		assessment: percent(0.6).toUnits(),
+	passRateByStage: {
+		analysis: percent(0.55).units,
+		screening: percent(0.5).units,
+		assessment: percent(0.6).units,
 	},
 };
 
@@ -44,7 +44,7 @@ export const DEFAULT_RATES: StageRates = {
 export const MIN_OUTCOMES_FOR_OWN_RATE = 10;
 
 /** The lowest show rate used, so invitations never pass twice the seats: 5 / 0.50 = 10. */
-export const MIN_SHOW_RATE = percent(0.5).toUnits();
+export const MIN_SHOW_RATE = percent(0.5).units;
 
 /**
  * The job's own rate once it has enough outcomes, to the nearest percent, and the default until then:
@@ -60,9 +60,8 @@ function readOwnRateOrDefault({
 	defaultRate: Percent;
 }): Percent {
 	if (outcomes.total < MIN_OUTCOMES_FOR_OWN_RATE) return defaultRate;
-	return percent
-		.ratio({ part: outcomes.succeeded, whole: outcomes.total, rounding: "nearest" })
-		.toUnits();
+	return percent.ratio({ part: outcomes.succeeded, whole: outcomes.total, rounding: "nearest" })
+		.units;
 }
 
 /**
@@ -72,30 +71,30 @@ function readOwnRateOrDefault({
  */
 function readShowRate(outcomes: StageOutcomes, stage: Stage): Percent {
 	const rate = readOwnRateOrDefault({
-		outcomes: outcomes.show[stage],
-		defaultRate: DEFAULT_RATES.showRate[stage],
+		outcomes: outcomes.showCountByStage[stage],
+		defaultRate: DEFAULT_RATES.showRateByStage[stage],
 	});
-	return Q.max(percent.fromUnits(MIN_SHOW_RATE), percent.fromUnits(rate)).toUnits();
+	return Q.max(percent.of(MIN_SHOW_RATE), percent.of(rate)).units;
 }
 
 /** A stage's pass rate: screening, 3 of 10 passed → 30%. A job's own rate may be as low as 0. */
 function readPassRate(outcomes: StageOutcomes, stage: StageWithNextGate): Percent {
 	return readOwnRateOrDefault({
-		outcomes: outcomes.pass[stage],
-		defaultRate: DEFAULT_RATES.passRate[stage],
+		outcomes: outcomes.passCountByStage[stage],
+		defaultRate: DEFAULT_RATES.passRateByStage[stage],
 	});
 }
 
 /** The rates a job works with now, from what it has seen. */
 export function readStageRates(outcomes: StageOutcomes): StageRates {
 	return {
-		showRate: {
+		showRateByStage: {
 			analysis: readShowRate(outcomes, "analysis"),
 			screening: readShowRate(outcomes, "screening"),
 			assessment: readShowRate(outcomes, "assessment"),
 			technical: readShowRate(outcomes, "technical"),
 		},
-		passRate: {
+		passRateByStage: {
 			analysis: readPassRate(outcomes, "analysis"),
 			screening: readPassRate(outcomes, "screening"),
 			assessment: readPassRate(outcomes, "assessment"),

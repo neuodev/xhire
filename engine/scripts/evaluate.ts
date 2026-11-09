@@ -10,7 +10,12 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { newApplicationId } from "@xhire/common";
 import { AssessmentFileSchema, GITHUB_REPOSITORY } from "@xhire/db/node";
 
-import { archiveBundle, archiveItems, judgeSubmission, readArchive } from "@/activities/assessment";
+import {
+	archiveBundle,
+	archiveItems,
+	judgeSubmission,
+	readArchivedSubmission,
+} from "@/activities/assessment";
 import { QUESTIONS } from "@/assessment/questions";
 import { submissionState } from "@/assessment/state";
 import type { Answers } from "@/clients/clef";
@@ -77,7 +82,7 @@ async function evaluate(url: string): Promise<void> {
 		archiveItems({ applicationId, owner, name }),
 	]);
 
-	const submission = await readArchive({
+	const submission = await readArchivedSubmission({
 		applicationId,
 		grading: { instructions: assessment.instructions, rubric: assessment.rubric },
 	});

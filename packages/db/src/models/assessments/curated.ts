@@ -27,7 +27,7 @@ import {
 	NewCuratedAssessmentSchema,
 } from "@/schemas/assessments";
 
-/** The jobs a curated assessment reaches, as usage() counts them. */
+/** The jobs a curated assessment reaches, as readUsage() counts them. */
 const UsageSchema = z.strictObject({ drafts: z.number(), published: z.number() });
 
 /** An assessment of the curated kind. */
@@ -81,9 +81,10 @@ function curatedOrNull(row: unknown): CuratedAssessment | null {
 	return row === undefined ? null : CuratedAssessmentSchema.parse(row);
 }
 
+/** The curated assessments, held by Assessments. */
 export class Curated {
 	/** A curated assessment; null for none, or a custom one. */
-	async get(id: AssessmentId): Promise<CuratedAssessment | null> {
+	async readCurated(id: AssessmentId): Promise<CuratedAssessment | null> {
 		const row = await db
 			.selectFrom("assessments")
 			.selectAll()
@@ -115,7 +116,7 @@ export class Curated {
 	}
 
 	/** The drafts using a curated assessment, and the published jobs using it or a copy of it. */
-	async usage(id: AssessmentId): Promise<CuratedUsage> {
+	async readUsage(id: AssessmentId): Promise<CuratedUsage> {
 		const copies = db.selectFrom("assessments").select("id").where("basedOn", "=", id);
 		const row = await db
 			.selectFrom("jobs")
@@ -155,7 +156,7 @@ export class Curated {
 	 */
 	async update(id: AssessmentId, patch: CuratedPatch): Promise<CuratedAssessment | null> {
 		const parsed = CuratedPatchSchema.parse(patch);
-		if (Object.keys(parsed).length === 0) return this.get(id);
+		if (Object.keys(parsed).length === 0) return this.readCurated(id);
 		const row = await db
 			.updateTable("assessments")
 			.set({ ...columnsOf(parsed), updatedAt: Date.now() })
@@ -173,21 +174,21 @@ export class Curated {
 	 *   no time or quality → { published: false, missing: ["durationMinutes", "quality"] }
 	 */
 	async publish(id: AssessmentId): Promise<CuratedPublishResult | null> {
-		const assessment = await this.get(id);
+		const assessment = await this.readCurated(id);
 		if (assessment === null) return null;
 		if (assessment.status === "published") return { published: true, assessment };
 
 		const missing = CURATED_REQUIREMENTS.filter((requirement) => isUnset(assessment[requirement]));
 		if (missing.length > 0) return { published: false, missing };
 
-		const published = await this.move(id, "published");
+		const published = await this.setStatus(id, "published");
 		if (published === null) return null;
 		return { published: true, assessment: published };
 	}
 
 	/** Takes a curated one back to a draft; jobs using it keep it. Null for no published one. */
 	unpublish(id: AssessmentId): Promise<CuratedAssessment | null> {
-		return this.move(id, "draft");
+		return this.setStatus(id, "draft");
 	}
 
 	/** Deletes a curated draft that no job uses and no company copied. False when it can't. */
@@ -241,7 +242,10 @@ export class Curated {
 	 * Moves a curated assessment to `status` from the other; null when it is not there to move, or
 	 * is not complete enough to publish.
 	 */
-	private async move(id: AssessmentId, status: CuratedStatus): Promise<CuratedAssessment | null> {
+	private async setStatus(
+		id: AssessmentId,
+		status: CuratedStatus,
+	): Promise<CuratedAssessment | null> {
 		const row = await db
 			.updateTable("assessments")
 			.set({ status, updatedAt: Date.now() })

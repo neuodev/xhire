@@ -1,8 +1,11 @@
+import { type Egp, egp as egpUnit } from "@xhire/common";
+
 import { Section } from "@/components/common/section";
 import { egp, exactEgp, percent, whole } from "@/components/dev/pricing/format";
 import { Cell, HeadCell, RowLabel } from "@/components/dev/pricing/parts";
 import type { JobStage } from "@/cost/calc";
 import type { Outcome } from "@/cost/simulate";
+import { candidates } from "@/cost/units";
 
 /**
  * The scenario's job, one row per stage it has: candidates, margin, what one candidate
@@ -30,8 +33,8 @@ export function Breakdown({ outcome }: { outcome: Outcome }) {
 						{job.stages.map((stage) => (
 							<StageRow key={stage.name} stage={stage} />
 						))}
-						<TotalRow label="Overhead" cost={job.overheadEgp} revenue={0} />
-						<TotalRow label="Total" cost={job.costEgp} revenue={job.revenueEgp} />
+						<TotalRow label="Overhead" cost={job.overhead} revenue={egpUnit.zero.units} />
+						<TotalRow label="Total" cost={job.cost} revenue={job.revenue} />
 					</tbody>
 				</table>
 			</div>
@@ -52,18 +55,18 @@ function StageRow({ stage }: { stage: JobStage }) {
 	return (
 		<tr className="border-b border-hairline-soft">
 			<RowLabel label={stage.name} />
-			<Cell value={whole(stage.candidates)} />
+			<Cell value={whole(candidates.of(stage.candidates).toNumber())} />
 			<Cell value={percent(stage.grossMargin)} />
-			<Cell value={exactEgp(stage.costPerCandidateEgp)} />
-			<Cell value={egp(stage.pricePerCandidateEgp)} />
-			<Cell value={egp(stage.costEgp)} />
-			<Cell value={egp(stage.revenueEgp)} />
+			<Cell value={exactEgp(stage.costPerCandidate)} />
+			<Cell value={egp(stage.pricePerCandidate)} />
+			<Cell value={egp(stage.cost)} />
+			<Cell value={egp(stage.revenue)} />
 		</tr>
 	);
 }
 
 /** A row with only a cost and a revenue, under the stages' four other columns. */
-function TotalRow({ label, cost, revenue }: { label: string; cost: number; revenue: number }) {
+function TotalRow({ label, cost, revenue }: { label: string; cost: Egp; revenue: Egp }) {
 	return (
 		<tr className="border-b border-hairline-soft last:border-0">
 			<RowLabel label={label} />

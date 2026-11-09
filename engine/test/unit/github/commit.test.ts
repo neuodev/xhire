@@ -34,7 +34,7 @@ describe("cutCommitBody", () => {
 		committedAt: 1,
 		additions: 2,
 		deletions: 3,
-		files: 4,
+		changedFileCount: 4,
 	});
 
 	it("cuts a long body, keeping the rest of the commit", () => {

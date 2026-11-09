@@ -24,7 +24,12 @@ async function searched(orgId: OrgId, query: string, limit: number): Promise<str
 	const pages: string[][] = [];
 	let after: string | null = null;
 	do {
-		const page: Page<AssessmentSummary> = await assessments.search({ orgId, query, limit, after });
+		const page: Page<AssessmentSummary> = await assessments.searchLibrary({
+			orgId,
+			query,
+			limit,
+			after,
+		});
 		pages.push(page.items.map(({ title }) => title));
 		after = page.next;
 	} while (after !== null);
@@ -60,7 +65,7 @@ describe("Assessments.search", () => {
 
 	it("refuses a cursor that is not one of its own", async () => {
 		await expect(
-			assessments.search({ orgId: newOrgId(), query: "", limit: 1, after: btoa("{}") }),
+			assessments.searchLibrary({ orgId: newOrgId(), query: "", limit: 1, after: btoa("{}") }),
 		).rejects.toThrow(CursorError);
 	});
 });
@@ -70,7 +75,7 @@ describe("Assessments.curated.add", () => {
 		const assessment = { ...newCuratedAssessment(), url: null };
 
 		expect(await assessments.curated.add([assessment])).toBe(1);
-		expect(await assessments.curated.get(assessment.id)).toMatchObject({
+		expect(await assessments.curated.readCurated(assessment.id)).toMatchObject({
 			slug: assessment.slug,
 			url: null,
 		});
@@ -125,14 +130,14 @@ describe("Assessments.get and library", () => {
 		const indexed = await curated();
 		const other = await fromScratch(newOrgId(), "Other");
 
-		expect(await assessments.get(mine, own.id)).toEqual(own);
-		expect(await assessments.get(mine, indexed.id)).toMatchObject({
+		expect(await assessments.readOrgAssessment(mine, own.id)).toEqual(own);
+		expect(await assessments.readOrgAssessment(mine, indexed.id)).toMatchObject({
 			id: indexed.id,
 			kind: "curated",
 		});
-		expect(await assessments.get(mine, other.id)).toBeNull();
+		expect(await assessments.readOrgAssessment(mine, other.id)).toBeNull();
 
-		const ids = (await assessments.library(mine)).map((assessment) => assessment.id);
+		const ids = (await assessments.listLibrary(mine)).map((assessment) => assessment.id);
 		expect(ids).toContain(own.id);
 		expect(ids).toContain(indexed.id);
 		expect(ids).not.toContain(other.id);
@@ -148,14 +153,14 @@ describe("Assessments.get and library", () => {
 		await assessments.curated.unpublish(taken.id);
 		await assessments.curated.unpublish(copied.id);
 
-		const ids = (await assessments.library(orgId)).map((assessment) => assessment.id);
+		const ids = (await assessments.listLibrary(orgId)).map((assessment) => assessment.id);
 		expect(ids).not.toContain(draft.id);
 		expect(ids).not.toContain(taken.id);
-		expect(await jobs.get(orgId, job.id)).toMatchObject({ assessmentId: taken.id });
-		expect(await assessments.get(orgId, taken.id)).toMatchObject({ status: "draft" });
-		expect(await assessments.get(orgId, copied.id)).toBeNull();
-		expect(await assessments.get(orgId, draft.id)).toBeNull();
-		expect(await assessments.get(newOrgId(), taken.id)).toBeNull();
+		expect(await jobs.readOrgJob(orgId, job.id)).toMatchObject({ assessmentId: taken.id });
+		expect(await assessments.readOrgAssessment(orgId, taken.id)).toMatchObject({ status: "draft" });
+		expect(await assessments.readOrgAssessment(orgId, copied.id)).toBeNull();
+		expect(await assessments.readOrgAssessment(orgId, draft.id)).toBeNull();
+		expect(await assessments.readOrgAssessment(newOrgId(), taken.id)).toBeNull();
 	});
 
 	it("lists the custom ones first, then the curated ones, each newest first", async () => {
@@ -164,7 +169,7 @@ describe("Assessments.get and library", () => {
 		const indexed = await curated();
 		const second = await fromScratch(orgId, "Second");
 
-		const ids = (await assessments.library(orgId)).map((assessment) => assessment.id);
+		const ids = (await assessments.listLibrary(orgId)).map((assessment) => assessment.id);
 		expect(ids.slice(0, 2)).toEqual([second.id, first.id]);
 		expect(ids.indexOf(indexed.id)).toBeGreaterThan(1);
 	});
@@ -172,7 +177,7 @@ describe("Assessments.get and library", () => {
 	it("summarizes each, without its instructions or rubric", async () => {
 		const orgId = newOrgId();
 		const own = await fromScratch(orgId);
-		const library = await assessments.library(orgId);
+		const library = await assessments.listLibrary(orgId);
 
 		expect(library.find((assessment) => assessment.id === own.id)).toEqual({
 			id: own.id,
@@ -195,9 +200,13 @@ describe("Assessments.restore", () => {
 		const draft = await draftUsing(orgId, source.id);
 		const copy = await customCopy({ orgId, jobId: draft.id });
 
-		expect(await assessments.restore({ orgId, jobId: draft.id })).toMatchObject({ id: source.id });
-		expect(await jobs.get(orgId, draft.id)).toMatchObject({ assessmentId: source.id });
-		expect(await assessments.get(orgId, copy.id)).toMatchObject({ title: "Ours now" });
+		expect(await assessments.restoreCurated({ orgId, jobId: draft.id })).toMatchObject({
+			id: source.id,
+		});
+		expect(await jobs.readOrgJob(orgId, draft.id)).toMatchObject({ assessmentId: source.id });
+		expect(await assessments.readOrgAssessment(orgId, copy.id)).toMatchObject({
+			title: "Ours now",
+		});
 	});
 
 	it("returns null for a curated assessment, one made from scratch, and a published job", async () => {
@@ -209,6 +218,6 @@ describe("Assessments.restore", () => {
 		const open = await publishedUsing(orgId, copy.id);
 
 		for (const { id } of [...drafts, open])
-			expect(await assessments.restore({ orgId, jobId: id })).toBeNull();
+			expect(await assessments.restoreCurated({ orgId, jobId: id })).toBeNull();
 	});
 });

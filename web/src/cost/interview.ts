@@ -269,6 +269,6 @@ export function interviewCall(voice: VoiceModels): Stage {
 		},
 		// Technical and behavioural criteria, plus knockouts.
 		rubricQuestions: 20,
-		pricing: { roundUpToEgp: 5 },
+		pricing: { roundUpTo: 5 },
 	});
 }

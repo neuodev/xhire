@@ -60,7 +60,7 @@ export async function readScreeningEvidence(applicationId: ApplicationId): Promi
 		models.interviews.readSections(interview.id),
 		models.interviews.readNotes(interview.id),
 		readCalls(applicationId, sessions),
-		readCvText(applicant.cv),
+		readCvText(applicant.cvKey),
 		readAnalyzed(applicationId),
 		models.interviews.readTalkedMs(interview.id),
 	]);

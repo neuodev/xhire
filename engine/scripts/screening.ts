@@ -16,7 +16,7 @@ import { ApplicationIdSchema, safe } from "@xhire/common";
 import { judgeScreening, readScreeningEvidence } from "@/activities/interview/screening";
 import { connectDb } from "@/database";
 import { renderScreeningQuestions } from "@/interview/screening/questions";
-import { buildReport } from "@/interview/screening/report";
+import { buildScorecard } from "@/interview/screening/report";
 import { findSkipReason, renderScreeningState } from "@/interview/screening/state";
 
 /** The indent the JSON files are written with, for a person to read them. */
@@ -45,7 +45,7 @@ async function evaluate(given: string): Promise<void> {
 	const judgement = await judgeScreening({ applicationId, evidence: read.evidence });
 	await Promise.all([
 		writeFile(join(folder, "output.json"), json(judgement.answers)),
-		writeFile(join(folder, "report.md"), buildReport(judgement.answers, read.evidence).print()),
+		writeFile(join(folder, "report.md"), buildScorecard(judgement.answers, read.evidence).print()),
 	]);
 	console.info(`${applicationId}: ${join(folder, "report.md")}`);
 }

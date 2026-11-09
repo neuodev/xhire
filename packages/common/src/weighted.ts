@@ -1,4 +1,4 @@
-import { divideWhole, powerOfBase, type Q, type QUnit, requireSafe } from "@/math";
+import { powerOfBase, type Q, type QUnit, requireSafe } from "@/math";
 
 /**
  * Weighted sums and averages of scaled values, exact until the last step, where they round to the
@@ -21,7 +21,7 @@ function addUp<Unit extends string, Item extends Weighted>(
 ) {
 	const scale = Math.max(0, ...items.map((item) => item.weight.scale));
 	const sum = items.reduce(
-		(total, item) => requireSafe(total + readValue(item).toUnits() * item.weight.unitsAt(scale)),
+		(total, item) => requireSafe(total + readValue(item).units * item.weight.unitsAt(scale)),
 		0,
 	);
 	const weights = items.reduce((total, item) => requireSafe(total + item.weight.unitsAt(scale)), 0);
@@ -39,13 +39,15 @@ export function weightedSum<Unit extends string, Item extends Weighted>(
 	readValue: (item: Item) => Q<Unit>,
 ): Q<Unit> {
 	const total = addUp(items, readValue);
-	return unit.fromUnits(
-		divideWhole({
-			numerator: total.sum,
-			denominator: powerOfBase(total.scale),
-			rounding: "nearest",
-		}),
-	);
+	/**
+	 * The sum is in the unit's scale and the weights' together, so its real value is the sum over both:
+	 *   625,000 at scale 2 and 2 → 625,000 / (100 × 100) = 62.50
+	 */
+	return unit.ratio({
+		part: total.sum,
+		whole: requireSafe(powerOfBase(total.scale) * powerOfBase(unit.scale)),
+		rounding: "nearest",
+	});
 }
 
 /**
@@ -58,7 +60,13 @@ export function weightedAverage<Unit extends string, Item extends Weighted>(
 	readValue: (item: Item) => Q<Unit>,
 ): Q<Unit> {
 	const total = addUp(items, readValue);
-	return unit.fromUnits(
-		divideWhole({ numerator: total.sum, denominator: total.weights, rounding: "nearest" }),
-	);
+	/**
+	 * The weights' scale cancels between the sum and their total, leaving the unit's scale to divide out:
+	 *   300,000 over weights 40, at scale 2 → 300,000 / (40 × 100) = 75.00
+	 */
+	return unit.ratio({
+		part: total.sum,
+		whole: requireSafe(total.weights * powerOfBase(unit.scale)),
+		rounding: "nearest",
+	});
 }

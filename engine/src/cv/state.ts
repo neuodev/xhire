@@ -31,13 +31,13 @@ const cv = section({
 export const cvPrompt = prompt(jobSection, cv);
 
 /**
- *   state({ brief, document, now }) →
+ *   renderCvState({ brief, document, now }) →
  *     # Job
  *     The job the candidate applied to. Role: Backend Engineer …
  *     # Candidate's CV
  *     Today's date: 2026-10-16 …
  */
-export function state({
+export function renderCvState({
 	brief,
 	document,
 	now,

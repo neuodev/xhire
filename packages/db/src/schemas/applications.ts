@@ -69,6 +69,33 @@ export const ApplicationFullStateSchema = z.strictObject({
 
 export type ApplicationFullState = z.infer<typeof ApplicationFullStateSchema>;
 
+/** A phase as D1 keeps it for a move: its names are the workflows' to check (@xhire/workflows). */
+const StoredPhaseSchema = z.strictObject({ name: z.string().min(1), sub: z.string().min(1) });
+
+/** A move the job has ordered: where the application was seen, and where that leaves it. */
+const StoredAdvanceSchema = z.strictObject({ from: StoredPhaseSchema, to: StoredPhaseSchema });
+
+/**
+ * A move the job is about to order, written before it is sent:
+ *   { applicationId, from: { name: "analysis", sub: "analyzed" }, to: { name: "screening", sub: "inviting" } }
+ */
+export const ReservedAdvanceSchema = StoredAdvanceSchema.extend({
+	applicationId: ApplicationIdSchema,
+});
+
+export type ReservedAdvance = z.infer<typeof ReservedAdvanceSchema>;
+
+/**
+ * An application as a job's fresh run reads it: its full state, how many times it has told the job where
+ * it stands, 0 before the first, and the move ordered that it has not reported on since, null for none.
+ */
+export const JobApplicationStateSchema = ApplicationFullStateSchema.extend({
+	version: z.number().int().min(0),
+	advance: jsonColumn(StoredAdvanceSchema).nullable(),
+});
+
+export type JobApplicationState = z.infer<typeof JobApplicationStateSchema>;
+
 /** The most a candidate can ask for, in EGP a month: refuses a typo such as an extra zero. */
 export const MAX_MONTHLY_SALARY = 1_000_000;
 

@@ -41,6 +41,8 @@ export type StepPayloads = {
 	analyzed: Nothing;
 	/** The same, and their score raised a flag, so the job has no gate for them. */
 	flagged: Nothing;
+	/** The job's reads filled up since it was released, so nothing was read or paid for. */
+	"analysis-refused": Nothing;
 	/** The candidate is invited to the stage's interview. */
 	"interview-invited": { id: InterviewId; lookAt: number };
 	/** No plan could be written, so the candidate was not invited. */
@@ -52,9 +54,9 @@ export type StepPayloads = {
 		/** Whether its first question has begun. */
 		started: boolean;
 		/** The invitation's reminders sent, with any this look sent. */
-		reminders: number;
+		reminderCount: number;
 		/** The follow-ups sent, with any this look sent. */
-		followUps: number;
+		followUpCount: number;
 		/** When to look next, in ms since the epoch. */
 		lookAt: number;
 		/** When the room first could not be read; null if it could. */
@@ -82,6 +84,8 @@ export type StepPayloads = {
 	"assessment-lapsed": { type: ReminderType };
 	/** The assessment's charge is held, the job having released the submission. */
 	"assessment-charged": { chargeId: TransactionId };
+	/** The assessment's seats filled up since the job released it: it goes back to waiting, unpaid. */
+	"assessment-refused": Nothing;
 	/** The receipt is emailed and the submitted repository archived. */
 	"assessment-pulled": Nothing;
 	/** The submission is evaluated, and its charge settled or cancelled. */
@@ -236,6 +240,12 @@ function applyFirstFit<P>(...rows: readonly Transition<P>[]): Transition<P> {
 /** A signal that only starts a run: it fits, and there is nothing left for it to change. */
 const acceptSignal: Transition<unknown> = () => true;
 
+/** The job asked where the application stands, so it is told again, whatever it was told last. */
+const forgetReported: Transition<unknown> = (data) => {
+	data.lastReportedPhase = null;
+	return true;
+};
+
 /** The interview's statuses after which the candidate may move on to the assessment. */
 const INTERVIEW_OVER: ReadonlySet<InterviewRunState["status"]> = new Set([
 	"uninvited",
@@ -247,7 +257,9 @@ const INTERVIEW_OVER: ReadonlySet<InterviewRunState["status"]> = new Set([
 
 /**
  * What each signal does. `applied` and `resume` only start a run, which reads where the application
- * stands from D1. `advance` moves on only a candidate waiting at the phase it names:
+ * stands from D1; `applied` also releases one left unread again, and at any other phase makes the
+ * application report once more, to a job's fresh run. `advance` moves on only a candidate waiting at the
+ * phase it names:
  *   at analysis, analyzed;    from analysis, analyzed    → screening, inviting
  *   at screening, dormant;    from screening, dormant    → assessment, inviting
  *   at assessment, submitted; from assessment, submitted → assessment, holding: released to be evaluated
@@ -263,7 +275,16 @@ const INTERVIEW_OVER: ReadonlySet<InterviewRunState["status"]> = new Set([
  * Opening counts only the first time, and leaves a dormant candidate dormant, with no more reminders.
  */
 export const ON_SIGNAL: SignalTransitions = {
-	applied: acceptSignal,
+	applied: applyFirstFit(
+		leaveStage({
+			from: "analysis",
+			when: (stage) => stage.status === "unread",
+			change: (data) => {
+				data.stage = { name: "analysis", status: "reading" };
+			},
+		}),
+		forgetReported,
+	),
 	resume: acceptSignal,
 	advance: applyFirstFit(
 		leaveStage({
@@ -313,7 +334,7 @@ export const ON_SIGNAL: SignalTransitions = {
 		change: ({ assessment, payload }) => {
 			assessment.type = "submit";
 			assessment.since = payload.openedAt;
-			assessment.reminders = 0;
+			assessment.reminderCount = 0;
 			assessment.due = false;
 		},
 	}),
@@ -357,14 +378,21 @@ export const ON_STEP: StepTransitions = {
 			data.stage = { name: "analysis", status: "flagged" };
 		},
 	}),
+	"analysis-refused": leaveStage({
+		from: "analysis",
+		when: (stage) => stage.status === "reading",
+		change: (data) => {
+			data.stage = { name: "analysis", status: "unread" };
+		},
+	}),
 	"interview-invited": buildInterviewRow({
 		from: "inviting",
 		change: ({ stage, payload }) => {
 			stage.interview = {
 				status: "invited",
 				id: payload.id,
-				reminders: 0,
-				followUps: 0,
+				reminderCount: 0,
+				followUpCount: 0,
 				lookAt: payload.lookAt,
 				due: false,
 				again: false,
@@ -388,8 +416,8 @@ export const ON_STEP: StepTransitions = {
 			stage.interview = {
 				status: payload.started ? "started" : "invited",
 				id: interview.id,
-				reminders: payload.reminders,
-				followUps: payload.followUps,
+				reminderCount: payload.reminderCount,
+				followUpCount: payload.followUpCount,
 				lookAt: payload.lookAt,
 				due: interview.again,
 				again: false,
@@ -445,7 +473,7 @@ export const ON_STEP: StepTransitions = {
 				status: "invited",
 				type: "start",
 				since: payload.assignedAt,
-				reminders: 0,
+				reminderCount: 0,
 				due: false,
 				dormant: false,
 			};
@@ -455,7 +483,7 @@ export const ON_STEP: StepTransitions = {
 		from: "invited",
 		when: (assessment, { type }) => assessment.due && assessment.type === type,
 		change: ({ assessment }) => {
-			assessment.reminders += 1;
+			assessment.reminderCount += 1;
 			assessment.due = false;
 		},
 	}),
@@ -471,6 +499,12 @@ export const ON_STEP: StepTransitions = {
 		from: "holding",
 		change: ({ stage, payload }) => {
 			stage.assessment = { status: "evaluating", chargeId: payload.chargeId };
+		},
+	}),
+	"assessment-refused": buildAssessmentRow({
+		from: "holding",
+		change: ({ stage }) => {
+			stage.assessment = { status: "submitted" };
 		},
 	}),
 	"assessment-pulled": buildAssessmentRow({

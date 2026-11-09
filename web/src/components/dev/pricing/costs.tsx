@@ -1,7 +1,9 @@
+import type { Egp } from "@xhire/common";
+
 import { Section } from "@/components/common/section";
 import { exactEgp, share } from "@/components/dev/pricing/format";
 import { Bar } from "@/components/dev/pricing/parts";
-import { type LineItem, type Stage, stageCostEgp, toEgp } from "@/cost/calc";
+import { type LineItem, type Stage, stageCost, toEgp } from "@/cost/calc";
 import type { Outcome } from "@/cost/simulate";
 
 /**
@@ -26,31 +28,31 @@ export function Costs({ outcome }: { outcome: Outcome }) {
  *   Speech-to-text   11.13 EGP, 55%   ($0.0133 a minute × 15 minutes, at 55.65 EGP a dollar)
  */
 function StageCosts({ stage }: { stage: Stage }) {
-	const totalEgp = stageCostEgp(stage);
+	const total = stageCost(stage);
 	return (
-		<Section title={`${stage.name}: ${exactEgp(totalEgp)} per candidate`}>
+		<Section title={`${stage.name}: ${exactEgp(total)} per candidate`}>
 			<ul className="flex flex-col">
 				{stage.items.map((item) => (
-					<Item key={item.name} item={item} totalEgp={totalEgp} />
+					<Item key={item.name} item={item} total={total} />
 				))}
 			</ul>
 		</Section>
 	);
 }
 
-function Item({ item, totalEgp }: { item: LineItem; totalEgp: number }) {
-	const costEgp = toEgp(item.usd);
+function Item({ item, total }: { item: LineItem; total: Egp }) {
+	const cost = toEgp(item.usd);
 	return (
 		<li className="flex flex-col gap-1.5 border-b border-hairline-soft py-3 last:border-0">
 			<div className="flex items-baseline justify-between gap-4">
 				<span className="text-label-sm text-ink">{item.name}</span>
 				<span className="text-body-md text-ink tabular-nums">
-					{exactEgp(costEgp)}, {share(costEgp, totalEgp)}
+					{exactEgp(cost)}, {share(cost, total)}
 				</span>
 			</div>
 			<p className="text-body-sm text-body">{item.why}</p>
 			<p className="font-mono text-body-sm text-mute">{item.detail}</p>
-			<Bar part={costEgp} whole={totalEgp} />
+			<Bar part={cost} whole={total} />
 		</li>
 	);
 }

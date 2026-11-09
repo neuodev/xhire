@@ -39,7 +39,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
 	if (application === null) notFound();
 	const [screening, submission, technical] = await Promise.all([
 		models.interviews.readByKind({ applicationId: application.id, kind: "screening" }),
-		models.assessments.submissions.get(application.id),
+		models.assessments.submissions.readSubmission(application.id),
 		models.interviews.readByKind({ applicationId: application.id, kind: "technical" }),
 	]);
 	const journey = readJourney({

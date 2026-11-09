@@ -93,7 +93,7 @@ const context = section({
 const instructions = prompt(identity, output, language, acting, guardrails, context);
 
 /** Each locale's language, as the instructions name it. */
-const LANGUAGES = { ar: "Arabic", en: "English" } as const;
+const LANGUAGE_BY_LOCALE = { ar: "Arabic", en: "English" } as const;
 
 /** How long an ISO date is: 2026-10-18. */
 const DATE_LENGTH = "yyyy-mm-dd".length;
@@ -106,7 +106,7 @@ const DATE_LENGTH = "yyyy-mm-dd".length;
  */
 export function agentInstructions(args: AgentArgs, now: number): string {
 	return instructions.render({
-		language: LANGUAGES[args.locale],
+		language: LANGUAGE_BY_LOCALE[args.locale],
 		today: new Date(now).toISOString().slice(0, DATE_LENGTH),
 	});
 }

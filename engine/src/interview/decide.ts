@@ -85,15 +85,15 @@ export type Evidence = InterviewWithProgress & {
 	/** What LiveKit says of the room. */
 	room: Room;
 	/** The invitation's reminders sent so far. */
-	reminders: number;
+	sentReminderCount: number;
 	/** The follow-ups sent since they were last found gone. */
-	followUps: number;
+	sentFollowUpCount: number;
 };
 
 /**
  * What to do about the interview. `lookAt` is when to look again, in ms since the epoch; an action
- * without one is the last. `sent` is how many have gone once this one has, from the clock, so an engine
- * asleep through two sends one: two due, one sent → one email, `sent: 2`.
+ * without one is the last. `sentCount` is how many have gone once this one has, from the clock, so an engine
+ * asleep through two sends one: two due, one sent → one email, `sentCount: 2`.
  */
 export type Decision =
 	| { action: "already-ended"; reason: InterviewEndReason }
@@ -102,8 +102,8 @@ export type Decision =
 	| { action: "mark-dormant" }
 	/** Also starts the follow-ups' count again from none. */
 	| { action: "mark-left"; lookAt: number }
-	| { action: "send-reminder"; sent: number; lookAt: number }
-	| { action: "send-follow-up"; sent: number; lookAt: number }
+	| { action: "send-reminder"; sentCount: number; lookAt: number }
+	| { action: "send-follow-up"; sentCount: number; lookAt: number }
 	/** Only logs an error for a person: the engine never touches a call. */
 	| { action: "flag-stuck-call"; lookAt: number }
 	| { action: "wait"; lookAt: number };
@@ -221,8 +221,8 @@ export function countFollowUpsDue({
 function readNextLook({
 	evidence,
 	now,
-	reminders,
-	followUps,
+	sentReminderCount,
+	sentFollowUpCount,
 	leftAt,
 }: {
 	/** What the probe found. */
@@ -230,20 +230,20 @@ function readNextLook({
 	/** The moment of this look. */
 	now: number;
 	/** The reminders sent, with any this look sends. */
-	reminders: number;
+	sentReminderCount: number;
 	/** The follow-ups sent, with any this look sends. */
-	followUps: number;
+	sentFollowUpCount: number;
 	/** When they were found gone, with this look's; null while they are not. */
 	leftAt: number | null;
 }): number {
 	const candidates = [evidence.expiresAt];
 
 	/** The next reminder, while they have not started and any is left to send. */
-	if (evidence.startedAt === null && reminders < MAX_REMINDERS)
-		candidates.push(evidence.invitedAt + (reminders + 1) * REMINDER_INTERVAL_MS);
+	if (evidence.startedAt === null && sentReminderCount < MAX_REMINDERS)
+		candidates.push(evidence.invitedAt + (sentReminderCount + 1) * REMINDER_INTERVAL_MS);
 
 	/** The next follow-up, once started and gone, while any is left to send. */
-	const delay = FOLLOW_UP_DELAYS_MS.at(followUps);
+	const delay = FOLLOW_UP_DELAYS_MS.at(sentFollowUpCount);
 	if (evidence.startedAt !== null && leftAt !== null && delay !== undefined)
 		candidates.push(leftAt + delay);
 
@@ -291,46 +291,46 @@ export function decideInterview({ evidence, now }: ProbeResult): Decision {
 		const lookAt = readNextLook({
 			evidence,
 			now,
-			reminders: evidence.reminders,
-			followUps: 0,
+			sentReminderCount: evidence.sentReminderCount,
+			sentFollowUpCount: 0,
 			leftAt: now,
 		});
 		return { action: "mark-left", lookAt };
 	}
 
 	/** Row 9: a follow-up is due, keeping the count the clock gives. */
-	const followUps =
+	const followUpsDueCount =
 		evidence.leftAt === null ? 0 : countFollowUpsDue({ leftAt: evidence.leftAt, now });
-	if (started && followUps > evidence.followUps) {
+	if (started && followUpsDueCount > evidence.sentFollowUpCount) {
 		const lookAt = readNextLook({
 			evidence,
 			now,
-			reminders: evidence.reminders,
-			followUps,
+			sentReminderCount: evidence.sentReminderCount,
+			sentFollowUpCount: followUpsDueCount,
 			leftAt: evidence.leftAt,
 		});
-		return { action: "send-follow-up", sent: followUps, lookAt };
+		return { action: "send-follow-up", sentCount: followUpsDueCount, lookAt };
 	}
 
 	/** Row 10: a reminder is due, keeping the count the clock gives. */
-	const reminders = countRemindersDue({ since: evidence.invitedAt, now });
-	if (!started && reminders > evidence.reminders) {
+	const remindersDueCount = countRemindersDue({ since: evidence.invitedAt, now });
+	if (!started && remindersDueCount > evidence.sentReminderCount) {
 		const lookAt = readNextLook({
 			evidence,
 			now,
-			reminders,
-			followUps: evidence.followUps,
+			sentReminderCount: remindersDueCount,
+			sentFollowUpCount: evidence.sentFollowUpCount,
 			leftAt: evidence.leftAt,
 		});
-		return { action: "send-reminder", sent: reminders, lookAt };
+		return { action: "send-reminder", sentCount: remindersDueCount, lookAt };
 	}
 
 	/** Row 11: nothing is due yet. */
 	const lookAt = readNextLook({
 		evidence,
 		now,
-		reminders: evidence.reminders,
-		followUps: evidence.followUps,
+		sentReminderCount: evidence.sentReminderCount,
+		sentFollowUpCount: evidence.sentFollowUpCount,
 		leftAt: evidence.leftAt,
 	});
 	return { action: "wait", lookAt };

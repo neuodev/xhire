@@ -116,7 +116,7 @@ const sourcesPrompt = prompt(
 );
 
 /** What analysis found, by source; null for a source not analyzed. */
-export type Analyzed = {
+export type ReportBySource = {
 	/** What reading the CV found. */
 	cv: CvReport | null;
 	/** What reading the LinkedIn found. */
@@ -136,7 +136,7 @@ export type Sources = {
 	/** The text Clef picked their GitHub repositories from; null when there is none. */
 	github: string | null;
 	/** What analysis found. */
-	analyzed: Analyzed;
+	analyzed: ReportBySource;
 	/** Today, in ms since the epoch: the workflow's clock. */
 	now: number;
 };
@@ -147,7 +147,7 @@ const ISO_DATE_LENGTH = "2026-10-16".length;
 /**
  * The message, for this candidate.
  *
- *   sources({ brief, cv, linkedin, github, analyzed, now }) →
+ *   renderSourcesMessage({ brief, cv, linkedin, github, analyzed, now }) →
  *     # Job …
  *     # Candidate's CV …
  *     # Candidate's LinkedIn, as the analysis read it …
@@ -155,7 +155,14 @@ const ISO_DATE_LENGTH = "2026-10-16".length;
  *     # What the analysis found
  *     ## CV …  ## LinkedIn …  ## GitHub …
  */
-export function sources({ brief, cv, linkedin, github, analyzed, now }: Sources): string {
+export function renderSourcesMessage({
+	brief,
+	cv,
+	linkedin,
+	github,
+	analyzed,
+	now,
+}: Sources): string {
 	return sourcesPrompt.render({
 		...buildJobValues(brief),
 		today: new Date(now).toISOString().slice(0, ISO_DATE_LENGTH),
@@ -167,7 +174,7 @@ export function sources({ brief, cv, linkedin, github, analyzed, now }: Sources)
 }
 
 /** The values analysisSection renders: each source, under its name, with what was found about it. */
-export function buildFindings(analyzed: Analyzed) {
+export function buildFindings(analyzed: ReportBySource) {
 	return [
 		{ source: "CV", lines: cvFindings(analyzed.cv) },
 		{ source: "LinkedIn", lines: linkedinFindings(analyzed.linkedin) },
