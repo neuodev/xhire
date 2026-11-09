@@ -24,9 +24,9 @@ import { techShare } from "@/cost/market";
  */
 export const people = {
 	/** Reads CVs, writes to candidates, schedules, holds screening calls. */
-	recruiter: { monthlySalaryEgp: 20_000 },
+	recruiter: { monthlySalary: 20_000 },
 	/** A senior engineer or hiring manager: reviews assessments, interviews. */
-	senior: { monthlySalaryEgp: 60_000 },
+	senior: { monthlySalary: 60_000 },
 };
 
 /** What an employee costs beyond the salary, and their working hours. */

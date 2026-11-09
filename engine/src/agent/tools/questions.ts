@@ -74,7 +74,7 @@ const QUESTION_TEXT_FIELDS: Record<(typeof QUESTION_TEXTS)[number], TextField> =
 
 /** The question the draft uses, whole; a ToolError when it has none to edit. */
 async function questionOfDraft(orgId: OrgId, jobId: JobId): Promise<Question> {
-	const job = await models.jobs.get(orgId, jobId);
+	const job = await models.jobs.readOrgJob(orgId, jobId);
 	if (job === null || job.questionId === null) throw new ToolError(NO_QUESTION);
 	const question = await models.questions.get(orgId, job.questionId);
 	if (question === null) throw new ToolError(NO_QUESTION);

@@ -10,33 +10,33 @@ const fineShare = Q.unit("fine-share", 4);
 describe("weightedSum", () => {
 	it("adds each value by its weight", () => {
 		const items = [
-			{ amount: money(80), weight: share.fromUnits(30) },
-			{ amount: money(55), weight: share.fromUnits(70) },
+			{ amount: money(80), weight: share(0.3) },
+			{ amount: money(55), weight: share(0.7) },
 		];
 
-		expect(weightedSum(money, items, (item) => item.amount).toUnits()).toBe(6_250);
+		expect(weightedSum(money, items, (item) => item.amount).units).toBe(6_250);
 	});
 
 	it("rounds only at the end", () => {
 		const items = [
-			{ amount: money.fromUnits(1), weight: share.fromUnits(50) },
-			{ amount: money.fromUnits(1), weight: share.fromUnits(50) },
+			{ amount: money(0.01), weight: share(0.5) },
+			{ amount: money(0.01), weight: share(0.5) },
 		];
 
-		expect(weightedSum(money, items, (item) => item.amount).toUnits()).toBe(1);
+		expect(weightedSum(money, items, (item) => item.amount).units).toBe(1);
 	});
 
 	it("aligns weights of different scales", () => {
 		const items = [
-			{ amount: money(10), weight: share.fromUnits(50) },
-			{ amount: money(10), weight: fineShare.fromUnits(5_000) },
+			{ amount: money(10), weight: share(0.5) },
+			{ amount: money(10), weight: fineShare(0.5) },
 		];
 
-		expect(weightedSum(money, items, (item) => item.amount).toUnits()).toBe(1_000);
+		expect(weightedSum(money, items, (item) => item.amount).units).toBe(1_000);
 	});
 
 	it("gives zero for a sum of nothing", () => {
-		expect(weightedSum(money, [], () => money.zero).toUnits()).toBe(0);
+		expect(weightedSum(money, [], () => money.zero).units).toBe(0);
 	});
 });
 
@@ -47,7 +47,7 @@ describe("weightedAverage", () => {
 			{ amount: money(50), weight: share(20) },
 		];
 
-		expect(weightedAverage(money, items, (item) => item.amount).toUnits()).toBe(7_500);
+		expect(weightedAverage(money, items, (item) => item.amount).units).toBe(7_500);
 	});
 
 	it("throws averaging nothing", () => {

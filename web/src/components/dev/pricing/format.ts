@@ -1,6 +1,9 @@
+import { count, type Egp, egp as egpUnit } from "@xhire/common";
+
 /**
  * How the simulator writes numbers: Western digits with thousands separators, as everywhere
- * in the product, and the currency after the amount.
+ * in the product, and the currency after the amount. Only here do the model's amounts stop being
+ * whole numbers of their unit.
  */
 
 const wholeNumber = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
@@ -15,13 +18,30 @@ export function whole(value: number): string {
 }
 
 /** 1,234 EGP: prices and totals. */
-export function egp(value: number): string {
-	return `${wholeNumber.format(value)} EGP`;
+export function egp(value: Egp): string {
+	return `${wholeNumber.format(egpUnit.of(value).toNumber())} EGP`;
 }
 
 /** 2.13 EGP: costs per candidate, too small to round. */
-export function exactEgp(value: number): string {
-	return `${twoDecimals.format(value)} EGP`;
+export function exactEgp(value: Egp): string {
+	return `${twoDecimals.format(egpUnit.of(value).toNumber())} EGP`;
+}
+
+/**
+ * One job's amount over a period's jobs.
+ *   6,340 EGP over 250 jobs, 12 months → 19,020,000 EGP
+ */
+export function egpOverJobs({
+	amount,
+	jobs,
+	months,
+}: {
+	amount: Egp;
+	jobs: number;
+	months: number;
+}): string {
+	const total = egpUnit.of(amount).times(count(jobs)).times(count(months));
+	return `${wholeNumber.format(total.toNumber())} EGP`;
 }
 
 /** 0.7 → 70% */

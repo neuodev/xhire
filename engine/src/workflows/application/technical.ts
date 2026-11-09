@@ -233,7 +233,7 @@ function scoreTechnicalJudgement(judgement: TechnicalJudgement | null): Scored |
 	return {
 		version: SCORE_VERSION,
 		score: scoreTechnical({ ...judgement.review.answers, ...judgement.coding.answers }),
-		spent: [
+		requests: [
 			...spentOn("technical-evaluation", judgement.review),
 			...spentOn("technical-evaluation", judgement.coding),
 		],

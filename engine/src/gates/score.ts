@@ -24,7 +24,7 @@ export type Gate = Exclude<Stage, "analysis">;
 export type StageResult = Pick<StageScore, "score" | "confidence" | "flags">;
 
 /** A candidate's saved results so far, by stage. */
-export type StageResults = Partial<Record<Stage, StageResult>>;
+export type ResultByStage = Partial<Record<Stage, StageResult>>;
 
 /** How much one stage counts at a gate. */
 type StageWeight = { stage: Stage; weight: PercentQ };
@@ -68,17 +68,17 @@ export type GateScore = {
 /** One stage's saved result with its weight; null when the stage has no score. */
 function readWeightedResult({
 	stageWeight,
-	results,
+	resultByStage,
 }: {
 	stageWeight: StageWeight;
-	results: StageResults;
+	resultByStage: ResultByStage;
 }): WeightedResult | null {
-	const result = results[stageWeight.stage];
+	const result = resultByStage[stageWeight.stage];
 	if (result === undefined || result.score === null) return null;
 	return {
 		weight: stageWeight.weight,
-		score: points.fromUnits(result.score),
-		confidence: fraction.fromUnits(result.confidence),
+		score: points.of(result.score),
+		confidence: fraction.of(result.confidence),
 	};
 }
 
@@ -90,18 +90,18 @@ function readWeightedResult({
  */
 export function scoreCandidateAtGate({
 	gate,
-	results,
+	resultByStage,
 }: {
 	gate: Gate;
-	results: StageResults;
+	resultByStage: ResultByStage;
 }): GateScore | null {
 	const weights = GATE_WEIGHTS[gate];
 
 	/** The latest stage's result, then the earlier ones', dropping any with no score. */
-	const latestStage = readWeightedResult({ stageWeight: weights.latestStage, results });
+	const latestStage = readWeightedResult({ stageWeight: weights.latestStage, resultByStage });
 	if (latestStage === null) return null;
 	const earlierStages = weights.earlierStages.flatMap((stageWeight) => {
-		const result = readWeightedResult({ stageWeight, results });
+		const result = readWeightedResult({ stageWeight, resultByStage });
 		if (result === null) return [];
 		return [result];
 	});
@@ -111,8 +111,8 @@ export function scoreCandidateAtGate({
 
 	const allStages = [latestStage, ...earlierStages];
 	return {
-		score: weightedSum(points, allStages, (stage) => stage.score).toUnits(),
-		confidence: weightedSum(fraction, allStages, (stage) => stage.confidence).toUnits(),
-		latestStageScore: latestStage.score.toUnits(),
+		score: weightedSum(points, allStages, (stage) => stage.score).units,
+		confidence: weightedSum(fraction, allStages, (stage) => stage.confidence).units,
+		latestStageScore: latestStage.score.units,
 	};
 }

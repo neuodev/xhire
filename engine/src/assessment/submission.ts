@@ -48,7 +48,7 @@ export type Submission = {
 		latest: PullRequest[];
 		/** All of them, and how many were merged. */
 		total: number;
-		merged: number;
+		mergedCount: number;
 	};
 	/** Its issues: the latest, and how many there are and are closed. */
 	issues: {
@@ -56,6 +56,6 @@ export type Submission = {
 		latest: Issue[];
 		/** All of them, and how many are closed. */
 		total: number;
-		closed: number;
+		closedCount: number;
 	};
 };

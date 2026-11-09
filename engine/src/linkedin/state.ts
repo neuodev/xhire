@@ -190,7 +190,7 @@ const cv = section({
 export const linkedinPrompt = prompt(jobSection, profile, cv, recommendations, activity);
 
 /** The text Clef reads about this candidate's LinkedIn, each recommendation numbered from 1. */
-export function state({
+export function renderLinkedinState({
 	brief,
 	linkedin,
 	cv,

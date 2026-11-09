@@ -2,7 +2,7 @@ import { costOf, MODELS, pricesFor, textOnly } from "@xhire/common";
 import type { ModelUsage } from "@xhire/db/schemas";
 
 import type { Applicant } from "@/activities/application";
-import type { Spent } from "@/analysis/analyzed";
+import type { TaskRequest } from "@/analysis/analyzed";
 import { newUsageId } from "@/workflows/ids";
 
 /**
@@ -21,15 +21,15 @@ import { newUsageId } from "@/workflows/ids";
 export function usageRows({
 	applicant,
 	phase,
-	spent,
+	requests,
 	now,
 }: {
 	applicant: Applicant;
 	phase: ModelUsage["phase"];
-	spent: readonly Spent[];
+	requests: readonly TaskRequest[];
 	now: number;
 }): ModelUsage[] {
-	return spent.map((request) => {
+	return requests.map((request) => {
 		const { provider } = MODELS[request.model];
 		/** Every model a phase asks reads text: its tokens, and no audio or characters. */
 		const used = textOnly(request);

@@ -1,4 +1,4 @@
-import { STAGE_PRICES } from "@xhire/common";
+import { type Egp, egp, PRICE_BY_STAGE } from "@xhire/common";
 import type { Balance } from "@xhire/db/schemas";
 import { TriangleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -25,7 +25,7 @@ export function Credit({ balance }: { balance: Balance }) {
 	return (
 		<SettingsSection title={t("title")}>
 			<SettingRow label={t("available")} hint={t("availableHint")}>
-				<Amount piastres={balance.available} />
+				<Amount egp={balance.available} />
 			</SettingRow>
 			<Held held={balance.held} />
 			<Short available={balance.available} />
@@ -37,21 +37,21 @@ export function Credit({ balance }: { balance: Balance }) {
 }
 
 /** An amount at a row's end, where Linear puts a row's control: 15px, weight 600. */
-function Amount({ piastres }: { piastres: number }) {
+function Amount({ egp: amount }: { egp: Egp }) {
 	return (
 		<span className="text-section text-ink tabular-nums">
-			<Money piastres={piastres} />
+			<Money egp={amount} />
 		</span>
 	);
 }
 
 /** What pending charges set aside, a row of its own only while there are some. */
-function Held({ held }: { held: number }) {
+function Held({ held }: { held: Egp }) {
 	const t = useTranslations("billing.credit");
-	if (held === 0) return null;
+	if (egp.of(held).isZero()) return null;
 	return (
 		<SettingRow label={t("held")} hint={t("heldHint")}>
-			<Amount piastres={held} />
+			<Amount egp={held} />
 		</SettingRow>
 	);
 }
@@ -61,9 +61,9 @@ function Held({ held }: { held: number }) {
  * new applicants wait, unanalysed, until credit is added. A row of the card, marked by its amber
  * icon alone, as Linear marks what needs attention with colour rather than a box.
  */
-function Short({ available }: { available: number }) {
+function Short({ available }: { available: Egp }) {
 	const t = useTranslations("billing.credit");
-	if (available >= STAGE_PRICES.analysis) return null;
+	if (egp.of(available).gte(PRICE_BY_STAGE.analysis)) return null;
 	return (
 		<li className="flex items-start gap-2 px-4 py-3">
 			<TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />

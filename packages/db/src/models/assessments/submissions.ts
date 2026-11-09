@@ -47,7 +47,7 @@ export class Submissions {
 	}
 
 	/** The application's submission; null before the assessment is assigned. */
-	async get(applicationId: ApplicationId): Promise<AssessmentSubmission | null> {
+	async readSubmission(applicationId: ApplicationId): Promise<AssessmentSubmission | null> {
 		const row = await db
 			.selectFrom("assessmentSubmissions")
 			.selectAll()
@@ -61,7 +61,7 @@ export class Submissions {
 	 * The candidate's submission for their application's assessment, with what they read of it. Null
 	 * before it is assigned, or for someone else's application.
 	 */
-	async ofCandidate({
+	async readCandidateSubmission({
 		userId,
 		applicationId,
 	}: {
@@ -87,7 +87,7 @@ export class Submissions {
 	}
 
 	/** What the application's submission is graded against; null before the assessment is assigned. */
-	async grading(applicationId: ApplicationId): Promise<Grading | null> {
+	async readGrading(applicationId: ApplicationId): Promise<Grading | null> {
 		const row = await db
 			.selectFrom("assessmentSubmissions")
 			.innerJoin("applications", "applications.id", "assessmentSubmissions.applicationId")

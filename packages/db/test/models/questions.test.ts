@@ -396,7 +396,7 @@ describe("Questions.restore", () => {
 		const copy = await companyCopy({ orgId, jobId: draft.id });
 
 		expect(await questions.restore({ orgId, jobId: draft.id })).toEqual(ours);
-		expect(await jobs.get(orgId, draft.id)).toMatchObject({ questionId: ours.id });
+		expect(await jobs.readOrgJob(orgId, draft.id)).toMatchObject({ questionId: ours.id });
 		expect(await questions.get(orgId, copy.id)).toMatchObject({ title: "Ours now" });
 	});
 
@@ -419,7 +419,7 @@ describe("Questions.restore", () => {
 		await ours.unpublish(question.id);
 
 		expect(await questions.restore({ orgId, jobId: draft.id })).toBeNull();
-		expect(await jobs.get(orgId, draft.id)).toMatchObject({ questionId: copy.id });
+		expect(await jobs.readOrgJob(orgId, draft.id)).toMatchObject({ questionId: copy.id });
 	});
 });
 

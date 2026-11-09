@@ -63,7 +63,7 @@ export async function agent({ state: carried, ...args }: AgentRun): Promise<void
 	const state = carried ? AgentState.from(carried) : AgentState.initial();
 	state.setHandler();
 	if (carried === undefined) state.opened(await openAgentSession({ args, now: Date.now() }));
-	while (await nextMessages(args, state)) await respond(args, state);
+	while (await waitForMessages(args, state)) await respond(args, state);
 }
 
 /**
@@ -72,7 +72,7 @@ export async function agent({ state: carried, ...args }: AgentRun): Promise<void
  * Temporal suggests it or a newer build is the target: only a waiting run can, with no turn half
  * done.
  */
-async function nextMessages(args: AgentArgs, state: AgentState): Promise<boolean> {
+async function waitForMessages(args: AgentArgs, state: AgentState): Promise<boolean> {
 	if (state.hasMessages) return true;
 	const { continueAsNewSuggested, targetWorkerDeploymentVersionChanged } = workflowInfo();
 	if (continueAsNewSuggested || targetWorkerDeploymentVersionChanged)
@@ -87,29 +87,34 @@ async function nextMessages(args: AgentArgs, state: AgentState): Promise<boolean
 async function respond(args: AgentArgs, state: AgentState): Promise<void> {
 	await name(args, state);
 	for (let turn = 0; turn < MAX_TURNS; turn += 1) {
-		await keepMessages(args, state);
+		await saveInboxMessages(args, state);
 		const asked = await safe(askAgent(args));
 		if (asked.errored()) {
 			log.error("The model could not answer", { error: asked.error().message });
-			return await keep(args, state, [{ kind: "error", reason: "failed" }]);
+			return await saveBlocks(args, state, [{ kind: "error", reason: "failed" }]);
 		}
 		const answer = asked.unwrap();
 		await recordUsage([turnUsage({ args, tokens: answer.tokens, now: Date.now() })]);
-		await keep(args, state, answer.blocks);
+		await saveBlocks(args, state, answer.blocks);
 		const calls = answer.blocks.flatMap((block) => (block.kind === "tool-call" ? [block] : []));
-		if (calls.length === 0 && !state.hasMessages) return await answered(args, state, answer.blocks);
+		if (calls.length === 0 && !state.hasMessages)
+			return await reportEmptyAnswer(args, state, answer.blocks);
 		for (const call of calls) await runCall(args, state, call);
 	}
-	await keep(args, state, [{ kind: "error", reason: "too-many-steps" }]);
+	await saveBlocks(args, state, [{ kind: "error", reason: "too-many-steps" }]);
 }
 
 /**
  * The model ended its turn: when it said nothing at all (a refusal, or running out of tokens
  * mid-thought), the turn ends in an error, so the page never waits on silence.
  */
-async function answered(args: AgentArgs, state: AgentState, blocks: readonly AgentBlock[]) {
+async function reportEmptyAnswer(
+	args: AgentArgs,
+	state: AgentState,
+	blocks: readonly AgentBlock[],
+) {
 	if (blocks.some((block) => block.kind === "assistant-message")) return;
-	await keep(args, state, [{ kind: "error", reason: "failed" }]);
+	await saveBlocks(args, state, [{ kind: "error", reason: "failed" }]);
 }
 
 /** Names the session after its first message, once. */
@@ -135,7 +140,7 @@ function titleOf({ text }: Message): string {
  * it was written on in a few words (viewPage): its path, and its job's id, title and status as
  * they are now. The model reads it before the message; the chat shows none of it.
  */
-async function keepMessages(args: AgentArgs, state: AgentState): Promise<void> {
+async function saveInboxMessages(args: AgentArgs, state: AgentState): Promise<void> {
 	for (const message of state.takeInbox()) {
 		const page = await viewPage({ session: args, page: message.page });
 		const block: AgentBlock = { kind: "user-message", text: message.text, page };
@@ -144,7 +149,7 @@ async function keepMessages(args: AgentArgs, state: AgentState): Promise<void> {
 }
 
 /** Keeps the blocks as the session's next events, in order. */
-async function keep(args: AgentArgs, state: AgentState, blocks: readonly AgentBlock[]) {
+async function saveBlocks(args: AgentArgs, state: AgentState, blocks: readonly AgentBlock[]) {
 	if (blocks.length === 0) return;
 	await saveAgentEvents(blocks.map((block) => eventOf(args, state, block, newEventId())));
 }
@@ -169,14 +174,14 @@ async function runCall(
 		state.awaitDecision(callId);
 		await condition(() => state.decided || state.hasMessages, DECISION_WAIT);
 		const approved = state.takeDecision();
-		await keep(args, state, [{ kind: "decision", callId, approved }]);
+		await saveBlocks(args, state, [{ kind: "decision", callId, approved }]);
 		if (!approved)
-			return await keep(args, state, [
+			return await saveBlocks(args, state, [
 				{ kind: "tool-result", callId, output: REFUSED, failed: true },
 			]);
 	}
 	const outcome = await outcomeOf(args, call);
-	await keep(args, state, [{ kind: "tool-result", callId, ...outcome }]);
+	await saveBlocks(args, state, [{ kind: "tool-result", callId, ...outcome }]);
 }
 
 /**

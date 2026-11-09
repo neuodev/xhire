@@ -85,11 +85,11 @@ export const DESCRIPTIONS = {
 /** The job as saved now, with its budget's caps per stage (null where there is none). */
 export async function readJob({ orgId, jobId }: Scope) {
 	const [job, budget] = await Promise.all([
-		models.jobs.details(orgId, jobId),
-		models.budgets.get(orgId, jobId),
+		models.jobs.readOrgJobDetails(orgId, jobId),
+		models.budgets.readOrgJobBudget(orgId, jobId),
 	]);
 	if (job === null || budget === null) throw new Error("No such job.");
-	return { ...job, budget: budget.caps };
+	return { ...job, budget: budget.capByStage };
 }
 
 /** Every write targets a draft; once a job is published it is frozen. */
@@ -156,12 +156,12 @@ export async function resolveSkill(orgId: OrgId, name: string): Promise<SkillId>
  *   → { analysis: 100, assessment: 15 }
  */
 export async function setBudget(scope: Scope, input: z.infer<typeof BudgetInput>) {
-	const job = await models.jobs.get(scope.orgId, scope.jobId);
+	const job = await models.jobs.readOrgJob(scope.orgId, scope.jobId);
 	assertSaved(job?.status === "draft");
-	const current = await models.budgets.get(scope.orgId, scope.jobId);
+	const current = await models.budgets.readOrgJobBudget(scope.orgId, scope.jobId);
 	if (current === null) throw new Error("No such job.");
-	const caps = mergeCaps(current.caps, input);
-	await models.budgets.set({ orgId: scope.orgId, jobId: scope.jobId, caps });
+	const capByStage = mergeCaps(current.capByStage, input);
+	await models.budgets.replaceCaps({ orgId: scope.orgId, jobId: scope.jobId, capByStage });
 	return readJob(scope);
 }
 

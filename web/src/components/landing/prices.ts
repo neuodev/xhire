@@ -12,7 +12,7 @@
  * shortlist is free, since it is what the other stages produce rather than more work.
  */
 
-import { STAGE_PRICES, toEgp } from "@xhire/common";
+import { count, type Egp, type EgpQ, egp, PRICE_BY_STAGE, Q } from "@xhire/common";
 
 /**
  * The stages in order. Everything below follows this list, so adding a stage means adding
@@ -31,17 +31,17 @@ export type PaidStage = (typeof PAID)[number];
 export type Counts = Record<Stage, number>;
 
 /**
- * The price per candidate at each paid stage, in EGP: the prices we charge
- * (STAGE_PRICES in @xhire/common), which the pricing simulator at /dev/pricing opens on too.
+ * The price per candidate at each paid stage: the prices we charge
+ * (PRICE_BY_STAGE in @xhire/common), which the pricing simulator at /dev/pricing opens on too.
  * Candidate analysis and the assessment are at about a 70% gross margin, the screening and
  * technical interviews lower (60% and 56%) to keep the two calls within reach. Change them in
- * STAGE_PRICES, and the charges, the landing and the simulator all follow.
+ * PRICE_BY_STAGE, and the charges, the landing and the simulator all follow.
  */
-export const PRICE: Record<PaidStage, number> = {
-	applied: toEgp(STAGE_PRICES.analysis),
-	call: toEgp(STAGE_PRICES.screening),
-	task: toEgp(STAGE_PRICES.assessment),
-	interview: toEgp(STAGE_PRICES.technical),
+export const PRICE: Record<PaidStage, EgpQ> = {
+	applied: PRICE_BY_STAGE.analysis,
+	call: PRICE_BY_STAGE.screening,
+	task: PRICE_BY_STAGE.assessment,
+	interview: PRICE_BY_STAGE.technical,
 };
 
 /**
@@ -119,19 +119,45 @@ export function settle(counts: Counts): Counts {
 }
 
 /**
- * The price of a job: each paid stage's candidates times its price, added up.
+ * What a paid stage's candidates cost, in piastres: how many times its price.
+ *
+ *   countStagePrice({ stage: "call", candidates: 45 }) = 45 × 60 EGP = 2,700 EGP (270,000 piastres)
+ */
+export function countStagePrice({
+	stage,
+	candidates,
+}: {
+	stage: PaidStage;
+	candidates: number;
+}): Egp {
+	return PRICE[stage].times(count(candidates)).units;
+}
+
+/**
+ * The price of a job, in piastres: each paid stage's candidates times its price, added up.
  *
  *   totalPrice({ applied: 150, call: 45, task: 20, interview: 10, shortlist: 5 })
  *   = 150 × 8 + 45 × 60 + 20 × 12 + 10 × 220
  *   = 1,200 + 2,700 + 240 + 2,200
- *   = 6,340 EGP
+ *   = 6,340 EGP (634,000 piastres)
  */
-export function totalPrice(counts: Counts): number {
-	return PAID.reduce((sum, stage) => sum + counts[stage] * PRICE[stage], 0);
+export function totalPrice(counts: Counts): Egp {
+	const stages = PAID.map((stage) => egp.of(countStagePrice({ stage, candidates: counts[stage] })));
+	return Q.sum(egp.zero, ...stages).units;
 }
 
 /** Western digits in both languages, as everywhere in the product (VOICE.md). */
 export const amount = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+
+/**
+ * An amount as the page shows it, in whole pounds: only here does it stop being piastres.
+ *
+ *   formatPounds(22_000)  → "220"
+ *   formatPounds(634_000) → "6,340"
+ */
+export function formatPounds(price: Egp): string {
+	return amount.format(egp.of(price).toNumber());
+}
 
 /**
  * The stage just before `stage`, or null for the first one.

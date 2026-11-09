@@ -10,7 +10,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 import {
 	judgeLinkedin,
-	keepLinkedin,
+	parseAndSaveLinkedin,
 	scrapeLinkedinComments,
 	scrapeLinkedinPosts,
 	scrapeLinkedinProfile,
@@ -133,7 +133,7 @@ describe("scrapeLinkedinPosts and scrapeLinkedinComments", () => {
 	});
 });
 
-describe("keepLinkedin", () => {
+describe("parseAndSaveLinkedin", () => {
 	beforeAll(() => {
 		memoryDb();
 	});
@@ -149,7 +149,7 @@ describe("keepLinkedin", () => {
 			post: { content: "Payments at scale" },
 		};
 
-		const read = await keepLinkedin({
+		const read = await parseAndSaveLinkedin({
 			applicationId,
 			fetchedAt: 1,
 			profile: PROFILE,
@@ -172,8 +172,14 @@ describe("keepLinkedin", () => {
 		const post = { content: "Hello", postedAt: { timestamp: NOW }, likes: 4 };
 		const blank = { content: null, postedAt: { timestamp: NOW } };
 
-		await keepLinkedin({ applicationId, fetchedAt: 1, profile: PROFILE, posts: [], comments: [] });
-		await keepLinkedin({
+		await parseAndSaveLinkedin({
+			applicationId,
+			fetchedAt: 1,
+			profile: PROFILE,
+			posts: [],
+			comments: [],
+		});
+		await parseAndSaveLinkedin({
 			applicationId,
 			fetchedAt: 2,
 			profile: PROFILE,
@@ -192,7 +198,7 @@ describe("keepLinkedin", () => {
 	it("fails without retry on items in a shape we do not read, keeping nothing", async () => {
 		const applicationId = await application({ linkedin: "sara-ahmed" });
 
-		const error = await keepLinkedin({
+		const error = await parseAndSaveLinkedin({
 			applicationId,
 			fetchedAt: 1,
 			profile: { publicIdentifier: "sara-ahmed", skills: "Go" },

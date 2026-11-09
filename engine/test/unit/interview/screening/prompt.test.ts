@@ -3,7 +3,7 @@ import { brief } from "@test/linkedin/fixtures";
 import { describe, expect, it } from "vitest";
 
 import { FIXED_TOPICS_TEXT } from "@/interview/screening/fixed";
-import { answerLines, instructions, sources } from "@/interview/screening/prompt";
+import { answerLines, instructions, renderSourcesMessage } from "@/interview/screening/prompt";
 
 /** 2026-10-18, as the workflow's clock gives it. */
 const NOW = Date.UTC(2026, 9, 18);
@@ -30,9 +30,9 @@ describe("instructions", () => {
 	});
 });
 
-describe("sources", () => {
+describe("renderSourcesMessage", () => {
 	it("gives the job, the CV, the texts the analysis read, and what it found", () => {
-		const text = sources(full);
+		const text = renderSourcesMessage(full);
 
 		expect(text).toContain("Role: Senior Backend Engineer");
 		expect(text).toContain("Today's date: 2026-10-18");
@@ -60,7 +60,7 @@ describe("sources", () => {
 	});
 
 	it("says what is missing: no CV text, no LinkedIn, no GitHub, nothing analyzed", () => {
-		const text = sources({
+		const text = renderSourcesMessage({
 			...full,
 			cv: null,
 			linkedin: null,
@@ -75,7 +75,7 @@ describe("sources", () => {
 	});
 
 	it("says why a source analyzed had nothing to read", () => {
-		const text = sources({
+		const text = renderSourcesMessage({
 			...full,
 			analyzed: {
 				cv: { ...cvReport, skipped: "empty" },
@@ -94,7 +94,7 @@ describe("sources", () => {
 		if (ledger === undefined) throw new Error("the fixture has a repository");
 		const repositories = [{ ...ledger, summary: { ...ledger.summary, ci: [] } }];
 
-		const text = sources({
+		const text = renderSourcesMessage({
 			...full,
 			analyzed: { ...full.analyzed, github: { ...githubReport, repositories } },
 		});

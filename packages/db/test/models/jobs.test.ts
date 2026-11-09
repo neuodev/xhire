@@ -81,7 +81,7 @@ async function completeDraft(orgId: OrgId): Promise<Job> {
 
 /** The ids of a job's skills, in order. */
 async function skillIds(jobId: JobId): Promise<SkillId[]> {
-	return (await jobs.skills(jobId)).map((skill) => skill.id);
+	return (await jobs.readSkills(jobId)).map((skill) => skill.id);
 }
 
 describe("Jobs.create, get and list", () => {
@@ -105,7 +105,7 @@ describe("Jobs.create, get and list", () => {
 			closedAt: null,
 		});
 		expect(job.code).toMatch(/^[0-9A-Za-z]{7}$/);
-		expect(await jobs.get(orgId, job.id)).toEqual(job);
+		expect(await jobs.readOrgJob(orgId, job.id)).toEqual(job);
 	});
 
 	it("gives every job its own code", async () => {
@@ -140,20 +140,31 @@ describe("Jobs.create, get and list", () => {
 	it("scopes jobs to their organization", async () => {
 		const job = await jobs.create(newOrgId(), newUserId());
 
-		expect(await jobs.get(newOrgId(), job.id)).toBeNull();
+		expect(await jobs.readOrgJob(newOrgId(), job.id)).toBeNull();
 	});
 });
 
-describe("Jobs.byId", () => {
+describe("Jobs.readJob", () => {
 	it("returns any organization's job by its id, and null for an unknown one", async () => {
 		const job = await jobs.create(newOrgId(), newUserId());
 
-		expect(await jobs.byId(job.id)).toEqual(job);
-		expect(await jobs.byId(newJobId())).toBeNull();
+		expect(await jobs.readJob(job.id)).toEqual(job);
+		expect(await jobs.readJob(newJobId())).toBeNull();
 	});
 });
 
-describe("Jobs.getFullState", () => {
+describe("Jobs.listOpenIds", () => {
+	it("lists the organization's open jobs, and only those", async () => {
+		const orgId = newOrgId();
+		const open = await publishedJob(orgId);
+		await publishedJob(orgId, { publish: false });
+		await publishedJob(newOrgId());
+
+		expect(await jobs.listOpenIds(orgId)).toEqual([open.id]);
+	});
+});
+
+describe("Jobs.readFullState", () => {
 	/** A fresh candidate's application to this job. */
 	async function applyTo(jobId: JobId): Promise<ApplicationId> {
 		const { userId, cv } = await candidate();
@@ -167,7 +178,7 @@ describe("Jobs.getFullState", () => {
 		const ids = [await applyTo(open.id), await applyTo(open.id)];
 		await applyTo((await publishedJob(newOrgId())).id);
 
-		const state = await jobs.getFullState(open.id);
+		const state = await jobs.readFullState(open.id);
 
 		expect(state?.applications.map(({ applicationId }) => applicationId).sort()).toEqual(
 			ids.sort(),
@@ -183,19 +194,35 @@ describe("Jobs.getFullState", () => {
 			screeningEvaluated: false,
 			technicalEvaluated: false,
 			flagged: false,
+			version: 0,
+			advance: null,
 		});
+	});
+
+	it("reads the applications oldest first", async () => {
+		const open = await publishedJob(newOrgId());
+		const clock = vi.spyOn(Date, "now");
+		clock.mockReturnValue(2_000);
+		const later = await applyTo(open.id);
+		clock.mockReturnValue(1_000);
+		const earlier = await applyTo(open.id);
+		clock.mockRestore();
+
+		const state = await jobs.readFullState(open.id);
+
+		expect(state?.applications.map(({ applicationId }) => applicationId)).toEqual([earlier, later]);
 	});
 
 	it("reads a job with no applications as none", async () => {
 		const open = await publishedJob(newOrgId());
 
-		expect(await jobs.getFullState(open.id)).toEqual({ applications: [] });
+		expect(await jobs.readFullState(open.id)).toEqual({ applications: [] });
 	});
 
 	it("gives null for an unknown job, and refuses an id no uuid", async () => {
-		expect(await jobs.getFullState(newJobId())).toBeNull();
+		expect(await jobs.readFullState(newJobId())).toBeNull();
 		// @ts-expect-error A bad id, which the model must refuse however it was called.
-		await expect(jobs.getFullState("nope")).rejects.toThrow();
+		await expect(jobs.readFullState("nope")).rejects.toThrow();
 	});
 });
 
@@ -444,7 +471,7 @@ describe("Jobs.ensure", () => {
 		await jobs.update(orgId, id, { role: "Designer" });
 		expect(await jobs.ensure(orgId, newUserId(), id)).toBe(true);
 
-		expect(await jobs.get(orgId, id)).toMatchObject({
+		expect(await jobs.readOrgJob(orgId, id)).toMatchObject({
 			createdBy,
 			status: "draft",
 			role: "Designer",
@@ -496,7 +523,7 @@ describe("Jobs.update", () => {
 			locationId: own.id,
 		});
 		expect(await jobs.update(orgId, job.id, { locationId: other.id })).toBeNull();
-		expect(await jobs.get(orgId, job.id)).toMatchObject({ locationId: own.id });
+		expect(await jobs.readOrgJob(orgId, job.id)).toMatchObject({ locationId: own.id });
 	});
 
 	it("accepts a published curated one, not another organization's or a curated draft", async () => {
@@ -517,7 +544,7 @@ describe("Jobs.update", () => {
 		});
 		expect(await jobs.update(orgId, job.id, { assessmentId: other.id })).toBeNull();
 		expect(await jobs.update(orgId, job.id, { assessmentId: draft.id })).toBeNull();
-		expect(await jobs.get(orgId, job.id)).toMatchObject({ assessmentId: published.id });
+		expect(await jobs.readOrgJob(orgId, job.id)).toMatchObject({ assessmentId: published.id });
 	});
 
 	it("accepts no draft of our questions", async () => {
@@ -546,7 +573,7 @@ describe("Jobs.update", () => {
 			questionId: copy.id,
 		});
 		expect(await jobs.update(orgId, job.id, { questionId: theirs.id })).toBeNull();
-		expect(await jobs.get(orgId, job.id)).toMatchObject({ questionId: copy.id });
+		expect(await jobs.readOrgJob(orgId, job.id)).toMatchObject({ questionId: copy.id });
 	});
 
 	it("returns null for another organization's job and for a published job", async () => {
@@ -566,7 +593,7 @@ describe("Jobs.setSkills and skills", () => {
 		const job = await jobs.create(orgId, newUserId());
 
 		expect(await jobs.setSkills(orgId, job.id, [typescript.id, react.id])).toBe(true);
-		expect(await jobs.skills(job.id)).toEqual([
+		expect(await jobs.readSkills(job.id)).toEqual([
 			{
 				id: typescript.id,
 				name: { ar: null, en: "TypeScript" },
@@ -603,7 +630,7 @@ describe("Jobs.setSkills and skills", () => {
 
 		await jobs.setSkills(orgId, job.id, [react.id]);
 
-		const touched = await jobs.get(orgId, job.id);
+		const touched = await jobs.readOrgJob(orgId, job.id);
 		expect(touched?.updatedAt).toBeGreaterThan(job.updatedAt);
 	});
 
@@ -652,12 +679,12 @@ describe("Jobs.publish", () => {
 	it("opens a complete draft to candidates", async () => {
 		const orgId = newOrgId();
 		const job = await completeDraft(orgId);
-		expect(await jobs.getPublished(job.code)).toBeNull();
+		expect(await jobs.readPublishedJob(job.code)).toBeNull();
 
 		const result = await jobs.publish(orgId, job.id);
 
 		expect(result).toMatchObject({ published: true, job: { status: "open", code: job.code } });
-		const open = await jobs.getPublished(job.code);
+		const open = await jobs.readPublishedJob(job.code);
 		expect(open?.publishedAt).toBeTypeOf("number");
 	});
 
@@ -674,7 +701,7 @@ describe("Jobs.publish", () => {
 
 		expect(copyId).not.toBe(source);
 		if (copyId === null) throw new Error("the job should keep an assessment");
-		const copy = await assessments.get(orgId, copyId);
+		const copy = await assessments.readOrgAssessment(orgId, copyId);
 		expect(copy).toMatchObject({
 			kind: "custom",
 			orgId,
@@ -682,7 +709,7 @@ describe("Jobs.publish", () => {
 			createdBy: job.createdBy,
 		});
 		expect(copy?.title).not.toBe("Edited by us");
-		expect(copy?.rubric).toEqual((await ours.get(source))?.rubric);
+		expect(copy?.rubric).toEqual((await ours.readCurated(source))?.rubric);
 	});
 
 	it("gives the job its own copy of our question, so editing ours never reaches its candidates", async () => {
@@ -777,7 +804,7 @@ describe("Jobs.publish", () => {
 	});
 });
 
-describe("Jobs.details", () => {
+describe("Jobs.readOrgJobDetails", () => {
 	it("returns the job with its skills, location and assessment focus", async () => {
 		const orgId = newOrgId();
 		const job = await completeDraft(orgId);
@@ -789,7 +816,7 @@ describe("Jobs.details", () => {
 		});
 		await jobs.update(orgId, job.id, { assessmentId: assessment.id });
 
-		expect(await jobs.details(orgId, job.id)).toMatchObject({
+		expect(await jobs.readOrgJobDetails(orgId, job.id)).toMatchObject({
 			id: job.id,
 			role: "Senior Frontend Engineer",
 			skills: [{ id: react.id }, { id: typescript.id }],
@@ -805,7 +832,7 @@ describe("Jobs.details", () => {
 		const orgId = newOrgId();
 		const job = await jobs.create(orgId, newUserId());
 
-		expect(await jobs.details(orgId, job.id)).toMatchObject({
+		expect(await jobs.readOrgJobDetails(orgId, job.id)).toMatchObject({
 			skills: [],
 			location: null,
 			assessmentFocus: null,
@@ -815,7 +842,7 @@ describe("Jobs.details", () => {
 	it("returns null for another organization's job", async () => {
 		const job = await jobs.create(newOrgId(), newUserId());
 
-		expect(await jobs.details(newOrgId(), job.id)).toBeNull();
+		expect(await jobs.readOrgJobDetails(newOrgId(), job.id)).toBeNull();
 	});
 });
 
@@ -847,7 +874,7 @@ describe("Jobs.saveDraft", async () => {
 
 		expect(await save(orgId, job.id, draftOf())).toBe(true);
 
-		expect(await jobs.get(orgId, job.id)).toMatchObject({
+		expect(await jobs.readOrgJob(orgId, job.id)).toMatchObject({
 			role: "Senior Backend Engineer",
 			description: "Build our hiring engine.",
 			seniority: "senior",
@@ -865,7 +892,7 @@ describe("Jobs.saveDraft", async () => {
 
 		expect(await jobs.saveDraft({ orgId, createdBy, id, draft: draftOf() })).toBe(true);
 
-		expect(await jobs.get(orgId, id)).toMatchObject({
+		expect(await jobs.readOrgJob(orgId, id)).toMatchObject({
 			createdBy,
 			status: "draft",
 			role: "Senior Backend Engineer",
@@ -882,7 +909,7 @@ describe("Jobs.saveDraft", async () => {
 
 		await save(orgId, job.id, draftOf());
 
-		expect(await jobs.get(orgId, job.id)).toMatchObject({ assessmentId: curated.id });
+		expect(await jobs.readOrgJob(orgId, job.id)).toMatchObject({ assessmentId: curated.id });
 	});
 
 	it("clears what the draft leaves undecided", async () => {
@@ -896,7 +923,7 @@ describe("Jobs.saveDraft", async () => {
 			draftOf({ role: null, workplace: "remote", locationId: null, skillIds: [] }),
 		);
 
-		expect(await jobs.get(orgId, job.id)).toMatchObject({
+		expect(await jobs.readOrgJob(orgId, job.id)).toMatchObject({
 			role: null,
 			workplace: "remote",
 			locationId: null,
@@ -911,7 +938,7 @@ describe("Jobs.saveDraft", async () => {
 
 		expect(await save(orgId, job.id, draftOf({ locationId: theirs.id }))).toBe(true);
 
-		expect(await jobs.get(orgId, job.id)).toMatchObject({
+		expect(await jobs.readOrgJob(orgId, job.id)).toMatchObject({
 			role: "Senior Backend Engineer",
 			locationId: null,
 		});
@@ -926,7 +953,9 @@ describe("Jobs.saveDraft", async () => {
 		await jobs.publish(orgId, job.id);
 		expect(await save(orgId, job.id, draft)).toBe(false);
 
-		expect(await jobs.get(orgId, job.id)).toMatchObject({ role: "Senior Frontend Engineer" });
+		expect(await jobs.readOrgJob(orgId, job.id)).toMatchObject({
+			role: "Senior Frontend Engineer",
+		});
 		expect(await skillIds(job.id)).toEqual([react.id, typescript.id]);
 	});
 });
@@ -944,6 +973,6 @@ describe("Jobs.close", () => {
 		expect(closed).toMatchObject({ status: "closed", code: job.code });
 		expect(closed?.closedAt).toBeTypeOf("number");
 		// Its link still leads to it, to say it is closed.
-		expect(await jobs.getPublished(job.code)).toMatchObject({ status: "closed" });
+		expect(await jobs.readPublishedJob(job.code)).toMatchObject({ status: "closed" });
 	});
 });

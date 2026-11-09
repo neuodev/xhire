@@ -194,7 +194,7 @@ describe("readScreeningEvidence", () => {
 	it("reads the CV they applied with, and what the analysis found", async () => {
 		const seeded = await invite();
 		const applicant = await loadApplication(seeded.applicationId);
-		bucket.put(applicant.cv, pdf({ pages: [["Led the payments team."]] }));
+		bucket.put(applicant.cvKey, pdf({ pages: [["Led the payments team."]] }));
 		await models.analyses.save({
 			applicationId: seeded.applicationId,
 			source: "cv",

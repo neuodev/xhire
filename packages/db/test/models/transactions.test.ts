@@ -1,6 +1,14 @@
 import { newOrgId, newUserId } from "@test/fixtures";
 import { type Applied, application, candidate } from "@test/seed";
-import { newApplicationId, newTransactionId, type OrgId, type Stage } from "@xhire/common";
+import {
+	type Egp,
+	type EgpQ,
+	egp,
+	newApplicationId,
+	newTransactionId,
+	type OrgId,
+	type Stage,
+} from "@xhire/common";
 import type { Insertable } from "kysely";
 import { describe, expect, it, vi } from "vitest";
 
@@ -15,8 +23,13 @@ const applications = new Applications();
 const transactions = new Transactions();
 
 /** Free credit for the organisation, given by one of our admins. */
-function grant(orgId: OrgId, amount: number) {
-	return transactions.grant({ orgId, actorId: newUserId(), amount, note: "Pilot" });
+function grant(orgId: OrgId, amount: EgpQ) {
+	return transactions.grant({
+		orgId,
+		actorId: newUserId(),
+		amount: amount.units,
+		note: "Pilot",
+	});
 }
 
 /** What a hold is asked for. */
@@ -62,7 +75,12 @@ describe("Transactions.grant", () => {
 		const orgId = newOrgId();
 		const actorId = newUserId();
 
-		const given = await transactions.grant({ orgId, actorId, amount: 50_000, note: " Pilot " });
+		const given = await transactions.grant({
+			orgId,
+			actorId,
+			amount: egp(500).units,
+			note: " Pilot ",
+		});
 
 		expect(given).toMatchObject({
 			orgId,
@@ -83,14 +101,16 @@ describe("Transactions.grant", () => {
 		});
 	});
 
-	it("refuses nothing, a debit, a fraction of a piastre and no reason", async () => {
+	it("refuses nothing, a debit and no reason", async () => {
 		const orgId = newOrgId();
 		const actorId = newUserId();
 
-		await expect(transactions.grant({ orgId, actorId, amount: 0, note: "x" })).rejects.toThrow();
-		await expect(transactions.grant({ orgId, actorId, amount: -100, note: "x" })).rejects.toThrow();
-		await expect(transactions.grant({ orgId, actorId, amount: 0.5, note: "x" })).rejects.toThrow();
-		await expect(transactions.grant({ orgId, actorId, amount: 100, note: "  " })).rejects.toThrow();
+		const refuse = (amount: Egp, note: string) =>
+			expect(transactions.grant({ orgId, actorId, amount, note })).rejects.toThrow();
+
+		await refuse(egp.zero.units, "x");
+		await refuse(egp(-1).units, "x");
+		await refuse(egp(1).units, "  ");
 		expect(await transactions.readHistory({ orgId, limit: 10 })).toEqual([]);
 	});
 });
@@ -98,7 +118,7 @@ describe("Transactions.grant", () => {
 describe("Transactions.readPendingCharge", () => {
 	it("finds the stage's charge only while it is pending", async () => {
 		const applied = await application();
-		await grant(applied.orgId, 10_000);
+		await grant(applied.orgId, egp(100));
 		const stage = "screening";
 		const { applicationId } = applied;
 
@@ -117,7 +137,7 @@ describe("Transactions.readPendingCharge", () => {
 describe("Transactions.hold", () => {
 	it("sets the stage's price aside from the job's organisation as a pending charge", async () => {
 		const applied = await application();
-		await grant(applied.orgId, 10_000);
+		await grant(applied.orgId, egp(100));
 
 		const charge = await hold(applied, "screening");
 
@@ -143,7 +163,7 @@ describe("Transactions.hold", () => {
 
 	it("holds nothing when the available credit falls short of the price", async () => {
 		const applied = await application();
-		await grant(applied.orgId, 799);
+		await grant(applied.orgId, egp(7.99));
 
 		expect(await hold(applied, "analysis")).toBeNull();
 		expect(await transactions.readBalance(applied.orgId)).toMatchObject({
@@ -154,7 +174,7 @@ describe("Transactions.hold", () => {
 
 	it("holds exactly the price the available credit covers, to the piastre", async () => {
 		const applied = await application();
-		await grant(applied.orgId, 800);
+		await grant(applied.orgId, egp(8));
 
 		expect(await hold(applied, "analysis")).not.toBeNull();
 		expect(await transactions.readBalance(applied.orgId)).toMatchObject({ available: 0 });
@@ -174,7 +194,7 @@ describe("Transactions.hold", () => {
 		const first = await application();
 		const others = await Promise.all([sameJob(first), sameJob(first)]);
 		// Enough for one candidate analysis (800), not two.
-		await grant(first.orgId, 1_000);
+		await grant(first.orgId, egp(10));
 
 		const held = await Promise.all([first, ...others].map((applied) => hold(applied, "analysis")));
 
@@ -187,7 +207,7 @@ describe("Transactions.hold", () => {
 
 	it("charges a stage once, however often it is held and under whatever id", async () => {
 		const applied = await application();
-		await grant(applied.orgId, 10_000);
+		await grant(applied.orgId, egp(100));
 		const args: Held = {
 			id: newTransactionId(),
 			applicationId: applied.applicationId,
@@ -203,7 +223,7 @@ describe("Transactions.hold", () => {
 
 	it("gives the stage's settled charge when held again after it was spent", async () => {
 		const applied = await application();
-		await grant(applied.orgId, 10_000);
+		await grant(applied.orgId, egp(100));
 		const charge = await hold(applied, "analysis");
 		if (charge === null) throw new Error("the stage should be held");
 		await transactions.settle(charge.id);
@@ -220,7 +240,7 @@ describe("Transactions.hold", () => {
 
 	it("lets the stage be held again once its charge is cancelled", async () => {
 		const applied = await application();
-		await grant(applied.orgId, 10_000);
+		await grant(applied.orgId, egp(100));
 		const first = await hold(applied, "analysis");
 		if (first === null) throw new Error("the stage should be held");
 		await transactions.cancel(first.id);
@@ -233,7 +253,7 @@ describe("Transactions.hold", () => {
 
 	it("charges each stage of the application on its own", async () => {
 		const applied = await application();
-		await grant(applied.orgId, 50_000);
+		await grant(applied.orgId, egp(500));
 
 		await hold(applied, "analysis");
 		await hold(applied, "screening");
@@ -248,7 +268,7 @@ describe("Transactions.hold", () => {
 describe("Transactions.settle and cancel", () => {
 	it("spends a settled charge, and leaves it as it is when settled or cancelled again", async () => {
 		const applied = await application();
-		await grant(applied.orgId, 10_000);
+		await grant(applied.orgId, egp(100));
 		const charge = await hold(applied, "analysis");
 		if (charge === null) throw new Error("the stage should be held");
 
@@ -270,7 +290,7 @@ describe("Transactions.settle and cancel", () => {
 
 	it("frees a cancelled charge's credit, and leaves it cancelled when settled after", async () => {
 		const applied = await application();
-		await grant(applied.orgId, 10_000);
+		await grant(applied.orgId, egp(100));
 		const charge = await hold(applied, "screening");
 		if (charge === null) throw new Error("the stage should be held");
 
@@ -306,8 +326,8 @@ describe("Transactions.readBalances", () => {
 		const applied = await application();
 		const other = newOrgId();
 		const none = newOrgId();
-		await grant(applied.orgId, 50_000);
-		await grant(other, 1_000);
+		await grant(applied.orgId, egp(500));
+		await grant(other, egp(10));
 		const analysis = await hold(applied, "analysis");
 		if (analysis === null) throw new Error("the stage should be held");
 		await transactions.settle(analysis.id);
@@ -330,10 +350,10 @@ describe("Transactions.readBalances", () => {
 describe("Transactions.readHistory", () => {
 	it("gives the organisation's latest transactions, the newest first, up to the limit", async () => {
 		const orgId = newOrgId();
-		const first = await grant(orgId, 100);
-		const second = await grant(orgId, 200);
-		const third = await grant(orgId, 300);
-		await grant(newOrgId(), 400);
+		const first = await grant(orgId, egp(1));
+		const second = await grant(orgId, egp(2));
+		const third = await grant(orgId, egp(3));
+		await grant(newOrgId(), egp(4));
 
 		expect(await transactions.readHistory({ orgId, limit: 10 })).toEqual([third, second, first]);
 		expect(await transactions.readHistory({ orgId, limit: 2 })).toEqual([third, second]);
@@ -351,7 +371,7 @@ describe("Transactions.readPage", () => {
 		const orgId = newOrgId();
 		/** Each grant a second after the one before, so the latest is the last given. */
 		const now = vi.spyOn(Date, "now");
-		for (const [at, amount] of [100, 200, 300].entries()) {
+		for (const [at, amount] of [egp(1), egp(2), egp(3)].entries()) {
 			now.mockReturnValue(1_700_000_000_000 + at * 1000);
 			await grant(orgId, amount);
 		}
@@ -372,7 +392,7 @@ describe("Transactions.readPage", () => {
 describe("Transactions.readApplicationCharges", () => {
 	it("gives the application's charges, the oldest first, whatever became of them", async () => {
 		const applied = await application();
-		await grant(applied.orgId, 50_000);
+		await grant(applied.orgId, egp(500));
 		const analysis = await hold(applied, "analysis");
 		const interview = await hold(applied, "screening");
 		if (analysis === null || interview === null) throw new Error("the stages should be held");
@@ -414,7 +434,7 @@ describe("Transactions.readUsage", () => {
 			.set({ role: "Backend Engineer" })
 			.where("id", "=", backend.jobId)
 			.execute();
-		await grant(orgId, 100_000);
+		await grant(orgId, egp(1_000));
 		const from = Date.now();
 		await spend("screening", frontend);
 		await spend("analysis", frontend, colleague);
@@ -453,7 +473,7 @@ describe("Transactions.readUsage", () => {
 
 	it("counts a charge from the moment it was settled, up to but not including `to`", async () => {
 		const applied = await application();
-		await grant(applied.orgId, 10_000);
+		await grant(applied.orgId, egp(100));
 		await spend("analysis", applied);
 		const [charge] = await transactions.readHistory({ orgId: applied.orgId, limit: 1 });
 		if (charge === undefined || charge.resolvedAt === null)
@@ -475,7 +495,7 @@ describe("Transactions.readUsage", () => {
 		const orgId = newOrgId();
 		const kept = await application(orgId);
 		const deleted = await application(orgId);
-		await grant(orgId, 10_000);
+		await grant(orgId, egp(100));
 		const from = Date.now();
 		await spend("analysis", deleted, kept);
 

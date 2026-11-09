@@ -71,7 +71,7 @@ export const listApplicants = tool({
 	}),
 	async run({ session }, { jobId, sort, after }) {
 		const { orgId } = session;
-		const job = await models.jobs.get(orgId, jobId);
+		const job = await models.jobs.readOrgJob(orgId, jobId);
 		if (job === null) throw new ToolError("No such job in this organisation.");
 		const [page, total] = await Promise.all([
 			models.applications.pageForJob({

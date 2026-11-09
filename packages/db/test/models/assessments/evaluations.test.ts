@@ -41,7 +41,7 @@ describe("Evaluations", () => {
 
 		await evaluations.save(evaluated(applicationId));
 
-		expect(await evaluations.get(applicationId)).toEqual(evaluated(applicationId));
+		expect(await evaluations.readEvaluation(applicationId)).toEqual(evaluated(applicationId));
 	});
 
 	it("replaces an earlier evaluation with one that read nothing", async () => {
@@ -56,12 +56,12 @@ describe("Evaluations", () => {
 		};
 		await evaluations.save(skipped);
 
-		expect(await evaluations.get(applicationId)).toEqual(skipped);
+		expect(await evaluations.readEvaluation(applicationId)).toEqual(skipped);
 	});
 
 	it("gives null before the submission is evaluated", async () => {
 		const { applicationId } = await application();
 
-		expect(await evaluations.get(applicationId)).toBeNull();
+		expect(await evaluations.readEvaluation(applicationId)).toBeNull();
 	});
 });

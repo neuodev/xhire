@@ -1,9 +1,11 @@
 import {
 	type ApplicationId,
 	ApplicationIdSchema,
+	type Egp,
+	egp,
 	newTransactionId,
 	type OrgId,
-	STAGE_PRICES,
+	PRICE_BY_STAGE,
 	STAGES,
 	type Stage,
 	type TransactionId,
@@ -75,7 +77,7 @@ export class Transactions {
 	}
 
 	/**
-	 * Sets aside the stage's price (STAGE_PRICES) from the credit of the organisation whose job
+	 * Sets aside the stage's price (PRICE_BY_STAGE) from the credit of the organisation whose job
 	 * the application is to, as a pending charge, and gives the charge. One statement checks the
 	 * credit and takes it, so candidates entering together cannot spend the same credit twice:
 	 *
@@ -100,8 +102,10 @@ export class Transactions {
 		applicationId: ApplicationId;
 		stage: Stage;
 	}): Promise<Transaction | null> {
-		const charge = HoldSchema.parse({ id, applicationId, stage, amount: -STAGE_PRICES[stage] });
-		const price = STAGE_PRICES[charge.stage];
+		const stagePrice = PRICE_BY_STAGE[stage];
+		const take = egp.zero.minus(stagePrice).units;
+		const charge = HoldSchema.parse({ id, applicationId, stage, amount: take });
+		const price = stagePrice.units;
 		await db
 			.insertInto("transactions")
 			.columns([
@@ -375,10 +379,10 @@ function sums(orgIds: readonly OrgId[]) {
 		.select((eb) => [
 			"orgId",
 			eb.fn
-				.sum<number>(eb.case().when("status", "=", "settled").then(eb.ref("amount")).else(0).end())
+				.sum<Egp>(eb.case().when("status", "=", "settled").then(eb.ref("amount")).else(0).end())
 				.as("settled"),
 			eb.fn
-				.sum<number>(
+				.sum<Egp>(
 					eb
 						.case()
 						.when(eb.and([eb("status", "=", "pending"), eb("kind", "=", "charge")]))
@@ -405,6 +409,6 @@ function balanceOf(orgId: OrgId, rows: Awaited<ReturnType<typeof sums>>): Balanc
 		orgId,
 		balance: row.settled,
 		held: row.held,
-		available: row.settled - row.held,
+		available: egp.of(row.settled).minus(egp.of(row.held)).units,
 	});
 }

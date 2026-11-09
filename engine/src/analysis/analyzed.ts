@@ -11,16 +11,16 @@ import type { ModelRequest } from "@/shared/judge";
 export type Task = (typeof USAGE_TASKS)[number];
 
 /** A request, and what it was for. */
-export type Spent = ModelRequest & { task: Task };
+export type TaskRequest = ModelRequest & { task: Task };
 
 /** A source analyzed: its report, and the requests to models it took, which go beside it. */
-export type Analyzed<R> = { report: R; spent: Spent[] };
+export type AnalyzedSource<R> = { report: R; requests: TaskRequest[] };
 
 /**
  * The request a judgement made, as spent on `task`; none when it asked nothing.
  *   spentOn("cv", judgement) → [{ task: "cv", model: "clef", inputTokens: 4526, … }]
  */
-export function spentOn(task: Task, { request }: { request: ModelRequest | null }): Spent[] {
+export function spentOn(task: Task, { request }: { request: ModelRequest | null }): TaskRequest[] {
 	if (request === null) return [];
 	return [{ ...request, task }];
 }

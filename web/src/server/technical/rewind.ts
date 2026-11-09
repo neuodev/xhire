@@ -35,7 +35,7 @@ const REWIND_PRE_TECHNICAL_REASON =
  */
 export async function rewindPreTechnicalPlan(target: DevTarget): Promise<void> {
 	const { applicationId } = await devApplication(target);
-	const evaluation = await models.assessments.evaluations.get(applicationId);
+	const evaluation = await models.assessments.evaluations.readEvaluation(applicationId);
 	if (evaluation === null) throw new Error("This candidate's assessment was never evaluated");
 	await workflows().application.terminate(applicationId, REWIND_PRE_TECHNICAL_REASON);
 	await models.dev.rewindPreTechnicalPlan(applicationId);

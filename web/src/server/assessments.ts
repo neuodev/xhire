@@ -38,8 +38,8 @@ export async function getLibrary(jobId: string | null): Promise<Library> {
 	const { orgId } = await requireRecruiter();
 	const id = jobId === null ? null : parseId(JobIdSchema, jobId);
 	const [assessments, job] = await Promise.all([
-		models.assessments.library(orgId),
-		id === null ? null : models.jobs.details(orgId, id),
+		models.assessments.listLibrary(orgId),
+		id === null ? null : models.jobs.readOrgJobDetails(orgId, id),
 	]);
 	if (id !== null && job === null) notFound();
 	return { assessments, suggested: await suggestedFor(orgId, job) };
@@ -48,7 +48,7 @@ export async function getLibrary(jobId: string | null): Promise<Library> {
 /** The ids of the SUGGESTIONS assessments that fit the job best, best first; none without a job. */
 async function suggestedFor(orgId: OrgId, job: JobDetails | null): Promise<AssessmentId[]> {
 	if (job === null) return [];
-	const page = await models.assessments.suggested({
+	const page = await models.assessments.listSuggested({
 		orgId,
 		job,
 		limit: SUGGESTIONS,
@@ -60,16 +60,16 @@ async function suggestedFor(orgId: OrgId, job: JobDetails | null): Promise<Asses
 /** One of the organization's assessments or a curated one, whole. */
 export async function getAssessment(id: string): Promise<Assessment> {
 	const { orgId } = await requireRecruiter();
-	return found(await models.assessments.get(orgId, parseId(AssessmentIdSchema, id)));
+	return found(await models.assessments.readOrgAssessment(orgId, parseId(AssessmentIdSchema, id)));
 }
 
 /** The draft's assessment as it now stands, our agent's changes included; null while it has none. */
 export async function getDraftAssessment(jobId: string): Promise<Assessment | null> {
 	const { orgId, jobId: id } = await withJob(jobId);
-	const job = await models.jobs.get(orgId, id);
+	const job = await models.jobs.readOrgJob(orgId, id);
 	if (job === null) notFound();
 	if (job.assessmentId === null) return null;
-	return models.assessments.get(orgId, job.assessmentId);
+	return models.assessments.readOrgAssessment(orgId, job.assessmentId);
 }
 
 /** Sets the draft's assessment and returns it as chosen. */
@@ -78,7 +78,7 @@ export async function chooseAssessment(jobId: string, assessmentId: string): Pro
 	const id = parseId(AssessmentIdSchema, assessmentId);
 	const job = await models.jobs.update(scope.orgId, scope.jobId, { assessmentId: id });
 	if (job === null) notFound();
-	return found(await models.assessments.get(scope.orgId, id));
+	return found(await models.assessments.readOrgAssessment(scope.orgId, id));
 }
 
 /**
@@ -93,5 +93,5 @@ export async function editAssessment(jobId: string, patch: AssessmentPatch): Pro
 /** Points the draft back at the curated assessment its company's copy was made from. */
 export async function restoreAssessment(jobId: string): Promise<Assessment> {
 	const scope = await withJob(jobId);
-	return found(await models.assessments.restore(scope));
+	return found(await models.assessments.restoreCurated(scope));
 }

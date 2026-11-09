@@ -116,16 +116,16 @@ export function buildScorecard(answers: Answers, evidence: TechnicalEvidence): D
 	const score = scoreTechnical(answers);
 	return md.document(
 		"Technical interview",
-		md.field("Score", score.score === null ? "none" : points.fromUnits(score.score).toFixed(1)),
-		md.field("Confidence", fraction.fromUnits(score.confidence).toFixed(2)),
+		md.field("Score", score.score === null ? "none" : points.of(score.score).toFixed(1)),
+		md.field("Confidence", fraction.of(score.confidence).toFixed(2)),
 		md.field("Independence", describeAnswer(answers.independence)),
 		md.section(
 			"What the score came from",
 			...score.parts.map((part) =>
 				md.section(
 					part.id,
-					md.field("Weight", String(points.fromUnits(part.weight).toNumber())),
-					md.field("Value", fraction.fromUnits(part.value).toFixed(2)),
+					md.field("Weight", points.of(part.weight).toString()),
+					md.field("Value", fraction.of(part.value).toFixed(2)),
 					md.field("Clef", describeAnswer(answers[part.id])),
 				),
 			),

@@ -48,8 +48,8 @@ export function submission(overrides: Partial<Submission> = {}): Submission {
 			latest: [commit("feat: refill per second"), commit("feat: limit requests")],
 			total: 2,
 		},
-		pullRequests: { latest: [pullRequest()], total: 1, merged: 1 },
-		issues: { latest: [issue()], total: 1, closed: 0 },
+		pullRequests: { latest: [pullRequest()], total: 1, mergedCount: 1 },
+		issues: { latest: [issue()], total: 1, closedCount: 0 },
 		...overrides,
 	};
 }

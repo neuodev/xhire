@@ -1,6 +1,6 @@
 "use client";
 
-import { STAGE_PRICES, STAGES, type Stage } from "@xhire/common";
+import { count, egp, PRICE_BY_STAGE, Q, STAGES, type Stage } from "@xhire/common";
 import { useTranslations } from "next-intl";
 
 import { Money } from "@/components/billing/money";
@@ -120,7 +120,7 @@ function StageControl({
 				<span className="flex min-w-0 flex-col">
 					<span className="text-label-sm text-ink">{label}</span>
 					<span className="text-body-sm text-mute">
-						{t.rich("budget.each", { price: () => <Money piastres={STAGE_PRICES[stage]} /> })}
+						{t.rich("budget.each", { price: () => <Money egp={PRICE_BY_STAGE[stage].units} /> })}
 					</span>
 				</span>
 				<Stepper
@@ -151,10 +151,11 @@ function StageControl({
  */
 function Total({ counts }: { counts: Counts }) {
 	const t = useTranslations("budget");
-	const most = STAGES.reduce((sum, stage) => sum + counts[stage] * STAGE_PRICES[stage], 0);
+	const costs = STAGES.map((stage) => PRICE_BY_STAGE[stage].times(count(counts[stage])));
+	const most = Q.sum(egp.zero, ...costs).units;
 	return (
 		<p className="border-t border-hairline pt-3 text-body-sm text-body">
-			{t.rich("most", { amount: () => <Money piastres={most} /> })}
+			{t.rich("most", { amount: () => <Money egp={most} /> })}
 		</p>
 	);
 }

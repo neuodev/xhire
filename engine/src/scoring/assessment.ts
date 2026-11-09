@@ -14,7 +14,7 @@ import {
 	type RubricScore,
 	SAYS_NOTHING,
 	scoreRubric,
-	type Values,
+	type WorthByOption,
 } from "@/scoring/rubric";
 
 /**
@@ -37,38 +37,38 @@ const RUBRIC_VALUES = {
 	"not-met": 0,
 	"partly-met": 0.5,
 	met: 1,
-} satisfies Values<typeof RUBRIC>;
+} satisfies WorthByOption<typeof RUBRIC>;
 
 const ARCHITECTURE_VALUES = {
 	unclear: SAYS_NOTHING,
 	tangled: 0,
 	layered: 0.7,
 	deliberate: 1,
-} satisfies Values<typeof ARCHITECTURE>;
+} satisfies WorthByOption<typeof ARCHITECTURE>;
 
 const PULL_REQUESTS_VALUES = {
 	dumps: 0,
 	mixed: 0.5,
 	focused: 1,
-} satisfies Values<typeof PULL_REQUESTS>;
+} satisfies WorthByOption<typeof PULL_REQUESTS>;
 
 const ISSUES_VALUES = {
 	vague: 0,
 	mixed: 0.5,
 	planned: 1,
-} satisfies Values<typeof ISSUES>;
+} satisfies WorthByOption<typeof ISSUES>;
 
 /** Every question but the recruiter's checks, whose number depends on the assessment. */
 const QUALITY: readonly Question[] = [
-	{ id: "architecture", weight: 9, values: ARCHITECTURE_VALUES },
-	{ id: "testing", weight: 9, values: TESTING_VALUES },
-	{ id: "security", weight: 6, values: SECURITY_VALUES },
-	{ id: "error-handling", weight: 6, values: ERROR_HANDLING_VALUES },
-	{ id: "structure", weight: 5, values: STRUCTURE_VALUES },
-	{ id: "docs", weight: 3, values: DOCS_VALUES },
-	{ id: "commits", weight: 6, values: COMMITS_VALUES },
-	{ id: "pull-requests", weight: 4, values: PULL_REQUESTS_VALUES },
-	{ id: "issues", weight: 2, values: ISSUES_VALUES },
+	{ id: "architecture", weight: 9, worthByOption: ARCHITECTURE_VALUES },
+	{ id: "testing", weight: 9, worthByOption: TESTING_VALUES },
+	{ id: "security", weight: 6, worthByOption: SECURITY_VALUES },
+	{ id: "error-handling", weight: 6, worthByOption: ERROR_HANDLING_VALUES },
+	{ id: "structure", weight: 5, worthByOption: STRUCTURE_VALUES },
+	{ id: "docs", weight: 3, worthByOption: DOCS_VALUES },
+	{ id: "commits", weight: 6, worthByOption: COMMITS_VALUES },
+	{ id: "pull-requests", weight: 4, worthByOption: PULL_REQUESTS_VALUES },
+	{ id: "issues", weight: 2, worthByOption: ISSUES_VALUES },
 ];
 
 /**
@@ -79,7 +79,7 @@ function buildChecks(checks: readonly string[]): Question[] {
 	return checks.map((_, index) => ({
 		id: `rubric-${index + 1}`,
 		weight: CHECKS_WEIGHT / checks.length,
-		values: RUBRIC_VALUES,
+		worthByOption: RUBRIC_VALUES,
 	}));
 }
 

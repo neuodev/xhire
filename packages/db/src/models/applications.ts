@@ -16,7 +16,7 @@ import { sql } from "kysely";
 import { z } from "zod";
 
 import { CursorError, cutPage, decodeCursor, filterAfter, type OrderKeys, sortBy } from "@/cursor";
-import { db } from "@/db";
+import { batch, db } from "@/db";
 import { listedSkills } from "@/models/candidates";
 import {
 	type Applicant,
@@ -32,6 +32,8 @@ import {
 	ApplicationViewSchema,
 	type ListedApplication,
 	ListedApplicationSchema,
+	type ReservedAdvance,
+	ReservedAdvanceSchema,
 	type Salary,
 	SalarySchema,
 } from "@/schemas/applications";
@@ -99,7 +101,7 @@ function selectSubmission() {
 
 /**
  * What a workflow rebuilds an application's Temporal state from, as columns of a query on
- * `applications`, shared by Applications.getFullState and Jobs.getFullState.
+ * `applications`, shared by Applications.getFullState and Jobs.readFullState.
  */
 export function selectFullStateColumns() {
 	return [
@@ -511,6 +513,48 @@ export class Applications {
 			.where("id", "=", ApplicationIdSchema.parse(id))
 			.executeTakeFirst();
 		return row === undefined ? null : ApplicationFullStateSchema.parse(row);
+	}
+
+	/**
+	 * Counts a report from the application to its job, and gives the report its version: later reports
+	 * have higher ones, so the job can tell which is newest. A report also settles the move the job
+	 * ordered, as the application has now said where that left it. Safe to run again, which only spends
+	 * a version:
+	 *   the first report → 1;  the next → 2, and any reserved move is cleared
+	 */
+	async recordPhaseReported(id: ApplicationId): Promise<number> {
+		const row = await db
+			.insertInto("applicationSync")
+			.values({ applicationId: ApplicationIdSchema.parse(id), version: 1, advance: null })
+			.onConflict((conflict) =>
+				conflict.column("applicationId").doUpdateSet((eb) => ({
+					version: eb("applicationSync.version", "+", 1),
+					advance: null,
+				})),
+			)
+			.returning("version")
+			.executeTakeFirstOrThrow();
+		return row.version;
+	}
+
+	/**
+	 * Writes the moves the job is about to order, in one batch, before they are sent: a job restarted
+	 * before an application has written anything still sees it as moved on, and does not give its seat
+	 * away. Safe to run again:
+	 *   [{ applicationId, from: analyzed, to: inviting }] → its row's advance is that move
+	 */
+	async reserveAdvances(advances: readonly ReservedAdvance[]): Promise<void> {
+		if (advances.length === 0) return;
+		const parsed = z.array(ReservedAdvanceSchema).parse(advances);
+		await batch(
+			parsed.map(({ applicationId, from, to }) => {
+				const advance = JSON.stringify({ from, to });
+				return db
+					.insertInto("applicationSync")
+					.values({ applicationId, version: 0, advance })
+					.onConflict((conflict) => conflict.column("applicationId").doUpdateSet({ advance }));
+			}),
+		);
 	}
 
 	/** The candidate's application to the job; null while they have not applied. */

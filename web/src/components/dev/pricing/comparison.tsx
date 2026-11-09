@@ -1,5 +1,5 @@
 import { Section } from "@/components/common/section";
-import { egp, percent, share, whole } from "@/components/dev/pricing/format";
+import { egp, egpOverJobs, percent, share, whole } from "@/components/dev/pricing/format";
 import { Cell, HeadCell, RowLabel } from "@/components/dev/pricing/parts";
 import { withAllMargins } from "@/components/dev/pricing/scenario";
 import type { JobStage } from "@/cost/calc";
@@ -72,31 +72,41 @@ function ComparisonRow({ row, columns }: { row: Row; columns: Column[] }) {
 function rowsFor(outcome: Outcome): Row[] {
 	const stageRows = outcome.job.stages.map((stage, index) => ({
 		label: `${stage.name}, per candidate`,
-		value: (column: Outcome) => egp(stageAt(column, index).pricePerCandidateEgp),
+		value: (column: Outcome) => egp(stageAt(column, index).pricePerCandidate),
 	}));
 	return [...stageRows, ...TOTAL_ROWS];
 }
 
+/** The months a yearly total covers. */
+const MONTHS_PER_YEAR = 12;
+
 const TOTAL_ROWS: Row[] = [
-	{ label: "Price per job", value: (outcome) => egp(outcome.job.revenueEgp) },
-	{ label: "Profit per job", value: (outcome) => egp(outcome.job.profitEgp) },
+	{ label: "Price per job", value: (outcome) => egp(outcome.job.revenue) },
+	{ label: "Profit per job", value: (outcome) => egp(outcome.job.profit) },
 	{ label: "Profit margin", value: (outcome) => percent(outcome.job.margin) },
-	{ label: "Company's net saving", value: (outcome) => egp(outcome.netSavedEgp) },
+	{ label: "Company's net saving", value: (outcome) => egp(outcome.netSaved) },
 	{
 		label: "Our price, of what it saves",
-		value: (outcome) => share(outcome.job.revenueEgp, outcome.savings.savedEgp),
+		value: (outcome) => share(outcome.job.revenue, outcome.savings.saved),
 	},
 	{
 		label: "Revenue a month",
-		value: (outcome) => egp(outcome.job.revenueEgp * outcome.jobsPerMonth),
+		value: (outcome) =>
+			egpOverJobs({ amount: outcome.job.revenue, jobs: outcome.jobsPerMonth, months: 1 }),
 	},
 	{
 		label: "Profit a month",
-		value: (outcome) => egp(outcome.job.profitEgp * outcome.jobsPerMonth),
+		value: (outcome) =>
+			egpOverJobs({ amount: outcome.job.profit, jobs: outcome.jobsPerMonth, months: 1 }),
 	},
 	{
 		label: "Profit a year",
-		value: (outcome) => egp(outcome.job.profitEgp * outcome.jobsPerMonth * 12),
+		value: (outcome) =>
+			egpOverJobs({
+				amount: outcome.job.profit,
+				jobs: outcome.jobsPerMonth,
+				months: MONTHS_PER_YEAR,
+			}),
 	},
 ];
 

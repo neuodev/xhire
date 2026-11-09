@@ -77,11 +77,11 @@ export type JobSnapshot = z.infer<typeof JobSnapshotSchema>;
 /** The snapshot of a job, its budget's caps, and its public link (null while a draft). */
 export function toJobSnapshot({
 	job,
-	caps,
+	capByStage,
 	link,
 }: {
 	job: JobDetails;
-	caps: Caps;
+	capByStage: Caps;
 	link: string | null;
 }): JobSnapshot {
 	return {
@@ -94,7 +94,7 @@ export function toJobSnapshot({
 		workplace: job.workplace,
 		location: job.location === null ? null : chosenLocation(job.location),
 		skills: job.skills,
-		budget: caps,
+		budget: capByStage,
 		link,
 	};
 }

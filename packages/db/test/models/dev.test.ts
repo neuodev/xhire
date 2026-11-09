@@ -2,6 +2,7 @@ import { newUserId } from "@test/fixtures";
 import { type Applied, application } from "@test/seed";
 import {
 	type ApplicationId,
+	egp,
 	fraction,
 	newInterviewId,
 	newInterviewQuestionId,
@@ -9,8 +10,8 @@ import {
 	newSectionId,
 	newTransactionId,
 	newUsageId,
+	PRICE_BY_STAGE,
 	points,
-	STAGE_PRICES,
 	storage,
 } from "@xhire/common";
 import { describe, expect, it } from "vitest";
@@ -48,11 +49,16 @@ const usage = new Usage();
 const WEEK_MS = 7 * 24 * 3_600_000;
 
 /** The credit each test's organisation is granted, in credits. */
-const GRANT = 50_000;
+const GRANT = egp(500).units;
 
 /** Grants the application's organisation GRANT credits, enough for every stage's charge. */
 async function granted({ orgId }: Applied): Promise<void> {
-	await transactions.grant({ orgId, actorId: newUserId(), amount: GRANT, note: "Test" });
+	await transactions.grant({
+		orgId,
+		actorId: newUserId(),
+		amount: GRANT,
+		note: "Test",
+	});
 }
 
 /**
@@ -345,8 +351,8 @@ describe("what a rewind does to the scores", () => {
 		const score = {
 			applicationId: applied.applicationId,
 			version: 1,
-			score: points(50).toUnits(),
-			confidence: fraction(1).toUnits(),
+			score: points(50).units,
+			confidence: fraction(1).units,
 			parts: [],
 			flags: [],
 			createdAt: 1,
@@ -396,8 +402,8 @@ describe("Dev.rewindToCandidateAnalysis", () => {
 			applicationId,
 			stage: "analysis",
 			version: 1,
-			score: points.zero.toUnits(),
-			confidence: fraction.zero.toUnits(),
+			score: points.zero.units,
+			confidence: fraction.zero.units,
 			parts: [],
 			flags: ["empty-github"],
 			createdAt: 1,
@@ -530,7 +536,7 @@ describe("Dev.rewindPreScreeningPlan", () => {
 		await transactions.grant({
 			orgId: applied.orgId,
 			actorId: newUserId(),
-			amount: 50_000,
+			amount: egp(500).units,
 			note: "Test",
 		});
 		await worked(applied);
@@ -562,9 +568,9 @@ describe("Dev.rewindPreScreeningPlan", () => {
 		// 50,000 − 800 = 49,200, none of it held.
 		expect(await transactions.readBalance(applied.orgId)).toEqual({
 			orgId: applied.orgId,
-			balance: 50_000 - STAGE_PRICES.analysis,
+			balance: 50_000 - PRICE_BY_STAGE.analysis.units,
 			held: 0,
-			available: 50_000 - STAGE_PRICES.analysis,
+			available: 50_000 - PRICE_BY_STAGE.analysis.units,
 		});
 	});
 
@@ -717,8 +723,8 @@ describe("Dev.rewindPostScreeningInterviewInvitation", () => {
 			resolvedAt: null,
 		});
 		expect(await transactions.readBalance(applied.orgId)).toMatchObject({
-			balance: GRANT - STAGE_PRICES.analysis,
-			held: STAGE_PRICES.screening,
+			balance: GRANT - PRICE_BY_STAGE.analysis.units,
+			held: PRICE_BY_STAGE.screening.units,
 		});
 	});
 
@@ -765,8 +771,8 @@ describe("Dev.rewindPreScreeningEvaluation", () => {
 			applicationId,
 			stage: "screening",
 			version: 1,
-			score: points(70).toUnits(),
-			confidence: fraction(1).toUnits(),
+			score: points(70).units,
+			confidence: fraction(1).units,
 			parts: [],
 			flags: [],
 			createdAt: 31,
@@ -946,8 +952,8 @@ describe("Dev.reopenTechnicalInterview", () => {
 			applicationId,
 			stage: "technical",
 			version: 1,
-			score: points(80).toUnits(),
-			confidence: fraction(1).toUnits(),
+			score: points(80).units,
+			confidence: fraction(1).units,
 			parts: [],
 			flags: [],
 			createdAt: 30,
@@ -1129,7 +1135,7 @@ describe("Dev.isAnalysisDone", () => {
 		await transactions.grant({
 			orgId: applied.orgId,
 			actorId: newUserId(),
-			amount: 50_000,
+			amount: egp(500).units,
 			note: "Test",
 		});
 		expect(await dev.isAnalysisDone(applied.applicationId)).toBe(false);

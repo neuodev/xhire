@@ -6,12 +6,12 @@ import type { RubricScore } from "@/scoring/rubric";
 export function plainScore<Score extends RubricScore>(scored: Score) {
 	return {
 		...scored,
-		score: scored.score === null ? null : points.fromUnits(scored.score).toNumber(),
-		confidence: fraction.fromUnits(scored.confidence).toNumber(),
+		score: scored.score === null ? null : points.of(scored.score).toNumber(),
+		confidence: fraction.of(scored.confidence).toNumber(),
 		parts: scored.parts.map((part) => ({
 			id: part.id,
-			weight: points.fromUnits(part.weight).toNumber(),
-			value: fraction.fromUnits(part.value).toNumber(),
+			weight: points.of(part.weight).toNumber(),
+			value: fraction.of(part.value).toNumber(),
 		})),
 	};
 }

@@ -2,13 +2,13 @@ import { storage } from "@xhire/common";
 import type { LinkedinReport } from "@xhire/db/schemas";
 
 import type { Applicant } from "@/activities/application";
-import { type Analyzed, spentOn } from "@/analysis/analyzed";
+import { type AnalyzedSource, spentOn } from "@/analysis/analyzed";
 import type { CvDocument } from "@/cv/document";
 import { flags } from "@/linkedin/flags";
 import { answeredRecommendations, readRecommendations } from "@/linkedin/questions";
 import {
 	judgeLinkedin,
-	keepLinkedin,
+	parseAndSaveLinkedin,
 	scrapeLinkedinComments,
 	scrapeLinkedinPosts,
 	scrapeLinkedinProfile,
@@ -20,7 +20,7 @@ import {
  * scored: the report holds Clef's answers and the findings, and the request Clef took goes
  * beside it, to record what it cost.
  *
- * The scrapes only fetch: keepLinkedin reads what the actors returned, keeps it in D1 whole and
+ * The scrapes only fetch: parseAndSaveLinkedin reads what the actors returned, keeps it in D1 whole and
  * gives what analysis reads, so this workflow parses nothing on replay. It runs before Clef is
  * asked, so what was read is kept even when the judging fails.
  *
@@ -29,19 +29,19 @@ import {
  *   otherwise                   → posts and comments, read and kept, then Clef, the findings
  */
 export async function analyzeLinkedin(
-	{ applicationId, brief, linkedin, experienceYears }: Applicant,
+	{ applicationId, brief, linkedinUsername, experienceYears }: Applicant,
 	/** The CV they applied with, read; null when it cannot be. */
 	cv: CvDocument | null,
-): Promise<Analyzed<LinkedinReport>> {
-	if (linkedin === null) return buildSkipped("no-linkedin");
-	const item = await scrapeLinkedinProfile(linkedin);
+): Promise<AnalyzedSource<LinkedinReport>> {
+	if (linkedinUsername === null) return buildSkipped("no-linkedin");
+	const item = await scrapeLinkedinProfile(linkedinUsername);
 	if (item === null) return buildSkipped("unreadable");
 
 	const [postItems, commentItems] = await Promise.all([
-		scrapeLinkedinPosts(linkedin),
-		scrapeLinkedinComments(linkedin),
+		scrapeLinkedinPosts(linkedinUsername),
+		scrapeLinkedinComments(linkedinUsername),
 	]);
-	const { profile, posts, comments } = await keepLinkedin({
+	const { profile, posts, comments } = await parseAndSaveLinkedin({
 		applicationId,
 		// The workflow's clock, which replays the same: when the actors had all answered.
 		fetchedAt: Date.now(),
@@ -66,13 +66,15 @@ export async function analyzeLinkedin(
 		...answeredRecommendations(readRecommendations(profile), judgement.answers),
 		prompt: judgement.prompt,
 	};
-	return { report, spent: spentOn("linkedin", judgement) };
+	return { report, requests: spentOn("linkedin", judgement) };
 }
 
 /** A LinkedIn with nothing to report, and nothing spent: none given, or none we could read. */
-function buildSkipped(skipped: NonNullable<LinkedinReport["skipped"]>): Analyzed<LinkedinReport> {
+function buildSkipped(
+	skipped: NonNullable<LinkedinReport["skipped"]>,
+): AnalyzedSource<LinkedinReport> {
 	return {
 		report: { skipped, flags: [], recommendations: [], answers: {}, prompt: null },
-		spent: [],
+		requests: [],
 	};
 }

@@ -13,7 +13,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 import {
 	type AssessmentEmail,
-	archiveIssues,
+	archiveIssuesAndPulls,
 	archiveRepository,
 	assignAssessment,
 	judgeSubmission,
@@ -145,7 +145,9 @@ describe("markAssessmentDormant", () => {
 
 		await markAssessmentDormant({ applicationId, dormantAt: 3, type: "start" });
 
-		expect(await models.assessments.submissions.get(applicationId)).toMatchObject({ dormantAt: 3 });
+		expect(await models.assessments.submissions.readSubmission(applicationId)).toMatchObject({
+			dormantAt: 3,
+		});
 	});
 });
 
@@ -200,7 +202,7 @@ describe("archiveRepository", () => {
 	});
 });
 
-describe("archiveIssues", () => {
+describe("archiveIssuesAndPulls", () => {
 	it("keeps the issues, without the pull requests GitHub lists among them, and the pull requests", async () => {
 		const applicationId = await submittedApplication();
 		const issue = { number: 1, title: "Limit per key" };
@@ -213,7 +215,7 @@ describe("archiveIssues", () => {
 			},
 		);
 
-		await archiveIssues(applicationId);
+		await archiveIssuesAndPulls(applicationId);
 
 		const kept = (name: string) =>
 			JSON.parse(String(text(`applications/${applicationId}/assessment/${name}`)));
@@ -229,7 +231,7 @@ describe("archiveIssues", () => {
 			{ "/repos/galal/rate-limiter/issues": gone(), "/repos/galal/rate-limiter/pulls": gone() },
 		);
 
-		await archiveIssues(applicationId);
+		await archiveIssuesAndPulls(applicationId);
 
 		expect(text(`applications/${applicationId}/assessment/issues.json`)).toBeNull();
 	});
@@ -291,7 +293,7 @@ describe("readSubmission", () => {
 					expect.objectContaining({ number: 1, merged: true }),
 				],
 				total: 2,
-				merged: 1,
+				mergedCount: 1,
 			},
 			issues: {
 				latest: [
@@ -304,7 +306,7 @@ describe("readSubmission", () => {
 					},
 				],
 				total: 1,
-				closed: 1,
+				closedCount: 1,
 			},
 		});
 	});

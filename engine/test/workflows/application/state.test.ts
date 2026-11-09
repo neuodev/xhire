@@ -42,7 +42,7 @@ function buildStateInAnalysis(): ApplicationState {
 		applicationId,
 		jobId,
 		stage: { name: "analysis", status: "reading" },
-		reported: null,
+		lastReportedPhase: null,
 	});
 }
 
@@ -58,8 +58,8 @@ function buildInvitedState(): ApplicationState {
 /** A look that found the interview not over, as `interview-looked` records it. */
 const LOOKED = {
 	started: false,
-	reminders: 0,
-	followUps: 0,
+	reminderCount: 0,
+	followUpCount: 0,
 	lookAt: LOOK_AT,
 	unknownSince: null,
 };
@@ -73,7 +73,7 @@ describe("ApplicationRunStateSchema", () => {
 			applicationId,
 			jobId,
 			stage: { name: "analysis", status: "reading" },
-			reported: null,
+			lastReportedPhase: null,
 		});
 	});
 
@@ -87,7 +87,7 @@ describe("ApplicationRunStateSchema", () => {
 				applicationId,
 				jobId,
 				stage: { name: "analysis", status: "reading" },
-				reported: null,
+				lastReportedPhase: null,
 				applied: true,
 			}).success,
 		).toBe(false);
@@ -100,19 +100,19 @@ describe("ApplicationRunStateSchema", () => {
 				status: "invited",
 				line: "start",
 				since: 1,
-				reminders: 0,
+				reminderCount: 0,
 				due: false,
 				dormant: false,
 			},
 		};
-		const handed = { applicationId, jobId, stage, reported: null };
+		const handed = { applicationId, jobId, stage, lastReportedPhase: null };
 
 		expect(ApplicationRunStateSchema.safeParse(handed).success).toBe(false);
 	});
 
 	it("refuses a stage that lacks what it needs", () => {
 		const stage = { name: "screening" };
-		const handed = { applicationId, jobId, stage, reported: null };
+		const handed = { applicationId, jobId, stage, lastReportedPhase: null };
 
 		expect(ApplicationRunStateSchema.safeParse(handed).success).toBe(false);
 	});
@@ -120,8 +120,12 @@ describe("ApplicationRunStateSchema", () => {
 	/** Whether a run may hand on this interview at this stage. */
 	function readsInterview(name: "screening" | "technical", interview: object): boolean {
 		const stage = { name, interview };
-		return ApplicationRunStateSchema.safeParse({ applicationId, jobId, stage, reported: null })
-			.success;
+		return ApplicationRunStateSchema.safeParse({
+			applicationId,
+			jobId,
+			stage,
+			lastReportedPhase: null,
+		}).success;
 	}
 
 	it("takes an evaluation's states for either interview", () => {
@@ -148,6 +152,24 @@ describe("ApplicationState", () => {
 		const state = buildInvitedState();
 
 		expect(ApplicationState.from(state.toObject()).toObject()).toEqual(state.toObject());
+	});
+
+	it("rests unread when its stage is full, and reads again only when released", () => {
+		const state = ApplicationState.from({
+			applicationId,
+			jobId,
+			stage: { name: "analysis", status: "reading" },
+			lastReportedPhase: null,
+		});
+
+		state.record("analysis-refused", {});
+		expect(state.determinePhase()).toEqual({ name: "analysis", sub: "unread" });
+
+		expect(state.apply("applied", {})).toBe(true);
+		expect(state.determinePhase()).toEqual({ name: "analysis", sub: "reading" });
+
+		expect(state.apply("applied", {})).toBe(true);
+		expect(state.determinePhase()).toEqual({ name: "analysis", sub: "reading" });
 	});
 
 	it("stays where it is once flagged, whatever advance it is sent", () => {
@@ -225,8 +247,8 @@ describe("ApplicationState's interview", () => {
 		expect(state.interview).toEqual({
 			status: "invited",
 			id: interviewId,
-			reminders: 0,
-			followUps: 0,
+			reminderCount: 0,
+			followUpCount: 0,
 			lookAt: LOOK_AT,
 			due: false,
 			again: false,
@@ -276,8 +298,8 @@ describe("ApplicationState's interview", () => {
 
 		state.record("interview-looked", {
 			started: true,
-			reminders: 2,
-			followUps: 1,
+			reminderCount: 2,
+			followUpCount: 1,
 			lookAt: LOOK_AT + 1,
 			unknownSince: 7,
 		});
@@ -285,8 +307,8 @@ describe("ApplicationState's interview", () => {
 		expect(state.interview).toEqual({
 			status: "started",
 			id: interviewId,
-			reminders: 2,
-			followUps: 1,
+			reminderCount: 2,
+			followUpCount: 1,
 			lookAt: LOOK_AT + 1,
 			due: false,
 			again: false,
@@ -488,7 +510,7 @@ describe("ApplicationState's assessment", () => {
 
 		expect(state.assessment).toMatchObject({
 			type: "start",
-			reminders: MAX_REMINDERS,
+			reminderCount: MAX_REMINDERS,
 			dormant: true,
 		});
 		expect(state.deadline).toBeNull();
@@ -504,7 +526,7 @@ describe("ApplicationState's assessment", () => {
 		state.record("assessment-reminded", { type: "start" });
 
 		expect(state.apply("assessment-opened", { openedAt: OPENED_AT })).toBe(true);
-		expect(state.assessment).toMatchObject({ type: "submit", since: OPENED_AT, reminders: 0 });
+		expect(state.assessment).toMatchObject({ type: "submit", since: OPENED_AT, reminderCount: 0 });
 		expect(state.deadline).toBe(OPENED_AT + REMINDER_INTERVAL_MS);
 		expect(state.apply("assessment-opened", { openedAt: OPENED_AT + 1 })).toBe(false);
 	});
@@ -517,7 +539,7 @@ describe("ApplicationState's assessment", () => {
 		state.record("assessment-reminded", { type: "start" });
 		state.record("assessment-lapsed", { type: "start" });
 
-		expect(state.assessment).toMatchObject({ type: "submit", reminders: 0, dormant: false });
+		expect(state.assessment).toMatchObject({ type: "submit", reminderCount: 0, dormant: false });
 	});
 
 	it("keeps a dormant candidate dormant when they open it: no reminder restarts", () => {
@@ -560,11 +582,26 @@ describe("ApplicationState's assessment", () => {
 		expect(state.assessment).toEqual({ status: "evaluated" });
 	});
 
+	it("sends a released submission back to wait when the stage has filled", () => {
+		const state = buildAssessingState();
+		state.apply("assessment-opened", { openedAt: OPENED_AT });
+		state.apply("assessment-submitted", {});
+		state.record("assessment-pulled", {});
+
+		state.apply("advance", FROM_SUBMITTED);
+		expect(state.assessment).toEqual({ status: "holding" });
+
+		state.record("assessment-refused", {});
+
+		expect(state.assessment).toEqual({ status: "submitted" });
+	});
+
 	it("takes each of those steps only from the one before", () => {
 		const state = buildAssessingState();
 		const before = state.toObject();
 
 		state.record("assessment-charged", { chargeId });
+		state.record("assessment-refused", {});
 		state.record("assessment-pulled", {});
 		state.record("assessment-evaluated", {});
 

@@ -29,10 +29,10 @@ describe("QUESTIONS", () => {
 	});
 
 	it("asks of the history only what there is", () => {
-		const noIssues = { latest: [], total: 0, closed: 0 };
+		const noIssues = { latest: [], total: 0, closedCount: 0 };
 		const silent = submission({
 			commits: { latest: [], total: 0 },
-			pullRequests: { latest: [], total: 0, merged: 0 },
+			pullRequests: { latest: [], total: 0, mergedCount: 0 },
 			issues: noIssues,
 		});
 

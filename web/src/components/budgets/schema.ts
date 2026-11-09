@@ -35,8 +35,8 @@ export const BudgetFormSchema = z.strictObject({
 export type BudgetForm = z.infer<typeof BudgetFormSchema>;
 
 /** The form's fields for the job's caps: a capped stage's count, an uncapped one empty. */
-export function toBudgetForm(caps: Caps): BudgetForm {
-	return byStage((stage) => capField(caps[stage]));
+export function toBudgetForm(capByStage: Caps): BudgetForm {
+	return byStage((stage) => capField(capByStage[stage]));
 }
 
 /** The caps the form's fields set: an empty field lifts its stage's cap. */

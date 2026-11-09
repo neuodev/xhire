@@ -30,7 +30,7 @@ async function findDraft(jobId: string) {
 	const { orgId, userId } = await requireRecruiter();
 	const id = JobIdSchema.safeParse(jobId);
 	if (!id.success) notFound();
-	const job = await models.jobs.get(orgId, id.data);
+	const job = await models.jobs.readOrgJob(orgId, id.data);
 	if (job === null || job.status !== "draft") notFound();
 	return { orgId, userId, job };
 }
@@ -81,11 +81,15 @@ function toRow(job: ListedJob): JobRow {
 export async function getDraft(jobId: string): Promise<JobForm> {
 	const { orgId, job } = await findDraft(jobId);
 	const [details, budget] = await Promise.all([
-		models.jobs.details(orgId, job.id),
-		models.budgets.get(orgId, job.id),
+		models.jobs.readOrgJobDetails(orgId, job.id),
+		models.budgets.readOrgJobBudget(orgId, job.id),
 	]);
 	if (details === null || budget === null) notFound();
-	return toJobForm({ job: details, caps: budget.caps, locale: toLocale(await getLocale()) });
+	return toJobForm({
+		job: details,
+		capByStage: budget.capByStage,
+		locale: toLocale(await getLocale()),
+	});
 }
 
 /**
@@ -142,7 +146,7 @@ async function writeDraft({
 		},
 	});
 	if (!saved) notFound();
-	await models.budgets.set({ orgId, jobId: id, caps: toCaps(form.budget) });
+	await models.budgets.replaceCaps({ orgId, jobId: id, capByStage: toCaps(form.budget) });
 }
 
 /**

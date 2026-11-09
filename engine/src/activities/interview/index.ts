@@ -17,7 +17,11 @@ import {
 	review,
 	type StoredPlan,
 } from "@/interview/screening/plan";
-import { type Analyzed, instructions, sources } from "@/interview/screening/prompt";
+import {
+	instructions,
+	type ReportBySource,
+	renderSourcesMessage,
+} from "@/interview/screening/prompt";
 import { PLAN_MODEL, revision } from "@/interview/shared";
 
 /**
@@ -82,11 +86,11 @@ export async function readPlanSources({
 
 	/** The texts themselves, from the bucket: the CV's by its key, the others by their reports'. */
 	const [cvText, linkedinText, githubText] = await Promise.all([
-		readCvText(applicant.cv),
+		readCvText(applicant.cvKey),
 		readText(analyzed.linkedin?.prompt),
 		readText(analyzed.github?.pick?.prompt),
 	]);
-	return sources({
+	return renderSourcesMessage({
 		brief: applicant.brief,
 		cv: cvText,
 		linkedin: linkedinText,
@@ -102,7 +106,7 @@ export async function readPlanSources({
  *
  *   a CV and a GitHub analysed → { cv: report, linkedin: null, github: report }
  */
-export async function readAnalyzed(applicationId: ApplicationId): Promise<Analyzed> {
+export async function readAnalyzed(applicationId: ApplicationId): Promise<ReportBySource> {
 	const analyses = await models.analyses.ofApplication(applicationId);
 	const cv = analyses.find(({ source }) => source === "cv");
 	const linkedin = analyses.find(({ source }) => source === "linkedin");

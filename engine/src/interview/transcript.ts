@@ -39,7 +39,7 @@ const EndedSchema = z.looseObject({ ended: z.literal(true) });
 const CANDIDATE = "Candidate";
 
 /** Who says what in the transcript Clef reads, by LiveKit's role. */
-const SPEAKERS = new Map([
+const SPEAKER_BY_ROLE = new Map([
 	["assistant", "Interviewer"],
 	["user", CANDIDATE],
 ]);
@@ -65,7 +65,7 @@ export type Halves = {
  */
 function readLine(item: Item): string[] {
 	if (item.type !== "message" || item.role === undefined) return [];
-	const speaker = SPEAKERS.get(item.role);
+	const speaker = SPEAKER_BY_ROLE.get(item.role);
 	if (speaker === undefined) return [];
 	const text = (item.content ?? [])
 		.filter((part) => typeof part === "string")

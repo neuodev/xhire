@@ -1,6 +1,6 @@
 "use server";
 
-import { type SessionId, SessionIdSchema, storage } from "@xhire/common";
+import { type JobId, type OrgId, type SessionId, SessionIdSchema, storage } from "@xhire/common";
 import {
 	type AgentEvent,
 	type AgentSession,
@@ -34,6 +34,18 @@ const MessageSchema = z.strictObject({
 });
 
 /**
+ * Whether a message may be sent from this page's job.
+ *   a page with no job (null)            → true
+ *   a job of the organization            → true
+ *   another organization's, or no such   → false
+ */
+async function isPageJobAllowed(orgId: OrgId, jobId: JobId | null): Promise<boolean> {
+	if (jobId === null) return true;
+	const job = await models.jobs.readOrgJob(orgId, jobId);
+	return job !== null;
+}
+
+/**
  * Hands the recruiter's message to the session, starting it when it is new: the page makes a new
  * session's id, so the first message opens it. Safe to send again (a retried request): the
  * session takes a message once, by its id. A page's job that is not their organization's is not
@@ -42,8 +54,8 @@ const MessageSchema = z.strictObject({
 export async function sendToAgent(input: z.input<typeof MessageSchema>): Promise<void> {
 	const recruiter = await requireRecruiter();
 	const { sessionId, message } = MessageSchema.parse(input);
-	const { jobId } = message.page;
-	if (jobId !== null && (await models.jobs.get(recruiter.orgId, jobId)) === null) notFound();
+	const allowed = await isPageJobAllowed(recruiter.orgId, message.page.jobId);
+	if (!allowed) notFound();
 	await models.agents.open({ id: sessionId, ...recruiter, createdAt: Date.now() });
 	await findSession(recruiter, sessionId);
 	await workflows().agent.send(await argsOf(recruiter, sessionId), { kind: "message", ...message });

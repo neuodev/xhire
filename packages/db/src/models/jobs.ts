@@ -20,15 +20,16 @@ import {
 } from "kysely";
 import { z } from "zod";
 
+import { jsonColumn } from "@/columns";
 import { batch, db, rowid, type Tables } from "@/db";
 import { selectFullStateColumns } from "@/models/applications";
 import { listedTo, visibleTo } from "@/models/assessments";
 import { copyAssessment } from "@/models/assessments/edits";
-import { availableTo as locationAvailableTo, selectLocations } from "@/models/locations";
+import { availableTo as locationAvailableTo } from "@/models/locations";
 import { listedTo as questionListedTo, visibleTo as questionVisibleTo } from "@/models/questions";
 import { copyQuestion } from "@/models/questions/edits";
 import { selectSkills, availableTo as skillAvailableTo } from "@/models/skills";
-import { ApplicationFullStateSchema } from "@/schemas/applications";
+import { JobApplicationStateSchema } from "@/schemas/applications";
 import { ASSESSMENT_KINDS } from "@/schemas/assessments";
 import {
 	type Draft,
@@ -44,12 +45,62 @@ import {
 	PUBLISH_FIELDS,
 	type PublishResult,
 } from "@/schemas/jobs";
-import { type Location, LocationSchema } from "@/schemas/locations";
+import { LocationSchema } from "@/schemas/locations";
 import { json } from "@/schemas/names";
 import { type ChosenSkill, chosenSkill, SkillSchema } from "@/schemas/skills";
 
 /** A job's assessment as its details read it: what it tests. */
-const FocusSchema = z.strictObject({ focus: z.string() });
+/**
+ * What `selectJobDetails` reads beyond the job's own columns, its lists as JSON text:
+ *   { skills: '[{"id":"…","name":"…",…}]', location: null, assessmentFocus: "React" }
+ */
+const JobDetailsPartsSchema = z.strictObject({
+	skills: jsonColumn(z.array(SkillSchema)),
+	location: jsonColumn(LocationSchema).nullable(),
+	assessmentFocus: z.string().nullable(),
+});
+
+/**
+ * The organization's job and everything it is drafted from, in one query: its skills in the order the
+ * recruiter listed them, its location with its parent's name, and its assessment's focus. Each stays
+ * null or empty when the job has none, and a job the organization does not have gives no row.
+ */
+function selectJobDetails(orgId: OrgId, id: JobId) {
+	return db
+		.selectFrom("jobs")
+		.selectAll("jobs")
+		.select((eb) => [
+			sql<string>`(
+				select json_group_array(json_object(
+					'id', id, 'kind', kind, 'orgId', org_id, 'name', name, 'aliases', aliases, 'iconUrl', icon_url
+				))
+				from (
+					select skills.* from skills
+					inner join job_skills on job_skills.skill_id = skills.id
+					where job_skills.job_id = jobs.id
+					order by job_skills.position
+				)
+			)`.as("skills"),
+			sql<string | null>`(
+				select json_object(
+					'id', locations.id, 'kind', locations.kind, 'orgId', locations.org_id,
+					'name', locations.name, 'aliases', locations.aliases, 'parentId', locations.parent_id,
+					'parentName', parent.name, 'latitude', locations.latitude, 'longitude', locations.longitude
+				)
+				from locations
+				left join locations as parent on parent.id = locations.parent_id
+				where locations.id = jobs.location_id
+			)`.as("location"),
+			eb
+				.selectFrom("assessments")
+				.select("focus")
+				.whereRef("assessments.id", "=", "jobs.assessmentId")
+				.where(visibleTo(orgId))
+				.as("assessmentFocus"),
+		])
+		.where("jobs.id", "=", id)
+		.where("jobs.orgId", "=", orgId);
+}
 
 /** A job's assessment as publishing reads it: its kind and its checks. */
 const GradingSchema = z.strictObject({
@@ -244,7 +295,8 @@ export class Jobs {
 		return (await ownDraft(scope).executeTakeFirst()) !== undefined;
 	}
 
-	async get(orgId: OrgId, id: JobId): Promise<Job | null> {
+	/** The organization's job; null when it has no such job. */
+	async readOrgJob(orgId: OrgId, id: JobId): Promise<Job | null> {
 		const row = await db
 			.selectFrom("jobs")
 			.selectAll()
@@ -258,7 +310,7 @@ export class Jobs {
 	 * Any organization's job, by its id, for code acting for no organization (the engine
 	 * screening an application to it). Null for an unknown id.
 	 */
-	async byId(id: JobId): Promise<Job | null> {
+	async readJob(id: JobId): Promise<Job | null> {
 		const row = await db
 			.selectFrom("jobs")
 			.selectAll()
@@ -267,49 +319,74 @@ export class Jobs {
 		return row === undefined ? null : JobSchema.parse(row);
 	}
 
+	/** The ids of the organization's open jobs, whose workflows care when its credit changes. */
+	async listOpenIds(orgId: OrgId): Promise<JobId[]> {
+		const rows = await db
+			.selectFrom("jobs")
+			.select("id")
+			.where("orgId", "=", orgId)
+			.where("status", "=", "open")
+			.execute();
+		return rows.map((row) => JobIdSchema.parse(row.id));
+	}
+
 	/**
 	 * Used only to rebuild the job workflow's Temporal state: a run started with no state handed on
 	 * (the last one was terminated) reads this and picks up from where that one was. One query, so a
 	 * restart costs one read and sees one moment. Joined from the job, so a job with no applications
-	 * gives one row with no application, and an unknown id none, which is null.
+	 * gives one row with no application, and an unknown id none, which is null. Oldest application
+	 * first, the order they are read in.
 	 */
-	async getFullState(id: JobId): Promise<JobFullState | null> {
+	async readFullState(id: JobId): Promise<JobFullState | null> {
 		const rows = await db
 			.selectFrom("jobs")
 			.leftJoin("applications", "applications.jobId", "jobs.id")
+			.leftJoin("applicationSync", "applicationSync.applicationId", "applications.id")
 			.select([
 				"applications.id as applicationId",
 				"applications.jobId",
 				...selectFullStateColumns(),
+				sql<number>`coalesce(application_sync.version, 0)`.as("version"),
+				"applicationSync.advance",
 			])
 			.where("jobs.id", "=", JobIdSchema.parse(id))
+			.orderBy("applications.createdAt")
 			.execute();
 		if (rows.length === 0) return null;
+
+		/**
+		 * The left join gives a job with no applications one row, with a null application id, so that row
+		 * is dropped here, while an unknown job has no row at all:
+		 *   job with 2 applications → 2 rows, 2 applied
+		 *   job with no applications → 1 row with applicationId null, 0 applied
+		 *   unknown job → 0 rows, null above
+		 */
 		const applied = rows.filter((row) => row.applicationId !== null);
-		return { applications: applied.map((row) => ApplicationFullStateSchema.parse(row)) };
+		return { applications: applied.map((row) => JobApplicationStateSchema.parse(row)) };
 	}
 
 	/**
 	 * The organization's job with its skills, location and assessment focus. Null when the
 	 * organization has no job with this id.
 	 */
-	async details(orgId: OrgId, id: JobId): Promise<JobDetails | null> {
-		const job = await this.get(orgId, id);
-		if (job === null) return null;
-
-		const [skills, location, assessmentFocus] = await Promise.all([
-			this.skills(job.id),
-			this.location(job.locationId),
-			this.assessmentFocus(orgId, job.assessmentId),
-		]);
-		return { ...job, skills, location, assessmentFocus };
+	async readOrgJobDetails(orgId: OrgId, id: JobId): Promise<JobDetails | null> {
+		const row = await selectJobDetails(orgId, id).executeTakeFirst();
+		if (row === undefined) return null;
+		const { skills, location, assessmentFocus, ...job } = row;
+		const details = JobDetailsPartsSchema.parse({ skills, location, assessmentFocus });
+		return {
+			...JobSchema.parse(job),
+			skills: details.skills.map(chosenSkill),
+			location: details.location,
+			assessmentFocus: details.assessmentFocus,
+		};
 	}
 
 	/**
 	 * The published job (open or closed) with this public code, from any organization: what its
 	 * public page shows. Null for a draft, which candidates cannot see yet.
 	 */
-	async getPublished(code: string): Promise<Job | null> {
+	async readPublishedJob(code: string): Promise<Job | null> {
 		const row = await db
 			.selectFrom("jobs")
 			.selectAll()
@@ -380,7 +457,7 @@ export class Jobs {
 	 */
 	private async toPage(jobs: Job[], limit: number): Promise<JobPage> {
 		const page = jobs.slice(0, limit);
-		const skills = await this.skillsOf(page.map((job) => job.id));
+		const skills = await this.readSkillsOfJobs(page.map((job) => job.id));
 		const next = jobs.at(limit);
 
 		return {
@@ -393,7 +470,7 @@ export class Jobs {
 	}
 
 	/** The skills of a page of jobs, each job's in order, in one query. */
-	private async skillsOf(jobIds: JobId[]) {
+	private async readSkillsOfJobs(jobIds: JobId[]) {
 		if (jobIds.length === 0) return [];
 		const rows = await selectSkills()
 			.innerJoin("jobSkills", "jobSkills.skillId", "skills.id")
@@ -435,9 +512,9 @@ export class Jobs {
 
 	/**
 	 * A job's skills, in the order the recruiter listed them. Takes only the job's id: the
-	 * caller has already loaded the job through get() or getPublished(), which scope it.
+	 * caller has already loaded the job through readOrgJob() or readPublishedJob(), which scope it.
 	 */
-	async skills(jobId: JobId): Promise<ChosenSkill[]> {
+	async readSkills(jobId: JobId): Promise<ChosenSkill[]> {
 		const rows = await selectSkills()
 			.innerJoin("jobSkills", "jobSkills.skillId", "skills.id")
 			.where("jobSkills.jobId", "=", jobId)
@@ -507,12 +584,12 @@ export class Jobs {
 	 * this id; otherwise either the published job or what the draft still lacks.
 	 */
 	async publish(orgId: OrgId, id: JobId): Promise<PublishResult | null> {
-		const job = await this.get(orgId, id);
+		const job = await this.readOrgJob(orgId, id);
 		if (job === null || job.status !== "draft") return null;
 
 		const [skills, grading, ourQuestion] = await Promise.all([
-			this.skills(id),
-			this.grading(orgId, job.assessmentId),
+			this.readSkills(id),
+			this.readGrading(orgId, job.assessmentId),
 			this.isOurQuestion(orgId, job.questionId),
 		]);
 		// A remote job open anywhere has no location.
@@ -603,27 +680,8 @@ export class Jobs {
 		return row === undefined ? null : JobSchema.parse(row);
 	}
 
-	private async location(id: LocationId | null): Promise<Location | null> {
-		if (id === null) return null;
-		// The foreign key guarantees the row.
-		const row = await selectLocations().where("locations.id", "=", id).executeTakeFirst();
-		return LocationSchema.parse(row);
-	}
-
-	private async assessmentFocus(orgId: OrgId, id: AssessmentId | null): Promise<string | null> {
-		if (id === null) return null;
-		// update() only links an assessment the organization can see.
-		const row = await db
-			.selectFrom("assessments")
-			.select("focus")
-			.where("id", "=", id)
-			.where(visibleTo(orgId))
-			.executeTakeFirst();
-		return FocusSchema.parse(row).focus;
-	}
-
 	/** The job's assessment's checks, and whether it is curated; null for none. */
-	private async grading(orgId: OrgId, id: AssessmentId | null): Promise<Grading | null> {
+	private async readGrading(orgId: OrgId, id: AssessmentId | null): Promise<Grading | null> {
 		if (id === null) return null;
 		const row = await db
 			.selectFrom("assessments")

@@ -1,10 +1,18 @@
-import { type ApplicationId, fraction, type Points, points, STAGES } from "@xhire/common";
+import {
+	type ApplicationId,
+	count,
+	fraction,
+	msOf,
+	type Points,
+	points,
+	STAGES,
+} from "@xhire/common";
 
 import { CANDIDATES_PER_PLACE } from "@/gates/places";
 import {
 	type Gate,
+	type ResultByStage,
 	type StageResult,
-	type StageResults,
 	scoreCandidateAtGate,
 } from "@/gates/score";
 
@@ -18,7 +26,7 @@ import {
 /** A candidate at a gate. */
 export type Candidate = {
 	id: ApplicationId;
-	results: StageResults;
+	resultByStage: ResultByStage;
 	/** When they finished the stage before the gate, in ms since the epoch. */
 	finishedAt: number;
 };
@@ -44,14 +52,8 @@ export const MIN_LATEST_STAGE_SCORE = points(40);
 /** The lowest confidence a candidate is ranked with. */
 export const MIN_CONFIDENCE = fraction(0.4);
 
-/** How long a candidate may wait before the gate chooses from whoever it has, in days. */
-export const MAX_WAIT_DAYS = 5;
-
-/** Milliseconds in a day: 24 × 60 × 60 × 1,000 = 86,400,000. */
-const MS_PER_DAY = 86_400_000;
-
-/** The same wait, in ms: 5 × 86,400,000 = 432,000,000. */
-const MAX_WAIT_MS = MAX_WAIT_DAYS * MS_PER_DAY;
+/** How long a candidate may wait before the gate chooses from whoever it has, in ms: 432,000,000. */
+export const MAX_WAIT_MS = msOf("5 days");
 
 /** A candidate who may be ranked, with their score at the gate. */
 type RankableCandidate = Candidate & { score: Points };
@@ -92,15 +94,24 @@ function checkCandidate({
 	gate: Gate;
 	candidate: Candidate;
 }): CheckedCandidate {
-	const flagged = STAGES.some((stage) => hasFlag(candidate.results[stage]));
+	const flagged = STAGES.some((stage) => hasFlag(candidate.resultByStage[stage]));
 	if (flagged) return holdBack(candidate.id, "flagged");
-	const gateScore = scoreCandidateAtGate({ gate, results: candidate.results });
+	const gateScore = scoreCandidateAtGate({ gate, resultByStage: candidate.resultByStage });
 	if (gateScore === null) return holdBack(candidate.id, "no-score");
-	if (points.fromUnits(gateScore.latestStageScore).lt(MIN_LATEST_STAGE_SCORE))
+	if (points.of(gateScore.latestStageScore).lt(MIN_LATEST_STAGE_SCORE))
 		return holdBack(candidate.id, "below-floor");
-	if (fraction.fromUnits(gateScore.confidence).lt(MIN_CONFIDENCE))
+	if (fraction.of(gateScore.confidence).lt(MIN_CONFIDENCE))
 		return holdBack(candidate.id, "low-confidence");
 	return { status: "rankable", candidate: { ...candidate, score: gateScore.score } };
+}
+
+/**
+ * Whether the gate may rank the candidate, so they count among those on their way through it:
+ *   latest stage 55, confidence 0.8  → true
+ *   latest stage 39.9                → false
+ */
+export function isRankable(checking: { gate: Gate; candidate: Candidate }): boolean {
+	return checkCandidate(checking).status === "rankable";
 }
 
 /**
@@ -108,7 +119,7 @@ function checkCandidate({
  *   80 before 70;  both 80, finished 1 before finished 2;  both 80 and 1, id "a…" before "b…"
  */
 function compareBestFirst(one: RankableCandidate, other: RankableCandidate): number {
-	const byScore = points.fromUnits(other.score).com(points.fromUnits(one.score));
+	const byScore = points.of(other.score).com(points.of(one.score));
 	if (byScore !== 0) return byScore;
 	if (one.finishedAt !== other.finishedAt) return one.finishedAt - other.finishedAt;
 	return one.id < other.id ? -1 : 1;
@@ -124,21 +135,23 @@ function compareBestFirst(one: RankableCandidate, other: RankableCandidate): num
 function canGateChooseNow({
 	rankable,
 	placesToFill,
-	moreArriving,
+	moreArrivingCount,
 	now,
 }: {
 	rankable: readonly RankableCandidate[];
 	placesToFill: number;
-	moreArriving: number;
+	moreArrivingCount: number;
 	now: number;
 }): boolean {
-	if (rankable.length >= CANDIDATES_PER_PLACE * placesToFill || moreArriving === 0) return true;
+	const wanted = CANDIDATES_PER_PLACE.times(count(placesToFill));
+	const enough = count(rankable.length).gte(wanted);
+	if (enough || moreArrivingCount === 0) return true;
 	return rankable.some((candidate) => now - candidate.finishedAt >= MAX_WAIT_MS);
 }
 
 /**
  * Decides who advances through the gate and who waits, the rankable first, best first. `placesToFill` is
- * what the stage can take this round, and `moreArriving` how many more are expected at the gate (places.ts):
+ * what the stage can take this round, and `moreArrivingCount` how many more are expected at the gate (places.ts):
  *   3 rankable, 1 place, 2 to choose from → the best advances, the other two wait for a place
  *   3 rankable, 2 places, 1 arriving      → all three wait, as the gate needs more candidates
  */
@@ -146,13 +159,13 @@ export function decideWhoAdvances({
 	gate,
 	candidates,
 	placesToFill,
-	moreArriving,
+	moreArrivingCount,
 	now,
 }: {
 	gate: Gate;
 	candidates: readonly Candidate[];
 	placesToFill: number;
-	moreArriving: number;
+	moreArrivingCount: number;
 	now: number;
 }): GateDecision[] {
 	/** Who may be ranked, best first, and who is held back. */
@@ -163,7 +176,7 @@ export function decideWhoAdvances({
 		.sort(compareBestFirst);
 
 	/** A gate that cannot choose yet holds everyone; one that can gives its places to the best. */
-	const canChoose = canGateChooseNow({ rankable, placesToFill, moreArriving, now });
+	const canChoose = canGateChooseNow({ rankable, placesToFill, moreArrivingCount, now });
 	const decisions = rankable.map((candidate, rank): GateDecision => {
 		if (!canChoose) return decideToWait(candidate.id, "needs-more-candidates");
 		if (rank >= placesToFill) return decideToWait(candidate.id, "no-place");

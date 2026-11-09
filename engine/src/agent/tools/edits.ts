@@ -57,7 +57,7 @@ export function editsInput<const Fields extends readonly [string, ...string[]]>(
 }
 
 /** What the model is told when its nth edit, to the named field, does not apply, by why. */
-const EDIT_FAILURES: Record<EditFailure, (n: number, name: string) => string> = {
+const FAILURE_MESSAGE_BY_REASON: Record<EditFailure, (n: number, name: string) => string> = {
 	"not-found": (n, name) =>
 		`Edit ${n}'s old text is not in the ${name} (after the edits before it), so nothing was saved. Read it again and copy the text exactly.`,
 	repeated: (n, name) =>
@@ -102,7 +102,8 @@ export function editedTexts<Field extends string, Whole extends string | null>({
 				`The ${name} has no text yet, so edit ${index + 1} has nothing to change; send it whole as ${edit.field}.`,
 			);
 		const result = applyEdits(text, [edit]);
-		if (!result.applied) throw new ToolError(EDIT_FAILURES[result.reason](index + 1, name));
+		if (!result.applied)
+			throw new ToolError(FAILURE_MESSAGE_BY_REASON[result.reason](index + 1, name));
 		texts[edit.field] = result.text;
 		return texts;
 	}, {});

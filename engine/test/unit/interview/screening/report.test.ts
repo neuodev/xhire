@@ -2,7 +2,7 @@ import { newInterviewId, newInterviewQuestionId, newSectionId } from "@xhire/com
 import type { InterviewQuestion } from "@xhire/db/schemas";
 import { describe, expect, it } from "vitest";
 
-import { buildReport } from "@/interview/screening/report";
+import { buildScorecard } from "@/interview/screening/report";
 import type { ScreeningEvidence } from "@/interview/screening/state";
 
 /** A question of the plan, asking `text`, never reached unless said otherwise. */
@@ -49,9 +49,9 @@ function evidence(questions: InterviewQuestion[]): ScreeningEvidence {
 	};
 }
 
-describe("buildReport", () => {
+describe("buildScorecard", () => {
 	it("gives the score and what it came from, the likeliest answer first", () => {
-		const text = buildReport(
+		const text = buildScorecard(
 			{ "technical-depth": { surface: 0.2, deep: 0.8 } },
 			evidence([]),
 		).print();
@@ -68,11 +68,11 @@ describe("buildReport", () => {
 	});
 
 	it("says so with no score", () => {
-		expect(buildReport({}, evidence([])).print()).toContain("**Score:** none");
+		expect(buildScorecard({}, evidence([])).print()).toContain("**Score:** none");
 	});
 
 	it("puts each question asked beside what the interviewer heard", () => {
-		const text = buildReport(
+		const text = buildScorecard(
 			{ "question-1": { answered: 0.9, dodged: 0.1 } },
 			evidence([
 				question("Why Kafka?", {
@@ -97,7 +97,7 @@ describe("buildReport", () => {
 	});
 
 	it("says what is missing of a question started and never finished", () => {
-		const text = buildReport(
+		const text = buildScorecard(
 			{},
 			evidence([question("What broke?", { status: "in-progress", startedAt: 1 })]),
 		).print();
@@ -107,7 +107,7 @@ describe("buildReport", () => {
 	});
 
 	it("leaves out a question never reached", () => {
-		const text = buildReport({}, evidence([question("Never reached.")])).print();
+		const text = buildScorecard({}, evidence([question("Never reached.")])).print();
 
 		expect(text).not.toContain("Never reached.");
 	});

@@ -179,7 +179,7 @@ const CommitSchema = z
 			committedAt: item.committedDate,
 			additions: item.additions,
 			deletions: item.deletions,
-			files: item.changedFilesIfAvailable,
+			changedFileCount: item.changedFilesIfAvailable,
 		}),
 	);
 

@@ -96,6 +96,9 @@ workspace needs its own entry in the root `package.json` scripts.
   carries the context: an edit is `{ old, new, all: true }`, not `{ oldText, newText, replaceAll: true }`.
   When one word can't say it, nest the fields that share a word under it:
   `{ instructions: { md, html } }`, not `{ instructionsMd, instructionsHtml }`.
+- A map (a `Record` or `Map`, field, parameter, variable or constant) is named for its value and its
+  key, `<value>By<key>`, the value singular, ahead of the one-word rule above: `phaseByApplication`,
+  `capByStage`, `PRICE_BY_STAGE`; never `phases`, `caps`, `STAGE_PRICES`.
 
 ## Temporal
 

@@ -3,18 +3,18 @@
  * `state.determinePhase()` (state.ts). Some sub-phases have work to run, and the rest wait for a
  * signal:
  *
- *   intake     signalling  work  starting each application's workflow, a batch at a time
- *              waiting     idle  every application is started and none waits; nothing to do until a signal
- *   selection  advancing   work  moving on the applications it selected, a batch at a time
+ *   selection  deciding   work  reading D1 and deciding who is read and who goes through each gate
+ *              releasing  work  signalling the applications released to start, a batch at a time
+ *              advancing  work  moving on the applications it chose, a batch at a time
+ *   idle       waiting    idle  the last round is carried out and no other is due; nothing to do until a
+ *                               signal, or until a candidate kept for more to choose from has waited long enough
  */
 
-/** The phases with work to run. */
-export type WorkPhase =
-	| { name: "intake"; sub: "signalling" }
-	| { name: "selection"; sub: "advancing" };
+/** The phases with work to run: the steps of a round. */
+export type WorkPhase = { name: "selection"; sub: "deciding" | "releasing" | "advancing" };
 
 /** The phases with nothing to do but wait for the next signal. */
-export type IdlePhase = { name: "intake"; sub: "waiting" };
+export type IdlePhase = { name: "idle"; sub: "waiting" };
 
 export type JobPhase = WorkPhase | IdlePhase;
 
@@ -24,9 +24,4 @@ const IDLE: ReadonlySet<JobPhase["sub"]> = new Set<IdlePhase["sub"]>(["waiting"]
 /** Whether the phase waits for a signal rather than does work. */
 export function isIdle(phase: JobPhase): phase is IdlePhase {
 	return IDLE.has(phase.sub);
-}
-
-/** Whether two phases are the same, as each is worked out afresh and never the same object. */
-export function isSamePhase(one: JobPhase, other: JobPhase): boolean {
-	return one.name === other.name && one.sub === other.sub;
 }

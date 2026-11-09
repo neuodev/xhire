@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { safe } from "@xhire/common";
 
 import { git } from "@/assessment/git";
-import { openClone, type Repository } from "@/assessment/repository";
+import { type CloneReader, openClone } from "@/assessment/repository";
 import { downloadObject } from "@/clients/r2";
 
 /**
@@ -24,7 +24,7 @@ import { downloadObject } from "@/clients/r2";
  */
 export async function withBundle<T>(
 	{ key, signal }: { key: string; signal?: AbortSignal },
-	use: (repository: Repository) => Promise<T>,
+	use: (repository: CloneReader) => Promise<T>,
 ): Promise<T | null> {
 	const folder = await mkdtemp(join(tmpdir(), "submission-"));
 	const result = await safe(cloneBundle({ key, folder, signal, use }));
@@ -42,7 +42,7 @@ async function cloneBundle<T>({
 	key: string;
 	folder: string;
 	signal: AbortSignal | undefined;
-	use: (repository: Repository) => Promise<T>;
+	use: (repository: CloneReader) => Promise<T>;
 }): Promise<T | null> {
 	const bundle = join(folder, "repo.bundle");
 	const downloaded = await downloadObject({ key, file: bundle, signal });

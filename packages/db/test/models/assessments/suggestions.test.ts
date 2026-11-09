@@ -35,7 +35,7 @@ async function suggested(orgId: OrgId, terms: JobTerms, limit = 10): Promise<str
 	const ids: string[] = [];
 	let after: string | null = null;
 	do {
-		const page = await assessments.suggested({ orgId, job: terms, limit, after });
+		const page = await assessments.listSuggested({ orgId, job: terms, limit, after });
 		ids.push(...page.items.map(({ id }) => id));
 		after = page.next;
 	} while (after !== null);

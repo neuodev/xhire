@@ -51,9 +51,9 @@ const LiveInterviewFields = {
 	/** The interview. */
 	id: InterviewIdSchema,
 	/** The invitation's reminders sent so far. */
-	reminders: z.number().int().min(0),
+	reminderCount: z.number().int().min(0),
 	/** The follow-ups sent since they were last found gone. */
-	followUps: z.number().int().min(0),
+	followUpCount: z.number().int().min(0),
 	/** When to look next, in ms since the epoch. */
 	lookAt: z.number().int(),
 	/** A look is due now: `lookAt` passed, or something said to look. */
@@ -149,7 +149,7 @@ const AssessmentRunStateSchema = z.discriminatedUnion("status", [
 		status: z.literal("invited"),
 		type: ReminderTypeSchema,
 		since: z.number().int(),
-		reminders: z.number().int().min(0),
+		reminderCount: z.number().int().min(0),
 		due: z.boolean(),
 		dormant: z.boolean(),
 	}),
@@ -168,7 +168,8 @@ export type AssessmentRunState = z.infer<typeof AssessmentRunStateSchema>;
  * interview with no assessment) can be written:
  *
  *   analysis    being read (`status` reading), then waiting for the job to advance them (analyzed), or
- *               staying there, their score having raised a flag (flagged)
+ *               staying there, their score having raised a flag (flagged), or left unread, the job's
+ *               reads having filled up (unread)
  *   screening   advanced; `interview` follows the screening call, and stays once it is over
  *   assessment  moved on; `assessment` follows it, and stays once it is evaluated
  *   technical   moved on; `interview` follows the technical call, and stays once it is over
@@ -178,7 +179,7 @@ export type AssessmentRunState = z.infer<typeof AssessmentRunStateSchema>;
 const ApplicationStageStateSchema = z.discriminatedUnion("name", [
 	z.strictObject({
 		name: z.literal("analysis"),
-		status: z.enum(["reading", "analyzed", "flagged"]),
+		status: z.enum(["reading", "unread", "analyzed", "flagged"]),
 	}),
 	z.strictObject({ name: z.literal("screening"), interview: InterviewRunStateSchema }),
 	z.strictObject({ name: z.literal("assessment"), assessment: AssessmentRunStateSchema }),
@@ -192,17 +193,17 @@ export type ApplicationStageState = z.infer<typeof ApplicationStageStateSchema>;
  * up, so a shape from an older build is refused rather than half read, and the run rebuilds from D1
  * instead (index.ts, `readStartingState`):
  *
- *   { applicationId, jobId, stage: { name: "analysis", status: "reading" }, reported: null }  → as it is
+ *   { applicationId, jobId, stage: { name: "analysis", status: "reading" }, lastReportedPhase: null }  → as it is
  *   { applicationId, applied: true, screened: true }  → refused: not this shape
  *
- * `reported` is the last idle phase the job was told of. A fresh run starts with none, so it tells the
+ * `lastReportedPhase` is the last idle phase the job was told of. A fresh run starts with none, so it tells the
  * job again, which changes nothing there.
  */
 export const ApplicationRunStateSchema = z.strictObject({
 	applicationId: ApplicationIdSchema,
 	jobId: JobIdSchema,
 	stage: ApplicationStageStateSchema,
-	reported: ApplicationIdlePhaseSchema.nullable(),
+	lastReportedPhase: ApplicationIdlePhaseSchema.nullable(),
 });
 
 export type ApplicationRunState = z.infer<typeof ApplicationRunStateSchema>;
@@ -214,15 +215,15 @@ type AssessmentSub = Extract<ApplicationPhase, { name: "assessment" }>["sub"];
  * The sub-phase the assessment is in. Its status, except that an invited one waits until a reminder
  * is due, then reminds, or lapses once MAX_REMINDERS were sent, and waits for good once dormant:
  *   { due: false }               → invited
- *   { due: true, reminders: 2 }  → reminding
- *   { due: true, reminders: 3 }  → lapsing
- *   { dormant: true }            → dormant
+ *   { due: true, reminderCount: 2 }  → reminding
+ *   { due: true, reminderCount: 3 }  → lapsing
+ *   { dormant: true }                → dormant
  */
 function determineAssessmentSub(assessment: AssessmentRunState): AssessmentSub {
 	if (assessment.status !== "invited") return assessment.status;
 	if (assessment.dormant) return "dormant";
 	if (!assessment.due) return "invited";
-	if (assessment.reminders < MAX_REMINDERS) return "reminding";
+	if (assessment.reminderCount < MAX_REMINDERS) return "reminding";
 	return "lapsing";
 }
 
@@ -243,7 +244,7 @@ function determineInterviewSub<I extends InterviewRunState>(interview: I): "prob
  * the outside world says happened (`apply`), or what the run has just done (`record`). The phase is
  * worked out from it (`determinePhase`), never stored.
  *
- *   const state = ApplicationState.from({ applicationId, jobId, stage, reported: null });
+ *   const state = ApplicationState.from({ applicationId, jobId, stage, lastReportedPhase: null });
  *   state.record("analyzed", {});  // analysis, analyzed
  *   state.apply("advance", { from: { name: "analysis", sub: "analyzed" } });  // screening, inviting
  *   state.record("interview-invited", { id, lookAt });  // screening, invited
@@ -328,13 +329,13 @@ export class ApplicationState {
 	 *   reported nothing;             screening, invited   → false
 	 */
 	hasReported(phase: ApplicationIdlePhase): boolean {
-		return this.data.reported !== null && isSamePhase(this.data.reported, phase);
+		return this.data.lastReportedPhase !== null && isSamePhase(this.data.lastReportedPhase, phase);
 	}
 
 	/** The job was told the application came to rest in this phase. */
 	recordPhaseReported(phase: ApplicationIdlePhase): void {
 		this.move((data) => {
-			data.reported = phase;
+			data.lastReportedPhase = phase;
 			return true;
 		});
 	}
@@ -412,6 +413,6 @@ export class ApplicationState {
 		if (interview !== null && isLiveInterview(interview)) return interview.lookAt;
 		const assessment = this.assessment;
 		if (assessment?.status !== "invited" || assessment.due || assessment.dormant) return null;
-		return assessment.since + (assessment.reminders + 1) * REMINDER_INTERVAL_MS;
+		return assessment.since + (assessment.reminderCount + 1) * REMINDER_INTERVAL_MS;
 	}
 }

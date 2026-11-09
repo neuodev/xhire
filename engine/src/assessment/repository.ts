@@ -23,7 +23,7 @@ import { truncateText } from "@/shared/text";
 export type TreeEntry = TreeFile & { oid: string };
 
 /** The repository a bare clone holds. */
-export type Repository = {
+export type CloneReader = {
 	/** Its files on the default branch, symbolic links and submodules left out. */
 	tree(): Promise<TreeEntry[]>;
 	/** The text of each file; a binary one, holding a NUL byte, is left out. */
@@ -72,7 +72,7 @@ export function openClone({
 	clone: string;
 	folder: string;
 	signal?: AbortSignal;
-}): Repository {
+}): CloneReader {
 	/** Runs git in the clone, and gives what it printed. */
 	const runGit = (args: string[]) => git(["-C", clone, ...args], signal);
 	return {
@@ -164,7 +164,7 @@ function parseFileTexts(files: readonly TreeEntry[], output: Buffer): FileText[]
  * their headlines cut at TITLE_CHARACTERS and bodies at COMMIT_BODY_CHARACTERS:
  *   RECORD 1761900000 UNIT feat: limit requests\n UNIT \n 2 files changed, 20 insertions(+)\n
  *   → { headline: "feat: limit requests", body: null, committedAt: 1761900000000,
- *       additions: 20, deletions: 0, files: 2 }
+ *       additions: 20, deletions: 0, changedFileCount: 2 }
  */
 function parseCommits(log: string): Commit[] {
 	return log
@@ -182,7 +182,7 @@ function parseCommits(log: string): Commit[] {
 				committedAt: Number(time) * MS_PER_SECOND,
 				additions: parseCount(stats?.at(2)),
 				deletions: parseCount(stats?.at(3)),
-				files: parseCount(stats?.at(1)),
+				changedFileCount: parseCount(stats?.at(1)),
 			});
 		});
 }

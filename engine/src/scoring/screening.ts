@@ -13,7 +13,7 @@ import {
 	type RubricScore,
 	SAYS_NOTHING,
 	scoreRubric,
-	type Values,
+	type WorthByOption,
 } from "@/scoring/rubric";
 
 /**
@@ -39,7 +39,7 @@ const EXPERIENCE_VALUES = {
 	vague: 0,
 	general: 0.5,
 	concrete: 1,
-} satisfies Values<typeof EXPERIENCE>;
+} satisfies WorthByOption<typeof EXPERIENCE>;
 
 /** What ownership's options are worth. */
 const OWNERSHIP_VALUES = {
@@ -47,7 +47,7 @@ const OWNERSHIP_VALUES = {
 	"team-only": 0,
 	mixed: 0.5,
 	own: 1,
-} satisfies Values<typeof OWNERSHIP>;
+} satisfies WorthByOption<typeof OWNERSHIP>;
 
 /** What technical depth's options are worth. */
 const TECHNICAL_DEPTH_VALUES = {
@@ -55,7 +55,7 @@ const TECHNICAL_DEPTH_VALUES = {
 	surface: 0,
 	working: 0.5,
 	deep: 1,
-} satisfies Values<typeof TECHNICAL_DEPTH>;
+} satisfies WorthByOption<typeof TECHNICAL_DEPTH>;
 
 /** What judging AI's options are worth. */
 const AI_JUDGEMENT_VALUES = {
@@ -63,7 +63,7 @@ const AI_JUDGEMENT_VALUES = {
 	none: 0,
 	uncritical: 0.5,
 	critical: 1,
-} satisfies Values<typeof AI_JUDGEMENT>;
+} satisfies WorthByOption<typeof AI_JUDGEMENT>;
 
 /** What collaboration's options are worth. */
 const COLLABORATION_VALUES = {
@@ -71,7 +71,7 @@ const COLLABORATION_VALUES = {
 	evasive: 0,
 	general: 0.5,
 	specific: 1,
-} satisfies Values<typeof COLLABORATION>;
+} satisfies WorthByOption<typeof COLLABORATION>;
 
 /** What problem solving's options are worth. */
 const PROBLEM_SOLVING_VALUES = {
@@ -79,7 +79,7 @@ const PROBLEM_SOLVING_VALUES = {
 	vague: 0,
 	reactive: 0.5,
 	reasoned: 1,
-} satisfies Values<typeof PROBLEM_SOLVING>;
+} satisfies WorthByOption<typeof PROBLEM_SOLVING>;
 
 /** What standing behind the CV's options are worth. */
 const STANDS_BEHIND_CV_VALUES = {
@@ -87,17 +87,17 @@ const STANDS_BEHIND_CV_VALUES = {
 	contradicted: 0,
 	wavered: 0.5,
 	"stands-behind": 1,
-} satisfies Values<typeof STANDS_BEHIND_CV>;
+} satisfies WorthByOption<typeof STANDS_BEHIND_CV>;
 
 /** The rubric: what counts, and how much: 15 + 10 + 20 + 10 + 10 + 15 + 20 = 100. */
 const RUBRIC: readonly Question[] = [
-	{ id: "experience", weight: 15, values: EXPERIENCE_VALUES },
-	{ id: "ownership", weight: 10, values: OWNERSHIP_VALUES },
-	{ id: "technical-depth", weight: 20, values: TECHNICAL_DEPTH_VALUES },
-	{ id: "ai-judgement", weight: 10, values: AI_JUDGEMENT_VALUES },
-	{ id: "collaboration", weight: 10, values: COLLABORATION_VALUES },
-	{ id: "problem-solving", weight: 15, values: PROBLEM_SOLVING_VALUES },
-	{ id: "stands-behind-cv", weight: 20, values: STANDS_BEHIND_CV_VALUES },
+	{ id: "experience", weight: 15, worthByOption: EXPERIENCE_VALUES },
+	{ id: "ownership", weight: 10, worthByOption: OWNERSHIP_VALUES },
+	{ id: "technical-depth", weight: 20, worthByOption: TECHNICAL_DEPTH_VALUES },
+	{ id: "ai-judgement", weight: 10, worthByOption: AI_JUDGEMENT_VALUES },
+	{ id: "collaboration", weight: 10, worthByOption: COLLABORATION_VALUES },
+	{ id: "problem-solving", weight: 15, worthByOption: PROBLEM_SOLVING_VALUES },
+	{ id: "stands-behind-cv", weight: 20, worthByOption: STANDS_BEHIND_CV_VALUES },
 ];
 
 /** The interview's score, as rubric.ts works it out from Clef's answers. */

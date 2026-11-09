@@ -6,27 +6,27 @@ import type { Outcome } from "@/cost/simulate";
  * what we keep, and what the company is left with of what it saves.
  */
 export function Summary({ outcome }: { outcome: Outcome }) {
-	const { job, savings, netSavedEgp } = outcome;
+	const { job, savings, netSaved } = outcome;
 	const tiles = [
 		{
 			label: "Price per job",
-			value: egp(job.revenueEgp),
+			value: egp(job.revenue),
 			note: `${whole(job.applicants)} applicants`,
 		},
 		{
 			label: "Our cost per job",
-			value: egp(job.costEgp),
-			note: `${share(job.costEgp, job.revenueEgp)} of the price`,
+			value: egp(job.cost),
+			note: `${share(job.cost, job.revenue)} of the price`,
 		},
 		{
 			label: "Profit per job",
-			value: egp(job.profitEgp),
+			value: egp(job.profit),
 			note: `${percent(job.margin)} of the price`,
 		},
 		{
 			label: "Company's net saving",
-			value: egp(netSavedEgp),
-			note: `We take ${share(job.revenueEgp, savings.savedEgp)} of the ${egp(savings.savedEgp)} it saves`,
+			value: egp(netSaved),
+			note: `We take ${share(job.revenue, savings.saved)} of the ${egp(savings.saved)} it saves`,
 		},
 	];
 

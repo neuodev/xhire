@@ -2,13 +2,13 @@ import { log } from "@temporalio/workflow";
 import { type ApplicationId, safe, type TransactionId } from "@xhire/common";
 import type { AssessmentReport } from "@xhire/db/schemas";
 import type { AssessmentEmail } from "@/activities/assessment";
-import { type Analyzed, spentOn } from "@/analysis/analyzed";
+import { type AnalyzedSource, spentOn } from "@/analysis/analyzed";
 import { VERSION } from "@/assessment/criteria";
 import type { Submission } from "@/assessment/submission";
 import { conventionalCommits } from "@/github/measures";
 import { VERSION as SCORE_VERSION, scoreAssessment } from "@/scoring/assessment";
 import {
-	archiveIssues,
+	archiveIssuesAndPulls,
 	archiveRepository,
 	assignAssessment,
 	cancelCharge,
@@ -64,12 +64,14 @@ export async function giveUpOnAssessment(state: ApplicationState): Promise<void>
 
 /**
  * The holding-assessment-charge phase: the job released the submission, so its price is held, waiting,
- * however long it takes, until the organisation has the credit. The charge's id comes from the
- * workflow's uuid4, which replays the same, so a retried hold finds the charge it made.
+ * however long it takes, until the organisation has the credit. A stage filled since it was released
+ * sends the submission back to wait, unpaid. The charge's id comes from the workflow's uuid4, which
+ * replays the same, so a retried hold finds the charge it made.
  */
 export async function holdAssessmentCharge(state: ApplicationState): Promise<void> {
 	const { applicationId } = state;
 	const charge = await holdCharge({ id: newTxId(), applicationId, stage: "assessment" });
+	if (charge === null) return state.record("assessment-refused", {});
 	state.record("assessment-charged", { chargeId: charge.id });
 }
 
@@ -83,7 +85,7 @@ export async function pullAssessment(state: ApplicationState): Promise<void> {
 	await emailCandidate(state, { template: "assessment-submission" });
 	const archived = await Promise.allSettled([
 		archiveRepository(applicationId),
-		withinLimits(() => archiveIssues(applicationId)),
+		withinLimits(() => archiveIssuesAndPulls(applicationId)),
 	]);
 	for (const result of archived)
 		if (result.status === "rejected")
@@ -109,9 +111,9 @@ export async function evaluateAssessment(state: ApplicationState): Promise<void>
 }
 
 /** A submission whose archive holds no repository: nothing read, nothing asked. */
-const UNREADABLE: Analyzed<AssessmentReport> = {
+const UNREADABLE: AnalyzedSource<AssessmentReport> = {
 	report: { skipped: "unreadable", rubric: [], summary: null, answers: {}, prompt: null },
-	spent: [],
+	requests: [],
 };
 
 /**
@@ -147,14 +149,14 @@ async function evaluate(applicationId: ApplicationId): Promise<AssessmentReport>
 		loadApplication(applicationId),
 		readSubmission(applicationId),
 	]);
-	const { report, spent } =
+	const { report, requests } =
 		submission === null ? UNREADABLE : await judge(applicationId, submission);
 	// The workflow's clock, which replays the same.
 	const now = Date.now();
 	await Promise.all([
 		saveEvaluation({ applicationId, version: VERSION, report, createdAt: now }),
 		saveSubmissionScore({ applicationId, report, createdAt: now }),
-		recordUsage(usageRows({ applicant, phase: "assessment", spent, now })),
+		recordUsage(usageRows({ applicant, phase: "assessment", requests, now })),
 	]);
 	return report;
 }
@@ -166,7 +168,7 @@ async function evaluate(applicationId: ApplicationId): Promise<AssessmentReport>
 async function judge(
 	applicationId: ApplicationId,
 	submission: Submission,
-): Promise<Analyzed<AssessmentReport>> {
+): Promise<AnalyzedSource<AssessmentReport>> {
 	const judgement = await judgeSubmission({ applicationId, submission });
 	const { files, commits, pullRequests, issues } = submission;
 	const report: AssessmentReport = {
@@ -176,13 +178,13 @@ async function judge(
 			tree: submission.summary,
 			files: { read: files.read.length, unread: files.unread },
 			commits: { total: commits.total, conventional: conventionalCommits(commits.latest) },
-			pullRequests: { total: pullRequests.total, merged: pullRequests.merged },
-			issues: { total: issues.total, closed: issues.closed },
+			pullRequests: { total: pullRequests.total, merged: pullRequests.mergedCount },
+			issues: { total: issues.total, closed: issues.closedCount },
 		},
 		answers: judgement.answers,
 		prompt: judgement.prompt,
 	};
-	return { report, spent: spentOn("assessment", judgement) };
+	return { report, requests: spentOn("assessment", judgement) };
 }
 
 /**

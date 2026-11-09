@@ -94,7 +94,7 @@ describe("rebuildState", () => {
 			applicationId,
 			jobId,
 			stage: { name: "analysis", status: "reading" },
-			reported: null,
+			lastReportedPhase: null,
 		});
 	});
 
@@ -141,8 +141,8 @@ describe("rebuildState", () => {
 				interview: {
 					status: "invited",
 					id: interviewId,
-					reminders: 0,
-					followUps: 0,
+					reminderCount: 0,
+					followUpCount: 0,
 					lookAt: ASSIGNED_AT,
 					due: true,
 					again: false,
@@ -249,7 +249,7 @@ describe("rebuildState", () => {
 		const gone = { ...INVITED, startedAt: ASSIGNED_AT, leftAt: now - 2 * HOUR_MS };
 
 		expect(rebuildStage({ charges, screening: gone }, now)).toMatchObject({
-			interview: { reminders: 2, followUps: 1, lookAt: now },
+			interview: { reminderCount: 2, followUpCount: 1, lookAt: now },
 		});
 	});
 
@@ -307,16 +307,16 @@ describe("rebuildState", () => {
 				status: "invited",
 				type: "start",
 				since: ASSIGNED_AT,
-				reminders: 0,
+				reminderCount: 0,
 				due: false,
 				dormant: false,
 			},
 		});
 		expect(rebuildStage(held, ASSIGNED_AT + 2.5 * REMINDER_INTERVAL_MS)).toMatchObject({
-			assessment: { reminders: 2 },
+			assessment: { reminderCount: 2 },
 		});
 		expect(rebuildStage(held, ASSIGNED_AT + 10 * REMINDER_INTERVAL_MS)).toMatchObject({
-			assessment: { reminders: MAX_REMINDERS },
+			assessment: { reminderCount: MAX_REMINDERS },
 		});
 	});
 
@@ -324,7 +324,7 @@ describe("rebuildState", () => {
 		const held = { charges: [ANALYZED], submission: makeSubmission({ openedAt: OPENED_AT }) };
 
 		expect(rebuildStage(held, OPENED_AT + REMINDER_INTERVAL_MS)).toMatchObject({
-			assessment: { type: "submit", since: OPENED_AT, reminders: 1 },
+			assessment: { type: "submit", since: OPENED_AT, reminderCount: 1 },
 		});
 	});
 
@@ -332,7 +332,7 @@ describe("rebuildState", () => {
 		const held = { charges: [ANALYZED], submission: makeSubmission({ dormantAt: 3_000 }) };
 
 		expect(rebuildStage(held)).toMatchObject({
-			assessment: { dormant: true, reminders: MAX_REMINDERS, due: false },
+			assessment: { dormant: true, reminderCount: MAX_REMINDERS, due: false },
 		});
 	});
 

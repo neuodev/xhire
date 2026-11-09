@@ -19,9 +19,9 @@ export type Posting = { code: string; id: JobId; details: JobDetails; open: bool
  */
 export async function findPosting(code: string): Promise<Posting> {
 	if (!JOB_CODE.test(code)) notFound();
-	const job = await models.jobs.getPublished(code);
+	const job = await models.jobs.readPublishedJob(code);
 	if (job === null) notFound();
-	const details = await models.jobs.details(job.orgId, job.id);
+	const details = await models.jobs.readOrgJobDetails(job.orgId, job.id);
 	if (details === null) notFound();
 	return { code, id: job.id, details, open: job.status === "open" };
 }

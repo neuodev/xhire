@@ -242,6 +242,15 @@ export type Tables = {
 		/** When they applied, in milliseconds. */
 		createdAt: number;
 	};
+	/** What keeps a job and its applications in step, one row per application (0064_application_sync.sql). */
+	applicationSync: {
+		/** The application (applications). */
+		applicationId: string;
+		/** How many times the application has told the job where it stands. */
+		version: number;
+		/** JSON: the move the job has ordered and the application has not reported on since; null for none. */
+		advance: string | null;
+	};
 	/** What candidate analysis found about an application, one row per source (0056_analyses.sql). */
 	analyses: {
 		/** The application (applications). */

@@ -248,7 +248,7 @@ async function resolveSkill(entry: ProfileValues["skills"][number]): Promise<Ski
  */
 async function findNextPage(code: string): Promise<string> {
 	if (!JOB_CODE.test(code)) return route("cJobs");
-	const job = await models.jobs.getPublished(code);
+	const job = await models.jobs.readPublishedJob(code);
 	if (job === null) return route("cJobs");
 	return route("cJob", { code });
 }

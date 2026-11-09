@@ -3,6 +3,7 @@ import { application, memoryDb } from "@test/db";
 import {
 	type ApplicationId,
 	ApplicationIdSchema,
+	egp,
 	fraction,
 	type InterviewId,
 	newApplicationId,
@@ -34,17 +35,17 @@ describe("loadApplication", () => {
 				seniority: "senior",
 				skills: ["React"],
 			},
-			linkedin: "sara-ahmed",
-			github: "sara",
+			linkedinUsername: "sara-ahmed",
+			githubUsername: "sara",
 			experienceYears: 5,
-			cv: expect.stringMatching(/^cvs\/user_\w+\/cv\.pdf$/),
+			cvKey: expect.stringMatching(/^cvs\/user_\w+\/cv\.pdf$/),
 		});
 	});
 
 	it("reads a candidate with no LinkedIn as null", async () => {
 		const applicationId = await application({ linkedin: null });
 
-		expect(await loadApplication(applicationId)).toMatchObject({ linkedin: null });
+		expect(await loadApplication(applicationId)).toMatchObject({ linkedinUsername: null });
 	});
 
 	it("fails without retry for an application that does not exist", async () => {
@@ -57,7 +58,7 @@ describe("loadApplication", () => {
 });
 
 /** Credit enough for every stage, for the application's organisation. */
-const CREDIT_PIASTRES = 1_000_000;
+const CREDIT = egp(10_000).units;
 
 /** A week from the epoch, in ms: any moment after the invitation. */
 const EXPIRES_AT = 604_800_000;
@@ -134,8 +135,8 @@ describe("readApplicationDbState", () => {
 		const score = {
 			applicationId,
 			version: 1,
-			score: points.zero.toUnits(),
-			confidence: fraction.zero.toUnits(),
+			score: points.zero.units,
+			confidence: fraction.zero.units,
 			parts: [],
 			createdAt: 1,
 		};
@@ -155,7 +156,7 @@ describe("readApplicationDbState", () => {
 		await models.transactions.grant({
 			orgId,
 			actorId: UserIdSchema.parse("user_2Zadmin"),
-			amount: CREDIT_PIASTRES,
+			amount: CREDIT,
 			note: "Pilot",
 		});
 		const analysis = await models.transactions.hold({

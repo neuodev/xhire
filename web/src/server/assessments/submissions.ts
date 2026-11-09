@@ -47,7 +47,10 @@ export async function submitAssessment(input: {
 }): Promise<RepositoryProblem | null> {
 	const { userId } = await requireCandidate();
 	const { applicationId, repositoryUrl } = SubmitSchema.parse(input);
-	const assigned = await models.assessments.submissions.ofCandidate({ userId, applicationId });
+	const assigned = await models.assessments.submissions.readCandidateSubmission({
+		userId,
+		applicationId,
+	});
 	if (assigned === null) throw new Error(`${userId} has no assessment for ${applicationId}`);
 
 	if (assigned.submission.submittedAt === null) {

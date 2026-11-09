@@ -56,18 +56,18 @@ export function span(start: Month, end: Month): number {
 
 /**
  * The employment positions with a start date, merged into stints, oldest first. A current
- * position runs to `now`.
+ * position runs to `currentMonth`.
  *
  *   Engineer at Acme Jan 2020–Dec 2021, Senior Engineer at Acme Jan 2022–now
  *     → one Acme stint, Jan 2020–now
  *   Intern at Acme 2019 → left out (labelled "internship")
  */
-export function stints(positions: readonly Position[], now: Month): Stint[] {
+export function stints(positions: readonly Position[], currentMonth: Month): Stint[] {
 	const dated = positions
 		.flatMap(({ company, type, start, end }): Stint[] => {
 			if (start === null) return [];
 			if (type !== null && NOT_EMPLOYMENT.has(type)) return [];
-			if (end === null) return [{ company, start, end: now, current: true }];
+			if (end === null) return [{ company, start, end: currentMonth, current: true }];
 			return [{ company, start, end, current: false }];
 		})
 		.sort((a, b) => a.start - b.start);
@@ -101,13 +101,16 @@ function sameCompany(a: Stint, b: Stint): boolean {
 
 /**
  * Every month any of these ranges covers, each once: overlapping roles and study do not add
- * up. A range still open runs to `now`.
+ * up. A range still open runs to `currentMonth`.
  */
-function covered(ranges: readonly { start: Month | null; end: Month | null }[], now: Month) {
+function covered(
+	ranges: readonly { start: Month | null; end: Month | null }[],
+	currentMonth: Month,
+) {
 	const months = new Set<Month>();
 	for (const { start, end } of ranges) {
 		if (start === null) continue;
-		for (let month = start; month <= (end ?? now); month++) months.add(month);
+		for (let month = start; month <= (end ?? currentMonth); month++) months.add(month);
 	}
 	return months;
 }
@@ -176,12 +179,12 @@ function newProfile(profile: Profile, seniority: Seniority | null, now: number):
  * JOB_HOPPING_STINTS or more finished stints shorter than SHORT_STINT_MONTHS, ending in the
  * last JOB_HOPPING_WINDOW_MONTHS.
  */
-function jobHopping(all: readonly Stint[], now: Month): Flag[] {
+function jobHopping(all: readonly Stint[], currentMonth: Month): Flag[] {
 	const short = all.filter(
 		(stint) =>
 			!stint.current &&
 			span(stint.start, stint.end) < SHORT_STINT_MONTHS &&
-			stint.end >= now - JOB_HOPPING_WINDOW_MONTHS,
+			stint.end >= currentMonth - JOB_HOPPING_WINDOW_MONTHS,
 	);
 	if (short.length < JOB_HOPPING_STINTS) return [];
 	return [{ flag: "job-hopping", details: { stints: short.length } }];
@@ -191,8 +194,8 @@ function jobHopping(all: readonly Stint[], now: Month): Flag[] {
  * More than MAX_GAP_MONTHS between two stints that no other role or study covers, each its own
  * flag with its dates: { from: "2021-04", to: "2022-01", months: 10 }.
  */
-function gaps(all: readonly Stint[], profile: Profile, now: Month): Flag[] {
-	const busy = covered([...profile.positions, ...profile.schools], now);
+function gaps(all: readonly Stint[], profile: Profile, currentMonth: Month): Flag[] {
+	const busy = covered([...profile.positions, ...profile.schools], currentMonth);
 	return all.slice(1).flatMap((next, i): Flag[] => {
 		const reached = Math.max(...all.slice(0, i + 1).map(({ end }) => end));
 		const between = Array.from(
@@ -219,9 +222,9 @@ function silent(profile: Profile, posts: readonly Post[], comments: readonly Com
  * years the candidate gave us. Every dated position counts, internships included, each month
  * once: 94 months on LinkedIn against 3 years stated (36 months) is 58 months apart.
  */
-function experienceMismatch(profile: Profile, stated: number | null, now: Month): Flag[] {
+function experienceMismatch(profile: Profile, stated: number | null, currentMonth: Month): Flag[] {
 	if (stated === null) return [];
-	const months = covered(profile.positions, now).size;
+	const months = covered(profile.positions, currentMonth).size;
 	if (months === 0) return [];
 	if (Math.abs(months - stated * MONTHS_PER_YEAR) <= MAX_EXPERIENCE_DIFFERENCE_MONTHS) return [];
 	return [

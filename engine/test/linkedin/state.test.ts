@@ -2,11 +2,11 @@ import { document } from "@test/cv/fixtures";
 import { brief, NOW, profile, recommendation, role } from "@test/linkedin/fixtures";
 import { describe, expect, it } from "vitest";
 
-import { state } from "@/linkedin/state";
+import { renderLinkedinState } from "@/linkedin/state";
 
-describe("state", () => {
+describe("renderLinkedinState", () => {
 	it("reads the job, then the profile, the CV, recommendations and activity", () => {
-		const text = state({
+		const text = renderLinkedinState({
 			brief,
 			cv: document("Sara Ahmed\nSenior Backend Engineer at Paymob, 2022 to present"),
 			linkedin: profile({
@@ -45,7 +45,7 @@ describe("state", () => {
 	});
 
 	it("says what the profile does not give, rather than leaving it blank", () => {
-		const text = state({
+		const text = renderLinkedinState({
 			brief: { role: null, description: null, seniority: null, skills: [] },
 			cv: null,
 			linkedin: profile({

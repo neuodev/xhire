@@ -1,14 +1,14 @@
 import { buildAnchoredQuestion, buildPlan, buildSpokenQuestion, FILES } from "@test/technical";
 import { describe, expect, it } from "vitest";
 
-import { buildReport } from "@/interview/technical/report";
+import { buildPlanReport } from "@/interview/technical/report";
 
 /** The report of a plan with these sections changed. */
 function printReport(sections: Parameters<typeof buildPlan>[0] = {}): string {
-	return buildReport(buildPlan(sections), FILES).print();
+	return buildPlanReport(buildPlan(sections), FILES).print();
 }
 
-describe("buildReport", () => {
+describe("buildPlanReport", () => {
 	it("opens with what was asked, what was built and how the minutes are shared", () => {
 		const report = printReport();
 

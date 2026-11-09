@@ -62,10 +62,14 @@ export async function judge({
 	images?: string[];
 }): Promise<Judgement> {
 	if (Object.keys(questions).length === 0) return { answers: {}, prompt: null, request: null };
-	const schema = JSON.stringify(questions, null, JSON_INDENT);
+	const questionsJson = JSON.stringify(questions, null, JSON_INDENT);
 	await Promise.all([
 		putObject({ key: files.prompt, bytes: encoder.encode(state), contentType: TEXT_TYPE }),
-		putObject({ key: files.questions, bytes: encoder.encode(schema), contentType: JSON_TYPE }),
+		putObject({
+			key: files.questions,
+			bytes: encoder.encode(questionsJson),
+			contentType: JSON_TYPE,
+		}),
 	]);
 	const { answers, tokens, response } = await ask({ state, questions, images });
 	await putObject({ key: files.answer, bytes: encoder.encode(response), contentType: JSON_TYPE });

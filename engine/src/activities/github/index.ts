@@ -52,7 +52,7 @@ async function readmeBatch(listed: readonly Listed[]): Promise<Repository[]> {
 	const found = await graphql(READMES, { ids }, ReadmesDataSchema);
 	return listed.map(({ id: _, ...repository }, index) => ({
 		...repository,
-		readme: opening(found.at(index)),
+		readme: readReadmeOpening(found.at(index)),
 	}));
 }
 
@@ -60,7 +60,9 @@ async function readmeBatch(listed: readonly Listed[]): Promise<Repository[]> {
  * The opening of a repository's README, cut at README_OPENING_CHARACTERS: README.md, or
  * readme.md without one. Null for none, an empty one, or a repository GitHub did not answer.
  */
-function opening(found: { upper: string | null; lower: string | null } | undefined): string | null {
+function readReadmeOpening(
+	found: { upper: string | null; lower: string | null } | undefined,
+): string | null {
 	if (found === undefined) return null;
 	const text = [found.upper, found.lower].find(
 		(readme): readme is string => readme !== null && readme.trim().length > 0,

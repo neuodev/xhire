@@ -77,7 +77,7 @@ export async function viewPage({
 	page: AgentPage;
 }): Promise<ViewedPage> {
 	if (page.jobId === null) return { path: page.path, job: null };
-	const job = await models.jobs.get(session.orgId, page.jobId);
+	const job = await models.jobs.readOrgJob(session.orgId, page.jobId);
 	if (job === null) return { path: page.path, job: null };
 	return { path: page.path, job: { id: job.id, role: job.role, status: job.status } };
 }

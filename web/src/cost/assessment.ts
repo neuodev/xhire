@@ -136,6 +136,6 @@ export const assessment: Stage = {
 		}),
 	],
 	pricing: {
-		roundUpToEgp: 1,
+		roundUpTo: 1,
 	},
 };

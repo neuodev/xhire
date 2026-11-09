@@ -141,7 +141,7 @@ function serve(answer: object): z.infer<typeof PostedSchema>[] {
 /** Sara's application, read as the workflow reads it, her CV in the bucket. */
 async function sara(): Promise<Applicant> {
 	const applicant = await loadApplication(await application({ linkedin: "sara" }));
-	put(applicant.cv, pdf({ pages: [["Sara Ahmed", "Backend Engineer at Paymob"]] }));
+	put(applicant.cvKey, pdf({ pages: [["Sara Ahmed", "Backend Engineer at Paymob"]] }));
 	return applicant;
 }
 

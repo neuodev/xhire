@@ -38,7 +38,7 @@ describe("0044_question_drafts", () => {
 
 		expect(await questions.get(orgId, ours.id)).toEqual({ ...ours, status: "published" });
 		expect(await questions.get(orgId, copy.id)).toEqual(copy);
-		expect(await jobs.get(orgId, asking.id)).toMatchObject({ questionId: ours.id });
-		expect(await jobs.get(orgId, copying.id)).toMatchObject({ questionId: copy.id });
+		expect(await jobs.readOrgJob(orgId, asking.id)).toMatchObject({ questionId: ours.id });
+		expect(await jobs.readOrgJob(orgId, copying.id)).toMatchObject({ questionId: copy.id });
 	});
 });

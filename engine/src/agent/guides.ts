@@ -45,7 +45,7 @@ const jobDrafting = section({
  * Every guide, by its topic, and when to read it, as get-guide describes it to the model:
  *   job-drafting  creating a job, or filling in a draft, with the recruiter
  */
-export const GUIDES = {
+export const GUIDE_BY_TOPIC = {
 	"job-drafting": {
 		when: "creating a job, or filling in a draft, with the recruiter",
 		text: prompt(jobDrafting).render(),
@@ -53,4 +53,6 @@ export const GUIDES = {
 };
 
 /** The guides' topics, as get-guide takes them. */
-export const GUIDE_TOPICS = ["job-drafting"] as const satisfies readonly (keyof typeof GUIDES)[];
+export const GUIDE_TOPICS = [
+	"job-drafting",
+] as const satisfies readonly (keyof typeof GUIDE_BY_TOPIC)[];

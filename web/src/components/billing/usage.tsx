@@ -1,3 +1,4 @@
+import { egp, Q } from "@xhire/common";
 import type { StageUsage } from "@xhire/db/schemas";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
@@ -44,7 +45,8 @@ function Table({ usage }: { usage: StageUsage[] }) {
 	const t = useTranslations("billing.usage");
 
 	/** Every row's spending added up: 3 candidates × 25 EGP + 1 × 100 EGP → 175 EGP. */
-	const total = usage.reduce((sum, row) => sum + row.spent, 0);
+	const spent = usage.map((row) => egp.of(row.spent));
+	const total = Q.sum(egp.zero, ...spent).units;
 
 	return (
 		<table className="w-full text-body-md">
@@ -67,7 +69,7 @@ function Table({ usage }: { usage: StageUsage[] }) {
 						{t("total")}
 					</th>
 					<td className={`${CELL} text-end tabular-nums`}>
-						<Money piastres={total} />
+						<Money egp={total} />
 					</td>
 				</tr>
 			</tfoot>
@@ -101,7 +103,7 @@ function UsageRow({ row }: { row: StageUsage }) {
 				{row.candidates.toLocaleString("en-US")}
 			</td>
 			<td className={`${CELL} text-end text-ink tabular-nums`}>
-				<Money piastres={row.spent} />
+				<Money egp={row.spent} />
 			</td>
 		</tr>
 	);

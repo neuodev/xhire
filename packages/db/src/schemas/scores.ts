@@ -20,7 +20,7 @@ const ScorePartSchema = z.strictObject({
 	/** The question: "experience-relevance". */
 	id: z.string(),
 	/** How many of the rubric's 100 points it is worth. */
-	weight: points.schema({ min: points.fromUnits(1), max: points(100) }),
+	weight: points.schema({ min: points(0.01), max: points(100) }),
 	/** How good the answer is, from 0 to 1. */
 	value: FractionSchema,
 });

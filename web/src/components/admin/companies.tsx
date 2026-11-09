@@ -80,7 +80,7 @@ function CompanyItem({ company }: { company: CompanyRow }) {
 					{t("members", { count: company.members })}
 				</RowText>
 				<span className="shrink-0 text-body-md text-ink tabular-nums">
-					<Money piastres={company.balance.available} />
+					<Money egp={company.balance.available} />
 				</span>
 				<RowDate at={company.createdAt} />
 			</Link>

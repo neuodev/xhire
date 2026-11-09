@@ -22,11 +22,14 @@ import type { Commit } from "@/github/repository";
  */
 
 /** Their activity over the last year and over its last half. */
-export function activities(calendar: readonly ContributionDay[]): {
+export function measureContributionActivity(calendar: readonly ContributionDay[]): {
 	year: GithubActivity;
 	halfYear: GithubActivity;
 } {
-	return { year: activity(calendar, YEAR_DAYS), halfYear: activity(calendar, HALF_YEAR_DAYS) };
+	return {
+		year: measureWindowActivity(calendar, YEAR_DAYS),
+		halfYear: measureWindowActivity(calendar, HALF_YEAR_DAYS),
+	};
 }
 
 /**
@@ -38,7 +41,10 @@ export function activities(calendar: readonly ContributionDay[]): {
  *   monthly  active in STEADY_SHARE of the months or more
  *   rare     anything less: 300 contributions on 3 days of the year is rare
  */
-export function activity(calendar: readonly ContributionDay[], days: number): GithubActivity {
+export function measureWindowActivity(
+	calendar: readonly ContributionDay[],
+	days: number,
+): GithubActivity {
 	const window = calendar.slice(-days);
 	const activeDays = window.filter(active).length;
 	const contributions = window.reduce((total, { count }) => total + count, 0);

@@ -10,7 +10,7 @@
  * as it was.
  */
 
-import { VOICE_MODELS, type VoiceModels } from "@xhire/common";
+import { type EgpQ, VOICE_MODELS, type VoiceModels } from "@xhire/common";
 
 import { PRICE } from "@/components/landing/prices";
 import { marginFor } from "@/cost/calc";
@@ -31,10 +31,10 @@ export const LIMITS = {
 };
 
 /**
- * The price per candidate each stage opens at, in EGP: what the landing charges today
+ * The price per candidate each stage opens at: what the landing charges today
  * (landing/prices.ts), keyed by the word for who reaches the stage (cost/job.ts).
  */
-const STARTING_PRICES: Record<string, number> = {
+const STARTING_PRICES: Record<string, EgpQ> = {
 	Analyzed: PRICE.applied,
 	Called: PRICE.call,
 	Assessed: PRICE.task,
@@ -51,9 +51,9 @@ const STARTING_PRICES: Record<string, number> = {
  */
 export const START: Scenario = {
 	grossMargins: funnel.map(({ stage, reached }) => {
-		const priceEgp = STARTING_PRICES[reached];
-		if (priceEgp === undefined) throw new Error(`${stage.name} has no starting price`);
-		return marginFor({ stage, priceEgp });
+		const price = STARTING_PRICES[reached];
+		if (price === undefined) throw new Error(`${stage.name} has no starting price`);
+		return marginFor({ stage, price });
 	}),
 	applicants: first(applicantsPerJob, "applicant count"),
 	shares,
@@ -139,7 +139,7 @@ export type Counts = Record<Reached, number>;
  *   100 applicants at { called: 0.4, assessed: 0.2, interviewed: 0.05 }
  *   → { called: 40, assessed: 20, interviewed: 5 }
  *   150 applicants at the same shares → { called: 60, assessed: 30, interviewed: 8 }
- *   (7.5 interviewed rounds to 8; the model itself still counts 7.5)
+ *   (7.5 interviewed rounds to 8, as the model counts it too)
  */
 export function countsOf(scenario: Scenario): Counts {
 	return byStage((stage) => Math.round(scenario.applicants * scenario.shares[stage]));

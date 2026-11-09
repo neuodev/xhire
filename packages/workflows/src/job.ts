@@ -4,9 +4,9 @@ import { z } from "zod";
 import { ApplicationIdlePhaseSchema } from "@/application";
 
 /**
- * The workflow above a job's applications: one run per job. It starts each application's own
- * workflow, and advances those waiting for it. So far it advances everyone; choosing who advances,
- * waits or is rejected comes to it later.
+ * The workflow above a job's applications: one run per job. It decides, in rounds, who is read and
+ * who goes through each gate, then starts those applications' workflows and advances those chosen
+ * (docs/job/gates.md).
  *
  * Like every workflow here, it is reached from outside only with signalWithStart: the first signal
  * starts the run, later ones go to the run already open. A signal can arrive twice (a retried
@@ -31,14 +31,18 @@ export type JobArgs = z.infer<typeof JobArgsSchema>;
  * What can happen to the job, each on its own signal, by its name, and what its payload carries,
  * parsed by the workflow before it is applied:
  *
- * - applied: a candidate applied to it; their application's workflow is to start.
+ * - applied: a candidate applied to it; their application waits to be released, in the order they applied.
  * - resume: nothing happened; it only starts a run when none is open, which then picks up from D1.
- * - phase-reached: an application's workflow came to rest in this phase, and D1 already says so.
+ * - phase-reached: an application's workflow came to rest in this phase, and D1 already says so. Its
+ *   version counts the application's reports, so the job can ignore one older than what it knows.
+ * - credit-added: the organisation has more credit, so the job may afford more seats.
  *
  *   signal "applied", payload { applicationId: "0b6f2c9e-…" }
+ *   signal "credit-added", payload {}
  *   signal "phase-reached", payload {
  *     applicationId: "0b6f2c9e-…",
  *     phase: { name: "screening", sub: "dormant" },
+ *     version: 3,
  *   }
  */
 const SCHEMAS = {
@@ -47,7 +51,9 @@ const SCHEMAS = {
 	"phase-reached": z.strictObject({
 		applicationId: ApplicationIdSchema,
 		phase: ApplicationIdlePhaseSchema,
+		version: z.number().int().min(1),
 	}),
+	"credit-added": z.strictObject({}),
 };
 
 /** A job signal's name: "applied", "resume". */
@@ -65,4 +71,9 @@ export const JOB_SIGNALS: {
 } = SCHEMAS;
 
 /** Every job signal, by name. */
-export const JOB_SIGNAL_NAMES: readonly JobSignal[] = ["applied", "resume", "phase-reached"];
+export const JOB_SIGNAL_NAMES: readonly JobSignal[] = [
+	"applied",
+	"resume",
+	"phase-reached",
+	"credit-added",
+];

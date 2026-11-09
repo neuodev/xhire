@@ -2,7 +2,7 @@ import { storage } from "@xhire/common";
 import type { CvReport } from "@xhire/db/schemas";
 
 import type { Applicant } from "@/activities/application";
-import { type Analyzed, spentOn } from "@/analysis/analyzed";
+import { type AnalyzedSource, spentOn } from "@/analysis/analyzed";
 import type { CvDocument } from "@/cv/document";
 import { judgeCv } from "@/workflows/application/activities";
 
@@ -18,7 +18,7 @@ import { judgeCv } from "@/workflows/application/activities";
 export async function analyzeCv(
 	{ applicationId, brief }: Applicant,
 	document: CvDocument | null,
-): Promise<Analyzed<CvReport>> {
+): Promise<AnalyzedSource<CvReport>> {
 	if (document === null) return buildSkipped("unreadable");
 	if (document.text.length === 0) return buildSkipped("empty");
 	// The workflow's clock, which replays the same: the gap question counts up to today.
@@ -29,10 +29,10 @@ export async function analyzeCv(
 		files: storage.applications.analysis.prompts.cv.files(applicationId),
 	});
 	const { answers, prompt } = judgement;
-	return { report: { skipped: null, answers, prompt }, spent: spentOn("cv", judgement) };
+	return { report: { skipped: null, answers, prompt }, requests: spentOn("cv", judgement) };
 }
 
 /** A CV with nothing to report, and nothing spent: one that does not open, or has no text. */
-function buildSkipped(skipped: NonNullable<CvReport["skipped"]>): Analyzed<CvReport> {
-	return { report: { skipped, answers: {}, prompt: null }, spent: [] };
+function buildSkipped(skipped: NonNullable<CvReport["skipped"]>): AnalyzedSource<CvReport> {
+	return { report: { skipped, answers: {}, prompt: null }, requests: [] };
 }

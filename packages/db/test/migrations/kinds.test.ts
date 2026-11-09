@@ -44,13 +44,15 @@ describe("0043_assessment_kinds", () => {
 
 		await migrate();
 
-		expect(await assessments.get(orgId, source.id)).toMatchObject({ kind: "curated" });
-		expect(await assessments.get(orgId, copy.id)).toMatchObject({
+		expect(await assessments.readOrgAssessment(orgId, source.id)).toMatchObject({
+			kind: "curated",
+		});
+		expect(await assessments.readOrgAssessment(orgId, copy.id)).toMatchObject({
 			kind: "custom",
 			basedOn: source.id,
 		});
-		expect(await jobs.get(orgId, draft.id)).toMatchObject({ assessmentId: source.id });
-		expect(await jobs.get(orgId, open.id)).toMatchObject({ assessmentId: copy.id });
+		expect(await jobs.readOrgJob(orgId, draft.id)).toMatchObject({ assessmentId: source.id });
+		expect(await jobs.readOrgJob(orgId, open.id)).toMatchObject({ assessmentId: copy.id });
 	});
 
 	it("rounds a time up to whole hours, cut at 20, and keeps a whole one", async () => {
@@ -69,6 +71,6 @@ describe("0043_assessment_kinds", () => {
 		await migrate();
 
 		for (const { id, after } of stored)
-			expect(await assessments.curated.get(id)).toMatchObject({ durationMinutes: after });
+			expect(await assessments.curated.readCurated(id)).toMatchObject({ durationMinutes: after });
 	});
 });

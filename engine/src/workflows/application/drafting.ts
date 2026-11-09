@@ -8,7 +8,7 @@ import {
 } from "@xhire/common";
 
 import type { Applicant } from "@/activities/application";
-import type { Spent } from "@/analysis/analyzed";
+import type { TaskRequest } from "@/analysis/analyzed";
 import { type Asked, chooseNextStep, type Feedback, type PlanAnswer } from "@/interview/attempts";
 import { PLAN_MODEL } from "@/interview/shared";
 import { recordUsage } from "@/workflows/application/activities";
@@ -165,11 +165,11 @@ async function recordPlanUsage<P>(
 	{ applicant, prompt }: Drafting<P>,
 	{ answer, mode }: Answered<P>,
 ): Promise<void> {
-	const spent: Spent[] = [
+	const requests: TaskRequest[] = [
 		{ model: PLAN_MODEL, mode, prompt, ...answer.tokens, task: "interview-plan" },
 	];
 	// The workflow's clock, which replays the same.
-	await recordUsage(usageRows({ applicant, phase: "interview", spent, now: Date.now() }));
+	await recordUsage(usageRows({ applicant, phase: "interview", requests, now: Date.now() }));
 }
 
 /** Whether an activity failed with one of NO_PLAN's failures. */

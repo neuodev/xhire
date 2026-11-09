@@ -8,7 +8,7 @@ import {
 
 import type { Applicant } from "@/activities/application";
 import type { ReadScreening } from "@/activities/interview/screening";
-import { type Spent, spentOn } from "@/analysis/analyzed";
+import { spentOn, type TaskRequest } from "@/analysis/analyzed";
 import { LOOK_AGAIN_MS } from "@/interview/decide";
 import { EVALUATE_AGAIN_MS, VERSION as EVALUATION_VERSION } from "@/interview/screening/criteria";
 import type { CallSection } from "@/interview/screening/fixed";
@@ -313,7 +313,7 @@ export type Scored = {
 	/** What it came to. */
 	score: RubricScore;
 	/** What each request to Clef cost. */
-	spent: Spent[];
+	requests: TaskRequest[];
 };
 
 /**
@@ -356,7 +356,7 @@ export async function resolveEvaluatedCharge({
 			flags: [],
 			createdAt: now,
 		}),
-		recordUsage(usageRows({ applicant, phase: "interview", spent: scored.spent, now })),
+		recordUsage(usageRows({ applicant, phase: "interview", requests: scored.requests, now })),
 	]);
 	await settleHeldCharge({ applicationId, stage });
 	return determineInterviewRest({ evaluated: true, reason: interview.reason });
@@ -387,7 +387,7 @@ function scoreScreeningJudgement(judgement: Judgement | null): Scored | null {
 	return {
 		version: SCORE_VERSION,
 		score: scoreScreening(judgement.answers),
-		spent: spentOn("screening-evaluation", judgement),
+		requests: spentOn("screening-evaluation", judgement),
 	};
 }
 

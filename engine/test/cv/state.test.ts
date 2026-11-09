@@ -3,14 +3,18 @@ import { brief } from "@test/linkedin/fixtures";
 import { describe, expect, it } from "vitest";
 
 import { MAX_CV_CHARACTERS } from "@/cv/criteria";
-import { state } from "@/cv/state";
+import { renderCvState } from "@/cv/state";
 
 /** 16 October 2026, 09:30 UTC. */
 const NOW = Date.UTC(2026, 9, 16, 9, 30);
 
-describe("state", () => {
+describe("renderCvState", () => {
 	it("reads the job, then today's date and the CV's text", () => {
-		const text = state({ brief, document: document("Sara Ahmed\nBackend Engineer"), now: NOW });
+		const text = renderCvState({
+			brief,
+			document: document("Sara Ahmed\nBackend Engineer"),
+			now: NOW,
+		});
 
 		const job = text.indexOf("# Job");
 		const cv = text.indexOf("# Candidate's CV");
@@ -22,7 +26,7 @@ describe("state", () => {
 	});
 
 	it("cuts the CV at MAX_CV_CHARACTERS", () => {
-		const text = state({
+		const text = renderCvState({
 			brief,
 			document: document("x".repeat(MAX_CV_CHARACTERS + 1)),
 			now: NOW,

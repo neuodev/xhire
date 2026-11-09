@@ -110,7 +110,7 @@ describe("edit-assessment", () => {
 			rubric: ["Returns 429", "Refills each second"],
 		});
 		expect(assessment?.id).not.toBe(ours);
-		expect(await models.assessments.get(context.session.orgId, ours)).toMatchObject({
+		expect(await models.assessments.readOrgAssessment(context.session.orgId, ours)).toMatchObject({
 			title: "API rate limiter",
 		});
 	});
@@ -200,8 +200,10 @@ describe("edit-assessment", () => {
 			]),
 		).rejects.toThrow("leave the brief empty");
 
-		expect(await models.jobs.get(context.session.orgId, jobId)).toMatchObject({ assessmentId: id });
-		expect(await models.assessments.get(context.session.orgId, id)).toMatchObject({
+		expect(await models.jobs.readOrgJob(context.session.orgId, jobId)).toMatchObject({
+			assessmentId: id,
+		});
+		expect(await models.assessments.readOrgAssessment(context.session.orgId, id)).toMatchObject({
 			instructions: "## Context\n\nLimit each client to 10 requests a second.",
 		});
 	});

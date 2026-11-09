@@ -17,7 +17,7 @@ export { saveAnalysis } from "@/activities/analysis";
 export { loadApplication, readApplicationDbState } from "@/activities/application";
 export {
 	archiveHead,
-	archiveIssues,
+	archiveIssuesAndPulls,
 	archiveRepository,
 	assignAssessment,
 	judgeSubmission,
@@ -70,13 +70,14 @@ export {
 } from "@/activities/interview/technical";
 export {
 	advanceApplications,
+	decideNextRound,
 	readJobDbState,
 	signalApplications,
 	signalPhaseReached,
 } from "@/activities/job";
 export {
 	judgeLinkedin,
-	keepLinkedin,
+	parseAndSaveLinkedin,
 	scrapeLinkedinComments,
 	scrapeLinkedinPosts,
 	scrapeLinkedinProfile,

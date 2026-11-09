@@ -21,14 +21,19 @@ const chargeId = asTransactionId("3e2d1c0b-8a9f-4e7d-9c6b-5a4f3e2d1c0b");
 
 /** The phase an application at this stage is in. */
 function determinePhaseAt(stage: ApplicationStageState) {
-	return ApplicationState.from({ applicationId, jobId, stage, reported: null }).determinePhase();
+	return ApplicationState.from({
+		applicationId,
+		jobId,
+		stage,
+		lastReportedPhase: null,
+	}).determinePhase();
 }
 
 /** What an interview not over keeps, with no look due. */
 const LIVE = {
 	id,
-	reminders: 0,
-	followUps: 0,
+	reminderCount: 0,
+	followUpCount: 0,
 	lookAt: 1,
 	due: false,
 	again: false,
@@ -54,6 +59,13 @@ describe("ApplicationState.determinePhase", () => {
 		const phase = determinePhaseAt({ name: "analysis", status: "analyzed" });
 
 		expect(phase).toEqual({ name: "analysis", sub: "analyzed" });
+		expect(isIdle(phase)).toBe(true);
+	});
+
+	it("reads one left unread as waiting for the job", () => {
+		const phase = determinePhaseAt({ name: "analysis", status: "unread" });
+
+		expect(phase).toEqual({ name: "analysis", sub: "unread" });
 		expect(isIdle(phase)).toBe(true);
 	});
 
@@ -100,9 +112,9 @@ describe("ApplicationState.determinePhase", () => {
 	it.each<[AssessmentRunState, string, boolean]>([
 		[{ status: "inviting" }, "inviting", false],
 		[buildInvitedAssessment({}), "invited", true],
-		[buildInvitedAssessment({ due: true, reminders: 2 }), "reminding", false],
-		[buildInvitedAssessment({ due: true, reminders: 3 }), "lapsing", false],
-		[buildInvitedAssessment({ dormant: true, reminders: 3 }), "dormant", true],
+		[buildInvitedAssessment({ due: true, reminderCount: 2 }), "reminding", false],
+		[buildInvitedAssessment({ due: true, reminderCount: 3 }), "lapsing", false],
+		[buildInvitedAssessment({ dormant: true, reminderCount: 3 }), "dormant", true],
 		[{ status: "pulling" }, "pulling", false],
 		[{ status: "submitted" }, "submitted", true],
 		[{ status: "holding" }, "holding", false],
@@ -121,9 +133,9 @@ describe("ApplicationState.hasReported", () => {
 	const completed = { name: "screening", sub: "completed" } as const;
 
 	/** A state whose job was last told of this phase. */
-	function buildReported(reported: typeof invited | null) {
+	function buildReported(lastReportedPhase: typeof invited | null) {
 		const stage: ApplicationStageState = { name: "analysis", status: "reading" };
-		return ApplicationState.from({ applicationId, jobId, stage, reported });
+		return ApplicationState.from({ applicationId, jobId, stage, lastReportedPhase });
 	}
 
 	it("has reported nothing on a fresh run", () => {
@@ -144,7 +156,7 @@ describe("ApplicationState.hasReported", () => {
 		state.recordPhaseReported(completed);
 
 		expect(state.hasReported(completed)).toBe(true);
-		expect(state.toObject().reported).toEqual(completed);
+		expect(state.toObject().lastReportedPhase).toEqual(completed);
 	});
 });
 
@@ -166,7 +178,7 @@ function buildInvitedAssessment(
 		status: "invited",
 		type: "start",
 		since: 1,
-		reminders: 0,
+		reminderCount: 0,
 		due: false,
 		dormant: false,
 		...overrides,

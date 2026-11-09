@@ -37,7 +37,7 @@ export default async function AssessmentPage({ params }: { params: Promise<{ id:
 	if (!id.success) notFound();
 	const [application, assigned] = await Promise.all([
 		models.applications.view(userId, id.data),
-		models.assessments.submissions.ofCandidate({ userId, applicationId: id.data }),
+		models.assessments.submissions.readCandidateSubmission({ userId, applicationId: id.data }),
 	]);
 	if (application === null || assigned === null) notFound();
 	const { assessment, submission } = assigned;

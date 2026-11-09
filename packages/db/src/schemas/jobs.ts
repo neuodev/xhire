@@ -11,16 +11,17 @@ import {
 } from "@xhire/common";
 import { z } from "zod";
 
-import type { ApplicationFullState } from "@/schemas/applications";
+import type { JobApplicationState } from "@/schemas/applications";
 import type { Location } from "@/schemas/locations";
 import type { ChosenSkill } from "@/schemas/skills";
 
 /**
  * Everything in D1 the job workflow needs to rebuild its Temporal state after a restart, as
- * Jobs.getFullState reads it in one query: each of the job's applications, read as its own workflow
- * reads it, so the two can only agree on how far a candidate has got.
+ * Jobs.readFullState reads it in one query: each of the job's applications, read as its own workflow
+ * reads it, so the two can only agree on how far a candidate has got, with what keeps the job and it in
+ * step.
  */
-export type JobFullState = { applications: ApplicationFullState[] };
+export type JobFullState = { applications: JobApplicationState[] };
 
 export const JOB_STATUSES = ["draft", "open", "closed"] as const;
 export const SENIORITIES = ["intern", "junior", "mid", "senior", "lead", "principal"] as const;

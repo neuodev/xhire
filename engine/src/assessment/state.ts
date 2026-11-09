@@ -84,13 +84,13 @@ const pullRequest = section({
 /** How many pull requests there are and were merged, then the latest. */
 const pullRequestsBody = section({
 	body: `
-		{total} pull requests, {merged} merged; the latest, newest first, each description cut at ${DESCRIPTION_CHARACTERS} characters:
+		{total} pull requests, {mergedCount} merged; the latest, newest first, each description cut at ${DESCRIPTION_CHARACTERS} characters:
 
 		{latest}
 	`,
 	variables: {
 		total: render.number(),
-		merged: render.number(),
+		mergedCount: render.number(),
 		latest: render.array<PullRequest, string>(pullRequest, "(none)", "\n\n"),
 	},
 });
@@ -130,13 +130,13 @@ const issue = section({
 /** How many issues there are and are closed, then the latest. */
 const issuesBody = section({
 	body: `
-		{total} issues, {closed} closed; the latest, newest first, each description cut at ${DESCRIPTION_CHARACTERS} characters:
+		{total} issues, {closedCount} closed; the latest, newest first, each description cut at ${DESCRIPTION_CHARACTERS} characters:
 
 		{latest}
 	`,
 	variables: {
 		total: render.number(),
-		closed: render.number(),
+		closedCount: render.number(),
 		latest: render.array<Issue, string>(issue, "(none)", "\n\n"),
 	},
 });

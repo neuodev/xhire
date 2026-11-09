@@ -25,7 +25,7 @@ export const CLEF: Model = "clef";
 export type Answers = Record<string, Record<string, number>>;
 
 /** A count of tokens, as Workers AI reports it. */
-const TokensSchema = z.number().int().nonnegative();
+const TokenCountSchema = z.number().int().nonnegative();
 
 /**
  * Clef's answer as Workers AI wraps it: the answers, and the tokens the request used, which
@@ -39,7 +39,7 @@ const ResponseSchema = z.object({
 				z.string(),
 				z.object({ type: z.literal("choice"), probabilities: z.record(z.string(), z.number()) }),
 			),
-			usage: z.object({ input_tokens: TokensSchema, output_tokens: TokensSchema }),
+			usage: z.object({ input_tokens: TokenCountSchema, output_tokens: TokenCountSchema }),
 		})
 		.nullish(),
 });

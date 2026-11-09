@@ -6,7 +6,7 @@ import { z } from "zod";
 import { withBundle } from "@/activities/assessment/repository";
 import { sendStageEmail } from "@/activities/email";
 import { TimeSchema } from "@/activities/github/schema";
-import { budget, type Fileless } from "@/assessment/budget";
+import { countCharactersForFiles, type Fileless } from "@/assessment/budget";
 import { bundle } from "@/assessment/bundle";
 import { DESCRIPTION_CHARACTERS, TITLE_CHARACTERS } from "@/assessment/criteria";
 import { chooseFilesToLeaveOut } from "@/assessment/head";
@@ -100,7 +100,7 @@ const ItemsSchema = z.array(z.record(z.string(), z.unknown()));
  * (assessment/bundle.ts). An empty repository has nothing to keep.
  */
 export async function archiveRepository(applicationId: ApplicationId): Promise<void> {
-	const { url } = await submitted(applicationId);
+	const { url } = await readSubmittedRepository(applicationId);
 	await archiveBundle({ applicationId, url, signal: Context.current().cancellationSignal });
 }
 
@@ -128,12 +128,12 @@ export async function archiveBundle({
  * API lists them; GitHub lists pull requests among the issues too, so issues.json leaves them out.
  * A repository gone since it was submitted has nothing to keep.
  */
-export async function archiveIssues(applicationId: ApplicationId): Promise<void> {
-	const { owner, name } = await submitted(applicationId);
+export async function archiveIssuesAndPulls(applicationId: ApplicationId): Promise<void> {
+	const { owner, name } = await readSubmittedRepository(applicationId);
 	await archiveItems({ applicationId, owner, name });
 }
 
-/** Archives a repository's issues and pull requests, for `archiveIssues` and scripts. */
+/** Archives a repository's issues and pull requests, for `archiveIssuesAndPulls` and scripts. */
 export async function archiveItems({
 	applicationId,
 	owner,
@@ -247,17 +247,21 @@ const PullRequestSchema = IssueFieldsSchema.extend({ merged_at: TimeSchema.nulla
  * private before it was archived. An application with no assessment assigned fails without retry.
  */
 export async function readSubmission(applicationId: ApplicationId): Promise<Submission | null> {
-	const grading = await models.assessments.submissions.grading(applicationId);
+	const grading = await models.assessments.submissions.readGrading(applicationId);
 	if (grading === null)
 		throw ApplicationFailure.nonRetryable(
 			`Application ${applicationId} has no assessment assigned`,
 			"AssessmentNotAssigned",
 		);
-	return readArchive({ applicationId, grading, signal: Context.current().cancellationSignal });
+	return readArchivedSubmission({
+		applicationId,
+		grading,
+		signal: Context.current().cancellationSignal,
+	});
 }
 
 /** The submission under `applicationId`'s archive, graded by `grading`; see `readSubmission`. */
-export async function readArchive({
+export async function readArchivedSubmission({
 	applicationId,
 	grading,
 	signal,
@@ -267,8 +271,8 @@ export async function readArchive({
 	signal?: AbortSignal;
 }): Promise<Submission | null> {
 	const [pullRequests, issues] = await Promise.all([
-		readArchived(storage.applications.assessment.pulls(applicationId), PullRequestSchema),
-		readArchived(storage.applications.assessment.issues(applicationId), IssueSchema),
+		readArchivedItems(storage.applications.assessment.pulls(applicationId), PullRequestSchema),
+		readArchivedItems(storage.applications.assessment.issues(applicationId), IssueSchema),
 	]);
 	const key = storage.applications.assessment.bundle(applicationId);
 	return withBundle({ key, signal }, async (repository) => {
@@ -283,17 +287,17 @@ export async function readArchive({
 			pullRequests: {
 				latest: latest(pullRequests, MAX_PULL_REQUESTS),
 				total: pullRequests.length,
-				merged: pullRequests.filter(({ merged }) => merged).length,
+				mergedCount: pullRequests.filter(({ merged }) => merged).length,
 			},
 			issues: {
 				latest: latest(issues, MAX_ISSUES),
 				total: issues.length,
-				closed: issues.filter(({ state }) => state === "closed").length,
+				closedCount: issues.filter(({ state }) => state === "closed").length,
 			},
 		};
 
 		/** As many of its files as that leaves room for, each cut. */
-		const packed = pack(readable(entries), budget(fileless));
+		const packed = pack(readable(entries), countCharactersForFiles(fileless));
 		const texts = await repository.texts(packed.read);
 		return { ...fileless, files: { read: texts.map(cutFile), unread: packed.unread } };
 	});
@@ -323,7 +327,7 @@ export async function saveEvaluation(evaluation: AssessmentEvaluation): Promise<
 }
 
 /** The items archived under `key`; none without the file, as of a repository gone first. */
-async function readArchived<T>(key: string, schema: z.ZodType<T>): Promise<T[]> {
+async function readArchivedItems<T>(key: string, schema: z.ZodType<T>): Promise<T[]> {
 	const bytes = await getObject(key);
 	if (bytes === null) return [];
 	return z.array(schema).parse(JSON.parse(new TextDecoder().decode(bytes)));
@@ -338,10 +342,10 @@ function latest<T extends Issue>(items: readonly T[], max: number): T[] {
  * The repository the candidate submitted: its address, owner and name. An application with none
  * fails without retry, as archiving before a submission is a bug.
  */
-async function submitted(
+async function readSubmittedRepository(
 	applicationId: ApplicationId,
 ): Promise<{ url: string; owner: string; name: string }> {
-	const submission = await models.assessments.submissions.get(applicationId);
+	const submission = await models.assessments.submissions.readSubmission(applicationId);
 	const url = submission?.repositoryUrl ?? null;
 
 	/** The owner and name in its address: https://github.com/galal/rate-limiter → galal, rate-limiter. */

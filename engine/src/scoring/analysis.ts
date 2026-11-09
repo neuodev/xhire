@@ -26,7 +26,7 @@ import {
 	type RubricScore,
 	SAYS_NOTHING,
 	scoreRubric,
-	type Values,
+	type WorthByOption,
 } from "@/scoring/rubric";
 import type { Seniority } from "@/shared/job";
 
@@ -78,20 +78,20 @@ const RELEVANCE_VALUES = {
 	transferable: 0.4,
 	adjacent: 0.7,
 	"same-role": 1,
-} satisfies Values<typeof RELEVANCE>;
+} satisfies WorthByOption<typeof RELEVANCE>;
 
 const EXPERIENCE_VALUES = {
 	none: 0,
 	"internships-only": 0.3,
 	work: 1,
-} satisfies Values<typeof EXPERIENCE>;
+} satisfies WorthByOption<typeof EXPERIENCE>;
 
 const ACCOMPLISHMENTS_VALUES = {
 	"titles-only": 0,
 	duties: 0.3,
 	"some-outcomes": 0.7,
 	"measured-outcomes": 1,
-} satisfies Values<typeof ACCOMPLISHMENTS>;
+} satisfies WorthByOption<typeof ACCOMPLISHMENTS>;
 
 const GROWTH_VALUES = {
 	"too-few-roles": SAYS_NOTHING,
@@ -99,20 +99,20 @@ const GROWTH_VALUES = {
 	flat: 0.4,
 	steady: 0.8,
 	strong: 1,
-} satisfies Values<typeof GROWTH>;
+} satisfies WorthByOption<typeof GROWTH>;
 
 const AGREEMENT_VALUES = {
 	consistent: 1,
 	"minor-differences": 0.7,
 	contradictions: 0,
-} satisfies Values<typeof TIMELINE> & Values<typeof TITLES>;
+} satisfies WorthByOption<typeof TIMELINE> & WorthByOption<typeof TITLES>;
 
 const ACTIVITY_VALUES = {
 	"off-field": 0.2,
 	surface: 0.3,
 	engaged: 0.7,
 	expert: 1,
-} satisfies Values<typeof ACTIVITY>;
+} satisfies WorthByOption<typeof ACTIVITY>;
 
 const COMPLEXITY_VALUES = {
 	tutorial: 0,
@@ -120,68 +120,68 @@ const COMPLEXITY_VALUES = {
 	application: 0.7,
 	library: 0.9,
 	infrastructure: 1,
-} satisfies Values<typeof COMPLEXITY>;
+} satisfies WorthByOption<typeof COMPLEXITY>;
 
 export const COMMITS_VALUES = {
 	dumps: 0,
 	mixed: 0.5,
 	logical: 1,
-} satisfies Values<typeof COMMIT_STREAM>;
+} satisfies WorthByOption<typeof COMMIT_STREAM>;
 
 export const DOCS_VALUES = {
 	none: 0,
 	minimal: 0.2,
 	usage: 0.7,
 	thorough: 1,
-} satisfies Values<typeof DOCS>;
+} satisfies WorthByOption<typeof DOCS>;
 
 export const STRUCTURE_VALUES = {
 	flat: 0,
 	loose: 0.3,
 	conventional: 0.7,
 	deliberate: 1,
-} satisfies Values<typeof STRUCTURE>;
+} satisfies WorthByOption<typeof STRUCTURE>;
 
 export const TESTING_VALUES = {
 	none: 0,
 	token: 0.2,
 	partial: 0.6,
 	thorough: 1,
-} satisfies Values<typeof TESTING>;
+} satisfies WorthByOption<typeof TESTING>;
 
 export const ERROR_HANDLING_VALUES = {
 	unclear: SAYS_NOTHING,
 	ignored: 0,
 	basic: 0.5,
 	deliberate: 1,
-} satisfies Values<typeof ERROR_HANDLING>;
+} satisfies WorthByOption<typeof ERROR_HANDLING>;
 
 export const SECURITY_VALUES = {
 	unclear: SAYS_NOTHING,
 	risky: 0,
 	basic: 0.5,
 	deliberate: 1,
-} satisfies Values<typeof SECURITY>;
+} satisfies WorthByOption<typeof SECURITY>;
 
 /**
  * Every question that counts but seniority, whose values depend on the job. With SENIORITY_WEIGHT the
  * weights add up to 100: the CV 50, LinkedIn 10 and GitHub 40.
  */
 const RUBRIC: readonly AnalysisQuestion[] = [
-	{ id: CV.relevance, source: "cv", weight: 20, values: RELEVANCE_VALUES },
-	{ id: CV.experience, source: "cv", weight: 5, values: EXPERIENCE_VALUES },
-	{ id: CV.accomplishments, source: "cv", weight: 8, values: ACCOMPLISHMENTS_VALUES },
-	{ id: CV.growth, source: "cv", weight: 7, values: GROWTH_VALUES },
-	{ id: LINKEDIN.timeline, source: "linkedin", weight: 4, values: AGREEMENT_VALUES },
-	{ id: LINKEDIN.titles, source: "linkedin", weight: 3, values: AGREEMENT_VALUES },
-	{ id: LINKEDIN.activity, source: "linkedin", weight: 3, values: ACTIVITY_VALUES },
-	{ id: GITHUB.complexity, source: "github", weight: 10, values: COMPLEXITY_VALUES },
-	{ id: GITHUB.commits, source: "github", weight: 6, values: COMMITS_VALUES },
-	{ id: GITHUB.docs, source: "github", weight: 3, values: DOCS_VALUES },
-	{ id: GITHUB.structure, source: "github", weight: 6, values: STRUCTURE_VALUES },
-	{ id: GITHUB.testing, source: "github", weight: 6, values: TESTING_VALUES },
-	{ id: GITHUB.errorHandling, source: "github", weight: 5, values: ERROR_HANDLING_VALUES },
-	{ id: GITHUB.security, source: "github", weight: 4, values: SECURITY_VALUES },
+	{ id: CV.relevance, source: "cv", weight: 20, worthByOption: RELEVANCE_VALUES },
+	{ id: CV.experience, source: "cv", weight: 5, worthByOption: EXPERIENCE_VALUES },
+	{ id: CV.accomplishments, source: "cv", weight: 8, worthByOption: ACCOMPLISHMENTS_VALUES },
+	{ id: CV.growth, source: "cv", weight: 7, worthByOption: GROWTH_VALUES },
+	{ id: LINKEDIN.timeline, source: "linkedin", weight: 4, worthByOption: AGREEMENT_VALUES },
+	{ id: LINKEDIN.titles, source: "linkedin", weight: 3, worthByOption: AGREEMENT_VALUES },
+	{ id: LINKEDIN.activity, source: "linkedin", weight: 3, worthByOption: ACTIVITY_VALUES },
+	{ id: GITHUB.complexity, source: "github", weight: 10, worthByOption: COMPLEXITY_VALUES },
+	{ id: GITHUB.commits, source: "github", weight: 6, worthByOption: COMMITS_VALUES },
+	{ id: GITHUB.docs, source: "github", weight: 3, worthByOption: DOCS_VALUES },
+	{ id: GITHUB.structure, source: "github", weight: 6, worthByOption: STRUCTURE_VALUES },
+	{ id: GITHUB.testing, source: "github", weight: 6, worthByOption: TESTING_VALUES },
+	{ id: GITHUB.errorHandling, source: "github", weight: 5, worthByOption: ERROR_HANDLING_VALUES },
+	{ id: GITHUB.security, source: "github", weight: 4, worthByOption: SECURITY_VALUES },
 ];
 
 /**
@@ -203,7 +203,7 @@ function buildSeniorityValues(job: Seniority): Record<Seniority, number> {
 		senior: worth("senior"),
 		lead: worth("lead"),
 		principal: worth("principal"),
-	} satisfies Values<typeof SENIORITY>;
+	} satisfies WorthByOption<typeof SENIORITY>;
 }
 
 /** The rubric for this job: RUBRIC, and seniority against the job's level. */
@@ -214,7 +214,7 @@ function buildRubric(seniority: Seniority): readonly AnalysisQuestion[] {
 			id: CV.seniority,
 			source: "cv",
 			weight: SENIORITY_WEIGHT,
-			values: buildSeniorityValues(seniority),
+			worthByOption: buildSeniorityValues(seniority),
 		},
 	];
 }
@@ -265,6 +265,6 @@ export function scoreAnalysis(reports: AnalysisReports): AnalysisScore {
 		read: ({ source }) => readAnswerSets(source, reports),
 	});
 	const flags = findFlags(reports);
-	if (flags.length > 0) return { ...rubric, score: points.zero.toUnits(), flags };
+	if (flags.length > 0) return { ...rubric, score: points.zero.units, flags };
 	return { ...rubric, flags };
 }

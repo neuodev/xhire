@@ -68,7 +68,7 @@ export type ApplicationWorkPhase = z.infer<typeof ApplicationWorkPhaseSchema>;
  * run comes to rest in, it tells the job.
  */
 export const ApplicationIdlePhaseSchema = z.discriminatedUnion("name", [
-	z.strictObject({ name: z.literal("analysis"), sub: z.enum(["analyzed", "flagged"]) }),
+	z.strictObject({ name: z.literal("analysis"), sub: z.enum(["unread", "analyzed", "flagged"]) }),
 	z.strictObject({ name: z.literal("screening"), sub: InterviewIdleSchema }),
 	z.strictObject({ name: z.literal("assessment"), sub: AssessmentIdleSchema }),
 	z.strictObject({ name: z.literal("technical"), sub: InterviewIdleSchema }),
@@ -81,6 +81,7 @@ export type ApplicationIdlePhase = z.infer<typeof ApplicationIdlePhaseSchema>;
  * Some sub-phases have work to run, and the rest wait for an event or the clock:
  *
  *   analysis    reading     work  reading their CV, LinkedIn and GitHub
+ *               unread      idle  the job's reads filled up as it was released; waiting, unpaid, to be released again
  *               analyzed    idle  read and paid for; waiting for the job to advance them
  *               flagged     idle  read and paid for, with an empty GitHub or LinkedIn; never advanced
  *
@@ -122,7 +123,8 @@ const Nothing = z.strictObject({});
  * carries, parsed by the workflow before it is applied, as a signal's input is whatever was sent.
  * The name is the event: the payload never says it again.
  *
- * - applied: the candidate applied; screening starts.
+ * - applied: the job released the application to be read; it starts the run, reads one left unread, and
+ *   makes one at rest tell the job again where it stands, for a job's fresh run that has only read D1.
  * - advance: the candidate moves on to the next stage, from the phase named: the sender says where it
  *   saw them, so an advance sent twice, or overtaken by anything else, finds them elsewhere and changes
  *   nothing:

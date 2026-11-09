@@ -1,4 +1,4 @@
-import { toEgp } from "@xhire/common";
+import { type Egp, egp } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { z } from "zod";
 
@@ -20,6 +20,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** How many transactions a page of list-transactions holds. */
 const TRANSACTIONS_PAGE = 20;
 
+/** An amount in pounds, as the model reads it: 1,250 piastres → 12.5. */
+function toPounds(amount: Egp): number {
+	return egp.of(amount).toNumber();
+}
+
 /** get-billing: the company's credit, and what it spent lately per job and stage. */
 export const getBilling = tool({
 	name: "get-billing",
@@ -36,15 +41,15 @@ export const getBilling = tool({
 			}),
 		]);
 		const output = {
-			balance: toEgp(balance.balance),
-			held: toEgp(balance.held),
-			available: toEgp(balance.available),
+			balance: toPounds(balance.balance),
+			held: toPounds(balance.held),
+			available: toPounds(balance.available),
 			spent: usage.map((row) => ({
 				jobId: row.jobId,
 				role: row.role,
 				stage: row.stage,
 				candidates: row.candidates,
-				egp: toEgp(row.spent),
+				egp: toPounds(row.spent),
 			})),
 		};
 		return { output };
@@ -65,7 +70,7 @@ export const listTransactions = tool({
 		const transactions = page.items.map((transaction) => ({
 			kind: transaction.kind,
 			status: transaction.status,
-			egp: toEgp(transaction.amount),
+			egp: toPounds(transaction.amount),
 			stage: transaction.stage,
 			jobId: transaction.jobId,
 			at: new Date(transaction.createdAt).toISOString(),

@@ -1,7 +1,7 @@
 import { ApplicationIdSchema, fraction, points } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
-import { type Candidate, decideWhoAdvances } from "@/gates/choose";
+import { type Candidate, decideWhoAdvances, isRankable } from "@/gates/choose";
 
 /** The moment these tests decide at, in ms since the epoch. */
 const NOW = 1_000_000_000_000;
@@ -16,25 +16,25 @@ const THIRD = ApplicationIdSchema.parse("00000000-0000-4000-8000-000000000003");
 
 /** A candidate at the screening gate with this analysis score, who has just finished. */
 function candidate(id: Candidate["id"], score: number | null, confidence = 1): Candidate {
-	return { id, results: { analysis: result(score, confidence) }, finishedAt: NOW };
+	return { id, resultByStage: { analysis: result(score, confidence) }, finishedAt: NOW };
 }
 
 /** A stage's saved result with this score, in points. */
 function result(score: number | null, confidence: number) {
 	return {
-		score: score === null ? null : points(score).toUnits(),
-		confidence: fraction(confidence).toUnits(),
+		score: score === null ? null : points(score).units,
+		confidence: fraction(confidence).units,
 		flags: [],
 	};
 }
 
 /** Decides at the screening gate, with nothing arriving unless a test says so. */
-function choose(candidates: readonly Candidate[], placesToFill: number, moreArriving = 0) {
+function choose(candidates: readonly Candidate[], placesToFill: number, moreArrivingCount = 0) {
 	return decideWhoAdvances({
 		gate: "screening",
 		candidates,
 		placesToFill,
-		moreArriving,
+		moreArrivingCount,
 		now: NOW,
 	});
 }
@@ -70,7 +70,7 @@ describe("decideWhoAdvances", () => {
 	it("holds a flagged candidate back, whatever they scored", () => {
 		const flagged: Candidate = {
 			id: FIRST,
-			results: { analysis: { ...result(95, 1), flags: ["empty-github"] } },
+			resultByStage: { analysis: { ...result(95, 1), flags: ["empty-github"] } },
 			finishedAt: NOW,
 		};
 
@@ -92,7 +92,7 @@ describe("decideWhoAdvances", () => {
 	it("reads the floor on the latest stage, so a strong CV cannot cover a bad interview", () => {
 		const weak: Candidate = {
 			id: FIRST,
-			results: {
+			resultByStage: {
 				analysis: result(100, 1),
 				screening: result(39, 1),
 			},
@@ -104,7 +104,7 @@ describe("decideWhoAdvances", () => {
 				gate: "assessment",
 				candidates: [weak],
 				placesToFill: 1,
-				moreArriving: 0,
+				moreArrivingCount: 0,
 				now: NOW,
 			}),
 		).toEqual([{ id: FIRST, action: "wait", reason: "below-floor" }]);
@@ -175,5 +175,12 @@ describe("decideWhoAdvances", () => {
 		const candidates = [candidate(FIRST, 80), candidate(SECOND, 90), candidate(THIRD, 80)];
 
 		expect(choose([...candidates].reverse(), 2)).toEqual(choose(candidates, 2));
+	});
+});
+
+describe("isRankable", () => {
+	it("says whether the gate could rank the candidate", () => {
+		expect(isRankable({ gate: "screening", candidate: candidate(FIRST, 55, 0.8) })).toBe(true);
+		expect(isRankable({ gate: "screening", candidate: candidate(FIRST, 39.9) })).toBe(false);
 	});
 });

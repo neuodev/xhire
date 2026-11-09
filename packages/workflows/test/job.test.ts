@@ -28,19 +28,34 @@ describe("the job workflow's contract", () => {
 		expect(JOB_SIGNALS.applied.safeParse({}).success).toBe(false);
 		expect(JOB_SIGNALS.resume.parse({})).toEqual({});
 		expect(JOB_SIGNALS.resume.safeParse({ applicationId }).success).toBe(false);
+		expect(JOB_SIGNALS["credit-added"].parse({})).toEqual({});
+		expect(JOB_SIGNALS["credit-added"].safeParse({ applicationId }).success).toBe(false);
 	});
 
 	it("takes an idle phase with its application, and only a phase that can be rested in", () => {
 		const schema = JOB_SIGNALS["phase-reached"];
 		const phase = { name: "screening", sub: "dormant" };
+		const version = 1;
 
-		expect(schema.parse({ applicationId, phase })).toEqual({ applicationId, phase });
-		expect(schema.safeParse({ phase }).success).toBe(false);
+		expect(schema.parse({ applicationId, phase, version })).toEqual({
+			applicationId,
+			phase,
+			version,
+		});
+		expect(schema.safeParse({ phase, version }).success).toBe(false);
 		for (const other of [
 			{ name: "screening", sub: "inviting" },
 			{ name: "assessment", sub: "expired" },
 			{ name: "analysis", sub: "reading" },
 		])
-			expect(schema.safeParse({ applicationId, phase: other }).success).toBe(false);
+			expect(schema.safeParse({ applicationId, phase: other, version }).success).toBe(false);
+	});
+
+	it("needs a report's version, from the first report on", () => {
+		const schema = JOB_SIGNALS["phase-reached"];
+		const phase = { name: "screening", sub: "dormant" };
+
+		expect(schema.safeParse({ applicationId, phase }).success).toBe(false);
+		expect(schema.safeParse({ applicationId, phase, version: 0 }).success).toBe(false);
 	});
 });

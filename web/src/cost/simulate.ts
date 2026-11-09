@@ -7,10 +7,10 @@
  *   simulate({ grossMargins: [0.73, 0.65, 0.71, 0.63], applicants: 100,
  *              shares: { called: 0.4, assessed: 0.2, interviewed: 0.05 },
  *              callMinutes: 15, voice: VOICE_MODELS, interviewers: 1, goalShare: 0.25 })
- *   → job.revenueEgp = 100 × 8 + 40 × 60 + 20 × 12 + 5 × 220 = 4,540 EGP, and the rest
+ *   → job.revenue = 100 × 8 + 40 × 60 + 20 × 12 + 5 × 220 = 4,540 EGP, and the rest
  */
 
-import type { VoiceModels } from "@xhire/common";
+import { type Egp, egp, type VoiceModels } from "@xhire/common";
 
 import {
 	type CompanySavings,
@@ -45,7 +45,7 @@ export type Outcome = {
 	job: JobEconomics;
 	savings: CompanySavings;
 	/** What the company saves minus what it pays us. */
-	netSavedEgp: number;
+	netSaved: Egp;
 	jobsPerMonth: number;
 };
 
@@ -63,5 +63,6 @@ export function simulate({
 	const job = jobEconomics({ applicants, funnel, jobsPerMonth, grossMargins });
 	const tasks = tasksFor({ shares, callMinutes });
 	const savings = companySavings({ applicants, interviewers, tasks, people, employment });
-	return { funnel, job, savings, netSavedEgp: savings.savedEgp - job.revenueEgp, jobsPerMonth };
+	const netSaved = egp.of(savings.saved).minus(egp.of(job.revenue)).units;
+	return { funnel, job, savings, netSaved, jobsPerMonth };
 }

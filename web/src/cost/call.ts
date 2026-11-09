@@ -46,6 +46,6 @@ export function screeningCall({ minutes, voice }: { minutes: number; voice: Voic
 		},
 		// Experience, communication and fit, plus knockouts.
 		rubricQuestions: 12,
-		pricing: { roundUpToEgp: 5 },
+		pricing: { roundUpTo: 5 },
 	});
 }

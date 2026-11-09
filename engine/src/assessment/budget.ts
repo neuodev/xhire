@@ -16,7 +16,7 @@ export type Fileless = Omit<Submission, "files">;
  * they are sent, are in; pack.ts adds each file's own cost:
  *   a text of 30,000 and questions of 6,000 → 140,000 − 36,000 = 104,000
  */
-export function budget(submission: Fileless): number {
+export function countCharactersForFiles(submission: Fileless): number {
 	const empty = { ...submission, files: { read: [], unread: 0 } };
 	return (
 		CONTEXT_CHARACTERS -

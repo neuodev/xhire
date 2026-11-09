@@ -206,12 +206,12 @@ const changed = render.custom((count: number | null) => (count === null ? "?" : 
  *     Cards and wallets.
  */
 export const commit = section({
-	body: "- {committedAt}, +{additions} −{deletions} in {files} files: {headline}{body}",
+	body: "- {committedAt}, +{additions} −{deletions} in {changedFileCount} files: {headline}{body}",
 	variables: {
 		committedAt: day,
 		additions: render.number(),
 		deletions: render.number(),
-		files: changed,
+		changedFileCount: changed,
 		headline: render.string(),
 		body: commitBody,
 	},
