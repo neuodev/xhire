@@ -21,6 +21,7 @@ type Gate = { from: ApplicationIdlePhase; to: ApplicationPhase };
 const GATES: readonly Gate[] = [
 	{ from: { name: "analysis", sub: "analyzed" }, to: { name: "screening", sub: "inviting" } },
 	{ from: { name: "screening", sub: "evaluated" }, to: { name: "assessment", sub: "inviting" } },
+	{ from: { name: "assessment", sub: "submitted" }, to: { name: "assessment", sub: "holding" } },
 	{ from: { name: "assessment", sub: "evaluated" }, to: { name: "technical", sub: "inviting" } },
 ];
 

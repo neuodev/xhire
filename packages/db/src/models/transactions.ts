@@ -28,7 +28,7 @@ import {
 	TransactionSchema,
 } from "@/schemas/transactions";
 
-/** Where a page of transactions ends, as its cursor keeps it (see Transactions.page). */
+/** Where a page of transactions ends, as its cursor keeps it (see Transactions.readPage). */
 const TransactionCursorSchema = z.strictObject({
 	createdAt: z.number().int(),
 	id: TransactionIdSchema,
@@ -192,7 +192,7 @@ export class Transactions {
 	}
 
 	/** An organisation's credit, worked out from its ledger (see balances). */
-	async balance(orgId: OrgId): Promise<Balance> {
+	async readBalance(orgId: OrgId): Promise<Balance> {
 		return balanceOf(orgId, await sums([orgId]));
 	}
 
@@ -203,14 +203,14 @@ export class Transactions {
 	 *   → balance 49,200 (50,000 - 800), held 6,000, available 43,200 (49,200 - 6,000);
 	 *     the pending purchase counts for nothing until it is settled
 	 */
-	async balances(orgIds: readonly OrgId[]): Promise<Balance[]> {
+	async readBalances(orgIds: readonly OrgId[]): Promise<Balance[]> {
 		if (orgIds.length === 0) return [];
 		const rows = await sums(orgIds);
 		return orgIds.map((orgId) => balanceOf(orgId, rows));
 	}
 
 	/** An organisation's latest transactions, the newest first, at most `limit` of them. */
-	async history({ orgId, limit }: { orgId: OrgId; limit: number }): Promise<Transaction[]> {
+	async readHistory({ orgId, limit }: { orgId: OrgId; limit: number }): Promise<Transaction[]> {
 		const rows = await db
 			.selectFrom("transactions")
 			.selectAll()
@@ -228,7 +228,7 @@ export class Transactions {
 	 * The cursor is the last transaction's (createdAt, id):
 	 *   last of the page at (900, "b") → next: createdAt < 900, or createdAt = 900 and id > "b"
 	 */
-	async page({
+	async readPage({
 		orgId,
 		limit,
 		after,
@@ -268,8 +268,28 @@ export class Transactions {
 		});
 	}
 
+	/** The stage's charge for the application while it is still to settle or cancel; null otherwise. */
+	async readPendingCharge({
+		applicationId,
+		stage,
+	}: {
+		applicationId: ApplicationId;
+		stage: Stage;
+	}): Promise<Transaction | null> {
+		const row = await db
+			.selectFrom("transactions")
+			.selectAll()
+			.where("applicationId", "=", ApplicationIdSchema.parse(applicationId))
+			.where("stage", "=", stage)
+			.where("kind", "=", "charge")
+			.where("status", "=", "pending")
+			.executeTakeFirst();
+		if (row === undefined) return null;
+		return TransactionSchema.parse(row);
+	}
+
 	/** The charges for an application's stages, whatever became of them, the oldest first. */
-	async ofApplication(applicationId: ApplicationId): Promise<Transaction[]> {
+	async readApplicationCharges(applicationId: ApplicationId): Promise<Transaction[]> {
 		const rows = await db
 			.selectFrom("transactions")
 			.selectAll()
@@ -291,7 +311,7 @@ export class Transactions {
 	 *   → { role: "Frontend Engineer", stage: "analysis", candidates: 150, spent: 120,000 }
 	 *     { role: "Frontend Engineer", stage: "screening", candidates: 45, spent: 270,000 }
 	 */
-	async usage({
+	async readUsage({
 		orgId,
 		from,
 		to,

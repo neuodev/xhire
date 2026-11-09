@@ -20,11 +20,13 @@ report behind it, as the assessment does.
 | `candidate-left`, `candidate-asked` | Yes | Settled | `abandoned`: no gate |
 | Any, with no question `done` | `skipped`, no score | Cancelled | `completed`: no gate |
 | Any, with no transcript | `skipped`, no score | Cancelled | `completed`: no gate |
-| Any, reading or Clef failing for good | None yet | Stays pending | Stays `evaluating`, and tries again every hour |
+| Any, reading or Clef failing | None yet | Stays pending | Stays `evaluating`, and tries again every hour |
+| Any, still failing a day after it ended | None | Cancelled | `completed`: no gate |
 
-**Unlike the assessment, a failure never fails the run or cancels the charge.** A call cannot be held
-again, so the transcript waits for a fix. Each failure is logged as an error. While it tries, nothing moves
-the candidate on, and the run stays on its build, so a deployed fix reaches it only through a fresh run.
+**Unlike the assessment, a failure never fails the run.** A call cannot be held again, so the transcript waits
+a day for a fix, tried every hour, before its charge is cancelled. Each failure is logged as an error. While it
+tries, nothing moves the candidate on, and the run stays on its build, so a deployed fix reaches it only through a
+fresh run.
 
 ## What it reads
 

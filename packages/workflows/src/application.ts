@@ -45,12 +45,12 @@ const AssessmentWorkSchema = z.enum([
 	"reminding",
 	"lapsing",
 	"holding",
-	"archiving",
+	"pulling",
 	"evaluating",
 ]);
 
 /** What the assessment's run waits in. */
-const AssessmentIdleSchema = z.enum(["invited", "dormant", "evaluated"]);
+const AssessmentIdleSchema = z.enum(["invited", "dormant", "submitted", "evaluated"]);
 
 /** The phases with work to run. */
 const ApplicationWorkPhaseSchema = z.discriminatedUnion("name", [
@@ -84,7 +84,7 @@ export type ApplicationIdlePhase = z.infer<typeof ApplicationIdlePhaseSchema>;
  *               analyzed    idle  read and paid for; waiting for the job to advance them
  *               flagged     idle  read and paid for, with an empty GitHub or LinkedIn; never advanced
  *
- *   screening   inviting    work  holding the charge, as the budget allows, writing the plan, inviting
+ *   screening   inviting    work  writing the plan and inviting, free: the charge is held at the join
  *   technical   uninvited   idle  no plan could be written, so the candidate was not invited
  *               invited     idle  no question yet; the candidate may join until the invitation runs out
  *               started     idle  the first question began, and it is not over
@@ -101,8 +101,9 @@ export type ApplicationIdlePhase = z.infer<typeof ApplicationIdlePhaseSchema>;
  *               reminding   work  a reminder is due; emailing it
  *               lapsing     work  the last reminder went unanswered; marking the submission dormant
  *               dormant     idle  no more reminders; the candidate may still submit
- *               holding     work  they submitted; emailing their receipt, and holding the charge
- *               archiving   work  archiving their repository in the bucket
+ *               pulling     work  they submitted; emailing their receipt, and archiving their repository
+ *               submitted   idle  archived; waiting, free, for the job to release it
+ *               holding     work  released; holding the charge
  *               evaluating  work  asking Clef about it, saving its report, and settling the charge
  *               evaluated   idle  the report is saved
  */
@@ -124,9 +125,10 @@ const Nothing = z.strictObject({});
  * - applied: the candidate applied; screening starts.
  * - advance: the candidate moves on to the next stage, from the phase named: the sender says where it
  *   saw them, so an advance sent twice, or overtaken by anything else, finds them elsewhere and changes
- *   nothing. Each stage's charge is still held as it was:
+ *   nothing:
  *     analysis, analyzed                                            → screening, inviting
  *     screening, evaluated, abandoned, completed, dormant, uninvited → assessment, inviting
+ *     assessment, submitted                                         → assessment, holding: released
  *     assessment, evaluated                                         → technical, inviting
  * - interview-changed: look at the interview it names now. It carries no state, as D1 and LiveKit say
  *   what happened, so losing one costs a delay and nothing else
@@ -137,7 +139,7 @@ const Nothing = z.strictObject({});
  *   (web/src/server/inspect.ts).
  * - assessment-opened: the candidate first opened the assessment, at openedAt; the reminders to
  *   submit it count from then.
- * - assessment-submitted: the candidate's repository was accepted; the stage's charge is held.
+ * - assessment-submitted: the candidate's repository was accepted; it is archived, and waits for the job.
  *
  *   signal "applied", payload {}
  *   signal "advance", payload { from: { name: "screening", sub: "evaluated" } }

@@ -18,9 +18,7 @@ import { VERSION as SCORE_VERSION, scoreTechnical } from "@/scoring/technical";
 import {
 	archiveHead,
 	askForTechnicalPlan,
-	cancelCharge,
 	collectTechnicalPlan,
-	holdCharge,
 	judgeTechnical,
 	loadApplication,
 	readTechnicalEvidence,
@@ -41,47 +39,33 @@ import {
 	type Scored,
 } from "@/workflows/application/interview";
 import { type ApplicationState, REMINDER_INTERVAL_MS } from "@/workflows/application/state";
-import { CALL_IDS, newInterviewId, newTxId } from "@/workflows/ids";
+import { CALL_IDS, newInterviewId } from "@/workflows/ids";
 
 /**
- * The technical interview's phases. Once the assessment is evaluated and the candidate moves on,
- * the stage's charge is held, waiting for the credit as any stage's does. Its HEAD is then packed for
- * the call, Sonnet writes the plan, and the candidate is invited and emailed. The charge is held until
- * the interview is over, which the probe finds out (probe.ts): once it ended it is evaluated, both its
- * halves, and the charge settled, or cancelled with neither half to judge, as when they never reached a
- * question or no plan could be written (docs/interview/technical/evaluation.md).
+ * The technical interview's phases. Once the assessment is evaluated and the candidate moves on, their
+ * HEAD is packed for the call, Sonnet writes the plan, and they are invited and emailed, all for free:
+ * the stage's charge is held only when they join (web/src/server/calls.ts). Once the probe finds the
+ * interview over (probe.ts) it is evaluated, both its halves, and the charge settled, or cancelled with
+ * neither half to judge, as when they never reached a question
+ * (docs/interview/technical/evaluation.md).
  */
 
 /**
  * The inviting-to-technical phase. With no repository in the archive, no plan kept after
- * MAX_PLAN_ATTEMPTS, or none Claude could give, the charge is cancelled and the candidate not invited.
- * Any other failure cancels the charge too, then fails the run as it failed.
+ * MAX_PLAN_ATTEMPTS, or none Claude could give, the candidate is not invited. Any other failure fails
+ * the run as it failed.
  */
 export async function inviteToTechnical(state: ApplicationState): Promise<void> {
-	/** Held first, so no plan is paid for without a slot to invite into. */
-	const charge = await holdCharge({
-		id: newTxId(),
-		applicationId: state.applicationId,
-		stage: "technical",
-	});
-	const result = await safe(prepareInterview(state.applicationId));
+	const invited = await prepareInterview(state.applicationId);
 
-	/** A failure leaves nothing to pay for. */
-	if (result.errored()) {
-		await cancelCharge(charge.id);
-		throw result.error();
-	}
-
-	/** Nothing to invite to: nothing to pay for, and nobody to email. */
-	const invited = result.unwrap();
+	/** Nothing to invite to: nobody to email. */
 	if (invited === null) {
-		await cancelCharge(charge.id);
 		state.record("interview-uninvited", {});
 		return;
 	}
 
 	/** Invited before the email goes, so whatever arrives while it is sent finds them invited. */
-	state.record("interview-invited", { ...invited, chargeId: charge.id });
+	state.record("interview-invited", invited);
 	await emailInvitation(state.applicationId);
 }
 

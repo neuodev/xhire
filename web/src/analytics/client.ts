@@ -44,7 +44,7 @@ type Events = {
 	 */
 	"call-failed": {
 		task: CallTask;
-		reason: "unreachable" | "dropped" | "unavailable" | "paused";
+		reason: "unreachable" | "dropped" | "unavailable" | "paused" | "filled";
 	};
 	/** The user's connection turned weak or dropped mid-call, as LiveKit's server rated it. */
 	"call-connection-weak": { quality: "poor" | "lost" };

@@ -20,10 +20,10 @@ import {
  *
  *   "assessment-submitted": buildAssessmentRow({
  *     from: "invited",
- *     change: ({ stage }) => { stage.assessment = { status: "holding" }; },
+ *     change: ({ stage }) => { stage.assessment = { status: "pulling" }; },
  *   })
- *     assessment, invited  → assessment, holding
- *     assessment, holding  → does not fit: already submitted
+ *     assessment, invited  → assessment, pulling
+ *     assessment, pulling  → does not fit: already submitted
  *     screening, invited   → does not fit: no assessment yet
  *
  * ON_SIGNAL is what the outside world says happened. ON_STEP is what the run itself has just done.
@@ -41,9 +41,9 @@ export type StepPayloads = {
 	analyzed: Nothing;
 	/** The same, and their score raised a flag, so the job has no gate for them. */
 	flagged: Nothing;
-	/** The candidate is invited to the stage's interview, its charge held. */
-	"interview-invited": { id: InterviewId; chargeId: TransactionId; lookAt: number };
-	/** No plan could be written, and the charge was cancelled. */
+	/** The candidate is invited to the stage's interview. */
+	"interview-invited": { id: InterviewId; lookAt: number };
+	/** No plan could be written, so the candidate was not invited. */
 	"interview-uninvited": Nothing;
 	/** A look at the interview begins: anything saying to look from now on is one it may miss. */
 	"interview-look-began": Nothing;
@@ -61,7 +61,11 @@ export type StepPayloads = {
 		unknownSince: number | null;
 	};
 	/** A look found it over: the end is to record, then it is to evaluate. */
-	"interview-ended": { reason: InterviewEndReason };
+	"interview-ended": {
+		reason: InterviewEndReason;
+		/** When the look found it over, in ms since the epoch. */
+		endedAt: number;
+	};
 	/** The interview's evaluation is done, or could not be, and this is where it rests. */
 	"interview-evaluated": { rest: InterviewRest };
 	/** A look found they never reached a question in time: its charge is to cancel. */
@@ -76,10 +80,10 @@ export type StepPayloads = {
 	"assessment-reminded": { type: ReminderType };
 	/** The reminders of this type went unanswered. */
 	"assessment-lapsed": { type: ReminderType };
-	/** The assessment's charge is held. */
+	/** The assessment's charge is held, the job having released the submission. */
 	"assessment-charged": { chargeId: TransactionId };
-	/** The submitted repository is archived. */
-	"assessment-archived": Nothing;
+	/** The receipt is emailed and the submitted repository archived. */
+	"assessment-pulled": Nothing;
 	/** The submission is evaluated, and its charge settled or cancelled. */
 	"assessment-evaluated": Nothing;
 };
@@ -246,8 +250,9 @@ const INTERVIEW_OVER: ReadonlySet<InterviewRunState["status"]> = new Set([
  * stands from D1. `advance` moves on only a candidate waiting at the phase it names:
  *   at analysis, analyzed;    from analysis, analyzed    → screening, inviting
  *   at screening, dormant;    from screening, dormant    → assessment, inviting
+ *   at assessment, submitted; from assessment, submitted → assessment, holding: released to be evaluated
  *   at assessment, evaluated; from assessment, evaluated → technical, inviting
- *   at analysis, reading;     from analysis, analyzed    → does not fit: not analyzed yet
+ *   at analysis, reading;    from analysis, analyzed    → does not fit: not analyzed yet
  *   at analysis, flagged;     from analysis, flagged     → does not fit: their score raised a flag
  *   at screening, inviting;   from analysis, analyzed    → does not fit: already advanced
  *   at screening, invited;    from screening, invited    → does not fit: the call is not over
@@ -287,6 +292,13 @@ export const ON_SIGNAL: SignalTransitions = {
 				data.stage = { name: "technical", interview: { status: "inviting" } };
 			},
 		}),
+		buildAssessmentRow({
+			from: "submitted",
+			when: (_assessment, { from }) => isSamePhase(from, { name: "assessment", sub: "submitted" }),
+			change: ({ stage }) => {
+				stage.assessment = { status: "holding" };
+			},
+		}),
 	),
 	"interview-changed": buildLiveInterviewRow({
 		when: (interview, { interviewId }) => interview.id === interviewId,
@@ -308,7 +320,7 @@ export const ON_SIGNAL: SignalTransitions = {
 	"assessment-submitted": buildAssessmentRow({
 		from: "invited",
 		change: ({ stage }) => {
-			stage.assessment = { status: "holding" };
+			stage.assessment = { status: "pulling" };
 		},
 	}),
 };
@@ -351,7 +363,6 @@ export const ON_STEP: StepTransitions = {
 			stage.interview = {
 				status: "invited",
 				id: payload.id,
-				chargeId: payload.chargeId,
 				reminders: 0,
 				followUps: 0,
 				lookAt: payload.lookAt,
@@ -377,7 +388,6 @@ export const ON_STEP: StepTransitions = {
 			stage.interview = {
 				status: payload.started ? "started" : "invited",
 				id: interview.id,
-				chargeId: interview.chargeId,
 				reminders: payload.reminders,
 				followUps: payload.followUps,
 				lookAt: payload.lookAt,
@@ -392,8 +402,8 @@ export const ON_STEP: StepTransitions = {
 			stage.interview = {
 				status: "evaluating",
 				id: interview.id,
-				chargeId: interview.chargeId,
 				reason: payload.reason,
+				since: payload.endedAt,
 			};
 		},
 	}),
@@ -405,11 +415,7 @@ export const ON_STEP: StepTransitions = {
 	}),
 	"interview-lapsed": buildLiveInterviewRow({
 		change: ({ stage, interview }) => {
-			stage.interview = {
-				status: "cancelling",
-				id: interview.id,
-				chargeId: interview.chargeId,
-			};
+			stage.interview = { status: "cancelling", id: interview.id };
 		},
 	}),
 	"interview-closed": buildInterviewRow({
@@ -464,13 +470,13 @@ export const ON_STEP: StepTransitions = {
 	"assessment-charged": buildAssessmentRow({
 		from: "holding",
 		change: ({ stage, payload }) => {
-			stage.assessment = { status: "archiving", chargeId: payload.chargeId };
+			stage.assessment = { status: "evaluating", chargeId: payload.chargeId };
 		},
 	}),
-	"assessment-archived": buildAssessmentRow({
-		from: "archiving",
-		change: ({ stage, assessment }) => {
-			stage.assessment = { status: "evaluating", chargeId: assessment.chargeId };
+	"assessment-pulled": buildAssessmentRow({
+		from: "pulling",
+		change: ({ stage }) => {
+			stage.assessment = { status: "submitted" };
 		},
 	}),
 	"assessment-evaluated": buildAssessmentRow({

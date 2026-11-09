@@ -32,8 +32,9 @@ import { newTxId } from "@/workflows/ids";
  * The assessment's phases. The assessment is assigned and the candidate emailed, with no charge
  * held, then reminded on the workflow's durable timers: to start it until they open it, then to
  * submit it, at most MAX_REMINDERS each, before the submission is marked dormant (state.ts). Once
- * a submission is accepted, the candidate is emailed its receipt and the stage's charge is held,
- * then the repository archived and evaluated, and the charge settled.
+ * a submission is accepted, the candidate is emailed its receipt and the repository is archived, all
+ * for free. It then waits for the job to release it, when the stage's charge is held, the submission
+ * evaluated, and the charge settled.
  */
 
 /** The inviting-to-assessment phase: assigns the assessment and emails the invitation. */
@@ -62,25 +63,24 @@ export async function giveUpOnAssessment(state: ApplicationState): Promise<void>
 }
 
 /**
- * The holding-assessment-charge phase: holds the stage's price, waiting, however long it takes,
- * until the organisation has the credit, after emailing the candidate their receipt, so the
- * receipt never waits on the credit. The charge's id comes from the workflow's uuid4, which
- * replays the same, so a retried hold finds the charge it made.
+ * The holding-assessment-charge phase: the job released the submission, so its price is held, waiting,
+ * however long it takes, until the organisation has the credit. The charge's id comes from the
+ * workflow's uuid4, which replays the same, so a retried hold finds the charge it made.
  */
 export async function holdAssessmentCharge(state: ApplicationState): Promise<void> {
 	const { applicationId } = state;
-	await emailCandidate(state, { template: "assessment-submission" });
 	const charge = await holdCharge({ id: newTxId(), applicationId, stage: "assessment" });
 	state.record("assessment-charged", { chargeId: charge.id });
 }
 
 /**
- * The archiving-assessment phase: archives the submitted repository, and its issues and pull
- * requests, side by side, waiting out GitHub's rate limit (github.ts, `withinLimits`). An archive
- * that fails for good, such as of a repository gone private, is logged and the run goes on.
+ * The pulling phase: emails the candidate their receipt, then pulls the submitted repository into our archive, and its issues and pull requests, side by side, waiting out GitHub's rate limit (github.ts,
+ * `withinLimits`). An archive that fails for good, such as of a repository gone private, is logged and
+ * the run goes on.
  */
-export async function archiveAssessment(state: ApplicationState): Promise<void> {
+export async function pullAssessment(state: ApplicationState): Promise<void> {
 	const { applicationId } = state;
+	await emailCandidate(state, { template: "assessment-submission" });
 	const archived = await Promise.allSettled([
 		archiveRepository(applicationId),
 		withinLimits(() => archiveIssues(applicationId)),
@@ -88,7 +88,7 @@ export async function archiveAssessment(state: ApplicationState): Promise<void> 
 	for (const result of archived)
 		if (result.status === "rejected")
 			log.warn("Could not archive the repository", { applicationId, error: result.reason });
-	state.record("assessment-archived", {});
+	state.record("assessment-pulled", {});
 }
 
 /**

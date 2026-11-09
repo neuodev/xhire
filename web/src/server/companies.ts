@@ -71,7 +71,7 @@ export async function listCompanies({
 		offset: (page - 1) * COMPANIES_PER_PAGE,
 	});
 	const ids = data.map((organization) => companyId(organization.id));
-	const balances = await models.transactions.balances(ids);
+	const balances = await models.transactions.readBalances(ids);
 	const companies = data.map((organization, index) => {
 		const balance = balances.at(index);
 		if (balance === undefined) throw new Error(`No balance for ${organization.id}`);

@@ -27,7 +27,7 @@ export {
 	saveEvaluation,
 	sendAssessmentEmail,
 } from "@/activities/assessment";
-export { cancelCharge, holdCharge, settleCharge } from "@/activities/billing";
+export { cancelCharge, holdCharge, readPendingCharge, settleCharge } from "@/activities/billing";
 export { judgeCv, readCv } from "@/activities/cv";
 export {
 	judgeGithubPullRequests,

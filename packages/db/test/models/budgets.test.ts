@@ -16,7 +16,7 @@ const transactions = new Transactions();
 /** The salary every test candidate asks for. */
 const SALARY = { salaryMin: 20000, salaryMax: 30000 };
 
-/** A fresh candidate's application to the same job; null when the job takes no more. */
+/** A fresh candidate's application to the same job. */
 async function applyTo(applied: Applied) {
 	const { userId, cv } = await candidate();
 	const made = await applications.apply({
@@ -25,7 +25,6 @@ async function applyTo(applied: Applied) {
 		cvId: cv.id,
 		salary: SALARY,
 	});
-	if (made === null) return null;
 	return { ...applied, applicationId: made.id };
 }
 
@@ -82,7 +81,6 @@ describe("Budgets.get and set", () => {
 	it("counts the candidates charged for each stage, a cancelled charge not among them", async () => {
 		const first = await application();
 		const second = await applyTo(first);
-		if (second === null) throw new Error("the candidate should have applied");
 		await fund(first);
 		await hold(first, "analysis");
 		const cancelled = await hold(second, "analysis");
@@ -113,44 +111,30 @@ describe("Budgets.get and set", () => {
 	});
 });
 
-describe("candidate analysis's cap on applications", () => {
-	it("stops taking applications once the job has as many as its cap", async () => {
-		const first = await application();
-		await budgets.set({
-			orgId: first.orgId,
-			jobId: first.jobId,
-			caps: caps({ analysis: 2 }),
-		});
-
-		expect(await budgets.isFull(first.jobId)).toBe(false);
-		expect(await applyTo(first)).not.toBeNull();
-		expect(await budgets.isFull(first.jobId)).toBe(true);
-		expect(await applyTo(first)).toBeNull();
-	});
-
-	it("still gives a candidate who applied their application once the job is full", async () => {
-		const { userId, cv } = await candidate();
-		const { orgId, jobId } = await application();
-		const mine = await applications.apply({ userId, jobId, cvId: cv.id, salary: SALARY });
-		await budgets.set({ orgId, jobId, caps: caps({ analysis: 2 }) });
-
-		const again = await applications.apply({ userId, jobId, cvId: cv.id, salary: SALARY });
-
-		expect(again?.id).toBe(mine?.id);
-	});
-
-	it("takes applications again once the cap is raised or lifted", async () => {
+describe("candidate analysis's cap", () => {
+	it("takes applications however far past it the job is, as applying is free", async () => {
 		const first = await application();
 		await budgets.set({
 			orgId: first.orgId,
 			jobId: first.jobId,
 			caps: caps({ analysis: 1 }),
 		});
-		expect(await applyTo(first)).toBeNull();
 
-		await budgets.set({ orgId: first.orgId, jobId: first.jobId, caps: NO_CAPS });
+		await applyTo(first);
+		await applyTo(first);
 
-		expect(await applyTo(first)).not.toBeNull();
+		expect((await budgets.get(first.orgId, first.jobId))?.applications).toBe(3);
+	});
+
+	it("gives a candidate who applied their first application again", async () => {
+		const { userId, cv } = await candidate();
+		const { orgId, jobId } = await application();
+		const mine = await applications.apply({ userId, jobId, cvId: cv.id, salary: SALARY });
+		await budgets.set({ orgId, jobId, caps: caps({ analysis: 1 }) });
+
+		const again = await applications.apply({ userId, jobId, cvId: cv.id, salary: SALARY });
+
+		expect(again).toEqual(mine);
 	});
 });
 
@@ -158,7 +142,6 @@ describe("a stage's cap on charges", () => {
 	it("holds no more candidates for a stage than its cap, the rest waiting for a raise", async () => {
 		const first = await application();
 		const second = await applyTo(first);
-		if (second === null) throw new Error("the candidate should have applied");
 		await fund(first);
 		await budgets.set({ orgId: first.orgId, jobId: first.jobId, caps: caps({ assessment: 1 }) });
 
@@ -176,7 +159,6 @@ describe("a stage's cap on charges", () => {
 	it("frees a cancelled charge's place under the cap", async () => {
 		const first = await application();
 		const second = await applyTo(first);
-		if (second === null) throw new Error("the candidate should have applied");
 		await fund(first);
 		await budgets.set({ orgId: first.orgId, jobId: first.jobId, caps: caps({ assessment: 1 }) });
 		const held = await hold(first, "assessment");
@@ -191,7 +173,6 @@ describe("a stage's cap on charges", () => {
 	it("holds no analysis past a cap lowered under the applications already in", async () => {
 		const first = await application();
 		const second = await applyTo(first);
-		if (second === null) throw new Error("the candidate should have applied");
 		await fund(first);
 		await hold(first, "analysis");
 

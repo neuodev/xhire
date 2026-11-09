@@ -126,19 +126,21 @@ describe("rebuildState", () => {
 	});
 
 	it.each(["screening", "technical"] as const)(
-		"rebuilds the %s interview from a row not ended and its charge",
+		"rebuilds the %s interview from a row not ended, charged at the join or not",
 		(name) => {
 			const row = name;
 			const stage = name;
 			const pending = [ANALYZED, makeCharge(stage, "pending")];
 			const dormant = { status: "dormant", id: interviewId } as const;
 
+			expect(rebuildStage({ charges: [ANALYZED], [row]: INVITED })).toEqual(
+				rebuildStage({ charges: pending, [row]: INVITED }),
+			);
 			expect(rebuildStage({ charges: pending, [row]: INVITED })).toEqual({
 				name,
 				interview: {
 					status: "invited",
 					id: interviewId,
-					chargeId,
 					reminders: 0,
 					followUps: 0,
 					lookAt: ASSIGNED_AT,
@@ -149,7 +151,7 @@ describe("rebuildState", () => {
 			});
 			expect(rebuildStage({ charges: pending, [row]: dormant })).toEqual({
 				name,
-				interview: { status: "cancelling", id: interviewId, chargeId },
+				interview: { status: "cancelling", id: interviewId },
 			});
 			expect(
 				rebuildStage({ charges: [ANALYZED, makeCharge(stage, "cancelled")], [row]: dormant }),
@@ -165,7 +167,12 @@ describe("rebuildState", () => {
 		(endReason) => {
 			const charges = [ANALYZED, makeCharge("screening", "pending")];
 			const screening = { status: "completed", id: interviewId, endReason } as const;
-			const interview = { status: "evaluating", id: interviewId, chargeId, reason: endReason };
+			const interview = {
+				status: "evaluating",
+				id: interviewId,
+				since: ASSIGNED_AT,
+				reason: endReason,
+			};
 
 			expect(rebuildStage({ charges, screening })).toEqual({ name: "screening", interview });
 			expect(rebuildStage({ charges, screening, screeningEvaluated: true })).toEqual({
@@ -209,7 +216,7 @@ describe("rebuildState", () => {
 
 		expect(rebuildStage({ charges: pending, technical })).toEqual({
 			name: "technical",
-			interview: { status: "evaluating", id: interviewId, chargeId, reason },
+			interview: { status: "evaluating", id: interviewId, since: ASSIGNED_AT, reason },
 		});
 		expect(rebuildStage({ charges: settled, technical, technicalEvaluated: true })).toEqual({
 			name: "technical",
@@ -243,20 +250,6 @@ describe("rebuildState", () => {
 
 		expect(rebuildStage({ charges, screening: gone }, now)).toMatchObject({
 			interview: { reminders: 2, followUps: 1, lookAt: now },
-		});
-	});
-
-	it("leaves alone a technical invitation with no charge, which no run follows", () => {
-		expect(rebuildStage({ charges: [ANALYZED], technical: INVITED })).toEqual({
-			name: "analysis",
-			status: "analyzed",
-		});
-	});
-
-	it("invites again to a screening interview whose row has no charge", () => {
-		expect(rebuildStage({ charges: [ANALYZED], screening: INVITED })).toEqual({
-			name: "screening",
-			interview: { status: "inviting" },
 		});
 	});
 
@@ -301,7 +294,7 @@ describe("rebuildState", () => {
 
 		expect(rebuildStage({ charges: [ANALYZED], screening, submission: SUBMITTED })).toEqual({
 			name: "assessment",
-			assessment: { status: "holding" },
+			assessment: { status: "pulling" },
 		});
 	});
 
@@ -348,10 +341,10 @@ describe("rebuildState", () => {
 		const pending = [ANALYZED, makeCharge("assessment", "pending")];
 
 		expect(rebuildStage({ charges: [ANALYZED], submission })).toMatchObject({
-			assessment: { status: "holding" },
+			assessment: { status: "pulling" },
 		});
 		expect(rebuildStage({ charges: pending, submission })).toMatchObject({
-			assessment: { status: "archiving", chargeId },
+			assessment: { status: "evaluating", chargeId },
 		});
 		expect(rebuildStage({ charges: pending, submission, assessmentEvaluated: true })).toMatchObject(
 			{

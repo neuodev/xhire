@@ -7,8 +7,8 @@ import { byStage, type Caps, CapsSchema, type JobBudget, JobBudgetSchema } from 
 
 /**
  * Each job's budget (job_budgets): the most candidates the recruiter lets it take through each
- * stage (see migrations/0017_job_budgets.sql). Applications.apply and Transactions.hold check it
- * through the guards below, in the same statement that takes the application or the charge.
+ * stage (see migrations/0017_job_budgets.sql). Transactions.hold checks it through the guard below,
+ * in the same statement that takes the charge. Applying is free, so a cap never stops anyone applying.
  */
 export class Budgets {
 	/** The organization's job's budget, and what it has taken; null when it has no such job. */
@@ -99,17 +99,6 @@ export class Budgets {
 		return this.get(orgId, id);
 	}
 
-	/** Whether the job has as many applications as its candidate analysis's cap: it takes no more. */
-	async isFull(jobId: JobId): Promise<boolean> {
-		const full = await db
-			.selectFrom("jobs")
-			.select("id")
-			.where("id", "=", JobIdSchema.parse(jobId))
-			.where((eb) => eb.not(takesApplications(eb)))
-			.executeTakeFirst();
-		return full !== undefined;
-	}
-
 	/** Whether the job has charged as many candidates for the stage as its cap: the rest wait. */
 	async isStageFull({ jobId, stage }: { jobId: JobId; stage: Stage }): Promise<boolean> {
 		const full = await db
@@ -120,33 +109,6 @@ export class Budgets {
 			.executeTakeFirst();
 		return full !== undefined;
 	}
-}
-
-/**
- * Whether the job (`jobs`, in the query using it) takes another application: its candidate
- * analysis has no cap, or fewer applications than it.
- *   cap 100, 99 applications → true   cap 100, 100 applications → false   no cap → true
- */
-export function takesApplications(eb: ExpressionBuilder<Tables, "jobs">) {
-	return eb.not(
-		eb.exists(
-			eb
-				.selectFrom("jobBudgets")
-				.select("jobBudgets.jobId")
-				.whereRef("jobBudgets.jobId", "=", "jobs.id")
-				.where("jobBudgets.stage", "=", "analysis")
-				.where((capped) =>
-					capped(
-						"jobBudgets.maxCandidates",
-						"<=",
-						capped
-							.selectFrom("applications as taken")
-							.select((taken) => taken.fn.countAll<number>().as("count"))
-							.whereRef("taken.jobId", "=", "jobs.id"),
-					),
-				),
-		),
-	);
 }
 
 /**

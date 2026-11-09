@@ -27,7 +27,6 @@ function determinePhaseAt(stage: ApplicationStageState) {
 /** What an interview not over keeps, with no look due. */
 const LIVE = {
 	id,
-	chargeId,
 	reminders: 0,
 	followUps: 0,
 	lookAt: 1,
@@ -42,8 +41,8 @@ const STATUSES: [InterviewRunState, boolean][] = [
 	[{ status: "uninvited" }, true],
 	[{ status: "invited", ...LIVE }, true],
 	[{ status: "started", ...LIVE }, true],
-	[{ status: "evaluating", id, chargeId, reason: "covered" }, false],
-	[{ status: "cancelling", id, chargeId }, false],
+	[{ status: "evaluating", id, since: 1, reason: "covered" }, false],
+	[{ status: "cancelling", id }, false],
 	[{ status: "evaluated", id, reason: "covered" }, true],
 	[{ status: "abandoned", id, reason: "candidate-left" }, true],
 	[{ status: "completed", id, reason: "covered" }, true],
@@ -104,8 +103,9 @@ describe("ApplicationState.determinePhase", () => {
 		[buildInvitedAssessment({ due: true, reminders: 2 }), "reminding", false],
 		[buildInvitedAssessment({ due: true, reminders: 3 }), "lapsing", false],
 		[buildInvitedAssessment({ dormant: true, reminders: 3 }), "dormant", true],
+		[{ status: "pulling" }, "pulling", false],
+		[{ status: "submitted" }, "submitted", true],
 		[{ status: "holding" }, "holding", false],
-		[{ status: "archiving", chargeId }, "archiving", false],
 		[{ status: "evaluating", chargeId }, "evaluating", false],
 		[{ status: "evaluated" }, "evaluated", true],
 	])("reads an assessment that is %j as %s, idle: %s", (assessment, sub, idle) => {

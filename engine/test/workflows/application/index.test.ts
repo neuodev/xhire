@@ -82,6 +82,7 @@ import { VERSION as ASSESSMENT_SCORE_VERSION } from "@/scoring/assessment";
 import { VERSION as SCREENING_SCORE_VERSION } from "@/scoring/screening";
 import { VERSION as TECHNICAL_SCORE_VERSION } from "@/scoring/technical";
 import type { Judgement, ModelRequest } from "@/shared/judge";
+import { GIVE_UP_EVALUATING_MS } from "@/workflows/application/interview";
 import { MAX_REMINDERS, REMINDER_INTERVAL_MS } from "@/workflows/application/state";
 import { selectAdvancing } from "@/workflows/job/selection";
 
@@ -390,6 +391,13 @@ const EVALUATED: ApplicationFullState = {
 	assessmentEvaluated: true,
 };
 
+/** The activities that only read or report, left out of the calls a test checks the order of. */
+const UNRECORDED: ReadonlySet<string> = new Set([
+	"readApplicationDbState",
+	"signalPhaseReached",
+	"readPendingCharge",
+]);
+
 /** A charge as the ledger holds it: the stage's price set aside, pending. */
 function heldCharge({ id, applicationId, stage }: Parameters<Activities["holdCharge"]>[0]) {
 	return {
@@ -574,8 +582,9 @@ function stub(overrides: Partial<Activities> = {}) {
 		readApplicationDbState: async (applicationId) => ({ ...NOTHING_DONE, applicationId }),
 		signalPhaseReached: async (report) => {
 			reports.push(report);
-			// As the job does: everyone analyzed moves on (job/selection.ts).
-			if (report.phase.name !== "analysis") return;
+			// As the job does: everyone analyzed moves on, and every submission is released (job/selection.ts).
+			const released = report.phase.name === "assessment" && report.phase.sub === "submitted";
+			if (report.phase.name !== "analysis" && !released) return;
 			const run = env.client.workflow.getHandle(applicationWorkflowId(report.applicationId));
 			await run.signal("advance", { from: report.phase });
 		},
@@ -637,7 +646,25 @@ function stub(overrides: Partial<Activities> = {}) {
 		saveInterview: async (interview) => {
 			interviews.saved.push(interview);
 			rows.set(interview.id, buildInterviewRow(interview));
+			// The join holds the charge, outside the run: here, the candidate joins as soon as invited.
+			charges.held.push(
+				heldCharge({
+					id: newTransactionId(),
+					applicationId: interview.applicationId,
+					stage: interview.kind,
+				}),
+			);
 			invite();
+		},
+		readPendingCharge: async ({ applicationId, stage }) => {
+			const resolved = [...charges.settled, ...charges.cancelled];
+			const pending = charges.held.find(
+				(charge) => charge.stage === stage && !resolved.includes(charge.id),
+			);
+			if (pending !== undefined) return pending;
+			// A run that starts from D1 finds the charge D1 already holds.
+			if (resolved.includes(CHARGE_ID)) return null;
+			return heldCharge({ id: CHARGE_ID, applicationId, stage });
 		},
 		sendInterviewInvitation: async ({ applicationId, kind }) => {
 			if (kind === "screening") interviews.emailed.push(applicationId);
@@ -736,7 +763,7 @@ function stub(overrides: Partial<Activities> = {}) {
 			name,
 			(...args: unknown[]) => {
 				// Neither is the stage's own work, so `calls` lists only what the run does for the candidate.
-				if (name !== "readApplicationDbState" && name !== "signalPhaseReached") calls.push(name);
+				if (!UNRECORDED.has(name)) calls.push(name);
 				return Reflect.apply(activity, undefined, args);
 			},
 		]),
@@ -1525,7 +1552,7 @@ describe("the screening interview", () => {
 		expect(stubbed.interviews.emailed).toEqual([]);
 	});
 
-	it("invites every analyzed candidate: holds the stage, has Sonnet plan it, and opens it for a week", async () => {
+	it("invites every analyzed candidate for free: has Sonnet plan it, and opens it for a week", async () => {
 		const { activities, calls, charges, interviews, usage, invited } = stub();
 
 		await run(activities, APPLIED, async (handle) => {
@@ -1534,7 +1561,6 @@ describe("the screening interview", () => {
 		});
 
 		expect(interviewCalls(calls)).toEqual([
-			"holdCharge",
 			"loadApplication",
 			"readPlanSources",
 			"storePlanPrompt",
@@ -1654,6 +1680,23 @@ describe("the screening interview", () => {
 		});
 
 		expect(calls).not.toContain("readInterview");
+	});
+
+	it("cancels nothing for a candidate who never joined, as they hold no seat", async () => {
+		const { activities, charges, interviews, invited, closed } = stub({
+			readPendingCharge: async () => null,
+		});
+
+		await run(activities, APPLIED, async (handle) => {
+			await invited;
+			await idle(handle);
+			await env.sleep(WEEK_MS);
+			await closed;
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(interviews.dormant).toHaveLength(1);
+		expect(charges.cancelled).toEqual([]);
 	});
 
 	it("marks them dormant a week after the invitation, cancelling the stage's charge", async () => {
@@ -1998,7 +2041,7 @@ describe("the screening interview", () => {
 		expect(usage.filter(({ phase }) => phase === "interview")).toHaveLength(2);
 	});
 
-	it("does not invite when no plan keeps the rules, and cancels the stage's charge", async () => {
+	it("does not invite when no plan keeps the rules, and charges nothing", async () => {
 		const { activities, calls, charges, interviews, usage, allSaved } = stub({
 			askForPlan: async () => ({ kind: "answered", answer: REJECTED }),
 		});
@@ -2037,7 +2080,7 @@ describe("the screening interview", () => {
 		expect(interviews.saved).toEqual([]);
 		// The first answer was paid for; the rejected request cost nothing.
 		expect(usage.filter(({ phase }) => phase === "interview")).toHaveLength(1);
-		expect(charges.cancelled).toEqual(heldFor(charges, "screening").map(({ id }) => id));
+		expect(heldFor(charges, "screening")).toEqual([]);
 	});
 
 	it("collects a batched plan once its batch has ended, at batch prices", async () => {
@@ -2085,24 +2128,6 @@ describe("the screening interview", () => {
 		expect(asked.map(({ feedback }) => feedback)).toEqual([null, null]);
 		expect(interviews.saved).toHaveLength(1);
 	});
-
-	it("waits while the stage's budget is full, then invites", async () => {
-		let attempts = 0;
-		const { activities, interviews, invited } = stub({
-			holdCharge: async (args) => {
-				if (args.stage !== "screening") return heldCharge(args);
-				attempts += 1;
-				// Full twice, as a job whose recruiter raises the budget after a while.
-				if (attempts <= 2) throw ApplicationFailure.retryable("Budget reached", "BudgetReached");
-				return heldCharge(args);
-			},
-		});
-
-		await run(activities, APPLIED, () => skipUntil(invited));
-
-		expect(attempts).toBe(3);
-		expect(interviews.saved).toHaveLength(1);
-	});
 });
 
 /** Runs the workflow as `run` does, on a run that reads this state from D1. */
@@ -2142,7 +2167,6 @@ describe("a fresh run", () => {
 		});
 
 		expect(calls).toEqual([
-			"holdCharge",
 			"loadApplication",
 			"readPlanSources",
 			"storePlanPrompt",
@@ -2233,7 +2257,7 @@ describe("a run handed a state at continue-as-new", () => {
 		const interview = {
 			status: "evaluating",
 			id: INTERVIEW_ID,
-			chargeId: CHARGE_ID,
+			since: 1,
 			reason: "covered",
 		};
 		const handed = {
@@ -2727,10 +2751,11 @@ describe("the assessment", () => {
 			await nextReminder(handle);
 		});
 
-		// The receipt goes first, and the charge is held before anything is done with the submission.
-		expect(calls.lastIndexOf("sendAssessmentEmail")).toBeLessThan(calls.lastIndexOf("holdCharge"));
-		const archiving = calls.slice(calls.lastIndexOf("holdCharge") + 1).slice(0, 2);
+		// The receipt goes first, then the archive, and the charge is held only once the job releases it.
+		const receipt = calls.lastIndexOf("sendAssessmentEmail");
+		const archiving = calls.slice(receipt + 1, receipt + 3);
 		expect(archiving.toSorted()).toEqual(["archiveIssues", "archiveRepository"]);
+		expect(calls.lastIndexOf("archiveRepository")).toBeLessThan(calls.lastIndexOf("holdCharge"));
 
 		expect(assessment.emails).toEqual([
 			{ template: "assessment-invitation" },
@@ -2903,7 +2928,7 @@ function findTechnicalCharge({ charges }: ReturnType<typeof stub>): Transaction 
 }
 
 describe("the technical interview", () => {
-	it("holds its charge, packs HEAD, writes the plan, saves the interview for a week, then emails", async () => {
+	it("packs HEAD, writes the plan, saves the interview for a week, then emails, all for free", async () => {
 		const stubbed = stub();
 		const { activities, calls, charges, technical, usage } = stubbed;
 
@@ -2912,7 +2937,6 @@ describe("the technical interview", () => {
 		});
 
 		expect(calls).toEqual([
-			"holdCharge",
 			"archiveHead",
 			"loadApplication",
 			"readTechnicalPlanSources",
@@ -3005,7 +3029,7 @@ describe("the technical interview", () => {
 		expect(findSavedTechnical(stubbed).kind).toBe("technical");
 	});
 
-	it("gives up on a plan that keeps breaking a rule: not invited, the charge cancelled", async () => {
+	it("gives up on a plan that keeps breaking a rule: not invited, nothing charged", async () => {
 		const stubbed = stub({
 			askForTechnicalPlan: async () => ({ kind: "answered", answer: TECHNICAL_REJECTED }),
 		});
@@ -3020,7 +3044,7 @@ describe("the technical interview", () => {
 		expect(interviews.saved).toEqual([]);
 		expect(technical.plans).toEqual([]);
 		expect(technical.emailed).toEqual([]);
-		expect(charges.cancelled).toEqual([findTechnicalCharge(stubbed).id]);
+		expect(heldFor(charges, "technical")).toEqual([]);
 	});
 
 	it("invites to nothing when the archive holds no repository, asking Sonnet nothing", async () => {
@@ -3033,7 +3057,7 @@ describe("the technical interview", () => {
 
 		expect(calls).not.toContain("askForTechnicalPlan");
 		expect(interviews.saved).toEqual([]);
-		expect(charges.cancelled).toEqual([findTechnicalCharge(stubbed).id]);
+		expect(heldFor(charges, "technical")).toEqual([]);
 	});
 
 	it("invites to nothing when the sources hold no repository after all", async () => {
@@ -3046,10 +3070,10 @@ describe("the technical interview", () => {
 
 		expect(calls).not.toContain("askForTechnicalPlan");
 		expect(interviews.saved).toEqual([]);
-		expect(charges.cancelled).toEqual([findTechnicalCharge(stubbed).id]);
+		expect(heldFor(charges, "technical")).toEqual([]);
 	});
 
-	it("cancels the charge and fails as it failed when the plan's steps fail for good", async () => {
+	it("fails as it failed, nothing charged, when the plan's steps fail for good", async () => {
 		const stubbed = stub({
 			readTechnicalPlanSources: async () => {
 				throw ApplicationFailure.nonRetryable("No assessment", "AssessmentNotAssigned");
@@ -3062,7 +3086,7 @@ describe("the technical interview", () => {
 			expect((await handle.describe()).status.name).toBe("FAILED");
 		});
 
-		expect(charges.cancelled).toEqual([findTechnicalCharge(stubbed).id]);
+		expect(heldFor(charges, "technical")).toEqual([]);
 	});
 
 	it("stands when its email cannot be sent, the candidate invited all the same", async () => {
@@ -3307,6 +3331,50 @@ async function endCall({
 function failForGood(): never {
 	throw ApplicationFailure.nonRetryable("Refused", "ClefRefused");
 }
+
+describe("an evaluation that keeps failing", () => {
+	it("cancels the charge a day after the interview ended, and rests at completed", async () => {
+		const stubbed = stub({ judgeScreening: async () => failForGood() });
+
+		await runFrom(buildEndedPending("covered"), stubbed.activities, RESUME, async (handle) => {
+			await env.sleep(GIVE_UP_EVALUATING_MS + EVALUATE_AGAIN_MS);
+			expect(await idle(handle)).toBe(true);
+			expect((await handle.describe()).status.name).toBe("RUNNING");
+		});
+
+		expect(stubbed.charges.cancelled).toEqual([CHARGE_ID]);
+		expect(stubbed.interviews.evaluations).toEqual([]);
+		expect(stubbed.reports.map((report) => report.phase)).toEqual([
+			{ name: "screening", sub: "completed" },
+		]);
+	});
+
+	it("tries the cancel again in 5 minutes when it fails", async () => {
+		const stubbed = stub({ judgeScreening: async () => failForGood() });
+		const failing = failOnce(stubbed.activities, "cancelCharge");
+
+		await runFrom(buildEndedPending("covered"), failing, RESUME, async (handle) => {
+			await env.sleep(GIVE_UP_EVALUATING_MS + EVALUATE_AGAIN_MS);
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(logged).toContainEqual(
+			expect.objectContaining({ level: "WARN", message: "Could not close the interview" }),
+		);
+		expect(stubbed.charges.cancelled).toEqual([CHARGE_ID]);
+	});
+
+	it("settles nothing for an interview with no charge held", async () => {
+		const stubbed = stub({ readPendingCharge: async () => null });
+
+		await runFrom(buildEndedPending("covered"), stubbed.activities, RESUME, async (handle) => {
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(stubbed.interviews.evaluations).toHaveLength(1);
+		expect(stubbed.charges.settled).toEqual([]);
+	});
+});
 
 /** These activities, with the one named failing the first time it runs, and only then. */
 function failOnce(activities: ReturnType<typeof stub>["activities"], name: string) {

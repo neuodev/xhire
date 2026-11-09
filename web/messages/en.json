@@ -1219,6 +1219,7 @@
 		"failed": "The call dropped. Try again.",
 		"unavailable": "Couldn't reach the assistant. Try again in a few minutes.",
 		"retry": "Try again",
+		"filled": "This round has filled up, so we can't start your interview right now.",
 		"finished": "The interview is over. The team will review it and get back to you soon.",
 		"backToApplication": "View your application",
 		"paused": "The call ended while your camera was off.",
@@ -1419,8 +1420,8 @@
 			},
 			"submit": "Apply",
 			"errors": {
-				"closed": "This job is no longer accepting applications.",
-				"cvGone": "This CV is no longer in your list. Pick another one."
+				"job-closed": "This job is no longer accepting applications.",
+				"cv-gone": "This CV is no longer in your list. Pick another one."
 			}
 		}
 	},

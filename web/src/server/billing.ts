@@ -23,9 +23,9 @@ export type Billing = { balance: Balance; usage: StageUsage[]; history: Transact
  */
 export async function readBilling(orgId: OrgId, now: number): Promise<Billing> {
 	const [balance, usage, history] = await Promise.all([
-		models.transactions.balance(orgId),
-		models.transactions.usage({ orgId, from: now - USAGE_DAYS * DAY_MS, to: now + 1 }),
-		models.transactions.history({ orgId, limit: HISTORY_LIMIT }),
+		models.transactions.readBalance(orgId),
+		models.transactions.readUsage({ orgId, from: now - USAGE_DAYS * DAY_MS, to: now + 1 }),
+		models.transactions.readHistory({ orgId, limit: HISTORY_LIMIT }),
 	]);
 	return { balance, usage, history };
 }

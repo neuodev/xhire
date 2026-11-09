@@ -138,7 +138,7 @@ async function carryOut(decision: Decision, context: DecisionContext): Promise<v
 	const soon = context.now + LOOK_AGAIN_MS;
 	const id = context.interview.id;
 	if (decision.action === "already-ended") {
-		context.state.record("interview-ended", { reason: decision.reason });
+		context.state.record("interview-ended", { reason: decision.reason, endedAt: context.now });
 		return;
 	}
 	if (decision.action === "already-dormant") {
@@ -201,13 +201,24 @@ async function emailReminder(type: InterviewReminderType, context: DecisionConte
  *   candidate-left, still past its time  → evaluating
  *   candidate-left, a join moved it      → as it was, looking again in 5 minutes
  */
-async function endInterview(
-	reason: Extract<Decision, { action: "end-interview" }>["reason"],
-	context: DecisionContext,
-): Promise<void> {
-	const closed =
-		reason !== "candidate-left" ||
-		(await endExpiredInterview({ id: context.interview.id, reason, endedAt: context.now }));
-	if (closed) context.state.record("interview-ended", { reason });
+async function endInterview(reason: EndReason, context: DecisionContext): Promise<void> {
+	const closed = await closeLeftInterview(reason, context);
+	if (closed) context.state.record("interview-ended", { reason, endedAt: context.now });
 	else recordLook(context, { lookAt: context.now + LOOK_AGAIN_MS });
+}
+
+/** Why a look ended the interview. */
+type EndReason = Extract<Decision, { action: "end-interview" }>["reason"];
+
+/**
+ * Writes the end of an interview the candidate left, saying whether it closed. Any other end has no
+ * join to race, so it counts as closed with nothing written:
+ *
+ *   covered, out-of-time                 → true, nothing written
+ *   candidate-left, still past its time  → true, the end written
+ *   candidate-left, a join moved it      → false
+ */
+async function closeLeftInterview(reason: EndReason, context: DecisionContext): Promise<boolean> {
+	if (reason !== "candidate-left") return true;
+	return await endExpiredInterview({ id: context.interview.id, reason, endedAt: context.now });
 }
