@@ -1,5 +1,5 @@
-import { cvReport, githubReport, linkedinReport } from "@test/interview/fixtures";
-import { brief } from "@test/linkedin/fixtures";
+import { cvReport, githubReport, linkedinReport } from "@test/interview";
+import { brief } from "@test/linkedin";
 import { describe, expect, it } from "vitest";
 
 import { FIXED_TOPICS_TEXT } from "@/interview/screening/fixed";
