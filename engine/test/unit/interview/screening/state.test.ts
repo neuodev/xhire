@@ -1,4 +1,4 @@
-import { cvReport } from "@test/interview/fixtures";
+import { cvReport } from "@test/interview";
 import { newInterviewId, newInterviewQuestionId, newSectionId } from "@xhire/common";
 import type { InterviewQuestion, InterviewSection } from "@xhire/db/schemas";
 import { describe, expect, it } from "vitest";

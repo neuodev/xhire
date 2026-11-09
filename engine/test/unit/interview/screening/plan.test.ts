@@ -1,5 +1,5 @@
 import { buildCallIds, countedId } from "@test/ids";
-import { plan, question } from "@test/interview/fixtures";
+import { plan, question } from "@test/interview";
 import { describe, expect, it } from "vitest";
 
 import { outputFormat } from "@/clients/anthropic";

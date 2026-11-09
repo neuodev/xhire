@@ -1,7 +1,7 @@
 import { localBucket } from "@test/bucket";
 import { mockClef } from "@test/clef";
 import { application, memoryDb } from "@test/db";
-import { cvReport } from "@test/interview/fixtures";
+import { cvReport } from "@test/interview";
 import { pdf } from "@test/pdf";
 import {
 	type ApplicationId,

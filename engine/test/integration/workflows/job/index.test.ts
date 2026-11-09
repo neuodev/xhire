@@ -1,165 +1,280 @@
+import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
-import { ApplicationFailure } from "@temporalio/activity";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { bundleWorkflowCode, Worker } from "@temporalio/worker";
-import { application as applyToJob, memoryDb } from "@test/db";
+import { applicant, application as applyToJob, memoryDb } from "@test/db";
+import { reportWorkflowCoverage, startWorkflowCoverage } from "@test/nyc";
+import { waitUntilSettled } from "@test/temporal";
 import {
 	type ApplicationId,
-	ApplicationIdSchema,
 	egp,
+	fraction,
 	type JobId,
-	JobIdSchema,
 	newApplicationId,
 	newJobId,
 	newTransactionId,
+	type OrgId,
+	points,
+	safe,
 	UserIdSchema,
 } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import {
-	APPLICATION_WORKFLOW,
+	type ApplicationIdlePhase,
+	type ApplicationPhase,
 	applicationWorkflowId,
-	JOB_SIGNALS,
 	JOB_WORKFLOW,
-	type JobSignal,
-	type JobSignalPayload,
 	jobWorkflowId,
+	TASK_QUEUE,
 } from "@xhire/workflows";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { z } from "zod";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import * as real from "@/activities";
 import { loadApplication } from "@/activities/application";
-import type { JobDbState } from "@/activities/job";
 import { bundlerOptions } from "@/bundler";
-import { type RoundAsked, SIGNAL_BATCH } from "@/workflows/job/state";
+import { workflows } from "@/clients/temporal";
+import { MAX_WAIT_MS } from "@/gates/choose";
+import { type JobRunState, type RoundAsked, SIGNAL_BATCH } from "@/workflows/job/state";
 
-const WORKFLOWS = fileURLToPath(new URL("../../../../src/workflows/index.ts", import.meta.url));
-const TASK_QUEUE = "test-job";
+/**
+ * The job workflow on Temporal's real dev server: its activities are the real ones, on a real database,
+ * and its signals go out over the server's real HTTP API. The workflow they reach is a stand-in
+ * (workflows.ts), except where a test says otherwise. A scenario is made by seeding the database, or by
+ * starting a run with a state as continue-as-new hands one on. A test only ever watches an activity, or
+ * delays it to hold a race open: the activity itself always runs.
+ */
 
-/** An in-process Temporal test server, and the workflows bundled once for every test here. */
+/** The real workflows, for the test that runs the job beside a real application. */
+const REAL_WORKFLOWS = fileURLToPath(
+	new URL("../../../../src/workflows/index.ts", import.meta.url),
+);
+
+/** The real job workflow beside a stand-in for the application workflow. */
+const STAND_IN_WORKFLOWS = fileURLToPath(new URL("./workflows.ts", import.meta.url));
+
+/** Events in a history before the server suggests continuing as new, above what most tests reach. */
+const HISTORY_LIMIT = 100;
+
+/** How often, and how many times, `waitUntil` looks: 10 seconds in all. */
+const POLL_MS = 20;
+const POLLS = 500;
+
+/** How long a test really waits for a deadline to pass, in ms. */
+const SHORT_WAIT_MS = 1_500;
+
+/** A day, in ms: a deadline no test waits for. */
+const DAY_MS = 86_400_000;
+
+/** Credit enough for every stage. */
+const CREDIT = egp(10_000).units;
+
+const APPLIED: ApplicationPhase = { name: "analysis", sub: "reading" };
+const ANALYZED: ApplicationIdlePhase = { name: "analysis", sub: "analyzed" };
+const FLAGGED: ApplicationIdlePhase = { name: "analysis", sub: "flagged" };
+const UNREAD: ApplicationIdlePhase = { name: "analysis", sub: "unread" };
+const INVITED: ApplicationIdlePhase = { name: "screening", sub: "invited" };
+const TO_SCREENING: ApplicationPhase = { name: "screening", sub: "inviting" };
+
 let env: TestWorkflowEnvironment;
-let bundle: string;
+let standInBundle: string;
+let realBundle: string;
+
+/** What the workflows' code ran, across every test here: the run fails unless it is all of it. */
+const coverage = startWorkflowCoverage();
+
+/** A port nothing is listening on, for the dev server's HTTP API. */
+async function findFreePort(): Promise<number> {
+	const server = createServer();
+	await new Promise<void>((resolve) => server.listen(0, resolve));
+	const address = server.address();
+	if (address === null || typeof address === "string") throw new Error("the port should be known");
+	await new Promise((resolve) => server.close(resolve));
+	return address.port;
+}
+
+/** The workflows in this file, bundled and instrumented. */
+async function bundle(workflowsPath: string): Promise<string> {
+	const options = coverage.augmentBundleOptions({ workflowsPath, ...bundlerOptions });
+	const { code } = await bundleWorkflowCode(options);
+	return code;
+}
 
 beforeAll(async () => {
-	env = await TestWorkflowEnvironment.createTimeSkipping();
-	({ code: bundle } = await bundleWorkflowCode({ workflowsPath: WORKFLOWS, ...bundlerOptions }));
+	const httpPort = await findFreePort();
+	env = await TestWorkflowEnvironment.createLocal({
+		server: {
+			extraArgs: [
+				"--http-port",
+				String(httpPort),
+				"--dynamic-config-value",
+				`limit.historyCount.suggestContinueAsNew=${HISTORY_LIMIT}`,
+			],
+		},
+	});
+	vi.stubEnv("TEMPORAL_HTTP_URL", `http://127.0.0.1:${httpPort}`);
+	vi.stubEnv("TEMPORAL_API_KEY", "jwt");
+	memoryDb();
+	[standInBundle, realBundle] = await Promise.all([
+		bundle(STAND_IN_WORKFLOWS),
+		bundle(REAL_WORKFLOWS),
+	]);
 });
 
 afterAll(async () => {
 	await env.teardown();
+	expect(await reportWorkflowCoverage({ coverage, folder: "src/workflows/job" })).toEqual({});
 });
 
-/** One day, in ms. */
-const DAY_MS = 86_400_000;
-
-/** How often, and how many times, `waitUntil` looks. */
-const POLL_MS = 20;
-const POLLS = 200;
-
 /** Waits until `check` holds, in real time, as the run works on the worker beside the test. */
-async function waitUntil(check: () => boolean): Promise<void> {
-	for (let poll = 0; poll < POLLS && !check(); poll++)
+async function waitUntil(check: () => boolean | Promise<boolean>): Promise<void> {
+	for (let poll = 0; poll < POLLS; poll++) {
+		const held = await check();
+		if (held) return;
 		await new Promise((resolve) => setTimeout(resolve, POLL_MS));
-	expect(check()).toBe(true);
+	}
+	throw new Error("waited, and it never happened");
 }
 
-/** What D1 holds of these applications, each still being read, released or not. */
-function buildDbState(applicationIds: ApplicationId[], released = false): JobDbState {
-	return {
-		applications: applicationIds.map((id) => ({
-			id,
-			phase: { name: "analysis", sub: "reading" },
-			released,
-			version: 0,
-		})),
-	};
-}
-
-/** Where advancing one analyzed leaves them. */
-const TO_SCREENING = { name: "screening", sub: "inviting" } as const;
-
-/** Those analyzed, each advanced: the job's rounds, as far as the run can tell. */
-function advanceAnalyzed(phases: Readonly<Record<string, { name: string; sub: string }>>) {
-	return Object.entries(phases).flatMap(([id, phase]) => {
-		if (phase.name !== "analysis" || phase.sub !== "analyzed") return [];
-		const from = { name: "analysis", sub: "analyzed" } as const;
-		return [{ applicationId: ApplicationIdSchema.parse(id), from, to: TO_SCREENING }];
-	});
-}
-
-/** The job's activities stubbed: D1 holding `applicationIds`, every unread read, and every batch kept. */
-function stub(applicationIds: ApplicationId[] = []) {
-	const batches: string[][] = [];
-	const advanced: string[] = [];
-	const current = buildDbState(applicationIds);
-	const dbState = { current, reads: 0 };
-	const rounds = { count: 0, wakeAts: [] as (number | null)[] };
-	const activities = {
-		...real,
-		readJobDbState: async () => {
-			dbState.reads += 1;
-			return dbState.current;
-		},
-		decideNextRound: async (asked: Parameters<typeof real.decideNextRound>[0]) => {
-			rounds.count += 1;
-			return {
-				releaseCount: asked.unreleasedCount,
-				advances: advanceAnalyzed(asked.phaseByReleasedApplication),
-				wakeAt: rounds.wakeAts.shift() ?? null,
-			};
-		},
-		signalApplications: async (args: { applicationIds: readonly string[] }) => {
-			batches.push([...args.applicationIds]);
-		},
-		advanceApplications: async (args: { advances: readonly { applicationId: string }[] }) => {
-			advanced.push(...args.advances.map(({ applicationId }) => applicationId));
-		},
-	};
-	return {
-		activities,
-		advanced,
-		batches,
-		dbState,
-		rounds,
-		signalled: () => batches.flat(),
-	};
-}
-
-/** Runs a worker with these activities until `check` is done. */
-async function runWorker(activities: object, check: () => Promise<void>): Promise<void> {
-	const worker = await Worker.create({
-		connection: env.nativeConnection,
-		taskQueue: TASK_QUEUE,
-		workflowBundle: { code: bundle },
-		activities,
-	});
+/** Runs a worker until `check` is done: the real activities, around the stand-in unless told. */
+async function runWorker(
+	check: () => Promise<void>,
+	{
+		activities = real,
+		workflowBundle = standInBundle,
+	}: { activities?: object; workflowBundle?: string } = {},
+): Promise<void> {
+	const worker = await Worker.create(
+		coverage.augmentWorkerOptionsWithBundle({
+			connection: env.nativeConnection,
+			taskQueue: TASK_QUEUE,
+			workflowBundle: { code: workflowBundle },
+			activities,
+		}),
+	);
 	await worker.runUntil(check);
 }
 
-/** signalWithStart, as @xhire/workflows/client sends it. */
-function sendSignal(jobId: JobId, signal: JobSignal, payload: unknown) {
-	return env.client.workflow.signalWithStart(JOB_WORKFLOW, {
-		taskQueue: TASK_QUEUE,
-		workflowId: jobWorkflowId(jobId),
-		args: [{ jobId }],
-		signal,
-		signalArgs: [payload],
+/** The job's latest run. */
+function jobHandle(jobId: JobId) {
+	return env.client.workflow.getHandle(jobWorkflowId(jobId));
+}
+
+/** The application's latest run. */
+function applicationHandle(applicationId: ApplicationId) {
+	return env.client.workflow.getHandle(applicationWorkflowId(applicationId));
+}
+
+/** Ends the job's run. */
+function endRun(jobId: JobId) {
+	return jobHandle(jobId).terminate("the test is done");
+}
+
+/** The signals a workflow's latest run has received, oldest first; none when it never started. */
+async function readSignals(workflowId: string): Promise<{ name: string; input: unknown }[]> {
+	const history = await safe(env.client.workflow.getHandle(workflowId).fetchHistory());
+	if (history.errored()) return [];
+	return (history.unwrap().events ?? []).flatMap((event) => {
+		const signalled = event.workflowExecutionSignaledEventAttributes;
+		const data = signalled?.input?.payloads?.at(0)?.data;
+		if (!signalled?.signalName || !data) return [];
+		return [{ name: signalled.signalName, input: JSON.parse(Buffer.from(data).toString()) }];
 	});
 }
 
-/**
- * Ends a run once it has nothing in flight: one ended with an activity still running keeps the test
- * server from skipping time for every later test.
- */
-async function finish(
-	handle: Pick<Awaited<ReturnType<typeof sendSignal>>, "describe" | "terminate">,
-): Promise<void> {
-	for (let poll = 0; poll < POLLS; poll++) {
-		const { raw } = await handle.describe();
-		if (!raw.pendingWorkflowTask && !raw.pendingActivities?.length) break;
-		await new Promise((resolve) => setTimeout(resolve, POLL_MS));
-	}
-	await handle.terminate("the test is done");
+/** How many of this signal the application's latest run has received. */
+async function countSignals(applicationId: ApplicationId, name: string): Promise<number> {
+	const signals = await readSignals(applicationWorkflowId(applicationId));
+	return signals.filter((signal) => signal.name === name).length;
+}
+
+/** Credit for the organisation. */
+async function grantCredit(orgId: OrgId): Promise<void> {
+	await models.transactions.grant({
+		orgId,
+		actorId: UserIdSchema.parse("user_2Zadmin"),
+		amount: CREDIT,
+		note: "Pilot",
+	});
+}
+
+/** A published job with one application nobody has read, and no credit. */
+async function buildJobWithoutCredit() {
+	const applicationId = await applyToJob({ linkedin: null });
+	const { jobId, orgId } = await loadApplication(applicationId);
+	return { applicationId, jobId, orgId };
+}
+
+/** A published job with one application nobody has read, and credit for every stage. */
+async function buildJob() {
+	const built = await buildJobWithoutCredit();
+	await grantCredit(built.orgId);
+	return built;
+}
+
+/** Holds the application's analysis charge: released to be read, and being read. */
+async function holdAnalysis(applicationId: ApplicationId) {
+	const charge = await models.transactions.hold({
+		id: newTransactionId(),
+		applicationId,
+		stage: "analysis",
+	});
+	if (charge === null) throw new Error("the stage should be held");
+	return charge;
+}
+
+/** Holds and settles the application's analysis charge, which leaves it analyzed, at rest. */
+async function markAnalyzed(applicationId: ApplicationId): Promise<void> {
+	const charge = await holdAnalysis(applicationId);
+	await models.transactions.settle(charge.id);
+}
+
+/** Saves a passing analysis score, finished at `createdAt`, so screening's gate can rank them. */
+async function saveScore(applicationId: ApplicationId, createdAt = Date.now()): Promise<void> {
+	await models.scores.save({
+		applicationId,
+		stage: "analysis",
+		version: 1,
+		score: points(80).units,
+		confidence: fraction(0.9).units,
+		parts: [],
+		flags: [],
+		createdAt,
+	});
+}
+
+/** A job with one application analyzed, not scored, so no round moves it on. */
+async function buildAnalyzed() {
+	const built = await buildJob();
+	await markAnalyzed(built.applicationId);
+	return built;
+}
+
+/** A job with one application analyzed and scored, so a round moves it on. */
+async function buildScored() {
+	const built = await buildAnalyzed();
+	await saveScore(built.applicationId);
+	return built;
+}
+
+/** A state at rest, as continue-as-new hands one on, with these changes. */
+function buildHandedState(jobId: JobId, changes: Partial<JobRunState> = {}): JobRunState {
+	return {
+		jobId,
+		pendingSignals: [],
+		queue: [],
+		toSignal: [],
+		phaseByApplication: {},
+		versionByApplication: {},
+		advances: [],
+		due: false,
+		wakeAt: null,
+		...changes,
+	};
+}
+
+/** Those still queued, each where one who just applied stands. */
+function buildQueuedPhases(queue: readonly ApplicationId[]): JobRunState["phaseByApplication"] {
+	return Object.fromEntries(queue.map((id) => [id, APPLIED]));
 }
 
 /** A run started with this state, as one handed it at continue-as-new. */
@@ -171,545 +286,530 @@ function startHanded(jobId: JobId, state: unknown) {
 	});
 }
 
+/** The real activities, with what the run asked of them kept. */
+function watchActivities() {
+	const asked: RoundAsked[] = [];
+	const batches: ApplicationId[][] = [];
+	const reads = { count: 0 };
+	const activities = {
+		...real,
+		readJobDbState: async (jobId: JobId) => {
+			reads.count += 1;
+			return real.readJobDbState(jobId);
+		},
+		decideNextRound: async (round: RoundAsked) => {
+			asked.push(round);
+			return real.decideNextRound(round);
+		},
+		signalApplications: async (args: { applicationIds: readonly ApplicationId[] }) => {
+			batches.push([...args.applicationIds]);
+			return real.signalApplications(args);
+		},
+	};
+	return { activities, asked, batches, reads };
+}
+
+/** A step held open until the test lets it go on, and whether it has been reached. */
+function buildGate() {
+	const gate = { reached: false, open: () => {} };
+	const opened = new Promise<void>((resolve) => {
+		gate.open = resolve;
+	});
+	const pass = async () => {
+		gate.reached = true;
+		await opened;
+	};
+	return { gate, pass };
+}
+
 describe("the job workflow", () => {
 	it("starts an application's workflow when its candidate applies, and stays open", async () => {
-		const { activities, signalled } = stub();
-		const jobId = newJobId();
-		const applicationId = newApplicationId();
+		const { applicationId, jobId } = await buildJob();
 
-		await runWorker(activities, async () => {
-			const handle = await sendSignal(jobId, "applied", { applicationId });
-			await waitUntil(() => signalled().length === 1);
-			expect(signalled()).toEqual([applicationId]);
-			expect((await handle.describe()).status.name).toBe("RUNNING");
+		await runWorker(async () => {
+			await workflows().job.signal(jobId, "applied", { applicationId });
+			await waitUntil(async () => (await countSignals(applicationId, "applied")) === 1);
+			expect((await jobHandle(jobId).describe()).status.name).toBe("RUNNING");
 
-			const later = newApplicationId();
-			await handle.signal("applied", { applicationId: later });
-			await waitUntil(() => signalled().length === 2);
-			expect(signalled()).toEqual([applicationId, later]);
-			await finish(handle);
+			const later = await applicant(jobId);
+			await workflows().job.signal(jobId, "applied", { applicationId: later });
+			await waitUntil(async () => (await countSignals(later, "applied")) === 1);
+			await endRun(jobId);
 		});
 	});
 
 	it("signals an application once when D1 and the signal both name it", async () => {
-		const applicationId = newApplicationId();
-		const { activities, signalled } = stub([applicationId]);
+		const { applicationId, jobId } = await buildJob();
 
-		await runWorker(activities, async () => {
-			const handle = await sendSignal(newJobId(), "applied", { applicationId });
-			await waitUntil(() => signalled().length > 0);
-			await finish(handle);
+		await runWorker(async () => {
+			await workflows().job.signal(jobId, "applied", { applicationId });
+			await waitUntil(async () => (await countSignals(applicationId, "applied")) > 0);
+			await waitUntilSettled(jobHandle(jobId));
+			expect(await countSignals(applicationId, "applied")).toBe(1);
+			await endRun(jobId);
 		});
-
-		expect(signalled()).toEqual([applicationId]);
 	});
 
 	it("signals a large job in batches, every application once", async () => {
-		const applicationIds = Array.from({ length: SIGNAL_BATCH * 2 + 1 }, newApplicationId);
-		const { activities, batches, signalled } = stub(applicationIds);
+		const jobId = newJobId();
+		const toSignal = Array.from({ length: SIGNAL_BATCH * 2 + 1 }, newApplicationId);
+		const { activities, batches } = watchActivities();
 
-		await runWorker(activities, async () => {
-			const handle = await sendSignal(newJobId(), "resume", {});
-			await waitUntil(() => signalled().length === applicationIds.length);
-			await finish(handle);
-		});
+		await runWorker(
+			async () => {
+				await startHanded(jobId, buildHandedState(jobId, { toSignal }));
+				await waitUntil(() => batches.flat().length === toSignal.length);
+				await waitUntilSettled(jobHandle(jobId));
+				await endRun(jobId);
+				const counts = await Promise.all(toSignal.map((id) => countSignals(id, "applied")));
+				expect(counts.every((each) => each === 1)).toBe(true);
+			},
+			{ activities },
+		);
 
 		expect(batches.map((batch) => batch.length)).toEqual([SIGNAL_BATCH, SIGNAL_BATCH, 1]);
-		expect(signalled()).toEqual(applicationIds);
+		expect(batches.flat()).toEqual(toSignal);
 	});
 
 	it("takes a phase reached in, staying open with nothing to do", async () => {
-		const { activities, signalled, dbState } = stub();
-		const applicationId = newApplicationId();
+		const { applicationId, jobId } = await buildJob();
+		const { activities, reads } = watchActivities();
 
-		await runWorker(activities, async () => {
-			const handle = await sendSignal(newJobId(), "phase-reached", {
-				applicationId,
-				phase: { name: "screening", sub: "invited" },
-				version: 1,
-			});
-			await waitUntil(() => dbState.reads === 1);
-			const later = newApplicationId();
-			await handle.signal("applied", { applicationId: later });
-			await waitUntil(() => signalled().length === 1);
-			expect(signalled()).toEqual([later]);
-			expect((await handle.describe()).status.name).toBe("RUNNING");
-			await finish(handle);
-		});
+		await runWorker(
+			async () => {
+				await workflows().job.signal(jobId, "phase-reached", {
+					applicationId: newApplicationId(),
+					phase: INVITED,
+					version: 1,
+				});
+				await waitUntil(() => reads.count === 1);
+				await waitUntil(async () => (await countSignals(applicationId, "applied")) === 1);
+				await waitUntilSettled(jobHandle(jobId));
+				expect((await jobHandle(jobId).describe()).status.name).toBe("RUNNING");
+				await endRun(jobId);
+			},
+			{ activities },
+		);
 	});
 
 	it("advances an application that reports it is analyzed, once for each report", async () => {
-		const { activities, advanced } = stub();
-		const applicationId = newApplicationId();
-		const analyzed = { applicationId, phase: { name: "analysis", sub: "analyzed" } };
+		const { applicationId, jobId } = await buildScored();
 
-		await runWorker(activities, async () => {
-			const handle = await sendSignal(newJobId(), "phase-reached", { ...analyzed, version: 1 });
-			await waitUntil(() => advanced.length === 1);
-			expect(advanced).toEqual([applicationId]);
+		await runWorker(async () => {
+			await workflows().job.signal(jobId, "resume", {});
+			await waitUntil(async () => (await countSignals(applicationId, "advance")) === 1);
 
-			const invited = { applicationId, phase: { name: "screening", sub: "invited" }, version: 2 };
-			await handle.signal("phase-reached", invited);
-			await handle.signal("phase-reached", { ...analyzed, version: 3 });
-			await waitUntil(() => advanced.length === 2);
-			await finish(handle);
+			await real.signalPhaseReached({ jobId, applicationId, phase: INVITED });
+			await real.signalPhaseReached({ jobId, applicationId, phase: ANALYZED });
+			await waitUntil(async () => (await countSignals(applicationId, "advance")) === 2);
+			await endRun(jobId);
 		});
 	});
 
-	/** A step held open until the test lets it finish, and whether it has been reached. */
-	function buildGate() {
-		const gate = { reached: false, open: () => {} };
-		const opened = new Promise<void>((resolve) => {
-			gate.open = resolve;
-		});
-		const pass = async () => {
-			gate.reached = true;
-			await opened;
-		};
-		return { gate, pass };
-	}
-
-	const FLAGGED_PHASE = { name: "analysis", sub: "flagged" } as const;
-	const ANALYZED_PHASE = { name: "analysis", sub: "analyzed" } as const;
-
 	it("keeps a report that arrives while its move is sent over where the move leaves it", async () => {
-		const { activities } = stub();
-		const applicationId = newApplicationId();
+		const { applicationId, jobId } = await buildScored();
+		const watched = watchActivities();
 		const { gate, pass } = buildGate();
-		const asked: RoundAsked[] = [];
-		const held = {
-			...activities,
-			decideNextRound: async (round: RoundAsked) => {
-				asked.push(round);
-				return activities.decideNextRound(round);
+		const activities = {
+			...watched.activities,
+			advanceApplications: async (args: Parameters<typeof real.advanceApplications>[0]) => {
+				await pass();
+				return real.advanceApplications(args);
 			},
-			advanceApplications: pass,
 		};
 
-		await runWorker(held, async () => {
-			const handle = await sendSignal(newJobId(), "phase-reached", {
-				applicationId,
-				phase: ANALYZED_PHASE,
-				version: 1,
-			});
-			await waitUntil(() => gate.reached);
+		await runWorker(
+			async () => {
+				await workflows().job.signal(jobId, "resume", {});
+				await waitUntil(() => gate.reached);
 
-			await handle.signal("phase-reached", { applicationId, phase: FLAGGED_PHASE, version: 2 });
-			gate.open();
+				await real.signalPhaseReached({ jobId, applicationId, phase: FLAGGED });
+				gate.open();
 
-			await waitUntil(
-				() => asked.at(-1)?.phaseByReleasedApplication[applicationId]?.sub === "flagged",
-			);
-			await finish(handle);
-		});
+				await waitUntil(
+					() => watched.asked.at(-1)?.phaseByReleasedApplication[applicationId]?.sub === "flagged",
+				);
+				await endRun(jobId);
+			},
+			{ activities },
+		);
 	});
 
 	it("does not send a move decided before its application reported", async () => {
-		const { activities, advanced } = stub();
-		const applicationId = newApplicationId();
+		const { applicationId, jobId } = await buildScored();
+		const watched = watchActivities();
 		const { gate, pass } = buildGate();
-		const asked: RoundAsked[] = [];
-		const held = {
-			...activities,
+		const activities = {
+			...watched.activities,
 			decideNextRound: async (round: RoundAsked) => {
-				asked.push(round);
-				if (asked.length === 1) await pass();
-				return activities.decideNextRound(round);
+				if (watched.asked.length === 0) await pass();
+				return watched.activities.decideNextRound(round);
 			},
 		};
 
-		await runWorker(held, async () => {
-			const handle = await sendSignal(newJobId(), "phase-reached", {
-				applicationId,
-				phase: ANALYZED_PHASE,
-				version: 1,
-			});
-			await waitUntil(() => gate.reached);
+		await runWorker(
+			async () => {
+				await workflows().job.signal(jobId, "resume", {});
+				await waitUntil(() => gate.reached);
 
-			await handle.signal("phase-reached", { applicationId, phase: FLAGGED_PHASE, version: 2 });
-			gate.open();
+				await real.signalPhaseReached({ jobId, applicationId, phase: FLAGGED });
+				gate.open();
 
-			await waitUntil(() => asked.length === 2);
-			expect(asked.at(-1)?.phaseByReleasedApplication[applicationId]).toEqual(FLAGGED_PHASE);
-			await finish(handle);
-		});
-
-		expect(advanced).toEqual([]);
+				await waitUntil(() => watched.asked.length === 2);
+				expect(watched.asked.at(-1)?.phaseByReleasedApplication[applicationId]).toEqual(FLAGGED);
+				await waitUntilSettled(jobHandle(jobId));
+				expect(await countSignals(applicationId, "advance")).toBe(0);
+				await endRun(jobId);
+			},
+			{ activities },
+		);
 	});
 
-	it("leaves those a round does not release in the queue, reading them in a later round", async () => {
-		const { activities, signalled, rounds } = stub();
-		const held = {
-			...activities,
-			decideNextRound: async (asked: Parameters<typeof real.decideNextRound>[0]) => {
-				rounds.count += 1;
-				return {
-					releaseCount: rounds.count > 1 ? asked.unreleasedCount : 0,
-					advances: [],
-					wakeAt: null,
-				};
+	it("leaves those a round does not release in the queue, reading them once there is credit", async () => {
+		const { applicationId, jobId, orgId } = await buildJobWithoutCredit();
+		const { activities, asked } = watchActivities();
+
+		await runWorker(
+			async () => {
+				await workflows().job.signal(jobId, "applied", { applicationId });
+				await waitUntil(() => asked.length === 1);
+				await waitUntilSettled(jobHandle(jobId));
+				expect(await countSignals(applicationId, "applied")).toBe(0);
+
+				await grantCredit(orgId);
+				await workflows().job.signal(jobId, "credit-added", {});
+				await waitUntil(async () => (await countSignals(applicationId, "applied")) === 1);
+				await endRun(jobId);
 			},
-		};
-		const applicationId = newApplicationId();
-
-		await runWorker(held, async () => {
-			const handle = await sendSignal(newJobId(), "applied", { applicationId });
-			await waitUntil(() => rounds.count === 1);
-			expect(signalled()).toEqual([]);
-
-			await handle.signal("credit-added", {});
-			await waitUntil(() => signalled().length === 1);
-			expect(signalled()).toEqual([applicationId]);
-			await finish(handle);
-		});
+			{ activities },
+		);
 	});
 
 	it("runs another round once a candidate kept for more has waited long enough", async () => {
-		const { activities, rounds } = stub();
-		rounds.wakeAts.push((await env.currentTimeMs()) + DAY_MS);
+		const { applicationId, jobId } = await buildAnalyzed();
+		await saveScore(applicationId, Date.now() - MAX_WAIT_MS + SHORT_WAIT_MS);
+		const reading = await Promise.all([applicant(jobId), applicant(jobId), applicant(jobId)]);
+		await Promise.all(reading.map(holdAnalysis));
+		const { activities, asked } = watchActivities();
 
-		await runWorker(activities, async () => {
-			const handle = await sendSignal(newJobId(), "resume", {});
-			await waitUntil(() => rounds.count === 1);
-			await env.sleep(DAY_MS * 2);
-			await waitUntil(() => rounds.count === 2);
-			await finish(handle);
-		});
+		await runWorker(
+			async () => {
+				await workflows().job.signal(jobId, "resume", {});
+				await waitUntil(async () => (await countSignals(applicationId, "advance")) === 1);
+				expect(asked).toHaveLength(2);
+				await endRun(jobId);
+			},
+			{ activities },
+		);
 	});
 
 	it("runs another round at once when that moment has already passed", async () => {
-		const { activities, rounds } = stub();
-		rounds.wakeAts.push(1);
+		const { applicationId, jobId } = await buildJob();
+		const queue = [applicationId];
+		const state = buildHandedState(jobId, {
+			queue,
+			phaseByApplication: buildQueuedPhases(queue),
+			wakeAt: 1,
+		});
 
-		await runWorker(activities, async () => {
-			const handle = await sendSignal(newJobId(), "resume", {});
-			await waitUntil(() => rounds.count === 2);
-			await finish(handle);
+		await runWorker(async () => {
+			await startHanded(jobId, state);
+			await waitUntil(async () => (await countSignals(applicationId, "applied")) === 1);
+			await endRun(jobId);
 		});
 	});
 
 	it("takes a signal over waiting out the deadline", async () => {
-		const { activities, rounds } = stub();
-		rounds.wakeAts.push((await env.currentTimeMs()) + DAY_MS);
+		const { applicationId, jobId } = await buildJob();
+		const queue = [applicationId];
+		const state = buildHandedState(jobId, {
+			queue,
+			phaseByApplication: buildQueuedPhases(queue),
+			wakeAt: Date.now() + DAY_MS,
+		});
 
-		await runWorker(activities, async () => {
-			const handle = await sendSignal(newJobId(), "resume", {});
-			await waitUntil(() => rounds.count === 1);
-			await handle.signal("credit-added", {});
-			await waitUntil(() => rounds.count === 2);
-			await finish(handle);
+		await runWorker(async () => {
+			await startHanded(jobId, state);
+			await waitUntilSettled(jobHandle(jobId));
+			expect(await countSignals(applicationId, "applied")).toBe(0);
+
+			await workflows().job.signal(jobId, "credit-added", {});
+			await waitUntil(async () => (await countSignals(applicationId, "applied")) === 1);
+			await endRun(jobId);
 		});
 	});
 
 	it("drops a payload that is not its signal's", async () => {
-		const { activities, signalled, dbState } = stub();
+		const { applicationId, jobId } = await buildJob();
 
-		await runWorker(activities, async () => {
-			const handle = await sendSignal(newJobId(), "applied", { applicationId: "1" });
-			await waitUntil(() => dbState.reads === 1);
-			const applicationId = newApplicationId();
-			await handle.signal("applied", { applicationId });
-			await waitUntil(() => signalled().length === 1);
-			expect(signalled()).toEqual([applicationId]);
-			await finish(handle);
+		await runWorker(async () => {
+			await env.client.workflow.signalWithStart(JOB_WORKFLOW, {
+				taskQueue: TASK_QUEUE,
+				workflowId: jobWorkflowId(jobId),
+				args: [{ jobId }],
+				signal: "applied",
+				signalArgs: [{ applicationId: "1" }],
+			});
+			await waitUntil(async () => (await countSignals(applicationId, "applied")) === 1);
+			expect((await jobHandle(jobId).describe()).status.name).toBe("RUNNING");
+			await endRun(jobId);
 		});
 	});
 
 	it("fails for a job that does not exist, signalling nothing", async () => {
-		const { activities, signalled } = stub();
-		const failing = {
-			...activities,
-			readJobDbState: async () => {
-				throw ApplicationFailure.nonRetryable("No job", "JobNotFound");
+		const jobId = newJobId();
+		const { activities, batches } = watchActivities();
+
+		await runWorker(
+			async () => {
+				await workflows().job.signal(jobId, "resume", {});
+				await expect(jobHandle(jobId).result()).rejects.toThrow();
 			},
-		};
+			{ activities },
+		);
 
-		await runWorker(failing, async () => {
-			const handle = await sendSignal(newJobId(), "resume", {});
-			await expect(handle.result()).rejects.toThrow();
-		});
-
-		expect(signalled()).toEqual([]);
+		expect(batches).toEqual([]);
 	});
 });
 
 describe("a job run terminated, then started again", () => {
 	it("signals every application in D1 again, healing any that was terminated too", async () => {
-		const first = newApplicationId();
-		const second = newApplicationId();
-		const { activities, signalled, dbState } = stub();
-		const jobId = newJobId();
+		const { applicationId: terminated, jobId } = await buildJob();
+		const live = await applicant(jobId);
+		await Promise.all([markAnalyzed(terminated), markAnalyzed(live)]);
 
-		await runWorker(activities, async () => {
-			const handle = await sendSignal(jobId, "applied", { applicationId: first });
-			await waitUntil(() => signalled().length === 1);
-			await handle.terminate("the test restarts it");
-			dbState.current = buildDbState([first, second], true);
+		await runWorker(async () => {
+			await workflows().job.signal(jobId, "resume", {});
+			await waitUntil(async () => (await countSignals(live, "applied")) === 1);
+			await waitUntil(async () => (await countSignals(terminated, "applied")) === 1);
+			await waitUntilSettled(jobHandle(jobId));
+			await endRun(jobId);
+			await applicationHandle(terminated).terminate("the test ends it too");
 
-			const restarted = await sendSignal(jobId, "resume", {});
-			await waitUntil(() => signalled().length === 3);
-			await finish(restarted);
+			await workflows().job.signal(jobId, "resume", {});
+			await waitUntil(async () => (await countSignals(live, "applied")) === 2);
+			await waitUntil(async () => (await countSignals(terminated, "applied")) === 1);
+			expect((await applicationHandle(terminated).describe()).status.name).toBe("RUNNING");
+			await endRun(jobId);
 		});
-
-		expect(signalled()).toEqual([first, first, second]);
 	});
 });
 
 describe("a job run handed a state at continue-as-new", () => {
 	it("takes this build's shape as it is, reading nothing from D1", async () => {
-		const { activities, signalled, dbState } = stub();
 		const jobId = newJobId();
 		const applicationId = newApplicationId();
+		const { activities, reads } = watchActivities();
 
-		await runWorker(activities, async () => {
-			const handle = await startHanded(jobId, {
-				jobId,
-				pendingSignals: [],
-				queue: [],
-				toSignal: [applicationId],
-				phaseByApplication: {},
-				versionByApplication: {},
-				advances: [],
-				due: false,
-				wakeAt: null,
-			});
-			await waitUntil(() => signalled().length === 1);
-			await finish(handle);
-		});
+		await runWorker(
+			async () => {
+				await startHanded(jobId, buildHandedState(jobId, { toSignal: [applicationId] }));
+				await waitUntil(async () => (await countSignals(applicationId, "applied")) === 1);
+				await endRun(jobId);
+			},
+			{ activities },
+		);
 
-		expect(dbState.reads).toBe(0);
-		expect(signalled()).toEqual([applicationId]);
+		expect(reads.count).toBe(0);
 	});
 
 	it("applies a signal the last run left pending", async () => {
-		const { activities, signalled, rounds } = stub();
-		const jobId = newJobId();
-		const applicationId = newApplicationId();
-
-		await runWorker(activities, async () => {
-			const handle = await startHanded(jobId, {
-				jobId,
-				pendingSignals: [{ signal: "applied", payload: { applicationId } }],
-				queue: [],
-				toSignal: [],
-				phaseByApplication: {},
-				versionByApplication: {},
-				advances: [],
-				due: false,
-				wakeAt: null,
-			});
-			await waitUntil(() => signalled().length === 1);
-			expect(rounds.count).toBe(1);
-			await finish(handle);
+		const { applicationId, jobId } = await buildJob();
+		const state = buildHandedState(jobId, {
+			pendingSignals: [{ signal: "applied", payload: { applicationId } }],
 		});
 
-		expect(signalled()).toEqual([applicationId]);
+		await runWorker(async () => {
+			await startHanded(jobId, state);
+			await waitUntil(async () => (await countSignals(applicationId, "applied")) === 1);
+			await endRun(jobId);
+		});
+	});
+
+	it("takes one heard from out of the queue, as it is already running", async () => {
+		const { applicationId: heard, jobId } = await buildJob();
+		const waiting = await applicant(jobId);
+		const queue = [heard, waiting];
+		const state = buildHandedState(jobId, { queue, phaseByApplication: buildQueuedPhases(queue) });
+		const { activities, asked, batches } = watchActivities();
+
+		await runWorker(
+			async () => {
+				await startHanded(jobId, state);
+				await real.signalPhaseReached({ jobId, applicationId: heard, phase: ANALYZED });
+				await waitUntil(async () => (await countSignals(waiting, "applied")) === 1);
+				await endRun(jobId);
+			},
+			{ activities },
+		);
+
+		expect(asked.at(0)).toEqual({
+			jobId,
+			phaseByReleasedApplication: { [heard]: ANALYZED },
+			unreleasedCount: 1,
+		});
+		expect(batches.flat()).toEqual([waiting]);
+	});
+
+	it("puts one refused a read first in line again", async () => {
+		const { applicationId: waiting, jobId } = await buildJob();
+		const refused = await applicant(jobId);
+		const queue = [waiting];
+		const state = buildHandedState(jobId, { queue, phaseByApplication: buildQueuedPhases(queue) });
+		const { activities, batches } = watchActivities();
+
+		await runWorker(
+			async () => {
+				await startHanded(jobId, state);
+				await real.signalPhaseReached({ jobId, applicationId: refused, phase: UNREAD });
+				await waitUntil(() => batches.flat().length === 2);
+				await endRun(jobId);
+			},
+			{ activities },
+		);
+
+		expect(batches.flat()).toEqual([refused, waiting]);
 	});
 
 	it("rebuilds from D1 when an older build handed on another shape", async () => {
-		const applicationId = newApplicationId();
-		const { activities, signalled, dbState } = stub([applicationId]);
+		const { applicationId, jobId } = await buildJob();
+		const { activities, reads } = watchActivities();
 
-		await runWorker(activities, async () => {
-			const handle = await startHanded(newJobId(), { applicants: 3 });
-			await waitUntil(() => signalled().length === 1);
-			await finish(handle);
-		});
+		await runWorker(
+			async () => {
+				await startHanded(jobId, { applicants: 3 });
+				await waitUntil(async () => (await countSignals(applicationId, "applied")) === 1);
+				await endRun(jobId);
+			},
+			{ activities },
+		);
 
-		expect(dbState.reads).toBe(1);
-		expect(signalled()).toEqual([applicationId]);
+		expect(reads.count).toBe(1);
 	});
 });
 
-/**
- * The job and its applications together: both workflows, their activities and D1 are the real ones, with
- * Temporal's HTTP API, which the activities reach it by, served by the test server. Only deciding a round
- * is stubbed, as its rules are tested on their own (selection.test.ts) and need a job's whole history.
- */
-describe("a job and its applications in step", () => {
-	const ANALYZED = { name: "analysis", sub: "analyzed" } as const;
-	const FLAGGED = { name: "analysis", sub: "flagged" } as const;
+describe("a job run whose history has grown long", () => {
+	it("continues as new at rest, carrying its state instead of reading D1 again", async () => {
+		const { applicationId, jobId } = await buildJob();
+		const { activities, reads } = watchActivities();
 
-	/** Credit enough for every stage. */
-	const CREDIT = egp(10_000).units;
+		await runWorker(
+			async () => {
+				await workflows().job.signal(jobId, "resume", {});
+				await waitUntil(async () => (await countSignals(applicationId, "applied")) === 1);
+				const { runId: firstRunId } = await jobHandle(jobId).describe();
 
-	/** A signal as the activities send it over the HTTP API. */
-	const SignalBodySchema = z.looseObject({ signalInput: z.array(z.unknown()).length(1) });
+				/** A run continues as new only at rest, so each round is let finish before the next. */
+				await waitUntil(async () => {
+					await workflows().job.signal(jobId, "credit-added", {});
+					await waitUntilSettled(jobHandle(jobId));
+					const { runId } = await jobHandle(jobId).describe();
+					return runId !== firstRunId;
+				});
 
-	/** Where a signal is going, from its URL: …/workflows/job-7c9e…/signal-with-start/applied. */
-	const SIGNAL_URL = /\/workflows\/(job|application)-([^/]+)\/signal-with-start\/([^/]+)$/;
-
-	beforeAll(() => {
-		memoryDb();
-	});
-
-	beforeEach(() => {
-		vi.stubEnv("TEMPORAL_HTTP_URL", "http://localhost:7243");
-		vi.stubEnv("TEMPORAL_API_KEY", "jwt");
-	});
-
-	afterEach(() => {
-		vi.restoreAllMocks();
-		vi.unstubAllEnvs();
-	});
-
-	/** An application read and paid for, which rests until its job moves it on. */
-	async function buildAnalyzed() {
-		const applicationId = await applyToJob({ linkedin: null });
-		const { jobId, orgId } = await loadApplication(applicationId);
-		await models.transactions.grant({
-			orgId,
-			actorId: UserIdSchema.parse("user_2Zadmin"),
-			amount: CREDIT,
-			note: "Pilot",
-		});
-		const charge = await models.transactions.hold({
-			id: newTransactionId(),
-			applicationId,
-			stage: "analysis",
-		});
-		if (charge === null) throw new Error("the stage should be held");
-		await models.transactions.settle(charge.id);
-		return { applicationId, jobId };
-	}
-
-	/**
-	 * Serves the activities' signals from the test server, keeping the reports and advances they send.
-	 * With `applications: "drop"`, signals to applications go nowhere: no application's workflow runs, as
-	 * when one has been told to move but has not written anything yet.
-	 */
-	function routeSignals({ applications }: { applications: "run" | "drop" }) {
-		const reports: JobSignalPayload<"phase-reached">[] = [];
-		const advances: unknown[] = [];
-		vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
-			const [, kind, id, signal] = SIGNAL_URL.exec(String(url)) ?? [];
-			if (kind === undefined || id === undefined || signal === undefined)
-				throw new Error(`Not a signal: ${String(url)}`);
-			const [input] = SignalBodySchema.parse(JSON.parse(String(init?.body))).signalInput;
-			if (kind === "job") {
-				reports.push(JOB_SIGNALS["phase-reached"].parse(input));
-				await sendSignal(JobIdSchema.parse(id), "phase-reached", input);
-				return Response.json({ runId: "run" });
-			}
-			if (signal === "advance") advances.push(input);
-			if (applications === "drop") return Response.json({ runId: "run" });
-			const applicationId = ApplicationIdSchema.parse(id);
-			await env.client.workflow.signalWithStart(APPLICATION_WORKFLOW, {
-				taskQueue: TASK_QUEUE,
-				workflowId: applicationWorkflowId(applicationId),
-				args: [{ applicationId }],
-				signal,
-				signalArgs: [input],
-			});
-			return Response.json({ runId: "run" });
-		});
-		return { reports, advances };
-	}
-
-	/** The real activities, every round kept; a round moves on those analyzed only with `advancing`. */
-	function buildActivities({ advancing }: { advancing: boolean }) {
-		const rounds: RoundAsked[] = [];
-		const activities = {
-			...real,
-			decideNextRound: async (asked: RoundAsked) => {
-				rounds.push(asked);
-				return {
-					releaseCount: asked.unreleasedCount,
-					advances: advancing ? advanceAnalyzed(asked.phaseByReleasedApplication) : [],
-					wakeAt: null,
-				};
+				const later = await applicant(jobId);
+				await workflows().job.signal(jobId, "applied", { applicationId: later });
+				await waitUntil(async () => (await countSignals(later, "applied")) === 1);
+				await endRun(jobId);
 			},
-		};
-		return { activities, rounds };
-	}
+			{ activities },
+		);
 
+		expect(reads.count).toBe(1);
+	});
+});
+
+describe("a job and its applications in step", () => {
 	it("ignores a report no newer than what its fresh run read from D1", async () => {
-		routeSignals({ applications: "drop" });
 		const { applicationId, jobId } = await buildAnalyzed();
 		await models.applications.recordPhaseReported(applicationId);
 		await models.applications.recordPhaseReported(applicationId);
-		const { activities, rounds } = buildActivities({ advancing: false });
+		const { activities, asked } = watchActivities();
+		const report = (version: number) =>
+			workflows().job.signal(jobId, "phase-reached", { applicationId, phase: FLAGGED, version });
 
-		await runWorker(activities, async () => {
-			const handle = await sendSignal(jobId, "resume", {});
-			await waitUntil(() => rounds.length === 1);
-			expect(rounds.at(-1)?.phaseByReleasedApplication[applicationId]).toEqual(ANALYZED);
+		await runWorker(
+			async () => {
+				await workflows().job.signal(jobId, "resume", {});
+				await waitUntil(() => asked.length === 1);
+				expect(asked.at(-1)?.phaseByReleasedApplication[applicationId]).toEqual(ANALYZED);
 
-			await handle.signal("phase-reached", { applicationId, phase: FLAGGED, version: 2 });
-			await handle.signal("credit-added", {});
-			await waitUntil(() => rounds.length === 2);
-			expect(rounds.at(-1)?.phaseByReleasedApplication[applicationId]).toEqual(ANALYZED);
+				await report(2);
+				await workflows().job.signal(jobId, "credit-added", {});
+				await waitUntil(() => asked.length === 2);
+				expect(asked.at(-1)?.phaseByReleasedApplication[applicationId]).toEqual(ANALYZED);
 
-			await handle.signal("phase-reached", { applicationId, phase: FLAGGED, version: 3 });
-			await waitUntil(() => rounds.length === 3);
-			expect(rounds.at(-1)?.phaseByReleasedApplication[applicationId]).toEqual(FLAGGED);
-			await finish(handle);
-		});
+				await report(3);
+				await waitUntil(() => asked.length === 3);
+				expect(asked.at(-1)?.phaseByReleasedApplication[applicationId]).toEqual(FLAGGED);
+				await endRun(jobId);
+			},
+			{ activities },
+		);
 	});
 
 	it("lets a report sent while its fresh run reads D1 land on what it read", async () => {
-		routeSignals({ applications: "drop" });
 		const { applicationId, jobId } = await buildAnalyzed();
-		const built = buildActivities({ advancing: false });
-		const reading = { started: false, finish: () => {} };
-		const finished = new Promise<void>((resolve) => {
-			reading.finish = resolve;
-		});
+		const watched = watchActivities();
+		const { gate, pass } = buildGate();
 		const activities = {
-			...built.activities,
+			...watched.activities,
 			readJobDbState: async (id: JobId) => {
 				const dbState = await real.readJobDbState(id);
-				reading.started = true;
-				await finished;
+				await pass();
 				return dbState;
 			},
 		};
 
-		await runWorker(activities, async () => {
-			const handle = await sendSignal(jobId, "resume", {});
-			await waitUntil(() => reading.started);
+		await runWorker(
+			async () => {
+				await workflows().job.signal(jobId, "resume", {});
+				await waitUntil(() => gate.reached);
 
-			await handle.signal("phase-reached", { applicationId, phase: FLAGGED, version: 1 });
-			reading.finish();
+				await real.signalPhaseReached({ jobId, applicationId, phase: FLAGGED });
+				gate.open();
 
-			await waitUntil(() => built.rounds.length > 0);
-			expect(built.rounds.at(-1)?.phaseByReleasedApplication[applicationId]).toEqual(FLAGGED);
-			await finish(handle);
-		});
+				await waitUntil(() => watched.asked.length > 0);
+				expect(watched.asked.at(-1)?.phaseByReleasedApplication[applicationId]).toEqual(FLAGGED);
+				await endRun(jobId);
+			},
+			{ activities },
+		);
 	});
 
 	it("does not give away the seat of one told to move who has written nothing yet", async () => {
-		const { advances } = routeSignals({ applications: "drop" });
-		const { applicationId, jobId } = await buildAnalyzed();
-		const { activities, rounds } = buildActivities({ advancing: true });
+		const { applicationId, jobId } = await buildScored();
+		const { activities, asked } = watchActivities();
 
-		await runWorker(activities, async () => {
-			const first = await sendSignal(jobId, "resume", {});
-			await waitUntil(() => advances.length === 1);
-			await finish(first);
+		await runWorker(
+			async () => {
+				await workflows().job.signal(jobId, "resume", {});
+				await waitUntil(async () => (await countSignals(applicationId, "advance")) === 1);
+				await waitUntilSettled(jobHandle(jobId));
+				await endRun(jobId);
 
-			const restarted = await sendSignal(jobId, "resume", {});
-			await waitUntil(() => rounds.length === 2);
-			expect(rounds.at(-1)?.phaseByReleasedApplication[applicationId]).toEqual(TO_SCREENING);
-			await finish(restarted);
-			expect(advances).toHaveLength(1);
-		});
+				await workflows().job.signal(jobId, "resume", {});
+				await waitUntil(() => asked.length === 2);
+				expect(asked.at(-1)?.phaseByReleasedApplication[applicationId]).toEqual(TO_SCREENING);
+				await waitUntilSettled(jobHandle(jobId));
+				expect(await countSignals(applicationId, "advance")).toBe(1);
+				await endRun(jobId);
+			},
+			{ activities },
+		);
 	});
 
 	it("waits on the application again once it reports, as where the move left it", async () => {
-		const { advances } = routeSignals({ applications: "drop" });
-		const { applicationId, jobId } = await buildAnalyzed();
-		const { activities } = buildActivities({ advancing: true });
+		const { applicationId, jobId } = await buildScored();
 
-		await runWorker(activities, async () => {
-			const handle = await sendSignal(jobId, "resume", {});
-			await waitUntil(() => advances.length === 1);
+		await runWorker(async () => {
+			await workflows().job.signal(jobId, "resume", {});
+			await waitUntil(async () => (await countSignals(applicationId, "advance")) === 1);
 
-			// Its charge was refused, say, so it came back to where it was seen.
 			await real.signalPhaseReached({ jobId, applicationId, phase: ANALYZED });
 
-			await waitUntil(() => advances.length === 2);
-			await finish(handle);
+			await waitUntil(async () => (await countSignals(applicationId, "advance")) === 2);
+			await endRun(jobId);
 		});
 
 		expect(await real.readJobDbState(jobId)).toMatchObject({
@@ -717,24 +817,37 @@ describe("a job and its applications in step", () => {
 		});
 	});
 
-	it("hears again from a live application at rest when its run is restarted", async () => {
-		const { reports } = routeSignals({ applications: "run" });
+	it("hears again from a live, real application at rest when its run is restarted", async () => {
 		const { applicationId, jobId } = await buildAnalyzed();
-		const { activities } = buildActivities({ advancing: false });
-		const live = env.client.workflow.getHandle(applicationWorkflowId(applicationId));
+		const readReports = async () => {
+			const signals = await readSignals(jobWorkflowId(jobId));
+			return signals.filter((signal) => signal.name === "phase-reached");
+		};
 
-		await runWorker(activities, async () => {
-			const first = await sendSignal(jobId, "resume", {});
-			await waitUntil(() => reports.length === 1);
-			expect(reports.at(0)).toEqual({ applicationId, phase: ANALYZED, version: 1 });
-			await finish(first);
+		await runWorker(
+			async () => {
+				await workflows().job.signal(jobId, "resume", {});
+				await waitUntil(async () => (await readReports()).length === 1);
+				expect((await readReports()).at(0)?.input).toEqual({
+					applicationId,
+					phase: ANALYZED,
+					version: 1,
+				});
+				await waitUntilSettled(jobHandle(jobId));
+				await endRun(jobId);
 
-			const restarted = await sendSignal(jobId, "resume", {});
-			await waitUntil(() => reports.length === 2);
-			expect(reports.at(1)).toEqual({ applicationId, phase: ANALYZED, version: 2 });
-			expect((await live.describe()).status.name).toBe("RUNNING");
-			await finish(restarted);
-			await finish(live);
-		});
+				await workflows().job.signal(jobId, "resume", {});
+				await waitUntil(async () => (await readReports()).length === 1);
+				expect((await readReports()).at(0)?.input).toEqual({
+					applicationId,
+					phase: ANALYZED,
+					version: 2,
+				});
+				expect((await applicationHandle(applicationId).describe()).status.name).toBe("RUNNING");
+				await endRun(jobId);
+				await applicationHandle(applicationId).terminate("the test is done");
+			},
+			{ workflowBundle: realBundle },
+		);
 	});
 });

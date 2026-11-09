@@ -5,10 +5,14 @@ import { DatabaseSync } from "node:sqlite";
 import {
 	type ApplicationId,
 	type AssessmentId,
+	type CvId,
+	type JobId,
 	type Locale,
+	type LocationId,
 	newAssessmentId,
 	OrgIdSchema,
 	type QuestionId,
+	type UserId,
 	UserIdSchema,
 } from "@xhire/common";
 import { local, models, setDb } from "@xhire/db/node";
@@ -89,6 +93,58 @@ export async function asked(): Promise<QuestionId> {
 }
 
 /**
+ * A candidate onboarded with a CV: this user, with this LinkedIn and this GitHub or none, using Xhire in
+ * this language and living in the place given.
+ */
+async function onboardCandidate({
+	userId,
+	locationId,
+	linkedin,
+	github,
+	locale,
+}: {
+	userId: UserId;
+	locationId: LocationId;
+	linkedin: string | null;
+	github: string | null;
+	locale: Locale;
+}): Promise<CvId> {
+	const onboarded = await models.candidates.onboard({
+		userId,
+		profile: {
+			phone: "+201001234567",
+			locationId,
+			github,
+			linkedin,
+			portfolio: null,
+			experienceYears: 5,
+		},
+		locale,
+		skillIds: [],
+		cv: { key: `cvs/${userId}/cv.pdf`, name: "Sara.pdf", size: 1000, sha256: "a".repeat(64) },
+	});
+	if (onboarded.cv === null) throw new Error("onboarding should add the CV");
+	return onboarded.cv.id;
+}
+
+/** Another candidate's application to a job that already exists, with no LinkedIn or GitHub. */
+export async function applicant(jobId: JobId): Promise<ApplicationId> {
+	const userId = UserIdSchema.parse(clerkId("user_"));
+	const maadi = await models.locations.find(null, "Maadi");
+	if (maadi === null) throw new Error("Maadi should be seeded");
+	const cvId = await onboardCandidate({
+		userId,
+		locationId: maadi.id,
+		linkedin: null,
+		github: null,
+		locale: "ar",
+	});
+	const salary = { salaryMin: 20_000, salaryMax: 30_000 };
+	const applied = await models.applications.apply({ userId, jobId, cvId, salary });
+	return applied.id;
+}
+
+/**
  * An application, made through the models as the app makes one: a candidate with this
  * LinkedIn, and this GitHub or none, using Xhire in this language, applying to a published senior
  * backend job asking for React.
@@ -114,21 +170,7 @@ export async function application({
 	if (maadi === null || react === null) throw new Error("Maadi and React should be seeded");
 
 	/** The candidate, onboarded with a CV. */
-	const onboarded = await models.candidates.onboard({
-		userId,
-		profile: {
-			phone: "+201001234567",
-			locationId: maadi.id,
-			github,
-			linkedin,
-			portfolio: null,
-			experienceYears: 5,
-		},
-		locale,
-		skillIds: [],
-		cv: { key: `cvs/${userId}/cv.pdf`, name: "Sara.pdf", size: 1000, sha256: "a".repeat(64) },
-	});
-	if (onboarded.cv === null) throw new Error("onboarding should add the CV");
+	const cvId = await onboardCandidate({ userId, locationId: maadi.id, linkedin, github, locale });
 
 	/** The job, filled in and published. */
 	const draft = await models.jobs.create(orgId, userId);
@@ -150,7 +192,7 @@ export async function application({
 	const applied = await models.applications.apply({
 		userId,
 		jobId: draft.id,
-		cvId: onboarded.cv.id,
+		cvId,
 		salary: { salaryMin: 20_000, salaryMax: 30_000 },
 	});
 	return applied.id;
