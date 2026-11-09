@@ -14,6 +14,9 @@ export function application(changes: Partial<ListedApplication> = {}): ListedApp
 		cvId: newCvId(),
 		salaryMin: 20000,
 		salaryMax: 30000,
+		stage: "analysis",
+		state: "reading",
+		since: 0,
 		createdAt: 0,
 		job: {
 			id: jobId,

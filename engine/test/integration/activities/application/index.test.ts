@@ -15,7 +15,7 @@ import {
 import { models } from "@xhire/db/node";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { loadApplication, readApplicationDbState } from "@/activities/application";
+import { loadApplication, readApplicationDbState, saveProgress } from "@/activities/application";
 
 beforeAll(() => {
 	memoryDb();
@@ -80,6 +80,19 @@ async function inviteTo(
 	});
 	return id;
 }
+
+describe("saveProgress", () => {
+	it("saves where the application stands", async () => {
+		const applicationId = ApplicationIdSchema.parse(await application({ linkedin: null }));
+
+		await saveProgress(applicationId, { stage: "analysis", state: "analyzed" });
+
+		expect(await models.applications.byId(applicationId)).toMatchObject({
+			stage: "analysis",
+			state: "analyzed",
+		});
+	});
+});
 
 describe("readApplicationDbState", () => {
 	it("reads an application the candidate has only just applied with as nothing done", async () => {

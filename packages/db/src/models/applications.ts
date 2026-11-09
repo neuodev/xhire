@@ -22,14 +22,6 @@ import { batch, db, rowid, type Tables } from "@/db";
 import { countOf } from "@/models/budgets";
 import { listedSkills } from "@/models/candidates";
 import {
-	isEvaluated,
-	isFlagged,
-	type OnApplication,
-	sinceOf,
-	stageOf,
-	stateOf,
-} from "@/models/progress";
-import {
 	type Applicant,
 	type ApplicantDetails,
 	ApplicantDetailsSchema,
@@ -61,11 +53,40 @@ import { CursorSchema, type Page } from "@/schemas/page";
 import {
 	APPLICANT_STATES,
 	ApplicantProgressSchema,
+	type ApplicantStanding,
+	ApplicantStandingSchema,
 	type ApplicantState,
 	type ApplicantStatus,
 	type ListedApplicant,
 	STATUS_BY_STATE,
 } from "@/schemas/progress";
+
+/** An expression on `applications`, in the query using it. */
+type OnApplication = ExpressionBuilder<Tables, "applications">;
+
+/** Whether the analysis flagged the application: its score holds a flag. */
+function isFlagged(eb: OnApplication) {
+	return eb.exists(
+		eb
+			.selectFrom("stageScores")
+			.select("stageScores.applicationId")
+			.whereRef("stageScores.applicationId", "=", "applications.id")
+			.where("stageScores.stage", "=", "analysis")
+			.where((score) =>
+				score(score.fn("json_array_length", ["stageScores.flags"]), ">", score.lit(0)),
+			),
+	);
+}
+
+/** Whether the application's assessment was evaluated. */
+function isEvaluated(eb: OnApplication) {
+	return eb.exists(
+		eb
+			.selectFrom("assessmentEvaluations")
+			.select("assessmentEvaluations.applicationId")
+			.whereRef("assessmentEvaluations.applicationId", "=", "applications.id"),
+	);
+}
 
 /**
  * The application's interview of this kind, as a JSON object, for getFullState; null before an
@@ -187,6 +208,9 @@ function selectViews() {
 			"applications.cvId",
 			"applications.salaryMin",
 			"applications.salaryMax",
+			"applications.stage",
+			"applications.state",
+			"applications.since",
 			"applications.createdAt",
 			"cvs.name as cvName",
 			"jobs.code as jobCode",
@@ -265,11 +289,8 @@ function listed(values: readonly string[]) {
 	return sql<{ value: string }>`json_each(${JSON.stringify(values)})`.as("listed");
 }
 
-/**
- * The job's applicants, narrowed to `people` and to `filters` when given, their state read at
- * `now` in ms.
- */
-function selectForJob({ orgId, jobId, people, filters }: JobApplicants, now: number) {
+/** The job's applicants, narrowed to `people` and to `filters` when given. */
+function selectForJob({ orgId, jobId, people, filters }: JobApplicants) {
 	return selectApplicants(orgId)
 		.where("applications.jobId", "=", jobId)
 		.$call((query) => {
@@ -280,7 +301,7 @@ function selectForJob({ orgId, jobId, people, filters }: JobApplicants, now: num
 		})
 		.$call((query) => {
 			if (filters === undefined) return query;
-			return query.where(matching(filters, now));
+			return query.where(matching(filters));
 		});
 }
 
@@ -288,15 +309,14 @@ function selectForJob({ orgId, jobId, people, filters }: JobApplicants, now: num
 type OnApplicant = ExpressionBuilder<Tables, "applications" | "candidates" | "locations">;
 
 /**
- * The applicants the filters keep (ApplicantFiltersSchema), their state read at `now` in ms: one
- * of the values chosen in each filter set, an empty filter adding no condition, so
- * NO_APPLICANT_FILTERS keeps everyone.
+ * The applicants the filters keep (ApplicantFiltersSchema): one of the values chosen in each
+ * filter set, an empty filter adding no condition, so NO_APPLICANT_FILTERS keeps everyone.
  */
-function matching(filters: ApplicantFilters, now: number) {
+function matching(filters: ApplicantFilters) {
 	return (eb: OnApplicant) => {
 		const conditions = [
-			ifChosen(filters.stages, (stages) => eb(stageOf(eb), "in", stages)),
-			ifChosen(filters.statuses, (statuses) => eb(stateOf(eb, now), "in", statesIn(statuses))),
+			ifChosen(filters.stages, (stages) => eb("applications.stage", "in", stages)),
+			ifChosen(filters.statuses, (statuses) => eb("applications.state", "in", statesIn(statuses))),
 			ifChosen(filters.places, (places) => {
 				const chosen = eb.selectFrom(listed(places)).select("listed.value");
 				return eb.or([eb("locations.id", "in", chosen), eb("locations.parentId", "in", chosen)]);
@@ -481,16 +501,11 @@ export class Applications {
 
 		/** Where the page starts: after the place the cursor keeps; at the first without one. */
 		const from = after === null ? null : cursorFor(sort, after);
-		const now = Date.now();
-		const rows = await selectForJob(scope, now)
-			.select((eb) => [
-				stageOf(eb).as("stage"),
-				stateOf(eb, now).as("state"),
-				sinceOf(eb).as("since"),
-			])
+		const rows = await selectForJob(scope)
+			.select(["applications.stage", "applications.state", "applications.since"])
 			.$call((query) => {
 				if (stage === null) return query;
-				return query.where((eb) => eb(stageOf(eb), "=", stage));
+				return query.where("applications.stage", "=", stage);
 			})
 			.$call((query) => {
 				if (from === null) return query;
@@ -514,10 +529,10 @@ export class Applications {
 	 * keep when given; 0 for a stage no one is at, and for another organization's job.
 	 */
 	async countByStage(scope: JobApplicants): Promise<Record<Stage, number>> {
-		const rows = await selectForJob(scope, Date.now())
+		const rows = await selectForJob(scope)
 			.clearSelect()
-			.select((eb) => [stageOf(eb).as("stage"), eb.fn.countAll<number>().as("count")])
-			.groupBy("stage")
+			.select((eb) => ["applications.stage", eb.fn.countAll<number>().as("count")])
+			.groupBy("applications.stage")
 			.execute();
 		return byStage((stage) => countOf(rows, stage));
 	}
@@ -660,6 +675,29 @@ export class Applications {
 	}
 
 	/**
+	 * Saves where the application stands, which its workflow does at each change. `since` moves only
+	 * with the stage, so running again changes nothing:
+	 *   analysis, reading since 900;  { analysis, analyzed } at 950     → analysis, analyzed since 900
+	 *   analysis, analyzed since 900; { screening, inviting } at 1,000  → screening, inviting since 1,000
+	 */
+	async saveProgress(id: ApplicationId, standing: ApplicantStanding): Promise<void> {
+		const parsed = ApplicantStandingSchema.parse(standing);
+		await db
+			.updateTable("applications")
+			.set((eb) => ({
+				...parsed,
+				since: eb
+					.case()
+					.when("stage", "=", parsed.stage)
+					.then(eb.ref("since"))
+					.else(Date.now())
+					.end(),
+			}))
+			.where("id", "=", ApplicationIdSchema.parse(id))
+			.execute();
+	}
+
+	/**
 	 * Counts a report from the application to its job, and gives the report its version: later reports
 	 * have higher ones, so the job can tell which is newest. A report also settles the move the job
 	 * ordered, as the application has now said where that left it. Safe to run again, which only spends
@@ -733,8 +771,9 @@ export class Applications {
 
 		/**
 		 * The unique index keeps one application per candidate and job. The update changes nothing, and
-		 * makes applying again give the first row back.
+		 * makes applying again give the first row back, its progress as it stands.
 		 */
+		const now = Date.now();
 		const row = await db
 			.insertInto("applications")
 			.values({
@@ -744,7 +783,10 @@ export class Applications {
 				cvId: CvIdSchema.parse(cvId),
 				salaryMin,
 				salaryMax,
-				createdAt: Date.now(),
+				stage: "analysis",
+				state: "reading",
+				since: now,
+				createdAt: now,
 			})
 			.onConflict((conflict) => conflict.columns(["jobId", "userId"]).doUpdateSet({ jobId: job }))
 			.returningAll()

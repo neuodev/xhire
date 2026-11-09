@@ -204,15 +204,14 @@ describe("ApplicantList", () => {
 		expect(html).not.toContain("<time");
 	});
 
-	it("gives time in stage in its largest whole unit, empty before an invitation", () => {
+	it("gives time in stage in its largest whole unit", () => {
 		const applied = row("Ahmed Ali", { stage: "analysis", state: "reading" });
-		const at = (since: number | null) =>
+		const at = (since: number) =>
 			listOf([{ ...applied, progress: { ...applied.progress, since } }], { properties: ["time"] });
 
 		expect(at(Date.now() - 3.5 * DAY_MS)).toContain(">3 days<");
 		expect(at(Date.now() - DAY_MS / 4)).toContain(">6 hr<");
 		expect(at(Date.now() - DAY_MS / 48)).toContain(">30 min<");
-		expect(at(null)).toContain('<span class="w-16 shrink-0"></span>');
 	});
 
 	it("lays the board out in a column per stage, the earliest first", () => {

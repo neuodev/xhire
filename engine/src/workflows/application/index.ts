@@ -1,6 +1,11 @@
 import { condition, makeContinueAsNewFunc, workflowInfo } from "@temporalio/workflow";
+import type { ApplicantStanding } from "@xhire/db/schemas";
 import type { ApplicationArgs, ApplicationIdlePhase, ApplicationWorkPhase } from "@xhire/workflows";
-import { readApplicationDbState, signalPhaseReached } from "@/workflows/application/activities";
+import {
+	readApplicationDbState,
+	saveProgress,
+	signalPhaseReached,
+} from "@/workflows/application/activities";
 import { analyze } from "@/workflows/application/analysis";
 import {
 	evaluateAssessment,
@@ -19,6 +24,7 @@ import {
 import { isIdle, isSamePhase } from "@/workflows/application/phase";
 import { probeInterview } from "@/workflows/application/probe";
 import { rebuildState } from "@/workflows/application/rebuild";
+import { readStanding } from "@/workflows/application/standing";
 import {
 	type ApplicationRunState,
 	ApplicationRunStateSchema,
@@ -46,6 +52,7 @@ import { renderInterviewVideo } from "@/workflows/application/video";
  *   when its charge is held and their repository archived, then evaluated, or go dormant
  *   (assessment.ts). Once it is evaluated, moving them on holds the technical interview's charge,
  *   packs their repository's HEAD, writes its plan and invites them (technical.ts).
+ * - Each change of where it stands is saved to D1 (`saveStanding`), which its job's applicants list reads.
  * - Each idle phase it comes to rest in, it tells its job (job.ts) before it sleeps, once D1 says so.
  *   Most work passes in seconds, so resting is where a candidate stands: evaluated, abandoned, or
  *   dormant. A video takes longer, and the job does not hear of the candidate until it is built.
@@ -80,7 +87,9 @@ export async function application({
 }: ApplicationRun): Promise<void> {
 	const starting = await readStartingState({ applicationId, state: carried });
 	const state = ApplicationState.from(starting).listen();
+	let saved: ApplicantStanding | null = null;
 	while (true) {
+		saved = await saveStanding(state, saved);
 		const phase = state.determinePhase();
 		if (!isIdle(phase)) {
 			await findWork(phase)(state);
@@ -89,6 +98,23 @@ export async function application({
 		const rest = state.hasReported(phase) ? sleep : reportPhase;
 		await rest(state, phase);
 	}
+}
+
+/**
+ * Saves where the application stands when it has moved, and gives what D1 now holds. Each run saves
+ * it once on starting, as what the last one held may not be there:
+ *   nothing saved yet                → saved
+ *   saved screening, invited; same   → left
+ *   saved screening, invited; started → saved
+ */
+async function saveStanding(
+	state: ApplicationState,
+	saved: ApplicantStanding | null,
+): Promise<ApplicantStanding> {
+	const standing = readStanding(state.stage);
+	if (saved?.stage === standing.stage && saved.state === standing.state) return saved;
+	await saveProgress(state.applicationId, standing);
+	return standing;
 }
 
 /**

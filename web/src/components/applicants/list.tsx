@@ -489,13 +489,12 @@ const DAY_MS = 24 * HOUR_MS;
 /**
  * How long the applicant has been at their stage while shown, in its largest whole unit, in a
  * column of its own: 3 days 5 hours → "3 days";  5 hours 40 minutes → "5 hr";  12 minutes →
- * "12 min". Empty while they wait for an interview's invitation, which has no time yet.
+ * "12 min".
  */
-function TimeInStage({ since, show }: { since: number | null; show: boolean }) {
+function TimeInStage({ since, show }: { since: number; show: boolean }) {
 	const format = useFormatter();
 	const now = useNow().getTime();
 	if (!show) return null;
-	if (since === null) return <span className="w-16 shrink-0" />;
 	const elapsed = largestUnit(now - since);
 	return (
 		<span className="w-16 shrink-0 text-end text-body-sm text-mute tabular-nums">
