@@ -99,6 +99,7 @@ export default defineConfig({
 				"src/components/applicants/application/overview.tsx",
 				"src/components/applicants/application/pager.tsx",
 				"src/components/applicants/application/panel.tsx",
+				"src/components/applicants/application/screening.tsx",
 				"src/components/applicants/application/submission.tsx",
 				"src/components/call/repository/workspace.ts",
 				"src/components/applicants/display.ts",

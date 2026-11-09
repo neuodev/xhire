@@ -146,7 +146,7 @@ export function GroupHeader({
 }: {
 	icon: ReactNode;
 	title: string;
-	count: string;
+	count?: string;
 	fold?: Fold;
 } & VariantProps<typeof groupSticks>) {
 	return (
@@ -155,11 +155,17 @@ export function GroupHeader({
 				<GroupBlock fold={fold}>
 					{icon}
 					<span className="text-ui-label text-ink">{title}</span>
-					<span className="text-body-sm text-mute tabular-nums">{count}</span>
+					<GroupCount count={count} />
 				</GroupBlock>
 			</h2>
 		</div>
 	);
+}
+
+/** How many a group holds, in grey; nothing for a group whose rows say it. */
+function GroupCount({ count }: { count: string | undefined }) {
+	if (count === undefined) return null;
+	return <span className="text-body-sm text-mute tabular-nums">{count}</span>;
 }
 
 /** How a group's header folds it: its button's analytics id. */
@@ -300,17 +306,52 @@ export function FoldRow({
 	children: ReactNode;
 }) {
 	return (
+		<FoldLine
+			track={track}
+			line={
+				<>
+					<FoldCaret />
+					<RowColumns name={name}>{details}</RowColumns>
+					{end}
+				</>
+			}
+		>
+			{children}
+		</FoldLine>
+	);
+}
+
+/** A row's caret, turned while it is closed (from the right in Arabic). */
+export function FoldCaret() {
+	return (
+		<ChevronDown
+			aria-hidden
+			className="size-3.5 shrink-0 text-faint transition duration-150 group-not-data-panel-open:-rotate-90 rtl:group-not-data-panel-open:rotate-90"
+		/>
+	);
+}
+
+/**
+ * A row that opens in place, whatever its line holds, its caret (FoldCaret) among it: `line`, and
+ * under it what it opens.
+ *   <FoldLine track="…" line={<Question />}>…</FoldLine>
+ */
+export function FoldLine({
+	track,
+	line,
+	children,
+}: {
+	track: string;
+	line: ReactNode;
+	children: ReactNode;
+}) {
+	return (
 		<Collapsible.Root render={<li />}>
 			<Collapsible.Trigger
 				data-track={track}
 				className={cx(rowVariants(), "w-full cursor-pointer text-start")}
 			>
-				<ChevronDown
-					aria-hidden
-					className="size-3.5 shrink-0 text-faint transition duration-150 group-not-data-panel-open:-rotate-90 rtl:group-not-data-panel-open:rotate-90"
-				/>
-				<RowColumns name={name}>{details}</RowColumns>
-				{end}
+				{line}
 			</Collapsible.Trigger>
 			<Collapsible.Panel className="flex flex-col gap-2 ps-10.5 pe-4 pt-0.5 pb-3 text-body-md text-body">
 				{children}

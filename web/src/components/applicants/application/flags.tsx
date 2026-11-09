@@ -10,8 +10,8 @@ import { GroupHeader, ListRows, RowColumns, rowVariants } from "@/components/com
 const MONTH = /^\d{4}-\d{2}$/;
 
 /**
- * A group of rows under their count; nothing without any. 4px after the icon makes the header's
- * 8px gap the rows' 12px, so its title lines up with their names.
+ * A group of rows, under their count when given; nothing with a count of none. 4px after the icon
+ * makes the header's 8px gap the rows' 12px, so its title lines up with their names.
  */
 export function RowGroup({
 	icon,
@@ -21,17 +21,18 @@ export function RowGroup({
 }: {
 	icon: ReactNode;
 	title: string;
-	count: number;
+	count?: number;
 	children: ReactNode;
 }) {
 	const amount = useAmount();
 	if (count === 0) return null;
+	const shown = count === undefined ? undefined : amount(count);
 	return (
 		<section className="-mx-2">
 			<GroupHeader
 				icon={<span className="me-1 flex">{icon}</span>}
 				title={title}
-				count={amount(count)}
+				count={shown}
 				below="toolbar"
 			/>
 			<ListRows>{children}</ListRows>

@@ -5,18 +5,17 @@
 
 import type { AssessmentReport, AssessmentSubmission, StageStates } from "@xhire/db/schemas";
 import { KeyRound } from "lucide-react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { type Check, countMet, readChecks } from "@/applications/overview";
 import type { AssessmentView } from "@/components/applicants/application/address";
 import { Likeliest } from "@/components/applicants/application/answers";
-import { StageEmpty } from "@/components/applicants/application/panel";
+import { StageEmpty, Standing, useDate } from "@/components/applicants/application/panel";
 import {
 	SubmissionCode,
 	SubmissionCodeSkeleton,
 } from "@/components/applicants/application/submission";
-import { StagePicture } from "@/components/applicants/empty";
 import { githubLink, LinkProperty } from "@/components/applicants/links";
 import { useAmount } from "@/components/applications/salary";
 import {
@@ -28,7 +27,6 @@ import {
 	Property,
 	PropertyCard,
 } from "@/components/common/document";
-import { Empty } from "@/components/common/empty";
 import { Skeleton } from "@/components/common/skeleton";
 import { type Status, StatusIcon } from "@/components/common/status";
 
@@ -96,6 +94,7 @@ function InstructionsView({
 	if (instructions === null)
 		return (
 			<Standing
+				stage="assessment"
 				title={t("views.instructions")}
 				intro={t("assessment.noInstructions")}
 				rail={rail}
@@ -125,26 +124,26 @@ function CodeView({
 	const stages = useTranslations("billing.stages");
 	if (record.submission.submittedAt === null)
 		return (
-			<Standing title={stages("assessment")} intro={t(`assessment.waiting.${state}`)} rail={rail} />
+			<Standing
+				stage="assessment"
+				title={stages("assessment")}
+				intro={t(`assessment.waiting.${state}`)}
+				rail={rail}
+			/>
 		);
 	const code = t("views.code");
 	if (record.report?.skipped)
-		return <Standing title={code} intro={t("assessment.unreadable")} rail={rail} />;
+		return (
+			<Standing stage="assessment" title={code} intro={t("assessment.unreadable")} rail={rail} />
+		);
 	return (
 		<SubmissionCode
 			url={head}
 			rail={rail}
-			missing={<Standing title={code} intro={t("assessment.missing")} rail={rail} />}
+			missing={
+				<Standing stage="assessment" title={code} intro={t("assessment.missing")} rail={rail} />
+			}
 		/>
-	);
-}
-
-/** Nothing to read yet, or at all: the stage's picture and which, beside the rail. */
-function Standing({ title, intro, rail }: { title: string; intro: string; rail: ReactNode }) {
-	return (
-		<Document properties={rail}>
-			<Empty picture={<StagePicture stage="assessment" />} title={title} intro={intro} />
-		</Document>
 	);
 }
 
@@ -160,15 +159,6 @@ function Rail({ record }: { record: AssessmentRecord }) {
 			<SecretsCard report={record.report} />
 		</Properties>
 	);
-}
-
-/** A date as the rail writes it, in Western digits; null for one that has not come. */
-function useDate(): (at: number | null) => string | null {
-	const format = useFormatter();
-	return (at) => {
-		if (at === null) return null;
-		return format.dateTime(at, { dateStyle: "medium", numberingSystem: "latn" });
-	};
 }
 
 /** When it was assigned and opened, and when the reminders gave up; only until it is submitted. */

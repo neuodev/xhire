@@ -398,7 +398,65 @@
 					"options": {
 						"none": "لا توجد خبرة",
 						"internships-only": "تدريب فقط",
-						"work": "وظيفة واحدة على الأقل"
+						"work": "وظيفة واحدة على الأقل",
+						"unclear": "لا يمكن الحكم",
+						"vague": "الأدوار فقط",
+						"general": "نتائج قليلة",
+						"concrete": "نتائج واضحة"
+					}
+				},
+				"ownership": {
+					"name": "الدور الشخصي",
+					"options": {
+						"unclear": "لا يمكن الحكم",
+						"team-only": "عمل الفريق فقط",
+						"mixed": "غير محدد",
+						"own": "واضح"
+					}
+				},
+				"technical-depth": {
+					"name": "العمق التقني",
+					"options": {
+						"unclear": "لا يمكن الحكم",
+						"surface": "الأدوات فقط",
+						"working": "طريقة الاستخدام",
+						"deep": "الأسباب والبدائل"
+					}
+				},
+				"ai-judgement": {
+					"name": "تقييم نتائج الـ AI",
+					"options": {
+						"unclear": "لا يمكن الحكم",
+						"none": "غير مستخدم",
+						"uncritical": "قبول دون مراجعة",
+						"critical": "مراجعة دقيقة"
+					}
+				},
+				"collaboration": {
+					"name": "العمل مع الآخرين",
+					"options": {
+						"unclear": "لا يمكن الحكم",
+						"evasive": "إجابة غير واضحة",
+						"general": "إجابة عامة",
+						"specific": "أمثلة حقيقية"
+					}
+				},
+				"problem-solving": {
+					"name": "حل المشكلات",
+					"options": {
+						"unclear": "لا يمكن الحكم",
+						"vague": "طريقة غير واضحة",
+						"reactive": "خطوات دون أسباب",
+						"reasoned": "طريقة مدروسة"
+					}
+				},
+				"stands-behind-cv": {
+					"name": "مطابقة السيرة الذاتية",
+					"options": {
+						"unclear": "لا يمكن الحكم",
+						"contradicted": "غير مطابقة",
+						"wavered": "تردد عند السؤال",
+						"stands-behind": "مطابقة"
 					}
 				},
 				"experience-relevance": {
@@ -600,6 +658,42 @@
 						"mixed": "متفاوتة",
 						"planned": "مهام واضحة"
 					}
+				}
+			},
+			"screening": {
+				"held": "التاريخ",
+				"length": "المدة",
+				"ended": "سبب الانتهاء",
+				"questions": "الأسئلة",
+				"notes": "الملاحظات",
+				"general": "عامة",
+				"video": "الفيديو",
+				"videoWaiting": "غير جاهز بعد",
+				"shown": "ظهر",
+				"missed": "لم يظهر",
+				"endReasons": {
+					"covered": "اكتملت الأسئلة",
+					"out-of-time": "انتهى الوقت",
+					"candidate-left": "خرج المرشح",
+					"candidate-asked": "أنهاها المرشح"
+				},
+				"status": {
+					"pending": "لم يُطرح",
+					"in-progress": "لم يكتمل",
+					"done": "تمت الإجابة",
+					"skipped": "تم التخطي"
+				},
+				"waiting": {
+					"invited": "تنتهي الدعوة في {date}",
+					"expired": "انتهت الدعوة في {date}",
+					"completed": "انتهت قبل السؤال الأول"
+				},
+				"sections": {
+					"resume-walkthrough": "المسيرة المهنية",
+					"technical-skills": "المهارات التقنية",
+					"ai-in-daily-work": "الـ AI في العمل",
+					"culture-fit": "أسلوب العمل",
+					"past-situations": "مواقف من العمل"
 				}
 			},
 			"assessment": {

@@ -1,6 +1,6 @@
 import type { Stage } from "@xhire/common";
 import type { StageStates } from "@xhire/db/schemas";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import type {
@@ -13,24 +13,27 @@ import { Document } from "@/components/common/document";
 import { Empty } from "@/components/common/empty";
 
 /**
- * What the open tab shows: `overview` on the overview, `analysis` and `assessment` at their view
- * once the applicant is in that stage, and a stage's document on its tab.
+ * What the open tab shows: `overview` on the overview, `analysis`, `screening` and `assessment` at
+ * their view once the applicant is in that stage, and a stage's document on its tab.
  */
 export function ApplicationPanel({
 	address,
 	states,
 	overview,
 	analysis,
+	screening,
 	assessment,
 }: {
 	address: Address;
 	states: StageStates;
 	overview: ReactNode;
 	analysis(view: AnalysisView): ReactNode;
+	screening(state: NonNullable<StageStates["screening"]>): ReactNode;
 	assessment(view: AssessmentView, state: NonNullable<StageStates["assessment"]>): ReactNode;
 }) {
 	if (address.tab === "overview") return overview;
 	if (address.tab === "analysis" && states.analysis !== null) return analysis(address.view);
+	if (address.tab === "screening" && states.screening !== null) return screening(states.screening);
 	if (address.tab === "assessment" && states.assessment !== null)
 		return assessment(address.view, states.assessment);
 	return <StageEmpty stage={address.tab} state={states[address.tab]} />;
@@ -47,9 +50,33 @@ export function useStanding(state: StageStates[Stage]): string {
 export function StageEmpty({ stage, state }: { stage: Stage; state: StageStates[Stage] }) {
 	const t = useTranslations("billing.stages");
 	const standing = useStanding(state);
+	return <Standing stage={stage} title={t(stage)} intro={standing} />;
+}
+
+/** Nothing to read yet, or at all: the stage's picture and which, beside any rail. */
+export function Standing({
+	stage,
+	title,
+	intro,
+	rail,
+}: {
+	stage: Stage;
+	title: string;
+	intro: string;
+	rail?: ReactNode;
+}) {
 	return (
-		<Document>
-			<Empty picture={<StagePicture stage={stage} />} title={t(stage)} intro={standing} />
+		<Document properties={rail}>
+			<Empty picture={<StagePicture stage={stage} />} title={title} intro={intro} />
 		</Document>
 	);
+}
+
+/** A date as a rail writes it, in Western digits; null for one that has not come. */
+export function useDate(): (at: number | null) => string | null {
+	const format = useFormatter();
+	return (at) => {
+		if (at === null) return null;
+		return format.dateTime(at, { dateStyle: "medium", numberingSystem: "latn" });
+	};
 }

@@ -398,7 +398,65 @@
 					"options": {
 						"none": "No experience",
 						"internships-only": "Internships only",
-						"work": "At least one job"
+						"work": "At least one job",
+						"unclear": "Can't tell",
+						"vague": "Roles only",
+						"general": "Few results",
+						"concrete": "Clear results"
+					}
+				},
+				"ownership": {
+					"name": "Personal role",
+					"options": {
+						"unclear": "Can't tell",
+						"team-only": "Team only",
+						"mixed": "Not specific",
+						"own": "Clear"
+					}
+				},
+				"technical-depth": {
+					"name": "Technical depth",
+					"options": {
+						"unclear": "Can't tell",
+						"surface": "Tools only",
+						"working": "How it was used",
+						"deep": "Reasons and trade-offs"
+					}
+				},
+				"ai-judgement": {
+					"name": "Judging AI output",
+					"options": {
+						"unclear": "Can't tell",
+						"none": "Not used",
+						"uncritical": "Accepted unchecked",
+						"critical": "Checked"
+					}
+				},
+				"collaboration": {
+					"name": "Working with people",
+					"options": {
+						"unclear": "Can't tell",
+						"evasive": "No real answer",
+						"general": "General answer",
+						"specific": "Real examples"
+					}
+				},
+				"problem-solving": {
+					"name": "Problem solving",
+					"options": {
+						"unclear": "Can't tell",
+						"vague": "No clear approach",
+						"reactive": "Steps, little reasoning",
+						"reasoned": "Clear reasoning"
+					}
+				},
+				"stands-behind-cv": {
+					"name": "CV claims",
+					"options": {
+						"unclear": "Can't tell",
+						"contradicted": "Contradicted",
+						"wavered": "Wavered when pressed",
+						"stands-behind": "Backed with details"
 					}
 				},
 				"experience-relevance": {
@@ -600,6 +658,42 @@
 						"mixed": "Mixed",
 						"planned": "Clear tasks"
 					}
+				}
+			},
+			"screening": {
+				"held": "Date",
+				"length": "Length",
+				"ended": "Ended",
+				"questions": "Questions",
+				"notes": "Notes",
+				"general": "General",
+				"video": "Video",
+				"videoWaiting": "Not ready yet",
+				"shown": "Shown",
+				"missed": "Not shown",
+				"endReasons": {
+					"covered": "Questions covered",
+					"out-of-time": "Out of time",
+					"candidate-left": "Candidate left",
+					"candidate-asked": "Candidate asked to end"
+				},
+				"status": {
+					"pending": "Not asked",
+					"in-progress": "Not finished",
+					"done": "Answered",
+					"skipped": "Skipped"
+				},
+				"waiting": {
+					"invited": "The invitation runs out on {date}",
+					"expired": "The invitation ran out on {date}",
+					"completed": "Ended before the first question"
+				},
+				"sections": {
+					"resume-walkthrough": "Career so far",
+					"technical-skills": "Technical skills",
+					"ai-in-daily-work": "AI at work",
+					"culture-fit": "Ways of working",
+					"past-situations": "Situations from work"
 				}
 			},
 			"assessment": {
