@@ -885,6 +885,7 @@
 		"signInAsNamed": "Sign in as {name} ({email})",
 		"viewAsCandidate": "View the application as the candidate",
 		"viewAsRecruiter": "View the application as the recruiter",
+		"advanceToNextStage": "Advance to the next stage",
 		"moveToAssessment": "Move to assessment",
 		"rewindToAssessment": "Rewind the application to the assessment",
 		"moveToTechnicalInterview": "Move to the technical interview",
