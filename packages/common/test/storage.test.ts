@@ -67,6 +67,38 @@ describe("storage", () => {
 		);
 	});
 
+	it.each(["cv", "linkedin", "github"] as const)(
+		"keeps the request for the %s's summary with what analysing it sent",
+		(source) => {
+			const summary = application.analysis.prompts.summary[source];
+			const folder = `${FOLDER}/analysis/prompts/summary/${source}`;
+
+			expect(summary.folder(APPLICATION)).toBe(folder);
+			expect(summary.prompt(APPLICATION)).toBe(`${folder}/prompt.txt`);
+			expect(summary.schema(APPLICATION)).toBe(`${folder}/schema.json`);
+			expect(summary.attempt(APPLICATION, 2)).toBe(`${folder}/attempt-2.json`);
+			expect(summary.answer(APPLICATION)).toBe(`${folder}/answer.json`);
+		},
+	);
+
+	it("keeps the sources' summaries in one folder of analysis's prompts", () => {
+		expect(application.analysis.prompts.summary.folder(APPLICATION)).toBe(
+			`${FOLDER}/analysis/prompts/summary`,
+		);
+	});
+
+	it("keeps the request for the assessment's and each interview's summary in its own prompts", () => {
+		const assessment = application.assessment.prompts.summary;
+		const screening = application.interviews.screening.prompts.summary;
+		const technical = application.interviews.technical.prompts.summary;
+
+		expect(assessment.folder(APPLICATION)).toBe(`${FOLDER}/assessment/prompts/summary`);
+		expect(screening.folder(APPLICATION)).toBe(`${FOLDER}/interviews/screening/prompts/summary`);
+		expect(technical.answer(APPLICATION)).toBe(
+			`${FOLDER}/interviews/technical/prompts/summary/answer.json`,
+		);
+	});
+
 	it("names each of a request's files on its own", () => {
 		const cv = application.analysis.prompts.cv;
 		const folder = `${FOLDER}/analysis/prompts/cv`;

@@ -8,9 +8,17 @@ import {
 import { sql } from "kysely";
 
 import { batch, db } from "@/db";
+import type { Summary } from "@/schemas/summaries";
 
-/** What the technical interview's requests are for, after its plan: its calls, and its evaluation. */
-const TECHNICAL_TASKS = ["technical-interview", "technical-evaluation"] as const;
+/** What the technical interview's requests are for, after its plan. */
+const TECHNICAL_TASKS = [
+	"technical-interview",
+	"technical-evaluation",
+	"technical-summary",
+] as const;
+
+/** The summaries of the stages after candidate analysis. */
+const SUBJECTS_AFTER_ANALYSIS = ["screening", "assessment", "technical"] as const;
 
 /**
  * Development's destructive tools, kept apart from the models the product runs on, so nothing
@@ -22,7 +30,7 @@ const TECHNICAL_TASKS = ["technical-interview", "technical-evaluation"] as const
  * evaluation), deleting what happened since; its caller checks first that it runs in development
  * (web/src/server/inspect.ts, web/src/server/assessments/rewind.ts, web/src/server/technical/rewind.ts),
  * and does what D1 does not hold itself (the workflow's run, ended before and started again after, and
- * the bucket's files).
+ * the bucket's files). Each also deletes the summaries of the stages it undoes, so they are written again.
  */
 export class Dev {
 	/**
@@ -68,6 +76,7 @@ export class Dev {
 		await batch([
 			db.deleteFrom("linkedinProfiles").where("applicationId", "=", id),
 			db.deleteFrom("analyses").where("applicationId", "=", id),
+			db.deleteFrom("summaries").where("applicationId", "=", id),
 			db.deleteFrom("stageScores").where("applicationId", "=", id),
 			db.deleteFrom("interviews").where("applicationId", "=", id),
 			db.deleteFrom("assessmentSubmissions").where("applicationId", "=", id),
@@ -99,6 +108,7 @@ export class Dev {
 	async rewindPreScreeningPlan(applicationId: ApplicationId): Promise<void> {
 		const id = ApplicationIdSchema.parse(applicationId);
 		await batch([
+			deleteSummaries(id, SUBJECTS_AFTER_ANALYSIS),
 			db.deleteFrom("interviews").where("applicationId", "=", id),
 			db.deleteFrom("assessmentSubmissions").where("applicationId", "=", id),
 			db.deleteFrom("assessmentEvaluations").where("applicationId", "=", id),
@@ -141,10 +151,14 @@ export class Dev {
 		applicationId,
 		now,
 	}: {
+		/** The application to take back. */
 		applicationId: ApplicationId;
+		/** The clock, in ms since the epoch. */
 		now: number;
 	}): Promise<void> {
 		const id = ApplicationIdSchema.parse(applicationId);
+
+		/** The interview to reopen, and its charge: both there, or nothing to reopen. */
 		const [interview, charge] = await Promise.all([
 			db
 				.selectFrom("interviews")
@@ -164,6 +178,7 @@ export class Dev {
 		/** As long an invitation as the first: 7 days from now, for one of 7 days. */
 		const expiresAt = now + (interview.expiresAt - interview.invitedAt);
 		await batch([
+			deleteSummaries(id, SUBJECTS_AFTER_ANALYSIS),
 			db.deleteFrom("interviews").where("applicationId", "=", id).where("kind", "=", "technical"),
 			db.deleteFrom("interviewNotes").where("interviewId", "=", interview.id),
 			db
@@ -263,6 +278,7 @@ export class Dev {
 
 		/** Everything its evaluation and the stages after it wrote, gone at once. */
 		await batch([
+			deleteSummaries(id, SUBJECTS_AFTER_ANALYSIS),
 			db.deleteFrom("interviews").where("applicationId", "=", id).where("kind", "=", "technical"),
 			db.deleteFrom("interviewEvaluations").where("interviewId", "=", interview.id),
 			db.deleteFrom("assessmentSubmissions").where("applicationId", "=", id),
@@ -273,7 +289,13 @@ export class Dev {
 				.where("applicationId", "=", id)
 				.where((usage) =>
 					usage.or([
-						usage("task", "in", ["screening-evaluation", "assessment", ...TECHNICAL_TASKS]),
+						usage("task", "in", [
+							"screening-evaluation",
+							"screening-summary",
+							"assessment",
+							"assessment-summary",
+							...TECHNICAL_TASKS,
+						]),
 						usage.and([
 							usage("task", "=", "interview-plan"),
 							usage(findPromptsFolder(id, "screening"), "!=", 1),
@@ -323,6 +345,7 @@ export class Dev {
 	async rewindToAssessment(applicationId: ApplicationId): Promise<void> {
 		const id = ApplicationIdSchema.parse(applicationId);
 		await batch([
+			deleteSummaries(id, ["assessment", "technical"]),
 			db.deleteFrom("interviews").where("applicationId", "=", id).where("kind", "=", "technical"),
 			db.deleteFrom("assessmentSubmissions").where("applicationId", "=", id),
 			db.deleteFrom("assessmentEvaluations").where("applicationId", "=", id),
@@ -371,10 +394,14 @@ export class Dev {
 		applicationId,
 		now,
 	}: {
+		/** The application to take back. */
 		applicationId: ApplicationId;
+		/** The clock, in ms since the epoch. */
 		now: number;
 	}): Promise<void> {
 		const id = ApplicationIdSchema.parse(applicationId);
+
+		/** The interview to reopen, and its charge: both there, or nothing to reopen. */
 		const [interview, charge] = await Promise.all([
 			db
 				.selectFrom("interviews")
@@ -394,6 +421,7 @@ export class Dev {
 		/** As long an invitation as the first: 7 days from now, for one of 7 days. */
 		const expiresAt = now + (interview.expiresAt - interview.invitedAt);
 		await batch([
+			deleteSummaries(id, ["technical"]),
 			db.deleteFrom("interviewNotes").where("interviewId", "=", interview.id),
 			db.deleteFrom("interviewSessions").where("interviewId", "=", interview.id),
 			db.deleteFrom("interviewCode").where("interviewId", "=", interview.id),
@@ -464,7 +492,9 @@ export class Dev {
 		applicationId,
 		now,
 	}: {
+		/** The application to take back. */
 		applicationId: ApplicationId;
+		/** The clock, in ms since the epoch. */
 		now: number;
 	}): Promise<void> {
 		const id = ApplicationIdSchema.parse(applicationId);
@@ -501,6 +531,7 @@ export class Dev {
 		/** As long an invitation as the first: 7 days from now, for one of 7 days. */
 		const expiresAt = now + (interview.expiresAt - interview.invitedAt);
 		await batch([
+			deleteSummaries(id, ["technical"]),
 			db
 				.deleteFrom("interviewSessions")
 				.where("interviewId", "=", interview.id)
@@ -531,7 +562,7 @@ export class Dev {
 							usage("task", "=", "technical-interview"),
 							usage("createdAt", ">", reviewEnd),
 						]),
-						usage("task", "=", "technical-evaluation"),
+						usage("task", "in", ["technical-evaluation", "technical-summary"]),
 					]),
 				),
 			db
@@ -578,12 +609,13 @@ export class Dev {
 
 		/** Everything its evaluation wrote, gone at once. */
 		await batch([
+			deleteSummaries(id, ["technical"]),
 			db.deleteFrom("interviewEvaluations").where("interviewId", "=", interview.id),
 			db.deleteFrom("stageScores").where("applicationId", "=", id).where("stage", "=", "technical"),
 			db
 				.deleteFrom("modelUsage")
 				.where("applicationId", "=", id)
-				.where("task", "=", "technical-evaluation"),
+				.where("task", "in", ["technical-evaluation", "technical-summary"]),
 			db
 				.updateTable("transactions")
 				.set({ status: "pending", resolvedAt: null })
@@ -606,6 +638,7 @@ export class Dev {
 	async rewindPreTechnicalPlan(applicationId: ApplicationId): Promise<void> {
 		const id = ApplicationIdSchema.parse(applicationId);
 		await batch([
+			deleteSummaries(id, ["technical"]),
 			db.deleteFrom("interviews").where("applicationId", "=", id).where("kind", "=", "technical"),
 			db.deleteFrom("stageScores").where("applicationId", "=", id).where("stage", "=", "technical"),
 			db
@@ -623,6 +656,14 @@ export class Dev {
 				.where("stage", "=", "technical"),
 		]);
 	}
+}
+
+/** The delete of these subjects' summaries of the application, for a batch to run. */
+function deleteSummaries(applicationId: ApplicationId, subjects: readonly Summary["subject"][]) {
+	return db
+		.deleteFrom("summaries")
+		.where("applicationId", "=", applicationId)
+		.where("subject", "in", subjects);
 }
 
 /**

@@ -1,7 +1,3 @@
-import type { Deployment } from "@/hosts";
-import type { ApplicationId, CvId, PlaygroundCallId, SessionId, UserId } from "@/ids";
-import type { InterviewKind } from "@/interview";
-
 /**
  * Where we keep every file, in our private buckets, a deployment's each (`xhire`, `xhire-preview`:
  * BUCKET_BY_DEPLOYMENT), and our public one (`xhire-assets`): the one place a bucket or a path is
@@ -54,9 +50,14 @@ import type { InterviewKind } from "@/interview";
  * each kind, so its interviews go by kind; the recruiter's agent sessions and the admin's playground
  * calls belong to no application.
  *
+ * Each stage's summary is a request to Claude about that stage, so it sits in that stage's `prompts`:
+ * …/analysis/prompts/summary/cv, …/assessment/prompts/summary, …/interviews/screening/prompts/summary.
+ *
  * Every key is joined onto its folder's (`join`), never pasted together, and every file has a function
  * named for it, so no caller writes a path.
  */
+import type { ApplicationId, CvId, SessionId, UserId } from "@/ids";
+import type { InterviewKind } from "@/interview";
 
 /** The folder of everything an application keeps of its own. */
 const APPLICATIONS = "applications";
@@ -163,8 +164,35 @@ function buildClefRequest<A extends unknown[]>(folder: (...args: A) => string) {
 }
 
 /**
- * What every interview's folder holds, whatever its kind: its plan, its calls, and the request that wrote
- * the plan, each in applications/0b6f…/interviews/<kind>:
+ * A request to Claude, asked again while its answer breaks a rule: its folder, named in `parent`, and
+ * each of its files:
+ *   buildClaudeRequest(prompts, "plan").attempt("0b6f…", 2) → …/prompts/plan/attempt-2.json
+ */
+function buildClaudeRequest(parent: (applicationId: ApplicationId) => string, name: string) {
+	const folder = (applicationId: ApplicationId): string => join(parent(applicationId), name);
+	return {
+		/** Its folder. */
+		folder,
+		/** What Claude read: …/prompt.txt */
+		prompt: (applicationId: ApplicationId): string => join(folder(applicationId), "prompt.txt"),
+		/** The JSON schema it answered in: …/schema.json */
+		schema: (applicationId: ApplicationId): string => join(folder(applicationId), "schema.json"),
+		/** One attempt's whole request, as sent: ("0b6f…", 2) → …/attempt-2.json */
+		attempt: (applicationId: ApplicationId, attempt: number): string =>
+			join(folder(applicationId), `attempt-${attempt}.json`),
+		/** Claude's whole answer: …/answer.json */
+		answer: (applicationId: ApplicationId): string => join(folder(applicationId), "answer.json"),
+	};
+}
+
+/** Where the sources' summaries are kept: …/analysis/prompts/summary */
+function sourceSummariesFolder(applicationId: ApplicationId): string {
+	return join(storage.applications.analysis.prompts.folder(applicationId), "summary");
+}
+
+/**
+ * What every interview's folder holds, whatever its kind: its plan, its calls, and the requests that wrote
+ * its plan and summary, each in applications/0b6f…/interviews/<kind>:
  *   ("screening").plan("0b6f…") → applications/0b6f…/interviews/screening/plan.json
  */
 function buildInterview(kind: InterviewKind) {
@@ -172,7 +200,6 @@ function buildInterview(kind: InterviewKind) {
 		join(storage.applications.interviews.folder(applicationId), kind);
 	const calls = (applicationId: ApplicationId): string => join(folder(applicationId), "calls");
 	const prompts = (applicationId: ApplicationId): string => join(folder(applicationId), PROMPTS);
-	const plan = (applicationId: ApplicationId): string => join(prompts(applicationId), "plan");
 	return {
 		/** …/interviews/screening */
 		folder,
@@ -191,22 +218,14 @@ function buildInterview(kind: InterviewKind) {
 			camera: (applicationId: ApplicationId, track: string): string =>
 				join(calls(applicationId), `camera-${track}-{utc}`),
 		},
-		/** The requests sent about it: to write its plan, and to evaluate its call. */
+		/** The requests sent about it: to write its plan, to summarise it, and to evaluate its call. */
 		prompts: {
 			/** …/interviews/screening/prompts */
 			folder: prompts,
-			/** The request to Sonnet for the plan, asked again while its plan breaks a rule. */
-			plan: {
-				/** …/interviews/screening/prompts/plan */
-				folder: plan,
-				/** What Sonnet read: …/prompts/plan/prompt.txt */
-				prompt: (applicationId: ApplicationId): string => join(plan(applicationId), "prompt.txt"),
-				/** The JSON schema it answered in: …/prompts/plan/schema.json */
-				schema: (applicationId: ApplicationId): string => join(plan(applicationId), "schema.json"),
-				/** One attempt's whole request, as sent: ("0b6f…", 2) → …/prompts/plan/attempt-2.json */
-				attempt: (applicationId: ApplicationId, attempt: number): string =>
-					join(plan(applicationId), `attempt-${attempt}.json`),
-			},
+			/** The request for the plan: …/interviews/screening/prompts/plan */
+			plan: buildClaudeRequest(prompts, "plan"),
+			/** The request for its summary: …/interviews/screening/prompts/summary */
+			summary: buildClaudeRequest(prompts, "summary"),
 		},
 	};
 }
@@ -255,6 +274,17 @@ export const storage = {
 				linkedin: buildClefRequest((applicationId: ApplicationId): string =>
 					join(storage.applications.analysis.prompts.folder(applicationId), "linkedin"),
 				),
+				/** Each source's summary, in a request of its own. */
+				summary: {
+					/** …/analysis/prompts/summary */
+					folder: sourceSummariesFolder,
+					/** …/analysis/prompts/summary/cv */
+					cv: buildClaudeRequest(sourceSummariesFolder, "cv"),
+					/** …/analysis/prompts/summary/linkedin */
+					linkedin: buildClaudeRequest(sourceSummariesFolder, "linkedin"),
+					/** …/analysis/prompts/summary/github */
+					github: buildClaudeRequest(sourceSummariesFolder, "github"),
+				},
 				/** Their GitHub, in three requests of its own. */
 				github: {
 					/** …/analysis/prompts/github */
@@ -319,6 +349,12 @@ export const storage = {
 				/** The one request about the submission: …/assessment/prompts/evaluation */
 				evaluation: buildClefRequest((applicationId: ApplicationId): string =>
 					join(storage.applications.assessment.prompts.folder(applicationId), "evaluation"),
+				),
+				/** The request for its summary: …/assessment/prompts/summary */
+				summary: buildClaudeRequest(
+					(applicationId: ApplicationId): string =>
+						storage.applications.assessment.prompts.folder(applicationId),
+					"summary",
 				),
 			},
 		},

@@ -1046,6 +1046,8 @@
 			"plan": "الخطة",
 			"calls": "المكالمات: transcripts وتسجيلات",
 			"evaluationRequest": "التقييم: طلب ال model",
+			"summary": "ملخص {subject, select, linkedin {LinkedIn} cv {ال CV} github {GitHub} assessment {الاختبار العملي} screening {المقابلة المبدئية} other {المقابلة التقنية}}: النتيجة",
+			"summaryRequest": "ملخص {subject, select, linkedin {LinkedIn} cv {ال CV} github {GitHub} assessment {الاختبار العملي} screening {المقابلة المبدئية} other {المقابلة التقنية}}: طلب ال model",
 			"archive": "أرشيف {file}",
 			"attempt": "{label}، المحاولة {attempt}"
 		},

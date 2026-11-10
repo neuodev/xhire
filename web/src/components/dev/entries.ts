@@ -13,8 +13,11 @@
 
 /** An entry's label: its message, the values the message reads, and its attempt, if retried. */
 export type EntryLabel = {
+	/** Its message, under `inspect.entries`. */
 	key: string;
+	/** What the message reads. */
 	values: Record<string, string>;
+	/** Which attempt it is; null for a request not retried. */
 	attempt: number | null;
 };
 
@@ -32,6 +35,10 @@ const ENTRIES: readonly (readonly [pattern: RegExp, key: string])[] = [
 	[/^interview\/(screening|technical)$/u, "interview"],
 	[/^assessment\/submission$/u, "submission"],
 	[/^assessment\/evaluation$/u, "evaluation"],
+	[/^summaries\/(?<subject>[a-z]+)$/u, "summary"],
+	[/^summary\/(?<subject>linkedin|cv|github)$/u, "summaryRequest"],
+	[/^(?<subject>assessment)\/summary$/u, "summaryRequest"],
+	[/^interviews\/(?<subject>screening|technical)\/summary$/u, "summaryRequest"],
 	[/^linkedin$/u, "linkedinRequest"],
 	[/^cv$/u, "cvRequest"],
 	[/^github\/pick$/u, "pickRequest"],
