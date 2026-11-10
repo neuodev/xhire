@@ -39,6 +39,7 @@ import type { Location } from "@/schemas/locations";
 import type { ApplicantState } from "@/schemas/progress";
 import type { Question, QuestionStatus } from "@/schemas/questions";
 import type { Skill } from "@/schemas/skills";
+import type { Summary } from "@/schemas/summaries";
 import type { Transaction } from "@/schemas/transactions";
 import type { ModelUsage } from "@/schemas/usage";
 import type { VaultAction, VaultEnv, VaultKind } from "@/schemas/vault";
@@ -260,6 +261,19 @@ export type Tables = {
 		version: number;
 		/** JSON: the move the job has ordered and the application has not reported on since; null for none. */
 		advance: string | null;
+	};
+	/** What each stage found, in words, one row per application and subject (0068_summaries.sql). */
+	summaries: {
+		/** The application (applications). */
+		applicationId: string;
+		/** What it summarises: "cv", "assessment", "screening", … */
+		subject: Summary["subject"];
+		/** The version of the prompt that wrote the row: 1. */
+		version: number;
+		/** The summary in each language it was written in, as JSON text. */
+		textByLocale: string;
+		/** When it was written, in milliseconds. */
+		createdAt: number;
 	};
 	/** What candidate analysis found about an application, one row per source (0056_analyses.sql). */
 	analyses: {

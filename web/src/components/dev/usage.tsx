@@ -55,11 +55,17 @@ const STAGE_BY_TASK: Record<Exclude<ModelUsage["task"], "interview-plan">, Stage
 	"github-pick": "analysis",
 	"github-repository": "analysis",
 	"github-pull-requests": "analysis",
+	"cv-summary": "analysis",
+	"linkedin-summary": "analysis",
+	"github-summary": "analysis",
 	"screening-interview": "screening",
 	"screening-evaluation": "screening",
+	"screening-summary": "screening",
 	"technical-interview": "technical",
 	"technical-evaluation": "technical",
+	"technical-summary": "technical",
 	assessment: "assessment",
+	"assessment-summary": "assessment",
 	"agent-turn": null,
 };
 

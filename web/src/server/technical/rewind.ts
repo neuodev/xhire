@@ -68,8 +68,8 @@ const REOPEN_TECHNICAL_REASON =
  *   2. its open run is ended, so nothing writes while the rest is wiped;
  *   3. D1 takes the interview back to just invited, its plan kept and all its calls wrote gone, its
  *      charge held again (models.dev.reopenTechnicalInterview);
- *   4. its calls, and what evaluating them sent Clef, are deleted from the bucket; its plan, and the
- *      HEAD packed for it, stay;
+ *   4. its calls, what evaluating them sent Clef and the request for its summary are deleted from the
+ *      bucket; its plan, and the HEAD packed for it, stay;
  *   5. a `resume` is sent, which starts a fresh run, finding the candidate invited: it waits for
  *      the call.
  */
@@ -89,6 +89,7 @@ export async function rewindPostTechnicalInterviewInvitation(target: DevTarget):
 	await deleteAll([
 		TECHNICAL.calls.folder(applicationId),
 		TECHNICAL.prompts.evaluation.folder(applicationId),
+		TECHNICAL.prompts.summary.folder(applicationId),
 	]);
 	await workflows().application.signal(applicationId, "resume", {});
 }
@@ -141,7 +142,8 @@ const REWIND_PRE_TECHNICAL_EVALUATION_REASON =
  *   2. its open run is ended, so nothing writes while the rest is deleted;
  *   3. its evaluation, score and what it cost are deleted from D1, its charge held again
  *      (models.dev.rewindPreTechnicalEvaluation);
- *   4. the evaluation's prompts are deleted from the bucket; the calls, the plan and the HEAD stay;
+ *   4. the prompts of its evaluation and summary are deleted from the bucket; the calls, the plan and
+ *      the HEAD stay;
  *   5. a `resume` is sent, which starts a fresh run, finding the interview ended and its charge held:
  *      it evaluates it again.
  */
@@ -157,7 +159,10 @@ export async function rewindPreTechnicalEvaluation(target: DevTarget): Promise<v
 	/** Steps 2 to 5, in that order: the run ended before anything it could write is deleted. */
 	await workflows().application.terminate(applicationId, REWIND_PRE_TECHNICAL_EVALUATION_REASON);
 	await models.dev.rewindPreTechnicalEvaluation(applicationId);
-	await deleteAll([TECHNICAL.prompts.evaluation.folder(applicationId)]);
+	await deleteAll([
+		TECHNICAL.prompts.evaluation.folder(applicationId),
+		TECHNICAL.prompts.summary.folder(applicationId),
+	]);
 	await workflows().application.signal(applicationId, "resume", {});
 }
 

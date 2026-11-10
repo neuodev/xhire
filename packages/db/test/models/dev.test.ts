@@ -28,8 +28,10 @@ import { Dev } from "@/models/dev";
 import { Interviews } from "@/models/interviews";
 import { Linkedin } from "@/models/linkedin";
 import { Scores } from "@/models/scores";
+import { Summaries } from "@/models/summaries";
 import { Transactions } from "@/models/transactions";
 import { Usage } from "@/models/usage";
+import { SUMMARY_SUBJECTS } from "@/schemas/summaries";
 
 /** An id that is no UUID, as an untyped caller could send it. */
 const MALFORMED_APPLICATION = JSON.parse('"nope"');
@@ -40,6 +42,7 @@ const evaluations = new Evaluations();
 const interviews = new Interviews();
 const linkedin = new Linkedin();
 const scores = new Scores();
+const summaries = new Summaries();
 const analyses = new Analyses();
 const submissions = new Submissions();
 const transactions = new Transactions();
@@ -47,6 +50,9 @@ const usage = new Usage();
 
 /** A week, in ms. */
 const WEEK_MS = 7 * 24 * 3_600_000;
+
+/** The subjects left summarised once the technical interview is undone, in name order. */
+const ALL_BUT_TECHNICAL = ["assessment", "cv", "github", "linkedin", "screening"];
 
 /** The credit each test's organisation is granted, in credits. */
 const GRANT = egp(500).units;
@@ -343,6 +349,90 @@ async function rowsOf(applicationId: ApplicationId) {
 		transactions: await count("transactions"),
 	};
 }
+
+/** Writes a summary of every subject of the application. */
+async function summarize(applicationId: ApplicationId): Promise<void> {
+	await Promise.all(
+		SUMMARY_SUBJECTS.map((subject) =>
+			summaries.save({
+				applicationId,
+				subject,
+				version: 1,
+				textByLocale: { en: "What it found." },
+				createdAt: 1,
+			}),
+		),
+	);
+}
+
+/** The subjects the application still has a summary of, in name order. */
+async function readSummarized(applicationId: ApplicationId) {
+	const found = await summaries.ofApplication(applicationId);
+	return found.map(({ subject }) => subject).sort();
+}
+
+describe("what a rewind does to the summaries", () => {
+	/** An application summarised at every stage. */
+	async function summarized(): Promise<Applied> {
+		const applied = await application();
+		await summarize(applied.applicationId);
+		return applied;
+	}
+
+	it("deletes them all, going back to candidate analysis", async () => {
+		const { applicationId } = await summarized();
+
+		await dev.rewindToCandidateAnalysis(applicationId);
+
+		expect(await readSummarized(applicationId)).toEqual([]);
+	});
+
+	it("keeps analysis's, going back to before the screening interview's plan", async () => {
+		const { applicationId } = await summarized();
+
+		await dev.rewindPreScreeningPlan(applicationId);
+
+		expect(await readSummarized(applicationId)).toEqual(["cv", "github", "linkedin"]);
+	});
+
+	it("keeps analysis's, going back to the screening interview's invitation", async () => {
+		const applied = await summarized();
+		await granted(applied);
+		await interviewed(applied);
+
+		await dev.rewindPostScreeningInterviewInvitation({
+			applicationId: applied.applicationId,
+			now: 1,
+		});
+
+		expect(await readSummarized(applied.applicationId)).toEqual(["cv", "github", "linkedin"]);
+	});
+
+	it("keeps analysis's, going back to before the screening interview's evaluation", async () => {
+		const applied = await summarized();
+		await heldToTheEnd(applied);
+
+		await dev.rewindPreScreeningEvaluation(applied.applicationId);
+
+		expect(await readSummarized(applied.applicationId)).toEqual(["cv", "github", "linkedin"]);
+	});
+
+	it("keeps analysis's and the screening interview's, going back to the assessment", async () => {
+		const { applicationId } = await summarized();
+
+		await dev.rewindToAssessment(applicationId);
+
+		expect(await readSummarized(applicationId)).toEqual(["cv", "github", "linkedin", "screening"]);
+	});
+
+	it("deletes only the technical interview's, going back to before its plan", async () => {
+		const { applicationId } = await summarized();
+
+		await dev.rewindPreTechnicalPlan(applicationId);
+
+		expect(await readSummarized(applicationId)).toEqual(ALL_BUT_TECHNICAL);
+	});
+});
 
 describe("what a rewind does to the scores", () => {
 	/** An application scored at analysis and at the assessment. */
@@ -1080,6 +1170,26 @@ describe("Dev.reopenTechnicalInterview", () => {
 		await expect(
 			dev.reopenTechnicalInterview({ applicationId: MALFORMED_APPLICATION, now: 1 }),
 		).rejects.toThrow();
+	});
+
+	it.each<[string, (applicationId: ApplicationId) => Promise<void>]>([
+		["reopening it", (applicationId) => dev.reopenTechnicalInterview({ applicationId, now: 1 })],
+		[
+			"going back to its coding question",
+			(applicationId) => dev.rewindPreCodingQuestion({ applicationId, now: 1 }),
+		],
+		[
+			"going back to before its evaluation",
+			(applicationId) => dev.rewindPreTechnicalEvaluation(applicationId),
+		],
+	])("deletes only its summary, %s", async (_, rewind) => {
+		const applied = await application();
+		await heldTechnical(applied);
+		await summarize(applied.applicationId);
+
+		await rewind(applied.applicationId);
+
+		expect(await readSummarized(applied.applicationId)).toEqual(ALL_BUT_TECHNICAL);
 	});
 
 	describe("Dev.rewindPreCodingQuestion", () => {

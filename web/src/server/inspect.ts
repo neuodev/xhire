@@ -21,6 +21,7 @@ import {
 	safe,
 	storage,
 } from "@xhire/common";
+import type { Summary } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { z } from "zod";
 
@@ -276,9 +277,9 @@ export async function rewindPreScreeningPlan(target: DevTarget): Promise<void> {
  *   3. D1 takes the interview back to just invited, for as long as it first was from now, its
  *      answers, notes, calls' cost, and the stages after it gone, its charge held again
  *      (models.dev.rewindPostScreeningInterviewInvitation);
- *   4. every file since the invitation is deleted from the bucket: the screening interview's calls
- *      and what evaluating it sent Clef, the technical interview's folder, and the assessment's; the
- *      screening interview's plan and its prompt stay;
+ *   4. every file since the invitation is deleted from the bucket: the screening interview's calls,
+ *      what evaluating and summarising it sent, the technical interview's folder, and the assessment's;
+ *      the screening interview's plan and its prompt stay;
  *   5. a `resume` is sent, which starts a fresh run, finding the candidate invited: it waits for
  *      the call.
  *
@@ -306,6 +307,7 @@ export async function rewindPostScreeningInterviewInvitation(target: DevTarget):
 	await deleteAll([
 		INTERVIEWS.screening.calls.folder(applicationId),
 		INTERVIEWS.screening.prompts.evaluation.folder(applicationId),
+		INTERVIEWS.screening.prompts.summary.folder(applicationId),
 		INTERVIEWS.technical.folder(applicationId),
 		storage.applications.assessment.folder(applicationId),
 	]);
@@ -321,8 +323,8 @@ export async function rewindPostScreeningInterviewInvitation(target: DevTarget):
  *   2. its open run is ended, so nothing writes while the rest is deleted;
  *   3. its evaluation, and every stage after it, are deleted from D1, its charge held again
  *      (models.dev.rewindPreScreeningEvaluation);
- *   4. the files after it are deleted from the bucket: what evaluating it sent Clef, the technical
- *      interview's folder, and the assessment's; the screening interview's calls, transcript
+ *   4. the files after it are deleted from the bucket: what evaluating and summarising it sent, the
+ *      technical interview's folder, and the assessment's; the screening interview's calls, transcript
  *      included, and its plan stay;
  *   5. a `resume` is sent, which starts a fresh run, finding the interview ended and its charge
  *      held: it evaluates it again.
@@ -344,6 +346,7 @@ export async function rewindPreScreeningEvaluation(target: DevTarget): Promise<v
 	await models.dev.rewindPreScreeningEvaluation(applicationId);
 	await deleteAll([
 		INTERVIEWS.screening.prompts.evaluation.folder(applicationId),
+		INTERVIEWS.screening.prompts.summary.folder(applicationId),
 		INTERVIEWS.technical.folder(applicationId),
 		storage.applications.assessment.folder(applicationId),
 	]);
@@ -416,25 +419,35 @@ function fileUrl(key: string): string {
  * D1's rows on the application, in the order the work happens: the application, what analysis
  * scraped (the LinkedIn, as HarvestAPI's actors returned it: each part's columns and its raw
  * object), its three reports, each interview with its plan's sections and the agent's notes,
- * the assessment's submission and its evaluation, then what it cost (model usage) and what it was
- * charged (transactions). A part not there yet is left out.
+ * the assessment's submission and its evaluation, each stage's summary, then what it cost (model
+ * usage) and what it was charged (transactions). A part not there yet is left out.
  */
 async function readRecords(
 	applicationId: ApplicationId,
 	applicant: unknown,
 ): Promise<InspectedRecord[]> {
 	/** Every table is read side by side, as none needs another. */
-	const [application, linkedin, analyses, interviews, submission, evaluation, usage, transactions] =
-		await Promise.all([
-			models.applications.byId(applicationId),
-			models.linkedin.ofApplication(applicationId),
-			models.analyses.ofApplication(applicationId),
-			Promise.all(INTERVIEW_KINDS.map((kind) => readInterview(applicationId, kind))),
-			models.assessments.submissions.readSubmission(applicationId),
-			models.assessments.evaluations.readEvaluation(applicationId),
-			models.usage.ofApplication(applicationId),
-			models.transactions.readApplicationCharges(applicationId),
-		]);
+	const [
+		application,
+		linkedin,
+		analyses,
+		interviews,
+		submission,
+		evaluation,
+		summaries,
+		usage,
+		transactions,
+	] = await Promise.all([
+		models.applications.byId(applicationId),
+		models.linkedin.ofApplication(applicationId),
+		models.analyses.ofApplication(applicationId),
+		Promise.all(INTERVIEW_KINDS.map((kind) => readInterview(applicationId, kind))),
+		models.assessments.submissions.readSubmission(applicationId),
+		models.assessments.evaluations.readEvaluation(applicationId),
+		models.summaries.ofApplication(applicationId),
+		models.usage.ofApplication(applicationId),
+		models.transactions.readApplicationCharges(applicationId),
+	]);
 	/**
 	 * What candidate analysis read and wrote, each interview the candidate was invited to, and the
 	 * assessment they submitted, each under its stage; a part not there yet is left out.
@@ -461,6 +474,11 @@ async function readRecords(
 		...[evaluation]
 			.filter((evaluated) => evaluated !== null)
 			.map((evaluated) => ({ id: "assessment/evaluation", section: ASSESSMENT, value: evaluated })),
+		...summaries.map((summary) => ({
+			id: `summaries/${summary.subject}`,
+			section: SECTION_BY_SUBJECT[summary.subject],
+			value: summary,
+		})),
 	];
 	/** The application first, what it cost and was charged last, the stages between. */
 	return [
@@ -477,6 +495,16 @@ const ANALYSIS: Section = "analysis";
 
 /** The stage the assessment's submission, evaluation and files belong to. */
 const ASSESSMENT: Section = "assessment";
+
+/** The section each summary is listed in: the stage it summarises. */
+const SECTION_BY_SUBJECT: Record<Summary["subject"], Section> = {
+	cv: ANALYSIS,
+	linkedin: ANALYSIS,
+	github: ANALYSIS,
+	assessment: ASSESSMENT,
+	screening: "screening",
+	technical: "technical",
+};
 
 /**
  * An interview of the kind, with its sections, notes, and the solutions the interviewer saved from
@@ -580,7 +608,9 @@ function groupByEntry(files: readonly Entry[]): Map<string, EntryGroup> {
  * @xhire/common), so a request's files (its text, questions or schema, whole requests and answer) share
  * one, its folder's, and an interview's calls one however many times the candidate joined:
  *   …/analysis/prompts/github/pick/questions.json         → github/pick                 analysis
+ *   …/analysis/prompts/summary/cv/answer.json             → summary/cv                  analysis
  *   …/assessment/prompts/evaluation/prompt.txt            → assessment                  assessment
+ *   …/assessment/prompts/summary/prompt.txt               → assessment/summary          assessment
  *   …/assessment/issues.json                              → assessment/issues           assessment
  *   …/interviews/screening/plan.json                      → interviews/screening/plan   screening
  *   …/interviews/screening/prompts/plan/attempt-2.json    → interviews/screening/plan   screening
@@ -597,6 +627,9 @@ function findEntry(object: R2Object, applicationId: ApplicationId): Entry {
 			name: requestOf(key, application.analysis.prompts.folder(applicationId)),
 			section: ANALYSIS,
 		};
+	/** The assessment's summary is a request of its own, listed apart from its evaluation. */
+	if (isInside(key, application.assessment.prompts.summary.folder(applicationId)))
+		return { object, name: "assessment/summary", section: ASSESSMENT };
 	/** The assessment's evaluation is one request, listed as the assessment; its other files by name. */
 	if (isInside(key, application.assessment.prompts.folder(applicationId)))
 		return { object, name: ASSESSMENT, section: ASSESSMENT };
@@ -622,6 +655,7 @@ function findEntry(object: R2Object, applicationId: ApplicationId): Entry {
  *   …/screening/plan.json                              → interviews/screening/plan
  *   …/screening/prompts/plan/prompt.txt                → interviews/screening/plan
  *   …/technical/prompts/evaluation/review/answer.json  → interviews/technical/evaluation/review
+ *   …/technical/prompts/summary/answer.json            → interviews/technical/summary
  */
 function interviewEntry(key: string, applicationId: ApplicationId, kind: InterviewKind): string {
 	/** A call's files share one entry, however many times the candidate joined. */

@@ -1046,6 +1046,8 @@
 			"plan": "Plan",
 			"calls": "Calls: transcripts and recordings",
 			"evaluationRequest": "Evaluation: model request",
+			"summary": "{subject, select, linkedin {LinkedIn} cv {CV} github {GitHub} assessment {Assessment} screening {Screening interview} other {Technical interview}} summary: result",
+			"summaryRequest": "{subject, select, linkedin {LinkedIn} cv {CV} github {GitHub} assessment {Assessment} screening {Screening interview} other {Technical interview}} summary: model request",
 			"archive": "Archived {file}",
 			"attempt": "{label}, attempt {attempt}"
 		},
