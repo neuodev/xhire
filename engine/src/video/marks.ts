@@ -1,7 +1,8 @@
 /**
- * What is drawn on the final video, each an SVG file in engine/assets/video/ that ffmpeg reads as an
- * image, so none needs a build: the logo and the muted mic in its top corner, and the slate while the
- * camera is off, filled in with the candidate's photo and name.
+ * What is drawn on the final video, each an SVG file in engine/assets/video/ that is drawn as a PNG
+ * for ffmpeg while the video is made (video/ffmpeg.ts), so none needs a build: the logo and the muted
+ * mic in its top corner, and the slate while the camera is off, filled in with the candidate's photo
+ * and name.
  */
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";

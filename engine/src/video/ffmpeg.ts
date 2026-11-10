@@ -5,6 +5,7 @@
  */
 import { execFile } from "node:child_process";
 import { writeFile } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { safe } from "@xhire/common";
 import { z } from "zod";
@@ -161,10 +162,52 @@ export async function readSilences(file: string, signal: AbortSignal): Promise<S
 }
 
 /**
+ * Draws an SVG as a PNG in `folder`, with rsvg-convert, as not every ffmpeg can read SVG (Homebrew's
+ * cannot), and gives the PNG's path:
+ *   { svg: "/app/assets/video/logo.svg", folder: "/tmp/video-1" } → "/tmp/video-1/logo.png"
+ */
+async function drawPng({
+	svg,
+	folder,
+	signal,
+}: {
+	svg: string;
+	folder: string;
+	signal: AbortSignal;
+}): Promise<string> {
+	const png = join(folder, `${basename(svg, ".svg")}.png`);
+	await execFileAsync("rsvg-convert", [svg, "-o", png], { signal });
+	return png;
+}
+
+/**
+ * The arguments that read the picture: the camera from where the segment starts, or the slate,
+ * drawn as a PNG next to the output and looped:
+ *   { file: "camera.webm", from: 22 }, 168 frames → -ss 22 -t 7 -i camera.webm (168 ÷ 24 = 7 s)
+ *   { file: "slate.svg", from: null }             → -loop 1 -i slate.png
+ */
+async function readPicture({
+	picture,
+	frames,
+	folder,
+	signal,
+}: {
+	picture: { file: string; from: number | null };
+	frames: number;
+	folder: string;
+	signal: AbortSignal;
+}): Promise<string[]> {
+	if (picture.from !== null)
+		return ["-ss", String(picture.from), "-t", String(frames / FPS), "-i", picture.file];
+	const still = await drawPng({ svg: picture.file, folder, signal });
+	return ["-loop", "1", "-i", still];
+}
+
+/**
  * Encodes exactly `frames` frames of the picture, the logo in its top left corner and the muted mic
- * beside it wherever it is muted. The marks load inside the filters, from their files in
- * engine/assets/video/, not as inputs of their own, so every frame has them: a camera changing size
- * rebuilds the filters, and an input would lag behind:
+ * beside it wherever it is muted. The marks load inside the filters, drawn as PNGs from their files
+ * in engine/assets/video/, not as inputs of their own, so every frame has them: a camera changing
+ * size rebuilds the filters, and an input would lag behind:
  *   { file: "camera.webm", from: 22 }, 168 frames → 168 ÷ 24 = 7 s of the camera from 22 s
  *   { file: "slate.svg", from: null }             → the still, for as many frames
  */
@@ -181,16 +224,19 @@ export async function encodeSegment({
 	output: string;
 	signal: AbortSignal;
 }): Promise<void> {
-	const input =
-		picture.from === null
-			? ["-loop", "1", "-i", picture.file]
-			: ["-ss", String(picture.from), "-t", String(frames / FPS), "-i", picture.file];
+	/** The PNGs go next to the output, in its temporary folder, as the assets may be read-only. */
+	const folder = dirname(output);
+	const [input, logo, icon] = await Promise.all([
+		readPicture({ picture, frames, folder, signal }),
+		drawPng({ svg: LOGO, folder, signal }),
+		drawPng({ svg: MUTED, folder, signal }),
+	]);
 
 	/** Picture, then logo, then the muted mic, shown only where it is muted. */
 	const enable = [0, ...muted.map((span) => `between(t,${span.from},${span.to})`)].join("+");
 	const filter = [
-		`movie=${LOGO}[logo]`,
-		`movie=${MUTED}[icon]`,
+		`movie=${logo}[logo]`,
+		`movie=${icon}[icon]`,
 		`[0:v]${FIT}[base]`,
 		`[base][logo]overlay=${MARGIN}:${MARGIN}[branded]`,
 		`[branded][icon]overlay=${MARGIN + LOGO_WIDTH + MARK_GAP}:${MARGIN}:enable='${enable}'[out]`,

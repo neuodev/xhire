@@ -22,7 +22,8 @@ Dockerfile             node:24-slim images for Cloudflare Containers, built from
 The namespace (`default`) and task queues (`main`, `engine-media`) are fixed in `@xhire/workflows`,
 shared with web, which starts workflows; the deployment names (`engine`, `engine-media`) are fixed
 in `src/version.ts`. Each deployment has its own image, from one Dockerfile: `engine`, and
-`engine-media`, the same with ffmpeg, which only the engine-media worker needs.
+`engine-media`, the same with ffmpeg and rsvg-convert, which only the engine-media worker needs
+(locally, `brew install ffmpeg librsvg`).
 
 ## Run locally
 
