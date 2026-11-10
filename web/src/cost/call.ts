@@ -14,23 +14,32 @@
  * /dev/pricing recomputes. Token counts are in tokens.
  */
 
-import type { VoiceModels } from "@xhire/common";
+import type { LlmModel } from "@xhire/common";
 
 import type { Stage } from "@/cost/calc";
-import { voiceCall } from "@/cost/interview";
+import { type CallVoice, voiceCall } from "@/cost/interview";
+
+/** How long a call runs: `usual` is what we plan for; the simulator tries any length. */
+export const callMinutes = { usual: 15 };
 
 /**
- * How long a call runs: `usual` is what we plan for; the simulator tries the rest of the
- * range.
+ * A screening call of `minutes` minutes on the given voice (the pipeline, or a speech-to-speech
+ * model), its summary written by `summarizer`.
  */
-export const callMinutes = { least: 15, usual: 15, most: 30 };
-
-/** A screening call of `minutes` minutes on the given voice models. */
-export function screeningCall({ minutes, voice }: { minutes: number; voice: VoiceModels }): Stage {
+export function screeningCall({
+	minutes,
+	voice,
+	summarizer,
+}: {
+	minutes: number;
+	voice: CallVoice;
+	summarizer: LlmModel;
+}): Stage {
 	return voiceCall({
 		name: "Screening interview",
 		minutes,
 		voice,
+		summarizer,
 		plan: {
 			// The job, CV, LinkedIn and screening scorecard; no assessment yet.
 			candidateTokens: 5_000,

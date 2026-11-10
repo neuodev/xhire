@@ -12,7 +12,6 @@
 
 import type { Task } from "@/cost/calc";
 import type { Shares } from "@/cost/job";
-import { techShare } from "@/cost/market";
 
 /**
  * The company's people who do the hiring work, by gross monthly salary in EGP. Published
@@ -62,10 +61,10 @@ export function tasksFor({ shares, callMinutes }: { shares: Shares; callMinutes:
 		{
 			name: "GitHub review",
 			who: "senior",
-			// Open the candidate's repositories and judge their code. Only tech candidates on
-			// the shortlist get this far.
+			// Open the candidate's repositories and judge their code: every candidate on the
+			// shortlist has a GitHub.
 			minutes: 15,
-			share: shares.assessed * techShare,
+			share: shares.assessed,
 			perInterviewer: false,
 		},
 		{

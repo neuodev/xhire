@@ -16,6 +16,8 @@ import { type InterviewId, safe } from "@xhire/common";
 import { CodeSchema } from "@xhire/db/schemas";
 import { z } from "zod";
 
+import { ScenarioSchema } from "@/cost/scenario";
+
 /** Which of the browser's storages a slot lives in: kept across visits, or for this tab's session. */
 type Area = "local" | "session";
 
@@ -92,6 +94,8 @@ export const browserStorage = {
 	starred: defineSlot({ area: "local", key: "starred-commands", schema: z.array(z.string()) }),
 	/** The voice setup picked for calls, by its option's id (hooks/setup.ts). */
 	voice: defineSlot({ area: "local", key: "call-voice", schema: z.string() }),
+	/** The pricing simulator's scenario, as last set, until reset (dev/pricing/saved.ts). */
+	pricing: defineSlot({ area: "local", key: "pricing-scenario", schema: ScenarioSchema }),
 	/** The landing page's sections seen this session, as page#id: "/#hero" (analytics/sections.ts). */
 	sections: defineSlot({ area: "session", key: "seen-sections", schema: z.array(z.string()) }),
 	/**

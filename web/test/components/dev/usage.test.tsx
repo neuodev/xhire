@@ -79,12 +79,12 @@ describe("UsageCosts", () => {
 			/>,
 		);
 
-		expect(html).toContain("1 USD = 55.65 EGP, with the card fee");
+		expect(html).toContain("1 USD = 53.00 EGP");
 		expect(html).toContain("$1.000000");
-		expect(html).toContain("55.6500");
+		expect(html).toContain("53.0000");
 		expect(html).toContain(">Total<");
 		expect(html).toContain("$3.000000");
-		expect(html).toContain("166.9500");
+		expect(html).toContain("159.0000");
 	});
 
 	it("says what a request used, leaving out what it did not, and marks a batch", () => {

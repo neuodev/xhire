@@ -1,10 +1,13 @@
 # Pricing simulator
 
 The page at `/dev/pricing`, in development only (`pnpm web dev`; a 404 in any other build).
-It tries prices against the cost model in [`src/cost`](../../../cost/README.md): set a gross
-margin per stage, the applicants per job, a screening call, the voice models both calls run
-on, how many go on to each stage and our share of the market, and read what a job costs,
-earns and saves the company.
+It tries prices against the cost model in [`src/cost`](../../../cost/README.md): set the EGP
+per USD to plan on (it opens on today's, `currency.usdToEgp`; the prices hold as it moves, so
+margins follow costs), a price per candidate per stage (it opens on the landing's; or every
+stage at one gross margin), the applicants per job, a screening call, the voice models both
+calls run on, the Claude writing the summaries (Haiku or Sonnet; it opens on Haiku), how many go
+on to each stage and our share of the market, and read what a job
+costs, earns and saves the company.
 
 ## How it works
 
@@ -24,15 +27,17 @@ turning the screening call on calls at least everyone already assessed).
 
 | File | Holds |
 | --- | --- |
-| `simulator.tsx` | The page: the scenario, the model run on it, the layout |
-| `scenario.ts` | The starting scenario, the sliders' limits, and every rule for changing a scenario. No React |
-| `controls.tsx` | The side panel: one group per control, each given the scenario, the outcome and `onChange` |
+| `simulator.tsx` | The page, laid out as a Linear project: an inset panel, its header, the numbers, and the controls in a properties column |
+| `scenario.ts` | The starting scenario, the fields' limits, and every rule for changing a scenario. No React |
+| `saved.ts` | The scenario kept in the browser's localStorage between visits, and the header's Reset, which forgets it |
+| `controls.tsx` | The properties column: one card per group of controls, each given the scenario, the outcome and `onChange` |
 | `summary.tsx` | The four headline numbers for one job |
 | `comparison.tsx` | The scenario beside every stage at 30%, 50% and 70% |
 | `breakdown.tsx` | One job, stage by stage |
 | `savings.tsx` | What the company would spend on its own people instead, and our share of it |
 | `costs.tsx` | Each stage's cost per candidate, item by item |
-| `parts.tsx` | Small pieces shared by the rest: a control group, a toggle, a labelled slider, a bar, table cells |
+| `parts.tsx` | Small pieces shared by the rest: a card of controls, segmented pills, a number typed in place, a bar, a titled section. Tables are the shared `common/table.tsx` |
+| `prices.ts` | The picked voice or summary model's prices, as rows under its select, from the same price lists the costs use |
 | `format.ts` | How numbers are written: `1,234 EGP`, `2.13 EGP`, `70%` |
 
 ## Changing it

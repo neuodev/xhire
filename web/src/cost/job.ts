@@ -11,16 +11,17 @@
  * /dev/pricing recomputes.
  */
 
-import { VOICE_MODELS, type VoiceModels } from "@xhire/common";
+import { type LlmModel, VOICE_MODELS } from "@xhire/common";
 
-import { analysis } from "@/cost/analysis";
-import { assessment } from "@/cost/assessment";
+import { analysisFor } from "@/cost/analysis";
+import { assessmentFor } from "@/cost/assessment";
 import type { Funnel } from "@/cost/calc";
 import { callMinutes, screeningCall } from "@/cost/call";
-import { interviewCall } from "@/cost/interview";
+import { type CallVoice, interviewCall } from "@/cost/interview";
+import { usualSummarizer } from "@/cost/summary";
 
-/** Applicants per job: we expect 100–250 on average. The simulator offers each as a preset. */
-export const applicantsPerJob = [100, 150, 200, 250];
+/** Applicants per job: we expect 100–250 on average. The simulator opens on the fewest. */
+export const usualApplicants = 100;
 
 /**
  * The gross margins we compare: the share of our price we keep after paying vendors, the
@@ -51,24 +52,43 @@ export const shares: Shares = {
 /**
  * The stages a job's applicants go through, with the share of applicants who reach each and
  * the word for them, for a screening call of `minutes` minutes (its cost grows with them),
- * both calls on the `voice` models.
+ * both calls on `voice` (the pipeline's models, or one speech-to-speech model), every stage's
+ * summaries written by `summarizer`.
  */
 export function funnelFor({
 	shares,
 	minutes,
 	voice,
+	summarizer,
 }: {
 	shares: Shares;
 	minutes: number;
-	voice: VoiceModels;
+	voice: CallVoice;
+	summarizer: LlmModel;
 }): Funnel {
 	return [
-		{ stage: analysis, share: 1, reached: "Analyzed" },
-		{ stage: screeningCall({ minutes, voice }), share: shares.called, reached: "Called" },
-		{ stage: assessment, share: shares.assessed, reached: "Assessed" },
-		{ stage: interviewCall(voice), share: shares.interviewed, reached: "Interviewed" },
+		{ stage: analysisFor({ summarizer }), share: 1, reached: "Analyzed" },
+		{
+			stage: screeningCall({ minutes, voice, summarizer }),
+			share: shares.called,
+			reached: "Called",
+		},
+		{ stage: assessmentFor({ summarizer }), share: shares.assessed, reached: "Assessed" },
+		{
+			stage: interviewCall({ voice, summarizer }),
+			share: shares.interviewed,
+			reached: "Interviewed",
+		},
 	];
 }
 
-/** The funnel we expect: the call at its usual length, on the agent's own voice models. */
-export const funnel = funnelFor({ shares, minutes: callMinutes.usual, voice: VOICE_MODELS });
+/**
+ * The funnel we expect: the call at its usual length, on the agent's own pipeline, the summaries
+ * on the model we price them on (summary.ts).
+ */
+export const funnel = funnelFor({
+	shares,
+	minutes: callMinutes.usual,
+	voice: { kind: "pipeline", models: VOICE_MODELS },
+	summarizer: usualSummarizer,
+});

@@ -1,65 +1,98 @@
 "use client";
 
 import { DirectionProvider } from "@base-ui/react/direction-provider";
-import { useState } from "react";
+import { egp } from "@xhire/common";
+import { cx } from "class-variance-authority";
 
+import { Button } from "@/components/common/button";
 import { Breakdown } from "@/components/dev/pricing/breakdown";
 import { Comparison } from "@/components/dev/pricing/comparison";
 import { Controls } from "@/components/dev/pricing/controls";
 import { Costs } from "@/components/dev/pricing/costs";
-import { exactEgp, percent } from "@/components/dev/pricing/format";
+import { formatEgp } from "@/components/dev/pricing/format";
+import { useSavedScenario } from "@/components/dev/pricing/saved";
 import { Savings } from "@/components/dev/pricing/savings";
-import { START } from "@/components/dev/pricing/scenario";
 import { Summary } from "@/components/dev/pricing/summary";
-import { toEgp } from "@/cost/calc";
-import { currency } from "@/cost/rates";
+import { Navbar } from "@/components/navbar";
+import { PANEL_LOOK } from "@/components/shell";
+import type { Scenario } from "@/cost/scenario";
 import { simulate } from "@/cost/simulate";
-import { usd } from "@/cost/units";
 
 /**
  * The pricing simulator at /dev/pricing, development only (see this folder's README).
  *
- * It holds one scenario (scenario.ts), runs the cost model on it on every change
- * (`simulate`, in cost/simulate.ts) and shows the result: the controls on the side, the
- * numbers beside them. Ours alone, so English only and left to right whatever the locale.
+ * It holds one scenario (scenario.ts), kept in the browser between visits until Reset in the
+ * header forgets it (saved.ts), runs the cost model on it on every change (`simulate`, in
+ * cost/simulate.ts) and shows the result, laid out as Linear lays out a project (DESIGN.md §6):
+ * an inset panel on the app's surface, its 44px header, the numbers in a column and the controls
+ * in a properties column beside them, the two scrolling together under the header. Ours alone,
+ * so English only and left to right whatever the locale.
+ *
+ *   ┌ Development › Pricing simulator ─────────── 1 USD = 55 EGP  (Reset) ┐
+ *   │ Pricing simulator                          │ ┌ Exchange rate ───┐ │
+ *   │ ┌ price │ cost │ profit │ net saving ┐     │ │ 1 USD   55 EGP   │ │
+ *   │ Margins side by side                       │ ┌ Price per candidate ┐ │
+ *   │ ┌──────────────────────────────────┐       │ │ …                │ │
+ *   └────────────────────────────────────────────┴────────────────────┘
  */
 export function Simulator() {
-	const [scenario, setScenario] = useState(START);
+	const saved = useSavedScenario();
+	const scenario = saved.scenario;
 	const outcome = simulate(scenario);
 
 	return (
 		<DirectionProvider direction="ltr">
-			<div
-				dir="ltr"
-				lang="en"
-				className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-10 sm:px-6"
-			>
-				<Header />
-				<div className="grid items-start gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
-					<Controls scenario={scenario} outcome={outcome} onChange={setScenario} />
-					<div className="flex min-w-0 flex-col gap-6">
-						<Summary outcome={outcome} />
-						<Comparison scenario={scenario} outcome={outcome} />
-						<Breakdown outcome={outcome} />
-						<Savings outcome={outcome} />
-						<Costs outcome={outcome} />
+			<div dir="ltr" lang="en" className="flex h-dvh bg-app md:p-2">
+				<main className={cx("flex min-w-0 flex-1 flex-col overflow-hidden", PANEL_LOOK)}>
+					<Navbar crumbs={[{ label: "Development" }, { label: "Pricing simulator" }]}>
+						<Rate scenario={scenario} />
+						<Button variant="secondary" track="reset-pricing" onClick={saved.reset}>
+							Reset
+						</Button>
+					</Navbar>
+					<div className="min-h-0 flex-1 overflow-y-auto">
+						<div className="grid items-start lg:grid-cols-[minmax(0,1fr)_24rem]">
+							<article className="mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-8 px-8 py-8">
+								<Intro />
+								<Summary outcome={outcome} />
+								<Comparison scenario={scenario} outcome={outcome} />
+								<Breakdown outcome={outcome} />
+								<Savings outcome={outcome} />
+								<Costs scenario={scenario} outcome={outcome} />
+							</article>
+							<aside aria-label="Scenario" className="px-4 py-4">
+								<Controls scenario={scenario} outcome={outcome} onChange={saved.change} />
+							</aside>
+						</div>
 					</div>
-				</div>
+				</main>
 			</div>
 		</DirectionProvider>
 	);
 }
 
-function Header() {
+/** The page's title, and what it does in grey under it. */
+function Intro() {
 	return (
-		<header className="flex flex-col gap-2">
-			<p className="text-mono-eyebrow text-mute">Development only</p>
-			<h1 className="text-heading-lg text-ink">Pricing simulator</h1>
-			<p className="max-w-3xl text-body-md text-body">
-				Try prices against the cost model in web/src/cost. Costs come from the model as it stands;
-				change an assumption there and this page reloads with it. 1 USD = {currency.usdToEgp} EGP
-				plus a {percent(currency.cardFxFee)} card fee, so {exactEgp(toEgp(usd(1).units))}.
+		<header className="flex flex-col gap-1">
+			<h1 className="text-title text-ink">Pricing simulator</h1>
+			<p className="text-ui-label text-mute">
+				Prices tried against the cost model in web/src/cost. Change an assumption there and this
+				page reloads with it.
 			</p>
 		</header>
+	);
+}
+
+/**
+ * The exchange rate set, in grey at the header's end, as the numbers rest on it.
+ *
+ *   55 EGP a dollar → "1 USD = 55 EGP"
+ */
+function Rate({ scenario }: { scenario: Scenario }) {
+	return (
+		<span className="text-meta text-mute tabular-nums">
+			1 USD = {formatEgp(egp(scenario.usdToEgp).units)}
+		</span>
 	);
 }

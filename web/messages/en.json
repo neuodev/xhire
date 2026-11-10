@@ -968,7 +968,7 @@
 				"cost": "Cost",
 				"json": "JSON"
 			},
-			"rate": "1 USD = {rate} EGP, with the card fee",
+			"rate": "1 USD = {rate} EGP",
 			"stage": "Stage",
 			"requests": "Requests",
 			"task": "Task",
