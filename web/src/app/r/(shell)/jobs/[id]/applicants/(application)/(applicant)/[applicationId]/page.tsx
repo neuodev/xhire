@@ -1,4 +1,4 @@
-import { ApplicationIdSchema, JobIdSchema, route } from "@xhire/common";
+import { ApplicationIdSchema, type InterviewKind, JobIdSchema, route } from "@xhire/common";
 import { models } from "@xhire/db/worker";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
@@ -99,6 +99,10 @@ export default async function ApplicantPage({
 	/** Where the viewers download the submitted repository. */
 	const head = route("rApplicantHead", { id: job.id, applicationId });
 
+	/** Where the player reads an interview's final video. */
+	const videoOf = (kind: InterviewKind) =>
+		route("rApplicantVideo", { id: job.id, applicationId, kind });
+
 	/** A part of the application. */
 	const panelOf = (address: Address) => (
 		<ApplicationPanel
@@ -126,7 +130,9 @@ export default async function ApplicantPage({
 					asks={job.seniority}
 				/>
 			)}
-			screening={(state) => <ApplicationScreening state={state} record={screening} />}
+			screening={(state) => (
+				<ApplicationScreening state={state} record={screening} video={videoOf("screening")} />
+			)}
 			assessment={(view, state) => (
 				<ApplicationAssessment view={view} state={state} record={record} head={head} />
 			)}
@@ -134,6 +140,7 @@ export default async function ApplicantPage({
 				<ApplicationTechnical
 					state={state}
 					record={technical}
+					video={videoOf("technical")}
 					ids={{ id: job.id, applicationId }}
 					head={head}
 					submitted={record !== null && record.submission.submittedAt !== null}

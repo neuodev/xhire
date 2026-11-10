@@ -19,6 +19,7 @@ import {
 	QuestionIdSchema,
 	SessionIdSchema,
 } from "@/ids";
+import { INTERVIEW_KINDS } from "@/interview";
 
 /** Each route's path pattern, by its name: rJob → "/r/jobs/:id". */
 export const ROUTES = {
@@ -56,6 +57,8 @@ export const ROUTES = {
 	rApplicantCv: "/r/jobs/:id/applicants/:applicationId/cv",
 	/** The repository the applicant submitted, as a .tar.gz, for the recruiter's viewer. */
 	rApplicantHead: "/r/jobs/:id/applicants/:applicationId/head",
+	/** An interview's final video, for the recruiter's player: …/video/technical. */
+	rApplicantVideo: "/r/jobs/:id/applicants/:applicationId/video/:kind",
 	/** An image one of our questions shows, from its folder in R2: questions/<source>/<slug>/. */
 	rQuestionImage: "/r/questions/:source/:slug/:file",
 	rBilling: "/r/billing",
@@ -185,6 +188,11 @@ export const ROUTE_PARAMS = {
 	rApplicant: { id: JobIdSchema, applicationId: ApplicationIdSchema },
 	rApplicantCv: { id: JobIdSchema, applicationId: ApplicationIdSchema },
 	rApplicantHead: { id: JobIdSchema, applicationId: ApplicationIdSchema },
+	rApplicantVideo: {
+		id: JobIdSchema,
+		applicationId: ApplicationIdSchema,
+		kind: z.enum(INTERVIEW_KINDS),
+	},
 	rQuestionImage: { source: z.string(), slug: z.string(), file: z.string() },
 	rAgentSession: { id: SessionIdSchema },
 	cJob: { code: z.string() },

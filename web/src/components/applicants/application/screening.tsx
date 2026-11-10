@@ -17,13 +17,16 @@ import { InterviewPanel, InterviewSkeleton } from "@/components/applicants/appli
 export function ApplicationScreening({
 	state,
 	record,
+	video,
 }: {
 	state: NonNullable<StageStates["screening"]>;
 	/** What was read; null before the invitation. */
 	record: CallRecord | null;
+	/** Where its final video is played from. */
+	video: string;
 }) {
 	return (
-		<InterviewPanel stage="screening" state={state} record={record}>
+		<InterviewPanel stage="screening" state={state} record={record} video={video}>
 			<Findings record={record} />
 		</InterviewPanel>
 	);
