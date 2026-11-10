@@ -113,7 +113,7 @@ describe("scrapeLinkedinPosts and scrapeLinkedinComments", () => {
 		expect(await scrapeLinkedinPosts("sara-ahmed")).toEqual(items);
 		expect(sent.at(0)?.body).toEqual({
 			targetUrls: ["https://www.linkedin.com/in/sara-ahmed"],
-			maxPosts: 10,
+			maxPosts: 5,
 			postedLimit: "year",
 			includeReposts: false,
 			includeQuotePosts: true,
