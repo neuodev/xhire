@@ -190,6 +190,10 @@ describe("ApplicationScreening", () => {
 		expect(html).toContain("items-center text-center");
 	});
 
+	it("lists the questions left to right, as they are in English on either language's page", () => {
+		expect(screening(HELD)).toContain('<ul dir="ltr"');
+	});
+
 	it("plays the video once it is built, its place gone", () => {
 		const html = screening({ ...HELD, interview: { ...INTERVIEW, video: "calls/final.mp4" } });
 		expect(html).toContain('src="/video"');
@@ -301,5 +305,11 @@ describe("ApplicationScreeningSkeleton", () => {
 		const html = renderInEnglish(<ApplicationScreeningSkeleton />);
 		expect(html).toContain('role="status"');
 		expect(html).toContain("Date");
+	});
+
+	it("draws the questions and the notes, as the tab does", () => {
+		const html = renderInEnglish(<ApplicationScreeningSkeleton />);
+		expect(html).toContain('<ul dir="ltr"');
+		expect(html).toContain("Notes");
 	});
 });

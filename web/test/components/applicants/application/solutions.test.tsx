@@ -48,7 +48,7 @@ async function draw(solutions: readonly InterviewSolution[]) {
 	await act(async () =>
 		root.render(
 			<NextIntlClientProvider locale="en" messages={messages}>
-				<Solutions solutions={solutions} />
+				<Solutions heading={<h3>LRU Cache</h3>} solutions={solutions} />
 			</NextIntlClientProvider>,
 		),
 	);
@@ -75,7 +75,7 @@ afterEach(async () => {
 describe("Solutions", () => {
 	it("says when none was saved", async () => {
 		await draw([]);
-		expect(host.textContent).toBe("No solutions saved");
+		expect(host.textContent).toBe("LRU CacheNo solutions saved");
 	});
 
 	it("opens on the simplest, with what the interviewer judged", async () => {
@@ -85,6 +85,8 @@ describe("Solutions", () => {
 		expect(host.textContent).toContain("Time O(n log n)");
 		expect(host.textContent).toContain("Space O(n)");
 		expect(host.querySelector('[aria-label="Works"]')).not.toBeNull();
+		expect(host.querySelector('[aria-label="Works"]')?.previousElementSibling).toBeNull();
+		expect(host.querySelector("header h3")?.textContent).toBe("LRU Cache");
 		expect(host.textContent).toContain("Missed the empty input.");
 	});
 
