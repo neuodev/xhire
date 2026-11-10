@@ -82,6 +82,8 @@ import { VERSION as TECHNICAL_SCORE_VERSION } from "@/scoring/technical";
 import type { CheckedAnswer } from "@/shared/attempts";
 import type { Judgement, ModelRequest } from "@/shared/judge";
 import { renderCvSummaryMessage } from "@/summary/cv";
+import { type GithubSummarySources, renderGithubSummaryMessage } from "@/summary/github";
+import { type LinkedinSummarySources, renderLinkedinSummaryMessage } from "@/summary/linkedin";
 import type { SummaryAnswer } from "@/summary/shared";
 import { GIVE_UP_EVALUATING_MS } from "@/workflows/application/interview";
 import { isSamePhase } from "@/workflows/application/phase";
@@ -810,6 +812,18 @@ function stub(overrides: Partial<Activities> = {}) {
 		},
 		askForCvSummary: async () => ({ kind: "answered", checked: SUMMARY_KEPT }),
 		collectCvSummary: async () => SUMMARY_KEPT,
+		readLinkedinSummarySources: async () => null,
+		storeLinkedinSummaryPrompt: async (stored) => {
+			summaries.prompts.push(stored);
+		},
+		askForLinkedinSummary: async () => ({ kind: "answered", checked: SUMMARY_KEPT }),
+		collectLinkedinSummary: async () => SUMMARY_KEPT,
+		readGithubSummarySources: async () => null,
+		storeGithubSummaryPrompt: async (stored) => {
+			summaries.prompts.push(stored);
+		},
+		askForGithubSummary: async () => ({ kind: "answered", checked: SUMMARY_KEPT }),
+		collectGithubSummary: async () => SUMMARY_KEPT,
 		saveSummary: async (written) => {
 			summaries.saved.push(written);
 		},
@@ -1543,9 +1557,37 @@ function applicationOf(handle: { workflowId: string }): ApplicationId {
 	return ApplicationIdSchema.parse(handle.workflowId.replace(`${APPLICATION_WORKFLOW}-`, ""));
 }
 
-/** The calls the run makes between settling analysis's charge and telling the job, in order. */
+/** What the stubbed readLinkedinSummarySources reads, for the message it renders. */
+const LINKEDIN_SUMMARY_SOURCES: LinkedinSummarySources = {
+	clefPrompt: "# Candidate's LinkedIn\n\nSara",
+	clefQuestions: {},
+	clefAnswers: {},
+	recommendationAnswers: [],
+	flags: [],
+};
+
+/** What the stubbed readGithubSummarySources reads, for the message it renders. */
+const GITHUB_SUMMARY_SOURCES: GithubSummarySources = {
+	pickPrompt: "# Candidate's GitHub repositories\n\nledger",
+	pullRequestsPrompt: null,
+	activity: null,
+	openSource: { level: "none", mergedCount: 0, pullRequestCount: 0, issueCount: 0 },
+	pullRequestQuestions: null,
+	pullRequestAnswers: {},
+	repositories: [],
+};
+
+/** The readers of the sources the CV's tests give nothing to summarise. */
+const UNREAD_SOURCES = new Set(["readLinkedinSummarySources", "readGithubSummarySources"]);
+
+/**
+ * The calls the run makes for the CV's summary, in order: from settling analysis's charge to saving it,
+ * the other sources' readers left out.
+ */
 function summaryCalls(calls: readonly string[]): string[] {
-	return calls.slice(calls.indexOf("settleCharge") + 1, calls.indexOf("saveSummary") + 1);
+	return calls
+		.slice(calls.indexOf("settleCharge") + 1, calls.indexOf("saveSummary") + 1)
+		.filter((name) => !UNREAD_SOURCES.has(name));
 }
 
 describe("the analysis's summaries", () => {
@@ -1594,6 +1636,50 @@ describe("the analysis's summaries", () => {
 			}),
 		);
 		expect(reports.at(0)?.phase).toEqual({ name: "analysis", sub: "analyzed" });
+	});
+
+	it("writes the LinkedIn's and GitHub's summaries beside the CV's, each under its own task", async () => {
+		const { activities, summaries, usage, invited } = stub({
+			readCvSummarySources: async () => CV_SUMMARY_SOURCES,
+			readLinkedinSummarySources: async () => LINKEDIN_SUMMARY_SOURCES,
+			readGithubSummarySources: async () => GITHUB_SUMMARY_SOURCES,
+		});
+
+		await run(activities, APPLIED, async (handle) => {
+			await invited;
+			const applicationId = applicationOf(handle);
+			const linkedinFiles = storage.applications.analysis.prompts.summary.linkedin;
+			const githubFiles = storage.applications.analysis.prompts.summary.github;
+
+			expect(summaries.prompts).toEqual(
+				expect.arrayContaining([
+					{
+						promptKey: linkedinFiles.prompt(applicationId),
+						schemaKey: linkedinFiles.schema(applicationId),
+						message: renderLinkedinSummaryMessage(LINKEDIN_SUMMARY_SOURCES),
+					},
+					{
+						promptKey: githubFiles.prompt(applicationId),
+						schemaKey: githubFiles.schema(applicationId),
+						message: renderGithubSummaryMessage(GITHUB_SUMMARY_SOURCES),
+					},
+				]),
+			);
+			expect(summaries.saved.map(({ subject }) => subject).toSorted()).toEqual([
+				"cv",
+				"github",
+				"linkedin",
+			]);
+			expect(summaries.saved).toContainEqual(
+				expect.objectContaining({
+					subject: "github",
+					answerKey: githubFiles.answer(applicationId),
+				}),
+			);
+		});
+
+		const tasks = usage.filter(({ phase }) => phase === "analysis").map(({ task }) => task);
+		expect(tasks).toEqual(expect.arrayContaining(["linkedin-summary", "github-summary"]));
 	});
 
 	it("collects a batched summary once its batch has ended, recorded at the batch's price", async () => {
@@ -1671,6 +1757,8 @@ describe("the analysis's summaries", () => {
 		});
 
 		expect(calls).not.toContain("readCvSummarySources");
+		expect(calls).not.toContain("readLinkedinSummarySources");
+		expect(calls).not.toContain("readGithubSummarySources");
 		expect(reports.at(0)?.phase).toEqual({ name: "analysis", sub: "flagged" });
 	});
 });
@@ -1771,11 +1859,17 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const PLAN_COST_USD = 0.05175;
 
 /**
- * The calls the run made after analysis: the interview's. Analysis ends looking for the CV's summary to
- * write, which the stub finds nothing for.
+ * The calls the run made after analysis: the interview's. Analysis ends looking for each source's summary
+ * to write, which the stubs find nothing for.
  */
 function interviewCalls(calls: readonly string[]): string[] {
-	return calls.slice(calls.indexOf("readCvSummarySources") + 1);
+	const summaryReaders = [
+		"readCvSummarySources",
+		"readLinkedinSummarySources",
+		"readGithubSummarySources",
+	];
+	const lastReader = Math.max(...summaryReaders.map((name) => calls.indexOf(name)));
+	return calls.slice(lastReader + 1);
 }
 
 describe("the screening interview", () => {

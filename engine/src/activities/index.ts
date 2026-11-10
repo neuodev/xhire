@@ -96,6 +96,18 @@ export {
 	readCvSummarySources,
 	storeCvSummaryPrompt,
 } from "@/activities/summary/cv";
+export {
+	askForGithubSummary,
+	collectGithubSummary,
+	readGithubSummarySources,
+	storeGithubSummaryPrompt,
+} from "@/activities/summary/github";
+export {
+	askForLinkedinSummary,
+	collectLinkedinSummary,
+	readLinkedinSummarySources,
+	storeLinkedinSummaryPrompt,
+} from "@/activities/summary/linkedin";
 export { recordUsage } from "@/activities/usage";
 
 /**

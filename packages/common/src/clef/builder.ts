@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import type { Inputs, UnionToIntersection, Variables } from "@/prompt/builder";
 import { type Headings, SECTION_ID } from "@/prompt/builder";
 import type { Renderer } from "@/prompt/render";
@@ -38,14 +40,23 @@ import type { Renderer } from "@/prompt/render";
  * A question as Clef takes it: pick one of the options, each described in words. The names
  * are ours; Clef answers with a probability for each.
  */
-export type ClefQuestion = {
-	type: "choice";
-	instructions: string;
-	criteria: Record<string, string>;
-};
+export const ClefQuestionSchema = z.strictObject({
+	/** The only kind Clef takes. */
+	type: z.literal("choice"),
+	/** What it asks. */
+	instructions: z.string(),
+	/** What each option means, by its name. */
+	criteria: z.record(z.string(), z.string()),
+});
 
-/** Questions by id, one Clef request's worth. */
-export type ClefQuestions = Record<string, ClefQuestion>;
+/** See ClefQuestionSchema. */
+export type ClefQuestion = z.infer<typeof ClefQuestionSchema>;
+
+/** Questions by id, one Clef request's worth, as kept beside the text Clef read (questions.json). */
+export const ClefQuestionsSchema = z.record(z.string(), ClefQuestionSchema);
+
+/** See ClefQuestionsSchema. */
+export type ClefQuestions = z.infer<typeof ClefQuestionsSchema>;
 
 /**
  * Zero or more questions, made from typed values: every block below is one. `headings` fill

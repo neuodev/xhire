@@ -1,7 +1,7 @@
 /** Saving a stage's summary, against D1 in memory and a local bucket. */
 import { localBucket } from "@test/bucket";
 import { application, memoryDb } from "@test/db";
-import { summary } from "@test/summary";
+import { cvSummary } from "@test/summary";
 import { storage } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -24,7 +24,13 @@ describe("saveSummary", () => {
 		const applicationId = await application({ linkedin: null });
 		const answerKey = storage.applications.analysis.prompts.summary.cv.answer(applicationId);
 
-		await saveSummary({ applicationId, subject: "cv", answer: summary(), answerKey, createdAt: 5 });
+		await saveSummary({
+			applicationId,
+			subject: "cv",
+			answer: cvSummary(),
+			answerKey,
+			createdAt: 5,
+		});
 
 		expect(await models.summaries.ofApplication(applicationId)).toEqual([
 			{
@@ -37,6 +43,6 @@ describe("saveSummary", () => {
 		]);
 		const kept = text(answerKey);
 		if (kept === null) throw new Error("The answer should be kept");
-		expect(JSON.parse(kept)).toEqual(summary());
+		expect(JSON.parse(kept)).toEqual(cvSummary());
 	});
 });

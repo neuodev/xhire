@@ -5,13 +5,11 @@
  */
 import { MockActivityEnvironment } from "@temporalio/testing";
 import { localBucket } from "@test/bucket";
-import { streamedAnswer } from "@test/claude";
 import { application, memoryDb } from "@test/db";
-import { summary } from "@test/summary";
+import { cvSummary, HAIKU_TOKENS, serveHaiku, sourcesMessage } from "@test/summary";
 import { type ApplicationId, storage } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { z } from "zod";
 
 import {
 	askForCvSummary,
@@ -26,85 +24,8 @@ import { summaryRevision } from "@/summary/shared";
 /** The local bucket the engine reads and writes, set before the first read. */
 const { put, text, stubEnv } = await localBucket("xhire");
 
-/** The keys of the CV summary's files, as the workflow names them. */
-const CV_SUMMARY_KEYS = storage.applications.analysis.prompts.summary.cv;
-
-/** What the stand-in API bills for each answer. */
-const USAGE = {
-	input_tokens: 9_000,
-	output_tokens: 1_200,
-	cache_creation_input_tokens: 0,
-	cache_read_input_tokens: 0,
-};
-
-/** The tokens of USAGE, as the engine counts them. */
-const TOKENS = { inputTokens: 9_000, outputTokens: 1_200, cacheWriteTokens: 0, cacheReadTokens: 0 };
-
-/** The request the client posts to the Messages API, as far as these tests read it. */
-const PostedSchema = z.object({
-	/** The model asked. */
-	model: z.string(),
-	/** The room for the answer. */
-	max_tokens: z.number(),
-	/** The instructions, each block with its cache mark. */
-	system: z.array(z.object({ text: z.string(), cache_control: z.object({ type: z.string() }) })),
-	/** The conversation so far. */
-	messages: z.array(z.object({ role: z.string(), content: z.unknown() })),
-	/** How hard to think, and the schema the answer must follow. */
-	output_config: z.object({
-		effort: z.string(),
-		format: z.object({ type: z.string(), schema: z.unknown() }),
-	}),
-});
-
-/**
- * Stands in for the Anthropic API: the Messages API answers with `answer`, and the batch has ended with
- * it. Returns the bodies posted to the Messages API, which fill as they come.
- */
-function serve(answer: object): z.infer<typeof PostedSchema>[] {
-	const posted: z.infer<typeof PostedSchema>[] = [];
-	const content = [{ type: "text" as const, text: JSON.stringify(answer) }];
-	vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-		const { pathname } = new URL(String(input));
-		if (pathname === "/v1/messages") {
-			posted.push(PostedSchema.parse(JSON.parse(String(init?.body))));
-			return streamedAnswer({ content, stop_reason: "end_turn", usage: USAGE });
-		}
-		if (pathname === "/v1/messages/batches/msgbatch_1")
-			return Response.json({
-				id: "msgbatch_1",
-				type: "message_batch",
-				processing_status: "ended",
-				results_url: "https://api.anthropic.com/v1/messages/batches/msgbatch_1/results",
-			});
-		if (pathname === "/v1/messages/batches/msgbatch_1/results") {
-			const message = {
-				id: "msg_1",
-				type: "message",
-				role: "assistant",
-				model: "claude-haiku-5-5",
-				content,
-				stop_reason: "end_turn",
-				stop_sequence: null,
-				stop_details: null,
-				usage: USAGE,
-			};
-			return new Response(
-				JSON.stringify({ custom_id: "cv", result: { type: "succeeded", message } }),
-			);
-		}
-		throw new Error(`Unexpected request to ${pathname}`);
-	});
-	return posted;
-}
-
-/** The sources as the request sends them: one text block, the cache marked after it. */
-function sourcesMessage(message: string) {
-	return {
-		role: "user",
-		content: [{ type: "text", text: message, cache_control: { type: "ephemeral" } }],
-	};
-}
+/** The CV summary's files, as the workflow names them. */
+const CV_SUMMARY_FILES = storage.applications.analysis.prompts.summary.cv;
 
 /** What the bucket keeps under the key, which must be there. */
 function kept(key: string): string {
@@ -188,13 +109,13 @@ describe("storeCvSummaryPrompt", () => {
 		const applicationId = await application({ linkedin: null });
 
 		await storeCvSummaryPrompt({
-			promptKey: CV_SUMMARY_KEYS.prompt(applicationId),
-			schemaKey: CV_SUMMARY_KEYS.schema(applicationId),
+			promptKey: CV_SUMMARY_FILES.prompt(applicationId),
+			schemaKey: CV_SUMMARY_FILES.schema(applicationId),
 			message: "# What the analysis read",
 		});
 
-		expect(text(CV_SUMMARY_KEYS.prompt(applicationId))).toBe("# What the analysis read");
-		expect(JSON.parse(kept(CV_SUMMARY_KEYS.schema(applicationId)))).toEqual(
+		expect(text(CV_SUMMARY_FILES.prompt(applicationId))).toBe("# What the analysis read");
+		expect(JSON.parse(kept(CV_SUMMARY_FILES.schema(applicationId)))).toEqual(
 			outputFormat(CvSummarySchema).schema,
 		);
 	});
@@ -203,21 +124,21 @@ describe("storeCvSummaryPrompt", () => {
 describe("askForCvSummary", () => {
 	it("asks Haiku with the CV's cached instructions, and reads and checks its answer", async () => {
 		const applicationId = await application({ linkedin: null });
-		const posted = serve(summary());
+		const posted = serveHaiku(cvSummary());
 
 		const asked = await askInActivity({
 			applicationId,
 			message: "# What the analysis read",
 			feedback: null,
-			requestKey: CV_SUMMARY_KEYS.attempt(applicationId, 1),
+			requestKey: CV_SUMMARY_FILES.attempt(applicationId, 1),
 		});
 
 		expect(asked).toEqual({
 			kind: "answered",
-			checked: { answer: summary(), failed: [], tokens: TOKENS },
+			checked: { answer: cvSummary(), failed: [], tokens: HAIKU_TOKENS },
 		});
 		const [request] = posted;
-		expect(JSON.parse(kept(CV_SUMMARY_KEYS.attempt(applicationId, 1)))).toMatchObject({
+		expect(JSON.parse(kept(CV_SUMMARY_FILES.attempt(applicationId, 1)))).toMatchObject({
 			...request,
 		});
 		expect(request?.model).toBe("claude-haiku-5-5");
@@ -233,13 +154,13 @@ describe("askForCvSummary", () => {
 
 	it("names the rules a summary breaks", async () => {
 		const applicationId = await application({ linkedin: null });
-		serve(summary({ agrees: { rationale: "It calls them mid.", isSatisfied: false } }));
+		serveHaiku(cvSummary({ agrees: { rationale: "It calls them mid.", isSatisfied: false } }));
 
 		const asked = await askInActivity({
 			applicationId,
 			message: "# What the analysis read",
 			feedback: null,
-			requestKey: CV_SUMMARY_KEYS.attempt(applicationId, 1),
+			requestKey: CV_SUMMARY_FILES.attempt(applicationId, 1),
 		});
 
 		expect(asked).toMatchObject({
@@ -251,18 +172,18 @@ describe("askForCvSummary", () => {
 	it("asked again, shows Haiku its last summary and the rules it broke", async () => {
 		const applicationId = await application({ linkedin: null });
 		const failed = [{ key: "agrees", rationale: "It calls them mid." }];
-		const posted = serve(summary());
+		const posted = serveHaiku(cvSummary());
 
 		await askInActivity({
 			applicationId,
 			message: "# What the analysis read",
-			feedback: { answer: summary(), failed },
-			requestKey: CV_SUMMARY_KEYS.attempt(applicationId, 2),
+			feedback: { answer: cvSummary(), failed },
+			requestKey: CV_SUMMARY_FILES.attempt(applicationId, 2),
 		});
 
 		expect(posted.at(0)?.messages).toEqual([
 			sourcesMessage("# What the analysis read"),
-			{ role: "assistant", content: JSON.stringify(summary()) },
+			{ role: "assistant", content: JSON.stringify(cvSummary()) },
 			{ role: "user", content: summaryRevision.render({ failed }) },
 		]);
 	});
@@ -270,12 +191,12 @@ describe("askForCvSummary", () => {
 
 describe("collectCvSummary", () => {
 	it("reads and checks the answer of a batch that has ended", async () => {
-		serve(summary());
+		serveHaiku(cvSummary());
 
 		expect(await collectCvSummary("msgbatch_1")).toEqual({
-			answer: summary(),
+			answer: cvSummary(),
 			failed: [],
-			tokens: TOKENS,
+			tokens: HAIKU_TOKENS,
 		});
 	});
 });

@@ -196,6 +196,32 @@ describe("Analyses", () => {
 		expect(await analyses.cvReport(applicationId)).toEqual(cv);
 	});
 
+	it("reads the LinkedIn's report alone, and nothing before the LinkedIn was analysed", async () => {
+		const applicationId = await application();
+		await analyses.save({ applicationId, source: "cv", version: 1, report: cv, createdAt: 1 });
+
+		expect(await analyses.linkedinReport(applicationId)).toBeNull();
+
+		await analyses.save(buildLinkedinAnalysis(applicationId));
+		expect(await analyses.linkedinReport(applicationId)).toEqual(linkedin);
+	});
+
+	it("reads the GitHub's report alone, and nothing before the GitHub was analysed", async () => {
+		const applicationId = await application();
+		await analyses.save({ applicationId, source: "cv", version: 1, report: cv, createdAt: 1 });
+
+		expect(await analyses.githubReport(applicationId)).toBeNull();
+
+		await analyses.save({
+			applicationId,
+			source: "github",
+			version: 1,
+			report: github,
+			createdAt: 1,
+		});
+		expect(await analyses.githubReport(applicationId)).toEqual(github);
+	});
+
 	it("reads every source's report under its source, null for one not analysed", async () => {
 		const applicationId = await application();
 		await analyses.save(buildLinkedinAnalysis(applicationId));

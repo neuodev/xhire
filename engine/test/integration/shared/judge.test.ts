@@ -3,7 +3,7 @@ import { mockClef, tokens } from "@test/clef";
 import { ApplicationIdSchema, type ClefQuestions, storage } from "@xhire/common";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { judge } from "@/shared/judge";
+import { judge, readClefQuestions } from "@/shared/judge";
 
 vi.mock("@aws-sdk/client-s3", () => import("@test/s3"));
 
@@ -93,5 +93,17 @@ describe("judge", () => {
 		expect(text(files.questions)).toBeNull();
 		expect(text(files.answer)).toBeNull();
 		expect(requests).toEqual([]);
+	});
+});
+
+describe("readClefQuestions", () => {
+	it("reads back the questions judge kept, and nothing for a request never kept", async () => {
+		mockClef({ seniority: { senior: 0.8, mid: 0.2 } });
+		const files = filesOf("4fad6a2c-8b5e-4a7f-9e2c-6d9b2a5f0e84");
+
+		expect(await readClefQuestions(files.questions)).toBeNull();
+
+		await judge({ files, state: "# Job", questions });
+		expect(await readClefQuestions(files.questions)).toEqual(questions);
 	});
 });

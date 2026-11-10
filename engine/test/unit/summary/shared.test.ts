@@ -47,6 +47,10 @@ describe("listFindings", () => {
 		expect(listFindings(QUESTIONS, { seniority: {} })).toEqual([]);
 	});
 
+	it("lists nothing when the questions were not kept", () => {
+		expect(listFindings(null, { seniority: { senior: 1 } })).toEqual([]);
+	});
+
 	it("says so of an answer its question does not describe", () => {
 		const [found] = listFindings(QUESTIONS, { gap: { "short-gap": 1 } });
 		if (found === undefined) throw new Error("The gap's answer should be found");

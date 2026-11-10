@@ -8,17 +8,30 @@ import { log } from "@temporalio/workflow";
 import { type ApplicationId, storage } from "@xhire/common";
 
 import { renderCvSummaryMessage } from "@/summary/cv";
+import { renderGithubSummaryMessage } from "@/summary/github";
+import { renderLinkedinSummaryMessage } from "@/summary/linkedin";
 import { SUMMARY_MODEL, type SummaryAnswer } from "@/summary/shared";
 import {
 	askForCvSummary,
+	askForGithubSummary,
+	askForLinkedinSummary,
 	collectCvSummary,
+	collectGithubSummary,
+	collectLinkedinSummary,
 	loadApplication,
 	readCvSummarySources,
+	readGithubSummarySources,
+	readLinkedinSummarySources,
 	saveSummary,
 	storeCvSummaryPrompt,
+	storeGithubSummaryPrompt,
+	storeLinkedinSummaryPrompt,
 } from "@/workflows/application/activities";
 import { draftAnswer } from "@/workflows/application/drafting";
 import type { ApplicationState } from "@/workflows/application/state";
+
+/** Where analysis keeps what each source's summary sent Haiku. */
+const SOURCE_SUMMARY_FILES = storage.applications.analysis.prompts.summary;
 
 /**
  * The summarizing sub-phase of analysis: writes each source's summary, side by side, then rests where
@@ -26,7 +39,11 @@ import type { ApplicationState } from "@/workflows/application/state";
  */
 export async function summarizeAnalysis(state: ApplicationState): Promise<void> {
 	const applicationId = state.applicationId;
-	const outcomes = await Promise.allSettled([writeCvSummary(applicationId)]);
+	const outcomes = await Promise.allSettled([
+		writeCvSummary(applicationId),
+		writeLinkedinSummary(applicationId),
+		writeGithubSummary(applicationId),
+	]);
 	for (const outcome of outcomes)
 		if (outcome.status === "rejected")
 			log.error("Could not write a summary", { applicationId, error: outcome.reason });
@@ -47,9 +64,9 @@ async function writeCvSummary(applicationId: ApplicationId): Promise<void> {
 	const sources = await readCvSummarySources(applicationId);
 	if (sources === null) return;
 	const message = renderCvSummaryMessage(sources);
-	const summaryKeys = storage.applications.analysis.prompts.summary.cv;
-	const promptKey = summaryKeys.prompt(applicationId);
-	const schemaKey = summaryKeys.schema(applicationId);
+	const cvSummaryFiles = SOURCE_SUMMARY_FILES.cv;
+	const promptKey = cvSummaryFiles.prompt(applicationId);
+	const schemaKey = cvSummaryFiles.schema(applicationId);
 	await storeCvSummaryPrompt({ promptKey, schemaKey, message });
 
 	/** Step 2: the answer, or null once no attempt kept every rule. */
@@ -63,7 +80,7 @@ async function writeCvSummary(applicationId: ApplicationId): Promise<void> {
 				applicationId,
 				message,
 				feedback,
-				requestKey: summaryKeys.attempt(applicationId, attempt),
+				requestKey: cvSummaryFiles.attempt(applicationId, attempt),
 			}),
 		collect: collectCvSummary,
 	});
@@ -74,7 +91,89 @@ async function writeCvSummary(applicationId: ApplicationId): Promise<void> {
 		applicationId,
 		subject: "cv",
 		answer,
-		answerKey: summaryKeys.answer(applicationId),
+		answerKey: cvSummaryFiles.answer(applicationId),
+		createdAt: Date.now(),
+	});
+}
+
+/**
+ * Writes the LinkedIn's summary, in the CV's three steps (`writeCvSummary`). Nothing is saved when Clef
+ * read no LinkedIn, or no answer kept every rule.
+ */
+async function writeLinkedinSummary(applicationId: ApplicationId): Promise<void> {
+	/** Step 1: what Haiku reads, kept before it is sent. */
+	const sources = await readLinkedinSummarySources(applicationId);
+	if (sources === null) return;
+	const message = renderLinkedinSummaryMessage(sources);
+	const linkedinSummaryFiles = SOURCE_SUMMARY_FILES.linkedin;
+	const promptKey = linkedinSummaryFiles.prompt(applicationId);
+	const schemaKey = linkedinSummaryFiles.schema(applicationId);
+	await storeLinkedinSummaryPrompt({ promptKey, schemaKey, message });
+
+	/** Step 2: the answer, or null once no attempt kept every rule. */
+	const applicant = await loadApplication(applicationId);
+	const answer = await draftAnswer<SummaryAnswer>({
+		applicant,
+		prompt: promptKey,
+		usage: { model: SUMMARY_MODEL, phase: "analysis", task: "linkedin-summary" },
+		ask: ({ number: attempt, feedback }) =>
+			askForLinkedinSummary({
+				applicationId,
+				message,
+				feedback,
+				requestKey: linkedinSummaryFiles.attempt(applicationId, attempt),
+			}),
+		collect: collectLinkedinSummary,
+	});
+	if (answer === null) return;
+
+	/** Step 3: saved on the workflow's clock, which replays the same. */
+	await saveSummary({
+		applicationId,
+		subject: "linkedin",
+		answer,
+		answerKey: linkedinSummaryFiles.answer(applicationId),
+		createdAt: Date.now(),
+	});
+}
+
+/**
+ * Writes the GitHub's summary, in the CV's three steps (`writeCvSummary`). Nothing is saved when Clef
+ * picked from no repository, or no answer kept every rule.
+ */
+async function writeGithubSummary(applicationId: ApplicationId): Promise<void> {
+	/** Step 1: what Haiku reads, kept before it is sent. */
+	const sources = await readGithubSummarySources(applicationId);
+	if (sources === null) return;
+	const message = renderGithubSummaryMessage(sources);
+	const githubSummaryFiles = SOURCE_SUMMARY_FILES.github;
+	const promptKey = githubSummaryFiles.prompt(applicationId);
+	const schemaKey = githubSummaryFiles.schema(applicationId);
+	await storeGithubSummaryPrompt({ promptKey, schemaKey, message });
+
+	/** Step 2: the answer, or null once no attempt kept every rule. */
+	const applicant = await loadApplication(applicationId);
+	const answer = await draftAnswer<SummaryAnswer>({
+		applicant,
+		prompt: promptKey,
+		usage: { model: SUMMARY_MODEL, phase: "analysis", task: "github-summary" },
+		ask: ({ number: attempt, feedback }) =>
+			askForGithubSummary({
+				applicationId,
+				message,
+				feedback,
+				requestKey: githubSummaryFiles.attempt(applicationId, attempt),
+			}),
+		collect: collectGithubSummary,
+	});
+	if (answer === null) return;
+
+	/** Step 3: saved on the workflow's clock, which replays the same. */
+	await saveSummary({
+		applicationId,
+		subject: "github",
+		answer,
+		answerKey: githubSummaryFiles.answer(applicationId),
 		createdAt: Date.now(),
 	});
 }

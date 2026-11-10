@@ -130,16 +130,18 @@ export const finding = section({
 
 /**
  * Each question Clef was asked, with the answer it found likeliest and what that answer means, in the
- * order asked; a question it gave no answer to is left out:
+ * order asked; a question it gave no answer to is left out, and none are listed when its questions were
+ * not kept, as of a request never made:
  *
  *   { seniority: { instructions: "What seniority…", criteria: { senior: "Owns large work." } } },
  *   { seniority: { senior: 0.8, mid: 0.2 } }
  *   → [{ question: "What seniority…", option: "senior", probability: 0.8, meaning: "Owns large work." }]
  */
 export function listFindings(
-	questions: ClefQuestions,
+	questions: ClefQuestions | null,
 	answers: Record<string, Record<string, number>>,
 ) {
+	if (questions === null) return [];
 	return Object.entries(questions).flatMap(([id, question]) => {
 		const probabilityByOption = answers[id];
 		if (probabilityByOption === undefined) return [];

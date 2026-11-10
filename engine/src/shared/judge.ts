@@ -4,10 +4,17 @@
  * holds the key, not the text: the text Clef read (prompt.txt), the questions it answered
  * (questions.json), and its response once it answers (answer.json).
  */
-import type { ClefFiles, ClefQuestions, Model, RequestMode, Tokens } from "@xhire/common";
+import {
+	type ClefFiles,
+	type ClefQuestions,
+	ClefQuestionsSchema,
+	type Model,
+	type RequestMode,
+	type Tokens,
+} from "@xhire/common";
 
 import { type Answers, ask, CLEF } from "@/clients/clef";
-import { JSON_TYPE, putJson, putText } from "@/clients/r2";
+import { JSON_TYPE, putJson, putText, readR2File } from "@/clients/r2";
 
 /**
  * A request to a model, as an activity made it: the model, how it was sent, its tokens, the
@@ -68,4 +75,11 @@ export async function judge({
 
 	const prompt = files.prompt;
 	return { answers, prompt, request: { model: CLEF, mode: "direct", prompt, ...tokens } };
+}
+
+/** The questions a request asked Clef, as `judge` kept them; null when the bucket holds none. */
+export async function readClefQuestions(questionsKey: string): Promise<ClefQuestions | null> {
+	const json = await readR2File(questionsKey);
+	if (json === null) return null;
+	return ClefQuestionsSchema.parse(JSON.parse(json));
 }
