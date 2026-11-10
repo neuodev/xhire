@@ -248,6 +248,8 @@ export const {
 	saveEvaluation,
 	holdCharge,
 	storeCvSummaryPrompt,
+	storeLinkedinSummaryPrompt,
+	storeGithubSummaryPrompt,
 	saveSummary,
 } = proxyActivities<typeof activities>(DATABASE);
 
@@ -268,12 +270,22 @@ export const {
 } = proxyActivities<typeof activities>(ARCHIVING);
 
 /** Asking Sonnet for an interview's plan, or a stage's summary. */
-export const { askForPlan, askForTechnicalPlan, askForCvSummary } =
-	proxyActivities<typeof activities>(PLANNING);
+export const {
+	askForPlan,
+	askForTechnicalPlan,
+	askForCvSummary,
+	askForLinkedinSummary,
+	askForGithubSummary,
+} = proxyActivities<typeof activities>(PLANNING);
 
 /** Collecting a batched plan or summary: the retries are the poll. */
-export const { collectPlan, collectTechnicalPlan, collectCvSummary } =
-	proxyActivities<typeof activities>(BATCH);
+export const {
+	collectPlan,
+	collectTechnicalPlan,
+	collectCvSummary,
+	collectLinkedinSummary,
+	collectGithubSummary,
+} = proxyActivities<typeof activities>(BATCH);
 
 /** Reading GitHub. */
 export const { readGithubProfile, readGithubRepository, archiveIssuesAndPulls } =
@@ -282,8 +294,14 @@ export const { readGithubProfile, readGithubRepository, archiveIssuesAndPulls } 
 /**
  * Reading the CV, what a plan or a summary is written from, and what an interview left to evaluate.
  */
-export const { readCv, readPlanSources, readCvSummarySources, readScreeningEvidence } =
-	proxyActivities<typeof activities>(READING);
+export const {
+	readCv,
+	readPlanSources,
+	readCvSummarySources,
+	readLinkedinSummarySources,
+	readGithubSummarySources,
+	readScreeningEvidence,
+} = proxyActivities<typeof activities>(READING);
 
 /** Running a scraper on Apify. */
 export const { scrapeLinkedinProfile, scrapeLinkedinPosts, scrapeLinkedinComments } =

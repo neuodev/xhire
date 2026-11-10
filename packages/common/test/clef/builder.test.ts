@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { choice, each, questions, when } from "@/clef";
+import { ClefQuestionsSchema, choice, each, questions, when } from "@/clef";
 import { prompt, render, section } from "@/prompt";
 
 const options = { unrelated: "Nothing close to the role.", "same-role": "This role." };
@@ -196,5 +196,25 @@ describe("about", () => {
 		expect(() => questions(each("items", relevance)).render({ items: ["a"] })).toThrow(
 			/Question relevance-\{n\} refers to @job, the id of no section of its prompt/,
 		);
+	});
+});
+
+describe("ClefQuestionsSchema", () => {
+	const seniority = choice({
+		id: "seniority",
+		instructions: "What seniority does the work show?",
+		options: { mid: "Mid.", senior: "Senior." },
+	});
+
+	it("reads back the questions a questionnaire renders, as JSON keeps them", () => {
+		const asked = questions(seniority).render();
+
+		expect(ClefQuestionsSchema.parse(JSON.parse(JSON.stringify(asked)))).toEqual(asked);
+	});
+
+	it("refuses a question of a kind Clef does not take", () => {
+		const kept = { seniority: { type: "text", instructions: "Why?", criteria: {} } };
+
+		expect(ClefQuestionsSchema.safeParse(kept).success).toBe(false);
 	});
 });

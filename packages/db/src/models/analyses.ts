@@ -6,6 +6,10 @@ import {
 	AnalysisSchema,
 	type CvReport,
 	CvReportSchema,
+	type GithubReport,
+	GithubReportSchema,
+	type LinkedinReport,
+	LinkedinReportSchema,
 	type ReportBySource,
 } from "@/schemas/analyses";
 
@@ -53,6 +57,20 @@ export class Analyses {
 		const json = await this.readReportJson({ applicationId, source: "cv" });
 		if (json === null) return null;
 		return CvReportSchema.parse(json);
+	}
+
+	/** What analysing the LinkedIn found, read alone; null before the LinkedIn was analysed. */
+	async linkedinReport(applicationId: ApplicationId): Promise<LinkedinReport | null> {
+		const json = await this.readReportJson({ applicationId, source: "linkedin" });
+		if (json === null) return null;
+		return LinkedinReportSchema.parse(json);
+	}
+
+	/** What analysing the GitHub found, read alone; null before the GitHub was analysed. */
+	async githubReport(applicationId: ApplicationId): Promise<GithubReport | null> {
+		const json = await this.readReportJson({ applicationId, source: "github" });
+		if (json === null) return null;
+		return GithubReportSchema.parse(json);
 	}
 
 	/**
