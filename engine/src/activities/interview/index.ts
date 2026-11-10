@@ -36,7 +36,7 @@ import { instructions, renderSourcesMessage } from "@/interview/screening/prompt
 import { PLAN_MODEL, revision } from "@/interview/shared";
 import type { StoredPlan as StoredTechnicalPlan } from "@/interview/technical/plan";
 import { PLAN_FORMAT as TECHNICAL_PLAN_FORMAT } from "@/interview/technical/request";
-import { askAndCheck } from "@/shared/ask";
+import { storeRequestAndAsk } from "@/shared/ask";
 import { type Asked, buildConversation } from "@/shared/attempts";
 
 /** Room for the plan, some 4,000 tokens, and the thinking before it. */
@@ -150,7 +150,7 @@ export async function askForPlan({
 	requestKey: string;
 }): Promise<Asked<Plan>> {
 	const request = planRequest(message, feedback);
-	return await askAndCheck({ id: interviewId, request, requestKey, check: read });
+	return await storeRequestAndAsk({ id: interviewId, request, requestKey, check: read });
 }
 
 /**

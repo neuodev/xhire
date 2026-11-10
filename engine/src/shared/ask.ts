@@ -13,7 +13,7 @@ import type { Asked, CheckedAnswer } from "@/shared/attempts";
  *   direct → { kind: "answered", checked }
  *   batch  → { kind: "batched", batchId }, for the workflow to collect
  */
-export async function askAndCheck<A>({
+export async function storeRequestAndAsk<A>({
 	id,
 	request,
 	requestKey,

@@ -12,7 +12,7 @@ import { models } from "@xhire/db/node";
 
 import { outputFormat, received } from "@/clients/anthropic";
 import { putJson, putText, readR2File } from "@/clients/r2";
-import { askAndCheck } from "@/shared/ask";
+import { storeRequestAndAsk } from "@/shared/ask";
 import type { Asked, CheckedAnswer, Feedback } from "@/shared/attempts";
 import { CvSummarySchema, type CvSummarySources, cvSummaryInstructions } from "@/summary/cv";
 import { buildSummaryRequest, readSummaryAnswer } from "@/summary/request";
@@ -77,7 +77,7 @@ export async function askForCvSummary({
 		message,
 		feedback,
 	});
-	return await askAndCheck({
+	return await storeRequestAndAsk({
 		id: applicationId,
 		request,
 		requestKey,
