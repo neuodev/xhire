@@ -76,10 +76,11 @@ function flatRates(rates: TokenRates) {
 }
 
 /**
- * When Google doubles Gemini 3.8's text-to-speech prices: January 1, 2027. Google gives no time zone,
- * so this takes UTC.
+ * When Google doubles its Gemini speech prices: January 1, 2027, announced for Gemini 3.8's
+ * text-to-speech. Its speech-to-text and Live models double too, we are told (2026-11-10), on a day
+ * not yet given; this one is assumed for them. Google gives no time zone, so this takes UTC.
  */
-const GEMINI_SPEECH_RAISE = Date.UTC(2027, 0, 1);
+export const GEMINI_SPEECH_RAISE = Date.UTC(2027, 0, 1);
 
 /**
  * The models, by the name we call them: their provider and how they bill. Every voice model a
@@ -104,6 +105,7 @@ const GEMINI_SPEECH_RAISE = Date.UTC(2027, 0, 1);
  * Google, a call's ears and voice; source, ai.google.dev/gemini-api/docs/pricing:
  * - google/gemini-3.5-transcribe-live: billed in tokens, $3.50 per million of audio in and $21 per
  *   million of text out, which Google also gives as $0.005 and $0.004 a minute. Checked 2026-11-02.
+ *   All four double from GEMINI_SPEECH_RAISE: $7 and $42, $0.01 and $0.008 a minute.
  * - google/gemini-3.8-flash-tts: $0.50 per million tokens of text in and $9 per million of audio
  *   out, until both double on 2027-01-01. Audio is 25 tokens a second: Google says so, and 5.88 s
  *   came back as 147 tokens. Checked 2026-11-02.
@@ -150,6 +152,14 @@ export const MODELS = {
 			bills: "audio-tokens",
 			tokens: { input: 3.5, output: 21 },
 			perMinute: { audio: 0.005, text: 0.004 },
+		},
+		next: {
+			from: GEMINI_SPEECH_RAISE,
+			pricing: {
+				bills: "audio-tokens",
+				tokens: { input: 7, output: 42 },
+				perMinute: { audio: 0.01, text: 0.008 },
+			},
 		},
 	},
 	"google/gemini-3.8-flash-tts": {
@@ -213,7 +223,8 @@ function pricingAt(priced: Priced, at: number | undefined): Pricing {
  *   claude-haiku-5-5, 12,000 prompt tokens   → input $0.10, output $0.50, cache $0.125 and $0.01
  *   claude-haiku-5-5, 150,000 prompt tokens  → input $0.50, output $2.50, cache $0.625 and $0.05
  *   elevenlabs/scribe-v2-realtime            → audio $0.39 / 60 = $0.0065 a minute
- *   google/gemini-3.5-transcribe-live        → audio $0.005 + $0.004 = $0.009 a minute
+ *   google/gemini-3.5-transcribe-live, 2026-11-02 → audio $0.005 + $0.004 = $0.009 a minute
+ *   google/gemini-3.5-transcribe-live        → audio $0.01 + $0.008 = $0.018 a minute
  *   elevenlabs/eleven-v4-turbo               → characters $0.04 per 1,000
  *   google/gemini-3.8-flash-tts, 2026-11-02  → input $0.50, output $9
  */

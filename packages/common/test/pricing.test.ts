@@ -58,7 +58,7 @@ describe("pricesFor", () => {
 	});
 
 	it("charges Gemini's speech-to-text by the minute, though it bills in tokens", () => {
-		const prices = pricesFor("google/gemini-3.5-transcribe-live");
+		const prices = pricesFor("google/gemini-3.5-transcribe-live", { at: Date.UTC(2026, 10, 2) });
 		expect(prices.audio).toBeCloseTo(0.005 + 0.004, 12);
 		expect(prices.input).toBe(0);
 		expect(MODELS["google/gemini-3.5-transcribe-live"].pricing.tokens).toEqual({
@@ -80,6 +80,16 @@ describe("pricesFor", () => {
 
 		expect(pricesFor(model, { at: lastMoment })).toMatchObject({ input: 0.5, output: before });
 		expect(pricesFor(model, { at: firstMoment })).toMatchObject({ input: 1, output: after });
+	});
+
+	it("doubles Gemini's speech-to-text on 2027-01-01, UTC, by the minute and by the token", () => {
+		const model = "google/gemini-3.5-transcribe-live";
+		const lastMoment = Date.UTC(2027, 0, 1) - 1;
+		const firstMoment = Date.UTC(2027, 0, 1);
+
+		expect(pricesFor(model, { at: lastMoment }).audio).toBeCloseTo(0.005 + 0.004, 12);
+		expect(pricesFor(model, { at: firstMoment }).audio).toBeCloseTo(0.01 + 0.008, 12);
+		expect(MODELS[model].next.pricing.tokens).toEqual({ input: 7, output: 42 });
 	});
 
 	it("estimates at the last price announced", () => {
@@ -138,7 +148,7 @@ describe("costOf", () => {
 		const used = { ...none, audioMs: 90_000 };
 
 		// 90,000 / 60,000 × ($0.005 + $0.004) = $0.0135
-		const prices = pricesFor("google/gemini-3.5-transcribe-live");
+		const prices = pricesFor("google/gemini-3.5-transcribe-live", { at: Date.UTC(2026, 10, 2) });
 		expect(costOf(used, prices, "direct")).toBeCloseTo(0.0135, 9);
 	});
 
