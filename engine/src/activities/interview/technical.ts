@@ -42,7 +42,7 @@ import {
 	type TechnicalEvidence,
 } from "@/interview/technical/state";
 import { type Halves, splitAtHandover, splitCalls } from "@/interview/transcript";
-import { askAndCheck } from "@/shared/ask";
+import { storeRequestAndAsk } from "@/shared/ask";
 import type { Asked } from "@/shared/attempts";
 import { type Judgement, judge } from "@/shared/judge";
 
@@ -110,7 +110,7 @@ export async function askForTechnicalPlan({
 	/** The files Sonnet read, which the answer's anchors are checked against. */
 	files: readonly FileText[];
 }): Promise<Asked<Plan>> {
-	return await askAndCheck({
+	return await storeRequestAndAsk({
 		id: interviewId,
 		request: buildPlanRequest(message, feedback),
 		requestKey,
