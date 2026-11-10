@@ -155,6 +155,7 @@ const ATTENDANCE_BY_ASSESSMENT_SUB: Record<
 	submitted: "finished",
 	holding: "inside",
 	evaluating: "inside",
+	summarizing: "inside",
 	evaluated: "finished",
 };
 

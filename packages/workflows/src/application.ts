@@ -54,6 +54,7 @@ const AssessmentWorkSchema = z.enum([
 	"holding",
 	"pulling",
 	"evaluating",
+	"summarizing",
 ]);
 
 /** What the assessment's run waits in. */
@@ -117,6 +118,7 @@ export type ApplicationIdlePhase = z.infer<typeof ApplicationIdlePhaseSchema>;
  *               submitted   idle  archived; waiting, free, for the job to release it
  *               holding     work  released; holding the charge
  *               evaluating  work  asking Clef about it, saving its report, and settling the charge
+ *               summarizing work  evaluated; writing its summary for the recruiter
  *               evaluated   idle  the report is saved
  */
 export const ApplicationPhaseSchema = z.union([

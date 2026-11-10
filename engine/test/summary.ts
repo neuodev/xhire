@@ -45,6 +45,11 @@ export function githubSummary(checks: Checks = {}) {
 	return buildSummary({ focused: HOLDS, discreet: HOLDS, ...checks });
 }
 
+/** Haiku's summary of the assessment, keeping every rule unless `checks` says otherwise. */
+export function assessmentSummary(checks: Checks = {}) {
+	return buildSummary({ blameless: HOLDS, discreet: HOLDS, ...checks });
+}
+
 /** What the stand-in API bills for each answer. */
 const USAGE = {
 	input_tokens: 9_000,

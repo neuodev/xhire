@@ -156,6 +156,7 @@ const ReminderTypeSchema = z.enum(["start", "submit"]) satisfies z.ZodType<Remin
  *   submitted   archived; it waits, free, for the job to release it
  *   holding     released; the charge is to hold
  *   evaluating  the charge held; it is to evaluate
+ *   summarizing evaluated; its summary is to write
  *   evaluated   evaluated, the charge settled, or cancelled when nothing could be read
  */
 const AssessmentRunStateSchema = z.discriminatedUnion("status", [
@@ -172,6 +173,7 @@ const AssessmentRunStateSchema = z.discriminatedUnion("status", [
 	z.strictObject({ status: z.literal("submitted") }),
 	z.strictObject({ status: z.literal("holding") }),
 	z.strictObject({ status: z.literal("evaluating"), chargeId: TransactionIdSchema }),
+	z.strictObject({ status: z.literal("summarizing") }),
 	z.strictObject({ status: z.literal("evaluated") }),
 ]);
 

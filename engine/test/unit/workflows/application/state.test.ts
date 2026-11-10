@@ -625,6 +625,11 @@ describe("ApplicationState's assessment", () => {
 		expect(state.assessment).toEqual({ status: "evaluating", chargeId });
 
 		state.record("assessment-evaluated", {});
+		expect(state.assessment).toEqual({ status: "summarizing" });
+		expect(state.determinePhase()).toEqual({ name: "assessment", sub: "summarizing" });
+		expect(state.apply("advance", FROM_EVALUATED)).toBe(false);
+
+		state.record("assessment-summarized", {});
 		expect(state.assessment).toEqual({ status: "evaluated" });
 	});
 
@@ -650,6 +655,7 @@ describe("ApplicationState's assessment", () => {
 		state.record("assessment-refused", {});
 		state.record("assessment-pulled", {});
 		state.record("assessment-evaluated", {});
+		state.record("assessment-summarized", {});
 
 		expect(state.toObject()).toEqual(before);
 	});
@@ -667,6 +673,7 @@ function buildEvaluatedState(): ApplicationState {
 	state.apply("advance", FROM_SUBMITTED);
 	state.record("assessment-charged", { chargeId });
 	state.record("assessment-evaluated", {});
+	state.record("assessment-summarized", {});
 	return state;
 }
 

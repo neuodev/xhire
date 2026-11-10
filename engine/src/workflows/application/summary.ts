@@ -5,24 +5,29 @@
  * candidate moves on without it.
  */
 import { log } from "@temporalio/workflow";
-import { type ApplicationId, storage } from "@xhire/common";
+import { type ApplicationId, safe, storage } from "@xhire/common";
 
+import { renderAssessmentSummaryMessage } from "@/summary/assessment";
 import { renderCvSummaryMessage } from "@/summary/cv";
 import { renderGithubSummaryMessage } from "@/summary/github";
 import { renderLinkedinSummaryMessage } from "@/summary/linkedin";
 import { SUMMARY_MODEL, type SummaryAnswer } from "@/summary/shared";
 import {
+	askForAssessmentSummary,
 	askForCvSummary,
 	askForGithubSummary,
 	askForLinkedinSummary,
+	collectAssessmentSummary,
 	collectCvSummary,
 	collectGithubSummary,
 	collectLinkedinSummary,
 	loadApplication,
+	readAssessmentSummarySources,
 	readCvSummarySources,
 	readGithubSummarySources,
 	readLinkedinSummarySources,
 	saveSummary,
+	storeAssessmentSummaryPrompt,
 	storeCvSummaryPrompt,
 	storeGithubSummaryPrompt,
 	storeLinkedinSummaryPrompt,
@@ -174,6 +179,56 @@ async function writeGithubSummary(applicationId: ApplicationId): Promise<void> {
 		subject: "github",
 		answer,
 		answerKey: githubSummaryFiles.answer(applicationId),
+		createdAt: Date.now(),
+	});
+}
+
+/** The summarizing sub-phase of the assessment: writes its summary, then rests at evaluated. */
+export async function summarizeAssessment(state: ApplicationState): Promise<void> {
+	const applicationId = state.applicationId;
+	const written = await safe(writeAssessmentSummary(applicationId));
+	if (written.errored())
+		log.error("Could not write a summary", { applicationId, error: written.error() });
+	state.record("assessment-summarized", {});
+}
+
+/**
+ * Writes the assessment's summary, in the CV's three steps (`writeCvSummary`). Nothing is saved when
+ * Clef read no submission, or no answer kept every rule.
+ */
+async function writeAssessmentSummary(applicationId: ApplicationId): Promise<void> {
+	/** Step 1: what Haiku reads, kept before it is sent. */
+	const sources = await readAssessmentSummarySources(applicationId);
+	if (sources === null) return;
+	const message = renderAssessmentSummaryMessage(sources);
+	const assessmentSummaryFiles = storage.applications.assessment.prompts.summary;
+	const promptKey = assessmentSummaryFiles.prompt(applicationId);
+	const schemaKey = assessmentSummaryFiles.schema(applicationId);
+	await storeAssessmentSummaryPrompt({ promptKey, schemaKey, message });
+
+	/** Step 2: the answer, or null once no attempt kept every rule. */
+	const applicant = await loadApplication(applicationId);
+	const answer = await draftAnswer<SummaryAnswer>({
+		applicant,
+		prompt: promptKey,
+		usage: { model: SUMMARY_MODEL, phase: "assessment", task: "assessment-summary" },
+		ask: ({ number: attempt, feedback }) =>
+			askForAssessmentSummary({
+				applicationId,
+				message,
+				feedback,
+				requestKey: assessmentSummaryFiles.attempt(applicationId, attempt),
+			}),
+		collect: collectAssessmentSummary,
+	});
+	if (answer === null) return;
+
+	/** Step 3: saved on the workflow's clock, which replays the same. */
+	await saveSummary({
+		applicationId,
+		subject: "assessment",
+		answer,
+		answerKey: assessmentSummaryFiles.answer(applicationId),
 		createdAt: Date.now(),
 	});
 }

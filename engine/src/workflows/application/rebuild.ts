@@ -201,10 +201,11 @@ function rebuildTechnicalInterview({
 /**
  * The assessment, once it is assigned. Assigned and not submitted, it is invited, with the type of
  * reminder the opening says. Submitted, the evaluation and the charge say how far it went. A charge
- * means the job released it, after it was archived:
+ * means the job released it, after it was archived. As for analysis (`rebuildStage`), a run interrupted
+ * while it wrote the summary rests without it:
  *
  *   evaluated, pending      → evaluating: it is still to settle, asking Clef again
- *   evaluated, none         → evaluated
+ *   evaluated, none         → evaluated, with or without its summary
  *   not evaluated, pending  → evaluating
  *   not evaluated, none     → pulling: the receipt and the archive again, then waiting for the job
  */
