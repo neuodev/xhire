@@ -25,6 +25,7 @@ const COPY = "applicants.application.technical";
 export function ApplicationTechnical({
 	state,
 	record,
+	video,
 	ids,
 	head,
 	submitted,
@@ -32,6 +33,8 @@ export function ApplicationTechnical({
 	state: NonNullable<StageStates["technical"]>;
 	/** What was read; null before the invitation. */
 	record: TechnicalRecord | null;
+	/** Where its final video is played from. */
+	video: string;
 	ids: ApplicationIds;
 	/** Where the lines a question asked about are read from. */
 	head: string;
@@ -43,6 +46,7 @@ export function ApplicationTechnical({
 			stage="technical"
 			state={state}
 			record={record}
+			video={video}
 			head={head}
 			properties={<Submission ids={ids} submitted={submitted} />}
 		>

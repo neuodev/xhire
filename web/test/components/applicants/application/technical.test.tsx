@@ -54,6 +54,7 @@ const INTERVIEW: Interview = {
 	leftAt: null,
 	endedAt: STARTED + 3_490_000,
 	endReason: "covered",
+	video: null,
 };
 
 /** The simplest solution, saved with nothing judged. */
@@ -114,6 +115,7 @@ function technical(record: TechnicalRecord | null, submitted = true) {
 		<ApplicationTechnical
 			state="completed"
 			record={record}
+			video="/video"
 			ids={IDS}
 			head="/head"
 			submitted={submitted}

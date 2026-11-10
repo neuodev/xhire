@@ -1,6 +1,7 @@
 /**
  * Development only: builds an interview's final video from its recordings in the local bucket, by the
- * activities the application workflow runs, and saves a copy to watch. Needs r2dev and ffmpeg.
+ * activities the application workflow runs, keeps its key on the interview's row, and saves a copy to
+ * watch. Needs r2dev and ffmpeg.
  *
  *   pnpm engine render -- 10aa2cf9-2590-4faa-84c1-f41893324b2d technical
  *
@@ -10,6 +11,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { MockActivityEnvironment } from "@temporalio/testing";
 import { ApplicationIdSchema, INTERVIEW_KINDS, storage } from "@xhire/common";
+import { models } from "@xhire/db/node";
 import { z } from "zod";
 
 import {
@@ -54,17 +56,23 @@ const [applicationId, kind] = ArgumentsSchema.parse(process.argv.slice(2));
 const folder = storage.applications.interviews[kind].calls.folder(applicationId);
 const videos = join(import.meta.dirname, "../../tmp/videos");
 const file = join(videos, `${applicationId}-${kind}.mp4`);
+const key = storage.applications.interviews.video.final(folder);
+
+/** The row that keeps the video's key: checked first, so a wrong id renders nothing. */
+connectDb();
+const interview = await models.interviews.readByKind({ applicationId, kind });
+if (interview === null) throw new Error(`${applicationId} has no ${kind} interview`);
 
 /** The plan: a folder with no sound has nothing to render. */
 const segments = await runActivity(planVideo, folder);
 if (segments === 0) throw new Error(`No recordings to render in ${folder}`);
 
-/** The video, in the bucket beside its recordings, then the copy. */
-connectDb();
+/** The video, in the bucket beside its recordings, the row told where it is, then the copy. */
 await runActivity(storeSlate, { applicationId, folder });
 await renderSegments(folder, segments);
 await runActivity(renderAudio, folder);
 await runActivity(composeVideo, folder);
+await models.interviews.saveVideo({ id: interview.id, video: key });
 await mkdir(videos, { recursive: true });
-await downloadObject({ key: storage.applications.interviews.video.final(folder), file });
+await downloadObject({ key, file });
 console.log(`Saved ${file}`);

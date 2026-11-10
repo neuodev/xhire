@@ -60,6 +60,7 @@ const INTERVIEW: Interview = {
 	leftAt: null,
 	endedAt: STARTED + 15 * MINUTE,
 	endReason: "covered",
+	video: null,
 };
 
 /** A question of the section, asked one minute in and answered. */
@@ -149,12 +150,14 @@ const HELD: CallRecord = {
 
 /** The tab for a record, as markup. */
 function screening(record: CallRecord | null, state: "completed" | "invited" = "completed") {
-	return renderInEnglish(<ApplicationScreening state={state} record={record} />);
+	return renderInEnglish(<ApplicationScreening state={state} record={record} video="/video" />);
 }
 
 describe("ApplicationScreening", () => {
 	it("shows the stage's picture before the invitation", () => {
-		const html = renderInEnglish(<ApplicationScreening state="uninvited" record={null} />);
+		const html = renderInEnglish(
+			<ApplicationScreening state="uninvited" record={null} video="/video" />,
+		);
 		expect(html).toContain(">Screening interview</h1>");
 		expect(html).toContain("Not invited");
 		expect(html).not.toContain("<aside");
@@ -185,6 +188,13 @@ describe("ApplicationScreening", () => {
 		expect(html).toContain(">Video</h1>");
 		expect(html).toContain("Not ready yet");
 		expect(html).toContain("items-center text-center");
+	});
+
+	it("plays the video once it is built, its place gone", () => {
+		const html = screening({ ...HELD, interview: { ...INTERVIEW, video: "calls/final.mp4" } });
+		expect(html).toContain('src="/video"');
+		expect(html).toContain("<video");
+		expect(html).not.toContain("Not ready yet");
 	});
 
 	it("shows the summary and what Clef found, leaving out each question's own answer", () => {

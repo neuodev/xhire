@@ -28,6 +28,7 @@ import { Summary } from "@/components/applicants/application/answers";
 import { RowGroup } from "@/components/applicants/application/flags";
 import { AskedLines } from "@/components/applicants/application/lines";
 import { StageEmpty, Standing, useDate } from "@/components/applicants/application/panel";
+import { Player } from "@/components/applicants/application/player";
 import { NamedMark } from "@/components/applicants/application/tabs";
 import { StagePicture } from "@/components/applicants/empty";
 import { useAmount } from "@/components/applications/salary";
@@ -65,6 +66,7 @@ export function InterviewPanel({
 	stage,
 	state,
 	record,
+	video,
 	head,
 	properties,
 	children,
@@ -73,6 +75,8 @@ export function InterviewPanel({
 	state: State;
 	/** What was read; null before the invitation. */
 	record: CallRecord | null;
+	/** Where its final video is played from. */
+	video: string;
 	/** Where the lines a question asked about are read from; none for an interview without any. */
 	head?: string;
 	properties?: ReactNode;
@@ -90,7 +94,7 @@ export function InterviewPanel({
 				</Rail>
 			}
 		>
-			<VideoWaiting stage={stage} />
+			<InterviewVideo stage={stage} built={record.interview.video !== null} src={video} />
 			<Summary text={record.summary} />
 			{children}
 			{record.sections.map((section) => (
@@ -136,6 +140,20 @@ function NotStarted({
 			}
 		/>
 	);
+}
+
+/** The interview's video; its place until it is built. */
+function InterviewVideo({
+	stage,
+	built,
+	src,
+}: {
+	stage: InterviewKind;
+	built: boolean;
+	src: string;
+}) {
+	if (!built) return <VideoWaiting stage={stage} />;
+	return <Player src={src} />;
 }
 
 /** Where the video goes, in the player's shape, until it is built. */
