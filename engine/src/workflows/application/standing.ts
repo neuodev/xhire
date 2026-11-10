@@ -51,6 +51,7 @@ const STATE_BY_ASSESSMENT: Record<
 	submitted: "submitted",
 	holding: "submitted",
 	evaluating: "submitted",
+	summarizing: "submitted",
 	evaluated: "evaluated",
 };
 

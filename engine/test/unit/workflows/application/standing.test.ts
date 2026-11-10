@@ -64,6 +64,7 @@ describe("readStanding", () => {
 		[{ status: "submitted" }, "submitted"],
 		[{ status: "holding" }, "submitted"],
 		[{ status: "evaluating", chargeId: asTransactionId(id) }, "submitted"],
+		[{ status: "summarizing" }, "submitted"],
 		[{ status: "evaluated" }, "evaluated"],
 	])("shows an assessment %o as %s", (assessment, state) => {
 		expect(readStanding({ name: "assessment", assessment })).toEqual({

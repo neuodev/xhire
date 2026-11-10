@@ -81,6 +81,10 @@ import { VERSION as SCREENING_SCORE_VERSION } from "@/scoring/screening";
 import { VERSION as TECHNICAL_SCORE_VERSION } from "@/scoring/technical";
 import type { CheckedAnswer } from "@/shared/attempts";
 import type { Judgement, ModelRequest } from "@/shared/judge";
+import {
+	type AssessmentSummarySources,
+	renderAssessmentSummaryMessage,
+} from "@/summary/assessment";
 import { renderCvSummaryMessage } from "@/summary/cv";
 import { type GithubSummarySources, renderGithubSummaryMessage } from "@/summary/github";
 import { type LinkedinSummarySources, renderLinkedinSummaryMessage } from "@/summary/linkedin";
@@ -824,6 +828,12 @@ function stub(overrides: Partial<Activities> = {}) {
 		},
 		askForGithubSummary: async () => ({ kind: "answered", checked: SUMMARY_KEPT }),
 		collectGithubSummary: async () => SUMMARY_KEPT,
+		readAssessmentSummarySources: async () => null,
+		storeAssessmentSummaryPrompt: async (stored) => {
+			summaries.prompts.push(stored);
+		},
+		askForAssessmentSummary: async () => ({ kind: "answered", checked: SUMMARY_KEPT }),
+		collectAssessmentSummary: async () => SUMMARY_KEPT,
 		saveSummary: async (written) => {
 			summaries.saved.push(written);
 		},
@@ -1575,6 +1585,19 @@ const GITHUB_SUMMARY_SOURCES: GithubSummarySources = {
 	pullRequestQuestions: null,
 	pullRequestAnswers: {},
 	repositories: [],
+};
+
+/** What the stubbed readAssessmentSummarySources reads, for the message it renders. */
+const ASSESSMENT_SUMMARY_SOURCES: AssessmentSummarySources = {
+	clefPrompt: "# Assessment\n\nBuild a rate limiter.",
+	clefQuestions: {},
+	clefAnswers: {},
+	counts: {
+		files: { read: 2, unread: 0 },
+		commits: { total: 2, conventional: { level: "too-few", commits: 2, conventional: 2 } },
+		pullRequests: { total: 1, merged: 1 },
+		issues: { total: 1, closed: 0 },
+	},
 };
 
 /** The readers of the sources the CV's tests give nothing to summarise. */
@@ -3292,6 +3315,37 @@ describe("the assessment", () => {
 			expect.objectContaining({ task: "assessment", inputTokens: TOKENS.assessment, prompt }),
 		]);
 		expect(charges.settled).toContain(heldFor(charges, "assessment").at(0)?.id);
+	});
+
+	it("writes the submission's summary once it is evaluated, before the job hears of it", async () => {
+		const stubbed = stub({ readAssessmentSummarySources: async () => ASSESSMENT_SUMMARY_SOURCES });
+		const { activities, calls, summaries, usage, reports } = stubbed;
+		const assessmentSummaryFiles = storage.applications.assessment.prompts.summary;
+
+		await run(activities, APPLIED, async (handle) => {
+			await submit(handle, stubbed);
+			const applicationId = applicationOf(handle);
+
+			expect(summaries.prompts).toContainEqual({
+				promptKey: assessmentSummaryFiles.prompt(applicationId),
+				schemaKey: assessmentSummaryFiles.schema(applicationId),
+				message: renderAssessmentSummaryMessage(ASSESSMENT_SUMMARY_SOURCES),
+			});
+			expect(summaries.saved).toContainEqual(
+				expect.objectContaining({
+					subject: "assessment",
+					answerKey: assessmentSummaryFiles.answer(applicationId),
+				}),
+			);
+		});
+
+		expect(calls.indexOf("saveEvaluation")).toBeLessThan(
+			calls.indexOf("readAssessmentSummarySources"),
+		);
+		expect(usage).toContainEqual(
+			expect.objectContaining({ phase: "assessment", task: "assessment-summary" }),
+		);
+		expect(reports.at(-1)?.phase).toEqual({ name: "assessment", sub: "evaluated" });
 	});
 
 	it("scores the submission it evaluated, from Clef's answers", async () => {

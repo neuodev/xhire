@@ -91,6 +91,12 @@ export {
 export { saveScore } from "@/activities/scoring";
 export { saveSummary } from "@/activities/summary";
 export {
+	askForAssessmentSummary,
+	collectAssessmentSummary,
+	readAssessmentSummarySources,
+	storeAssessmentSummaryPrompt,
+} from "@/activities/summary/assessment";
+export {
 	askForCvSummary,
 	collectCvSummary,
 	readCvSummarySources,

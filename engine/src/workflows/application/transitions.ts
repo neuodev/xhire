@@ -94,6 +94,8 @@ export type StepPayloads = {
 	"assessment-pulled": Nothing;
 	/** The submission is evaluated, and its charge settled or cancelled. */
 	"assessment-evaluated": Nothing;
+	/** The submission's summary is written, or given up on. */
+	"assessment-summarized": Nothing;
 };
 
 /** A step the run records. */
@@ -359,6 +361,8 @@ export const ON_SIGNAL: SignalTransitions = {
  *   reading, analyzed           → summarizing, rest analyzed
  *   summarizing, rest analyzed  → analyzed
  *   summarizing, rest flagged   → flagged
+ * The assessment, once evaluated, writes its summary before it rests:
+ *   evaluating   → summarizing → evaluated
  * A reminder of a type the candidate has since moved past, by opening the assessment while it was
  * sent, does not fit:
  *   due, start, "start"           → one more reminder
@@ -556,6 +560,12 @@ export const ON_STEP: StepTransitions = {
 	}),
 	"assessment-evaluated": buildAssessmentRow({
 		from: "evaluating",
+		change: ({ stage }) => {
+			stage.assessment = { status: "summarizing" };
+		},
+	}),
+	"assessment-summarized": buildAssessmentRow({
+		from: "summarizing",
 		change: ({ stage }) => {
 			stage.assessment = { status: "evaluated" };
 		},

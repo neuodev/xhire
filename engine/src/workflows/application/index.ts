@@ -30,7 +30,7 @@ import {
 	ApplicationRunStateSchema,
 	ApplicationState,
 } from "@/workflows/application/state";
-import { summarizeAnalysis } from "@/workflows/application/summary";
+import { summarizeAnalysis, summarizeAssessment } from "@/workflows/application/summary";
 import { evaluateTechnical, inviteToTechnical } from "@/workflows/application/technical";
 import { renderInterviewVideo } from "@/workflows/application/video";
 
@@ -51,8 +51,8 @@ import { renderInterviewVideo } from "@/workflows/application/video";
  *   allows: its plan written, its charge held until the probe finds it over (interview.ts, probe.ts),
  *   when it is evaluated and the charge resolved, then its final video built from its recordings
  *   (video.ts). Moved on, an assigned assessment invites the candidate and reminds them until they submit,
- *   when its charge is held and their repository archived, then evaluated, or go dormant
- *   (assessment.ts). Once it is evaluated, moving them on holds the technical interview's charge,
+ *   when its charge is held and their repository archived, then evaluated and its summary written, or
+ *   go dormant (assessment.ts, summary.ts). Once it is evaluated, moving them on holds the technical interview's charge,
  *   packs their repository's HEAD, writes its plan and invites them (technical.ts).
  * - Each change of where it stands is saved to D1 (`saveStanding`), which its job's applicants list reads.
  * - Each idle phase it comes to rest in, it tells its job (job.ts) before it sleeps, once D1 says so.
@@ -201,6 +201,7 @@ const WORK: {
 		holding: holdAssessmentCharge,
 		pulling: pullAssessment,
 		evaluating: evaluateAssessment,
+		summarizing: summarizeAssessment,
 	},
 	technical: {
 		inviting: inviteToTechnical,
