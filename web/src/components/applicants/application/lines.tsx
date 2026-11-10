@@ -13,9 +13,9 @@ import { languageOf } from "@/editor/code";
 import { readExtension, readPreview } from "@/repository/preview";
 
 /**
- * The lines of the submitted repository a question asked about, under where they are. Read in the
- * browser once a question opens, so the server never unpacks a repository to draw the page. Code
- * reads left to right in Arabic too.
+ * The lines of the submitted repository a question asked about, under where they are, filling the
+ * card the question is in. Read in the browser once a question opens, so the server never unpacks a
+ * repository to draw the page. Code reads left to right in Arabic too.
  *
  *   src/limiter.ts:42-67
  *   42  if (bucket.tokens > 0) …
@@ -23,8 +23,8 @@ import { readExtension, readPreview } from "@/repository/preview";
 export function AskedLines({ code, url }: { code: QuestionCode; url: string }) {
 	const { download } = useRepositoryDownload({ url, wanted: true });
 	return (
-		<div dir="ltr" className="flex flex-col gap-1">
-			<p className="text-body-sm text-mute">{anchorOf(code)}</p>
+		<div dir="ltr" className="flex flex-col border-t-[0.5px] border-card-ring">
+			<p className="ps-10.5 pe-4 pt-2 text-body-sm text-mute last:pb-3">{anchorOf(code)}</p>
 			<Excerpt code={code} download={download} />
 		</div>
 	);
@@ -32,7 +32,7 @@ export function AskedLines({ code, url }: { code: QuestionCode; url: string }) {
 
 /** The lines once they are here; only where they are when the file cannot give them. */
 function Excerpt({ code, download }: { code: QuestionCode; download: RepositoryDownload }) {
-	if (download.kind === "downloading") return <Skeleton className="h-16 w-full rounded-md" />;
+	if (download.kind === "downloading") return <Skeleton className="m-4 h-16 rounded-md" />;
 	if (download.kind === "failed" || download.files === null) return null;
 	const file = download.files.find((candidate) => candidate.path === code.path);
 	if (file === undefined) return null;
@@ -41,6 +41,11 @@ function Excerpt({ code, download }: { code: QuestionCode; download: RepositoryD
 	const lines = excerptOf(preview.text, code);
 	if (lines === "") return null;
 	return (
-		<ViewedCode code={lines} language={languageOf(readExtension(code.path))} start={code.from} />
+		<ViewedCode
+			code={lines}
+			language={languageOf(readExtension(code.path))}
+			start={code.from}
+			bare
+		/>
 	);
 }

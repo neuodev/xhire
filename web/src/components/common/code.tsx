@@ -1,4 +1,4 @@
-import { cx } from "class-variance-authority";
+import { cva } from "class-variance-authority";
 import type { ThemedToken } from "shiki/core";
 
 import { CopyCode } from "@/components/common/copy";
@@ -12,12 +12,19 @@ import { piecesOf, type Shift } from "@/editor/shifted";
  */
 
 /**
- * DESIGN.md's code-block: white on its hairline, 12px corners, Geist Mono at 14px on 20px lines.
- * Code reads left to right in either language; a long line scrolls inside the block, whose
- * corners clip the scrollbar.
+ * A code block as Linear's product draws one: white on a 0.5px hairline, 8px corners, Geist Mono at
+ * 14px on 20px lines. Code reads left to right in either language; a long line scrolls inside the
+ * block, whose corners clip the scrollbar. `bare` is for code that fills a card, which frames it.
  */
-export const CODE_FRAME =
-	"group/code relative overflow-hidden rounded-md border border-hairline bg-canvas-elevated text-start";
+export const codeFrame = cva("group/code relative overflow-hidden text-start", {
+	variants: {
+		bare: {
+			false: "rounded-[8px] border-[0.5px] border-hairline bg-canvas-elevated",
+			true: "bg-card",
+		},
+	},
+	defaultVariants: { bare: false },
+});
 
 /**
  * The language and copy button, floating over the block's top end without a frame of their own:
@@ -26,16 +33,16 @@ export const CODE_FRAME =
  * cannot hover.
  */
 export const CODE_CORNER =
-	"absolute end-1.5 top-1.5 flex items-center rounded-pill bg-canvas-elevated font-sans text-body-sm text-mute opacity-0 transition-opacity focus-within:opacity-100 group-hover/code:opacity-100 group-data-[editing=true]/code:opacity-100 has-data-popup-open:opacity-100 [@media(hover:none)]:opacity-100";
+	"absolute end-1.5 top-1.5 flex items-center rounded-pill bg-inherit font-sans text-body-sm text-mute opacity-0 transition-opacity focus-within:opacity-100 group-hover/code:opacity-100 group-data-[editing=true]/code:opacity-100 has-data-popup-open:opacity-100 [@media(hover:none)]:opacity-100";
 
 /** The line numbers, then the code, which scrolls alone. */
 export const CODE_BODY = "flex font-mono text-body-md";
 
 /**
- * The code itself, 12px from the frame, tighter than DESIGN.md's 16px. Its whitespace, as the line
- * numbers', is important: Tiptap's own unlayered styles would otherwise wrap it in the editor.
+ * The code itself, 16px from the frame. Its whitespace, as the line numbers', is important: Tiptap's
+ * own unlayered styles would otherwise wrap it in the editor.
  */
-export const CODE_TEXT = "min-w-0 flex-1 overflow-x-auto py-3 pe-3 text-ink whitespace-pre!";
+export const CODE_TEXT = "min-w-0 flex-1 overflow-x-auto py-4 pe-4 text-ink whitespace-pre!";
 
 /**
  * A block of code, its tokens in their colours, its language and copy button in its corner;
@@ -48,6 +55,7 @@ export function CodeBlock({
 	language,
 	lines,
 	start,
+	bare,
 	className,
 }: {
 	code: string;
@@ -55,10 +63,12 @@ export function CodeBlock({
 	lines: ThemedToken[][] | null;
 	/** The first line's number, for lines out of a longer file; 1 by default. */
 	start?: number;
+	/** Whether a card around it frames it instead. */
+	bare?: boolean;
 	className?: string;
 }) {
 	return (
-		<div dir="ltr" className={cx(CODE_FRAME, className)}>
+		<div dir="ltr" className={codeFrame({ bare, className })}>
 			<div className={CODE_CORNER}>
 				<LanguageName language={language} />
 				<CopyCode code={code} />
@@ -86,7 +96,7 @@ export function LineNumbers({ code, start = 1 }: { code: string; start?: number 
 		<div
 			aria-hidden
 			contentEditable={false}
-			className="shrink-0 p-3 text-end whitespace-pre! text-faint tabular-nums select-none"
+			className="shrink-0 p-4 text-end whitespace-pre! text-faint tabular-nums select-none"
 		>
 			{numbers.join("\n")}
 		</div>

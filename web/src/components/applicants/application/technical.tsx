@@ -4,18 +4,19 @@
  */
 
 import type { StageStates } from "@xhire/db/schemas";
-import { CodeXml } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import type { TechnicalRecord } from "@/applications/interview";
 import { type ApplicationIds, addressHref } from "@/components/applicants/application/address";
-import { RowGroup } from "@/components/applicants/application/flags";
-import { InterviewPanel, InterviewSkeleton } from "@/components/applicants/application/interview";
+import {
+	InterviewGroup,
+	InterviewPanel,
+	InterviewSkeleton,
+} from "@/components/applicants/application/interview";
 import { AddressLink } from "@/components/applicants/application/open";
-import { Solutions } from "@/components/applicants/application/solutions";
+import { Solutions, SolutionsSkeleton } from "@/components/applicants/application/solutions";
 import { DifficultyBars } from "@/components/common/difficulty";
 import { Property } from "@/components/common/document";
-import { Skeleton } from "@/components/common/skeleton";
 import { StageIcon } from "@/components/common/stage";
 
 /** The namespace of the tab's copy. */
@@ -56,29 +57,30 @@ export function ApplicationTechnical({
 }
 
 /**
- * The question and the solutions saved for it, in line with the names of the rows below it, 16 + 14
- * + 12 = 42px in; nothing for an interview with no question. Questions are written in English, so
- * its title starts at its own language's edge.
+ * The question and the solutions saved for it, as one card as wide as the video above; nothing for
+ * an interview with no question.
  */
 function CodingQuestion({ record }: { record: TechnicalRecord | null }) {
 	const t = useTranslations(COPY);
-	const difficulties = useTranslations("question.difficulties");
 	if (record === null || record.question === null) return null;
 	return (
-		<RowGroup icon={<CodeXml aria-hidden className="size-3.5 text-mute" />} title={t("coding")}>
-			<li className="flex flex-col gap-3 ps-10.5 pe-4 py-2">
-				<div className="flex items-center gap-2">
-					<h3 dir="auto" className="min-w-0 text-body-md text-ink">
-						{record.question.title}
-					</h3>
-					<DifficultyBars
-						difficulty={record.question.difficulty}
-						label={difficulties(record.question.difficulty)}
-					/>
-				</div>
-				<Solutions solutions={record.solutions} />
-			</li>
-		</RowGroup>
+		<InterviewGroup title={t("coding")}>
+			<Solutions
+				heading={<QuestionName question={record.question} />}
+				solutions={record.solutions}
+			/>
+		</InterviewGroup>
+	);
+}
+
+/** The question's name and how hard it is. */
+function QuestionName({ question }: { question: NonNullable<TechnicalRecord["question"]> }) {
+	const difficulties = useTranslations("question.difficulties");
+	return (
+		<div className="flex min-w-0 items-center gap-2">
+			<h3 className="min-w-0 truncate text-ui-label text-ink">{question.title}</h3>
+			<DifficultyBars difficulty={question.difficulty} label={difficulties(question.difficulty)} />
+		</div>
 	);
 }
 
@@ -100,11 +102,14 @@ function Submission({ ids, submitted }: { ids: ApplicationIds; submitted: boolea
 	);
 }
 
-/** The tab while it loads: the video and the coding question, beside the rail. */
+/** The tab while it loads: the video, the coding question and the questions, beside the rail. */
 export function ApplicationTechnicalSkeleton() {
+	const t = useTranslations(COPY);
 	return (
-		<InterviewSkeleton>
-			<Skeleton className="h-48 w-full rounded-md" />
+		<InterviewSkeleton rail={[t("submission")]}>
+			<InterviewGroup title={t("coding")}>
+				<SolutionsSkeleton />
+			</InterviewGroup>
 		</InterviewSkeleton>
 	);
 }

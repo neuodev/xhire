@@ -15,9 +15,9 @@ import { z } from "zod";
 import {
 	CODE_BODY,
 	CODE_CORNER,
-	CODE_FRAME,
 	CODE_TEXT,
 	CodeBlock,
+	codeFrame,
 	LineNumbers,
 } from "@/components/common/code";
 import { CopyCode } from "@/components/common/copy";
@@ -58,7 +58,7 @@ export function EditableCode({ editor, node, getPos, updateAttributes }: ReactNo
 	const language = languageIn(node);
 	const editing = useEditorState({ editor, selector: () => holdsCaret(editor, node, getPos()) });
 	return (
-		<NodeViewWrapper dir="ltr" data-editing={editing} className={CODE_FRAME}>
+		<NodeViewWrapper dir="ltr" data-editing={editing} className={codeFrame()}>
 			<div contentEditable={false} className={CODE_CORNER}>
 				<Select
 					value={language === null ? null : language.id}
@@ -97,14 +97,17 @@ export function ViewedCode({
 	code,
 	language,
 	start,
+	bare,
 }: {
 	code: string;
 	language: Language | null;
 	/** The first line's number, for lines out of a longer file. */
 	start?: number;
+	/** Whether a card around it frames it instead. */
+	bare?: boolean;
 }) {
 	const lines = useLines(code, language);
-	return <CodeBlock code={code} language={language} lines={lines} start={start} />;
+	return <CodeBlock code={code} language={language} lines={lines} start={start} bare={bare} />;
 }
 
 /**

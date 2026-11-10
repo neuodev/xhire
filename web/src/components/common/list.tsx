@@ -202,6 +202,12 @@ export function ListRows({ children }: { children: ReactNode }) {
 	return <ul className="flex flex-col px-2 py-1">{children}</ul>;
 }
 
+/** One raised surface (DESIGN.md §7, Settings card), its corners clipping what fills it. */
+export const CARD = "overflow-hidden rounded-[10px] bg-card shadow-card";
+
+/** A row in a card: at least 40px high, growing with a question that wraps. */
+export const CARD_ROW = "group flex min-h-10 items-center gap-3 px-4 py-2.5";
+
 /**
  * A row's line: its parts in a row, 36px high as Linear's issue rows, lit on hover in a block with
  * 8px corners (DESIGN.md §7, Issue row). What sits in it fits: 24px labels, a 28px icon button.
@@ -321,15 +327,35 @@ export function FoldRow({
 	);
 }
 
-/** A row's caret, turned while it is closed (from the right in Arabic). */
+/**
+ * A row's caret, turned while it is closed, by its own row's direction rather than the page's: an
+ * English row on an Arabic page turns as it does on an English one.
+ */
 export function FoldCaret() {
 	return (
 		<ChevronDown
 			aria-hidden
-			className="size-3.5 shrink-0 text-faint transition duration-150 group-not-data-panel-open:-rotate-90 rtl:group-not-data-panel-open:rotate-90"
+			className="size-3.5 shrink-0 text-faint transition duration-150 group-not-data-panel-open:-rotate-90 rtl:not-in-[[dir=ltr]]:group-not-data-panel-open:rotate-90"
 		/>
 	);
 }
+
+/** A row that opens: a list's, or a card's (CARD_ROW), lit on hover to the card's edges. */
+const foldLine = cva("w-full cursor-pointer text-start", {
+	variants: {
+		place: {
+			list: rowVariants(),
+			card: `${CARD_ROW} transition-colors duration-150 hover:bg-row-hover`,
+		},
+	},
+	defaultVariants: { place: "list" },
+});
+
+/** What a row opens: a list's inset under its name; a card's edge to edge, each part its own. */
+const foldPanel = cva("text-body-md text-body", {
+	variants: { place: { list: "flex flex-col gap-2 ps-10.5 pe-4 pt-0.5 pb-3", card: "" } },
+	defaultVariants: { place: "list" },
+});
 
 /**
  * A row that opens in place, whatever its line holds, its caret (FoldCaret) among it: `line`, and
@@ -339,23 +365,19 @@ export function FoldCaret() {
 export function FoldLine({
 	track,
 	line,
+	place,
 	children,
 }: {
 	track: string;
 	line: ReactNode;
 	children: ReactNode;
-}) {
+} & VariantProps<typeof foldLine>) {
 	return (
 		<Collapsible.Root render={<li />}>
-			<Collapsible.Trigger
-				data-track={track}
-				className={cx(rowVariants(), "w-full cursor-pointer text-start")}
-			>
+			<Collapsible.Trigger data-track={track} className={foldLine({ place })}>
 				{line}
 			</Collapsible.Trigger>
-			<Collapsible.Panel className="flex flex-col gap-2 ps-10.5 pe-4 pt-0.5 pb-3 text-body-md text-body">
-				{children}
-			</Collapsible.Panel>
+			<Collapsible.Panel className={foldPanel({ place })}>{children}</Collapsible.Panel>
 		</Collapsible.Root>
 	);
 }

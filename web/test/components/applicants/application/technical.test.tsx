@@ -139,7 +139,7 @@ describe("ApplicationTechnical", () => {
 	it("shows the coding question and how hard it is", () => {
 		const html = technical(HELD);
 		expect(html).toContain("Coding question");
-		expect(html).toContain("Merge k sorted lists");
+		expect(html).toMatch(/<header dir="ltr"[\s\S]*?<h3[^>]*>Merge k sorted lists/);
 		expect(html).toContain("Hard");
 		expect(html).toContain("def merge(lists): pass");
 	});
@@ -150,7 +150,7 @@ describe("ApplicationTechnical", () => {
 
 	it("names its sections and opens a question on where its lines are", () => {
 		const html = technical(HELD);
-		expect(html).toContain("Technical decisions");
+		expect(html).toContain(">Technical decisions</h2>");
 		expect(html).toContain("src/limiter.ts:42-67");
 	});
 
@@ -175,5 +175,14 @@ describe("ApplicationTechnicalSkeleton", () => {
 		const html = renderInEnglish(<ApplicationTechnicalSkeleton />);
 		expect(html).toContain('role="status"');
 		expect(html).toContain("Length");
+	});
+
+	it("draws the coding question, the questions and the whole rail, as the tab does", () => {
+		const html = renderInEnglish(<ApplicationTechnicalSkeleton />);
+		expect(html).toContain("Coding question");
+		expect(html).toContain("<header");
+		expect(html).toContain('<ul dir="ltr"');
+		expect(html).toContain("Submission");
+		expect(html).toContain("Notes");
 	});
 });

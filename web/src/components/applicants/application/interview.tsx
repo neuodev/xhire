@@ -4,8 +4,8 @@
  * it went and the interviewer's notes. No overall score: the recruiter judges.
  *
  *   Explains the rewrite in numbers. Vague on who owned on-call.
- *   ☰ Career so far
- *   ● Walk me through the payments rewrite.   0:45  ▾
+ *   Career so far
+ *   ┌ ● Walk me through the payments rewrite.   0:45  ▾ ┐
  */
 
 import { clock, INTERVIEW_MINUTES, type InterviewKind, msOf } from "@xhire/common";
@@ -18,14 +18,13 @@ import type {
 	QuestionCode,
 	StageStates,
 } from "@xhire/db/schemas";
-import { MessageCircleQuestion } from "lucide-react";
+import { cx } from "class-variance-authority";
 import { useFormatter, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { type CallRecord, momentOf, pointsOf } from "@/applications/interview";
 import { countQuestions } from "@/applications/overview";
 import { Summary } from "@/components/applicants/application/answers";
-import { RowGroup } from "@/components/applicants/application/flags";
 import { AskedLines } from "@/components/applicants/application/lines";
 import { StageEmpty, Standing, useDate } from "@/components/applicants/application/panel";
 import { Player } from "@/components/applicants/application/player";
@@ -40,8 +39,8 @@ import {
 	PropertyCard,
 } from "@/components/common/document";
 import { Empty } from "@/components/common/empty";
-import { FoldCaret, FoldLine, rowVariants } from "@/components/common/list";
-import { Skeleton } from "@/components/common/skeleton";
+import { CARD, CARD_ROW, FoldCaret, FoldLine } from "@/components/common/list";
+import { Skeleton, varied } from "@/components/common/skeleton";
 import { type Status, StatusIcon } from "@/components/common/status";
 
 /** The namespace of the tabs' copy. */
@@ -49,6 +48,12 @@ const COPY = "applicants.application.interview";
 
 /** Where the applicant stands in the stage. */
 type State = NonNullable<StageStates[InterviewKind]>;
+
+/** A section's questions: one card, a thin line between its rows. */
+const QUESTION_LIST = cx(CARD, "divide-y-[0.5px] divide-card-ring");
+
+/** The sections drawn while a tab loads: each row's place in the run of widths (`varied`). */
+const LOADING_SECTIONS = [[0], [1, 2, 3], [4, 5], [6, 7], [8, 9], [10]];
 
 /** Each question's mark, by where it stands. */
 const QUESTION_MARKS: Record<InterviewQuestion["status"], Status> = {
@@ -171,7 +176,20 @@ function VideoWaiting({ stage }: { stage: InterviewKind }) {
 	);
 }
 
-/** A section of the interview, and its questions in order. */
+/** A part of the interview: its plain name in the page's language, over the card it holds. */
+export function InterviewGroup({ title, children }: { title: string; children: ReactNode }) {
+	return (
+		<section className="flex flex-col gap-2">
+			<h2 className="px-1 text-ui-label text-ink">{title}</h2>
+			{children}
+		</section>
+	);
+}
+
+/**
+ * A section of the interview and its questions in order, left to right on either language's page,
+ * as questions are always planned in English.
+ */
 function Section({
 	section,
 	record,
@@ -183,27 +201,26 @@ function Section({
 }) {
 	const t = useTranslations(`${COPY}.sections`);
 	return (
-		<RowGroup
-			icon={<MessageCircleQuestion aria-hidden className="size-3.5 text-mute" />}
-			title={t(section.name)}
-		>
-			{section.questions.map((question) => (
-				<QuestionRow
-					key={question.id}
-					question={question}
-					moment={momentOf({ at: question.startedAt, call: record })}
-					head={head}
-				/>
-			))}
-		</RowGroup>
+		<InterviewGroup title={t(section.name)}>
+			<ul dir="ltr" className={QUESTION_LIST}>
+				{section.questions.map((question) => (
+					<QuestionRow
+						key={question.id}
+						question={question}
+						moment={momentOf({ at: question.startedAt, call: record })}
+						head={head}
+					/>
+				))}
+			</ul>
+		</InterviewGroup>
 	);
 }
 
 /**
  * A question: opening on its recap, listen-for points and the lines it asked about, once it has any.
- * A row that opens nothing keeps its caret's place, so every row's parts line up. What opens is as
- * wide as the question above it, which leaves room for the time and the caret: 12 + 40 + 12 + 14 =
- * 78px. Each part of it starts at its own language's edge.
+ * A row that opens nothing keeps its caret's place, so every row's parts line up. The recap and
+ * points sit under the question, 16 + 14 + 12 = 42px in, and follow their own words, as the
+ * interviewer may write them in Arabic; the lines run to the card's edges under them.
  */
 function QuestionRow({
 	question,
@@ -217,13 +234,14 @@ function QuestionRow({
 	const line = <QuestionLine question={question} moment={moment} />;
 	if (question.recap === null && !question.heard?.length && question.code === null)
 		return (
-			<li className={rowVariants()}>
+			<li className={CARD_ROW}>
 				{line}
 				<span className="size-3.5 shrink-0" />
 			</li>
 		);
 	return (
 		<FoldLine
+			place="card"
 			track="application-question"
 			line={
 				<>
@@ -232,18 +250,18 @@ function QuestionRow({
 				</>
 			}
 		>
-			<div className="me-19.5 flex flex-col gap-2">
+			<div className="flex flex-col gap-2 ps-10.5 pe-4 pb-3 empty:hidden">
 				<Recap text={question.recap} />
 				<Points heard={question.heard} />
-				<Lines code={question.code} head={head} />
 			</div>
+			<Lines code={question.code} head={head} />
 		</FoldLine>
 	);
 }
 
 /**
- * How the answer went, what was asked and when, as DESIGN.md §7 lays out a row: its mark under the
- * section's icon, the question in line with the section's title, its time at the end.
+ * How the answer went, what was asked and when, as DESIGN.md §7 lays out a row: its mark, the
+ * question, cut to one line until its row opens, and its time at the end.
  */
 function QuestionLine({
 	question,
@@ -256,7 +274,10 @@ function QuestionLine({
 		<>
 			<Outcome question={question} />
 			<span className="flex min-w-0 flex-1 text-body-md text-ink">
-				<span dir="auto" title={question.question} className="min-w-0 truncate">
+				<span
+					title={question.question}
+					className="min-w-0 truncate group-data-panel-open:overflow-visible group-data-panel-open:whitespace-normal"
+				>
 					{question.question}
 				</span>
 			</span>
@@ -320,6 +341,7 @@ function Points({ heard }: { heard: readonly HeardPoint[] | null }) {
 /**
  * A listen-for point, marked by whether the answer showed it. The row takes its direction from the
  * point's words, so an English one on an Arabic page has its mark on the left, leading its text.
+ * The mark's box is as tall as the text's 16px line, so it stays centred on the first line.
  */
 function PointRow({ point }: { point: HeardPoint }) {
 	const t = useTranslations(COPY);
@@ -327,7 +349,7 @@ function PointRow({ point }: { point: HeardPoint }) {
 	const word = point.shown ? t("shown") : t("missed");
 	return (
 		<li dir="auto" className="flex items-start gap-2 text-body-sm">
-			<span className="flex h-5 shrink-0 items-center">
+			<span className="flex h-4 shrink-0 items-center">
 				<StatusIcon status={mark} label={word} />
 			</span>
 			<span>{point.point}</span>
@@ -419,15 +441,25 @@ function NoteRow({ note, record }: { note: InterviewNote; record: CallRecord }) 
 	);
 }
 
-/** An interview's tab while it loads: the video and what `children` draw, beside the rail. */
-export function InterviewSkeleton({ children }: { children: ReactNode }) {
+/**
+ * An interview's tab while it loads, in the page's order: the video, what `children` draw and the
+ * sections of questions, beside the rail with `rail`'s properties and the notes.
+ */
+export function InterviewSkeleton({
+	rail = [],
+	children,
+}: {
+	rail?: readonly string[];
+	children: ReactNode;
+}) {
 	const t = useTranslations();
 	const copy = useTranslations(COPY);
 	return (
 		<Document
 			properties={
 				<PropertiesSkeleton
-					labels={[copy("held"), copy("length"), copy("ended"), copy("questions")]}
+					labels={[copy("held"), copy("length"), copy("ended"), copy("questions"), ...rail]}
+					cards={[[{ label: copy("notes"), value: "text" }]]}
 				/>
 			}
 		>
@@ -436,6 +468,37 @@ export function InterviewSkeleton({ children }: { children: ReactNode }) {
 			</span>
 			<Skeleton className="aspect-video w-full rounded-lg" />
 			{children}
+			{LOADING_SECTIONS.map((rows) => (
+				<SectionSkeleton key={rows.join()} rows={rows} />
+			))}
 		</Document>
+	);
+}
+
+/** A section while it loads: its heading, as tall as its name, over its card. */
+function SectionSkeleton({ rows }: { rows: readonly number[] }) {
+	return (
+		<section className="flex flex-col gap-2">
+			<Skeleton className="mx-1 h-4 w-24" />
+			<ul dir="ltr" className={QUESTION_LIST}>
+				{rows.map((row) => (
+					<QuestionRowSkeleton key={row} place={row} />
+				))}
+			</ul>
+		</section>
+	);
+}
+
+/** A question while it loads, its parts where a question's are: mark, text, time and caret. */
+function QuestionRowSkeleton({ place }: { place: number }) {
+	return (
+		<li className={CARD_ROW}>
+			<Skeleton className="size-3.5 shrink-0 rounded-full" />
+			<div className="min-w-0 flex-1">
+				<Skeleton className="h-3.5" width={varied(place, { min: 50, max: 90, unit: "%" })} />
+			</div>
+			<Skeleton className="h-3 w-10 shrink-0" />
+			<FoldCaret />
+		</li>
 	);
 }
