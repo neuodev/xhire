@@ -213,8 +213,11 @@ function rebuildAssessment({
 	submission,
 	now,
 }: {
+	/** What D1 holds. */
 	dbState: ApplicationFullState;
+	/** The assessment's submission, assigned. */
 	submission: AssessmentSubmission;
+	/** The workflow's clock, in ms since the epoch. */
 	now: number;
 }): AssessmentRunState {
 	if (submission.submittedAt === null) {
@@ -238,7 +241,9 @@ function rebuildAssessment({
 /**
  * The stage the application is at, the latest D1 has any sign of. A candidate is analyzed once
  * candidate analysis's charge is settled, the last thing it does (billing.ts); interrupted before
- * that, they are read again, holding the same charge:
+ * that, they are read again, holding the same charge. A run interrupted while it wrote their
+ * summaries rests without the ones it had not saved: D1 cannot tell a summary still to write from one
+ * that will never be (a CV with no text, or one no answer kept every rule for):
  *
  *   candidate analysis not settled  → analysis, reading
  *   a technical interview begun     → technical
@@ -250,7 +255,9 @@ function rebuildStage({
 	dbState,
 	now,
 }: {
+	/** What D1 holds. */
 	dbState: ApplicationFullState;
+	/** The workflow's clock, in ms since the epoch. */
 	now: number;
 }): ApplicationStageState {
 	const analysis = findLiveCharge(dbState.charges, "analysis");
@@ -270,7 +277,9 @@ export function rebuildState({
 	dbState,
 	now,
 }: {
+	/** What D1 holds. */
 	dbState: ApplicationFullState;
+	/** The workflow's clock, in ms since the epoch. */
 	now: number;
 }): ApplicationRunState {
 	return {

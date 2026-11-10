@@ -2,7 +2,7 @@ import { ApplicationFailure } from "@temporalio/activity";
 import { type ApplicationId, type InterviewId, storage } from "@xhire/common";
 import { type InterviewEvaluation, type InterviewSession, models } from "@xhire/db/node";
 import { loadApplication } from "@/activities/application";
-import { readAnalyzed, readCvText } from "@/activities/interview";
+import { readCvText } from "@/activities/interview";
 import { getObject } from "@/clients/r2";
 import { renderScreeningQuestions } from "@/interview/screening/questions";
 import { renderScreeningState, type ScreeningEvidence } from "@/interview/screening/state";
@@ -61,7 +61,7 @@ export async function readScreeningEvidence(applicationId: ApplicationId): Promi
 		models.interviews.readNotes(interview.id),
 		readCalls(applicationId, sessions),
 		readCvText(applicant.cvKey),
-		readAnalyzed(applicationId),
+		models.analyses.reportBySource(applicationId),
 		models.interviews.readTalkedMs(interview.id),
 	]);
 	const kept = calls.filter((lines) => lines !== null);

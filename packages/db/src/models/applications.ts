@@ -275,9 +275,13 @@ function selectApplicants(orgId: OrgId) {
  * `filters` keep.
  */
 type JobApplicants = {
+	/** The organization hiring. */
 	orgId: OrgId;
+	/** Its job. */
 	jobId: JobId;
+	/** Only these candidates; everyone when left out. */
 	people?: readonly UserId[];
+	/** What to narrow them to; nothing when left out. */
 	filters?: ApplicantFilters;
 };
 
@@ -362,13 +366,23 @@ function within(
 }
 
 /** An application as a recruiter's URL names it: within an organization's job. */
-type ApplicationRef = { orgId: OrgId; jobId: JobId; id: ApplicationId };
+type ApplicationRef = {
+	/** The organization hiring. */
+	orgId: OrgId;
+	/** Its job. */
+	jobId: JobId;
+	/** The application. */
+	id: ApplicationId;
+};
 
 /** The place columns as a ChosenLocation ("Maadi" with its parent "Cairo"). Names are JSON text. */
 const PlaceSchema = z
 	.strictObject({
+		/** The place. */
 		locationId: LocationIdSchema,
+		/** Its name. */
 		locationName: json(NameSchema),
+		/** The name of the governorate it is in; null for a governorate. */
 		parentName: json(NameSchema).nullable(),
 	})
 	.transform(({ locationId, locationName, parentName }) => ({
@@ -388,19 +402,36 @@ function withLocation<Row extends z.input<typeof PlaceSchema>>(row: Row) {
  * the last applicant's keys in that sort's order (APPLICANT_KEYS), by the same names.
  */
 const ApplicantCursorSchema = z.discriminatedUnion("sort", [
-	z.strictObject({ sort: z.literal("newest"), createdAt: z.int(), id: ApplicationIdSchema }),
 	z.strictObject({
-		sort: z.literal("experience"),
-		unknown: z.union([z.literal(0), z.literal(1)]),
-		years: z.int(),
+		/** Latest first. */
+		sort: z.literal("newest"),
+		/** When the last applicant applied. */
 		createdAt: z.int(),
+		/** The last applicant. */
 		id: ApplicationIdSchema,
 	}),
 	z.strictObject({
-		sort: z.literal("salary"),
-		min: z.int(),
-		max: z.int(),
+		/** Most experienced first. */
+		sort: z.literal("experience"),
+		/** 1 when the last applicant gave no experience, as they come last. */
+		unknown: z.union([z.literal(0), z.literal(1)]),
+		/** Their years of experience. */
+		years: z.int(),
+		/** When they applied. */
 		createdAt: z.int(),
+		/** The last applicant. */
+		id: ApplicationIdSchema,
+	}),
+	z.strictObject({
+		/** Lowest salary first. */
+		sort: z.literal("salary"),
+		/** The least the last applicant asked for. */
+		min: z.int(),
+		/** The most they asked for. */
+		max: z.int(),
+		/** When they applied. */
+		createdAt: z.int(),
+		/** The last applicant. */
 		id: ApplicationIdSchema,
 	}),
 ]);

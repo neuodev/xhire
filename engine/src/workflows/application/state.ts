@@ -175,16 +175,39 @@ const AssessmentRunStateSchema = z.discriminatedUnion("status", [
 	z.strictObject({ status: z.literal("evaluated") }),
 ]);
 
+/** See AssessmentRunStateSchema. */
 export type AssessmentRunState = z.infer<typeof AssessmentRunStateSchema>;
+
+/** Where analysis rests once its summaries are written: advanced by the job, or flagged and kept. */
+const ANALYSIS_RESTS = ["analyzed", "flagged"] as const;
+
+/**
+ * Analysis, as the workflow follows it:
+ *
+ *   reading      its sources are to read, and it to pay for
+ *   summarizing  read and paid for; each source's summary is to write, then it rests at `rest`
+ *   analyzed     waiting for the job to advance them
+ *   flagged      staying there, their score having raised a flag
+ *   unread       the job's reads filled up as it was released; waiting to be released again
+ */
+const AnalysisStageStateSchema = z.discriminatedUnion("status", [
+	z.strictObject({
+		name: z.literal("analysis"),
+		status: z.enum(["reading", "unread", ...ANALYSIS_RESTS]),
+	}),
+	z.strictObject({
+		name: z.literal("analysis"),
+		status: z.literal("summarizing"),
+		rest: z.enum(ANALYSIS_RESTS),
+	}),
+]);
 
 /**
  * The one stage the application is at, and only what the run needs of it. The stages before it are
  * over and the run reads no more of them, so none of them is kept, and no impossible mix (a technical
  * interview with no assessment) can be written:
  *
- *   analysis    being read (`status` reading), then waiting for the job to advance them (analyzed), or
- *               staying there, their score having raised a flag (flagged), or left unread, the job's
- *               reads having filled up (unread)
+ *   analysis    `status` follows it (AnalysisStageStateSchema)
  *   screening   advanced; `interview` follows the screening call, and stays once it is over
  *   assessment  moved on; `assessment` follows it, and stays once it is evaluated
  *   technical   moved on; `interview` follows the technical call, and stays once it is over
@@ -192,15 +215,13 @@ export type AssessmentRunState = z.infer<typeof AssessmentRunStateSchema>;
  * Each name is one of STAGES (@xhire/common), and also the phase.
  */
 const ApplicationStageStateSchema = z.discriminatedUnion("name", [
-	z.strictObject({
-		name: z.literal("analysis"),
-		status: z.enum(["reading", "unread", "analyzed", "flagged"]),
-	}),
+	AnalysisStageStateSchema,
 	z.strictObject({ name: z.literal("screening"), interview: InterviewRunStateSchema }),
 	z.strictObject({ name: z.literal("assessment"), assessment: AssessmentRunStateSchema }),
 	z.strictObject({ name: z.literal("technical"), interview: InterviewRunStateSchema }),
 ]);
 
+/** See ApplicationStageStateSchema. */
 export type ApplicationStageState = z.infer<typeof ApplicationStageStateSchema>;
 
 /**
@@ -221,6 +242,7 @@ export const ApplicationRunStateSchema = z.strictObject({
 	lastReportedPhase: ApplicationIdlePhaseSchema.nullable(),
 });
 
+/** See ApplicationRunStateSchema. */
 export type ApplicationRunState = z.infer<typeof ApplicationRunStateSchema>;
 
 /** The assessment phase's sub-phases. */
@@ -260,7 +282,8 @@ function determineInterviewSub<I extends InterviewRunState>(interview: I): "prob
  * worked out from it (`determinePhase`), never stored.
  *
  *   const state = ApplicationState.from({ applicationId, jobId, stage, lastReportedPhase: null });
- *   state.record("analyzed", {});  // analysis, analyzed
+ *   state.record("analyzed", {});  // analysis, summarizing, rest analyzed
+ *   state.record("analysis-summarized", {});  // analysis, analyzed
  *   state.apply("advance", { from: { name: "analysis", sub: "analyzed" } });  // screening, inviting
  *   state.record("interview-invited", { id, lookAt });  // screening, invited
  *   state.recordPhaseReported({ name: "screening", sub: "invited" });  // the job knows
@@ -272,8 +295,10 @@ function determineInterviewSub<I extends InterviewRunState>(interview: I): "prob
  *   continueAsNew({ applicationId, state: state.toObject() });
  */
 export class ApplicationState {
+	/** What the run knows, as plain data: changed only by `move`. */
 	private data: ApplicationRunState;
 
+	/** Wraps the plain data; a run makes one with `from`. */
 	private constructor(data: ApplicationRunState) {
 		this.data = data;
 	}
@@ -325,14 +350,17 @@ export class ApplicationState {
 		return this.data;
 	}
 
+	/** The application the run carries. */
 	get applicationId(): ApplicationId {
 		return this.data.applicationId;
 	}
 
+	/** The job it applied to. */
 	get jobId(): JobId {
 		return this.data.jobId;
 	}
 
+	/** The stage it is at, and what the run follows of it. */
 	get stage(): ApplicationStageState {
 		return this.data.stage;
 	}

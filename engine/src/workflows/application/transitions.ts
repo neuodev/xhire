@@ -41,6 +41,8 @@ export type StepPayloads = {
 	analyzed: Nothing;
 	/** The same, and their score raised a flag, so the job has no gate for them. */
 	flagged: Nothing;
+	/** Each source's summary is written, or given up on. */
+	"analysis-summarized": Nothing;
 	/** The job's reads filled up since it was released, so nothing was read or paid for. */
 	"analysis-refused": Nothing;
 	/** The candidate is invited to the stage's interview. */
@@ -114,8 +116,11 @@ type StageNamed<N> = Extract<ApplicationStageState, { name: N }>;
 
 /** A row of a table: what it must be `from`, `when` it also fits, and the `change` to make. */
 type Row<F, From, P, Edit> = {
+	/** What it must be at: a status, or a stage. */
 	from: F;
+	/** What else must hold for it to fit; anything does when left out. */
 	when?: (current: From, payload: P) => boolean;
+	/** The edit it makes once it fits. */
 	change: Edit;
 };
 
@@ -349,8 +354,13 @@ export const ON_SIGNAL: SignalTransitions = {
 };
 
 /**
- * What each step the run has just done changes. A reminder of a type the candidate has since moved
- * past, by opening the assessment while it was sent, does not fit:
+ * What each step the run has just done changes. Analysis, once read and paid for, writes its summaries
+ * before it rests where its score says:
+ *   reading, analyzed           → summarizing, rest analyzed
+ *   summarizing, rest analyzed  → analyzed
+ *   summarizing, rest flagged   → flagged
+ * A reminder of a type the candidate has since moved past, by opening the assessment while it was
+ * sent, does not fit:
  *   due, start, "start"           → one more reminder
  *   not due, submit, "start"      → does not fit
  * An interview that ended, of either kind, is to evaluate:
@@ -372,16 +382,32 @@ export const ON_STEP: StepTransitions = {
 		from: "analysis",
 		when: (stage) => stage.status === "reading",
 		change: (data) => {
-			data.stage = { name: "analysis", status: "analyzed" };
+			data.stage = { name: "analysis", status: "summarizing", rest: "analyzed" };
 		},
 	}),
 	flagged: leaveStage({
 		from: "analysis",
 		when: (stage) => stage.status === "reading",
 		change: (data) => {
-			data.stage = { name: "analysis", status: "flagged" };
+			data.stage = { name: "analysis", status: "summarizing", rest: "flagged" };
 		},
 	}),
+	"analysis-summarized": applyFirstFit(
+		leaveStage({
+			from: "analysis",
+			when: (stage) => stage.status === "summarizing" && stage.rest === "analyzed",
+			change: (data) => {
+				data.stage = { name: "analysis", status: "analyzed" };
+			},
+		}),
+		leaveStage({
+			from: "analysis",
+			when: (stage) => stage.status === "summarizing" && stage.rest === "flagged",
+			change: (data) => {
+				data.stage = { name: "analysis", status: "flagged" };
+			},
+		}),
+	),
 	"analysis-refused": leaveStage({
 		from: "analysis",
 		when: (stage) => stage.status === "reading",

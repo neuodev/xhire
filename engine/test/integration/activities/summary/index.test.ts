@@ -1,0 +1,42 @@
+/** Saving a stage's summary, against D1 in memory and a local bucket. */
+import { localBucket } from "@test/bucket";
+import { application, memoryDb } from "@test/db";
+import { summary } from "@test/summary";
+import { storage } from "@xhire/common";
+import { models } from "@xhire/db/node";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+import { saveSummary } from "@/activities/summary";
+
+/** The local bucket the engine writes, set before the first write. */
+const { text, stubEnv } = await localBucket("xhire");
+
+/** Points the engine at the bucket. */
+beforeAll(stubEnv);
+
+/** A database of its own for each test. */
+beforeEach(() => {
+	memoryDb();
+});
+
+describe("saveSummary", () => {
+	it("saves the summary in each language, and keeps Haiku's whole answer beside what it read", async () => {
+		const applicationId = await application({ linkedin: null });
+		const answerKey = storage.applications.analysis.prompts.summary.cv.answer(applicationId);
+
+		await saveSummary({ applicationId, subject: "cv", answer: summary(), answerKey, createdAt: 5 });
+
+		expect(await models.summaries.ofApplication(applicationId)).toEqual([
+			{
+				applicationId,
+				subject: "cv",
+				version: 1,
+				textByLocale: { en: "Backend engineer at two fintechs.", ar: "the same, in Arabic" },
+				createdAt: 5,
+			},
+		]);
+		const kept = text(answerKey);
+		if (kept === null) throw new Error("The answer should be kept");
+		expect(JSON.parse(kept)).toEqual(summary());
+	});
+});

@@ -23,6 +23,7 @@ export function applicationWorkflowId(applicationId: ApplicationId): string {
  */
 export const ApplicationArgsSchema = z.strictObject({ applicationId: ApplicationIdSchema });
 
+/** See ApplicationArgsSchema. */
 export type ApplicationArgs = z.infer<typeof ApplicationArgsSchema>;
 
 /** What an interview's run has left to do, screening or technical. */
@@ -60,12 +61,13 @@ const AssessmentIdleSchema = z.enum(["invited", "dormant", "submitted", "evaluat
 
 /** The phases with work to run. */
 const ApplicationWorkPhaseSchema = z.discriminatedUnion("name", [
-	z.strictObject({ name: z.literal("analysis"), sub: z.literal("reading") }),
+	z.strictObject({ name: z.literal("analysis"), sub: z.enum(["reading", "summarizing"]) }),
 	z.strictObject({ name: z.literal("screening"), sub: InterviewWorkSchema }),
 	z.strictObject({ name: z.literal("assessment"), sub: AssessmentWorkSchema }),
 	z.strictObject({ name: z.literal("technical"), sub: InterviewWorkSchema }),
 ]);
 
+/** See ApplicationWorkPhaseSchema. */
 export type ApplicationWorkPhase = z.infer<typeof ApplicationWorkPhaseSchema>;
 
 /**
@@ -80,6 +82,7 @@ export const ApplicationIdlePhaseSchema = z.discriminatedUnion("name", [
 	z.strictObject({ name: z.literal("technical"), sub: InterviewIdleSchema }),
 ]);
 
+/** See ApplicationIdlePhaseSchema. */
 export type ApplicationIdlePhase = z.infer<typeof ApplicationIdlePhaseSchema>;
 
 /**
@@ -87,6 +90,7 @@ export type ApplicationIdlePhase = z.infer<typeof ApplicationIdlePhaseSchema>;
  * Some sub-phases have work to run, and the rest wait for an event or the clock:
  *
  *   analysis    reading     work  reading their CV, LinkedIn and GitHub
+ *               summarizing work  read and paid for; writing each source's summary for the recruiter
  *               unread      idle  the job's reads filled up as it was released; waiting, unpaid, to be released again
  *               analyzed    idle  read and paid for; waiting for the job to advance them
  *               flagged     idle  read and paid for, with an empty GitHub or LinkedIn; never advanced
@@ -120,6 +124,7 @@ export const ApplicationPhaseSchema = z.union([
 	ApplicationIdlePhaseSchema,
 ]);
 
+/** See ApplicationPhaseSchema. */
 export type ApplicationPhase = z.infer<typeof ApplicationPhaseSchema>;
 
 /** A payload with nothing in it: the signal's name says all that happened. */

@@ -31,6 +31,13 @@ describe("readStanding", () => {
 		expect(readStanding({ name: "analysis", status })).toEqual({ stage: "analysis", state });
 	});
 
+	it("shows analysis writing its summaries as still reading, whatever its rest", () => {
+		expect(readStanding({ name: "analysis", status: "summarizing", rest: "flagged" })).toEqual({
+			stage: "analysis",
+			state: "reading",
+		});
+	});
+
 	it.each<[InterviewRunState, ApplicantState]>([
 		[{ status: "inviting" }, "inviting"],
 		[{ status: "uninvited" }, "uninvited"],

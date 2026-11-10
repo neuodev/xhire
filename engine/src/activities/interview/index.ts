@@ -23,7 +23,7 @@ import { readPdf } from "@/activities/cv/pdf";
 import { type StagePage, sendStageEmail } from "@/activities/email";
 import { answerOf, type ClaudeRequest, outputFormat, received } from "@/clients/anthropic";
 import { countActiveRecordings } from "@/clients/livekit";
-import { getObject, putJson, putText } from "@/clients/r2";
+import { getObject, putJson, putText, readR2File } from "@/clients/r2";
 import {
 	type Feedback,
 	type Plan,
@@ -32,11 +32,7 @@ import {
 	review,
 	type StoredPlan,
 } from "@/interview/screening/plan";
-import {
-	instructions,
-	type ReportBySource,
-	renderSourcesMessage,
-} from "@/interview/screening/prompt";
+import { instructions, renderSourcesMessage } from "@/interview/screening/prompt";
 import { PLAN_MODEL, revision } from "@/interview/shared";
 import type { StoredPlan as StoredTechnicalPlan } from "@/interview/technical/plan";
 import { PLAN_FORMAT as TECHNICAL_PLAN_FORMAT } from "@/interview/technical/request";
@@ -61,9 +57,6 @@ const PLAN_FORMAT = buildOutputFormat(PlanSchema);
 /** The format each kind of interview's plan is written in. */
 const PLAN_FORMAT_BY_KIND = { screening: PLAN_FORMAT, technical: TECHNICAL_PLAN_FORMAT };
 
-/** Turns the bytes the bucket keeps back into text. */
-const decoder = new TextDecoder();
-
 /**
  * The text Sonnet writes the plan from (interview/screening/prompt.ts): the job, the CV's text, the texts
  * Clef read about the LinkedIn and the GitHub (their keys in the analysis's reports), and what
@@ -78,40 +71,22 @@ export async function readPlanSources({
 	/** Today, in ms since the epoch: the workflow's clock. */
 	now: number;
 }): Promise<string> {
-	const analyzed = await readAnalyzed(applicant.applicationId);
+	const reports = await models.analyses.reportBySource(applicant.applicationId);
 
 	/** The texts themselves, from the bucket: the CV's by its key, the others by their reports'. */
 	const [cvText, linkedinText, githubText] = await Promise.all([
 		readCvText(applicant.cvKey),
-		readText(analyzed.linkedin?.prompt),
-		readText(analyzed.github?.pick?.prompt),
+		readR2File(reports.linkedin?.prompt),
+		readR2File(reports.github?.pick?.prompt),
 	]);
 	return renderSourcesMessage({
 		brief: applicant.brief,
 		cv: cvText,
 		linkedin: linkedinText,
 		github: githubText,
-		analyzed,
+		analyzed: reports,
 		now,
 	});
-}
-
-/**
- * What analysis found about the application, in one query, each report under its own source, or null when
- * that source has none:
- *
- *   a CV and a GitHub analysed → { cv: report, linkedin: null, github: report }
- */
-export async function readAnalyzed(applicationId: ApplicationId): Promise<ReportBySource> {
-	const analyses = await models.analyses.ofApplication(applicationId);
-	const cv = analyses.find(({ source }) => source === "cv");
-	const linkedin = analyses.find(({ source }) => source === "linkedin");
-	const github = analyses.find(({ source }) => source === "github");
-	return {
-		cv: cv?.source === "cv" ? cv.report : null,
-		linkedin: linkedin?.source === "linkedin" ? linkedin.report : null,
-		github: github?.source === "github" ? github.report : null,
-	};
 }
 
 /** The CV's text; null when the bucket has no such CV, or its PDF cannot be read. */
@@ -121,17 +96,6 @@ export async function readCvText(key: string): Promise<string | null> {
 	const document = await readPdf(bytes);
 	if (document === null) return null;
 	return document.text;
-}
-
-/**
- * A text kept in the bucket; null for no key (a source not analyzed, or analyzed with nothing
- * to read), or a key the bucket does not hold.
- */
-async function readText(key: string | null | undefined): Promise<string | null> {
-	if (key === null || key === undefined) return null;
-	const bytes = await getObject(key);
-	if (bytes === null) return null;
-	return decoder.decode(bytes);
 }
 
 /**

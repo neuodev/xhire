@@ -1,5 +1,5 @@
 import { prompt, render, SCREENING_MINUTES, section } from "@xhire/common";
-import type { CvReport, GithubReport, LinkedinReport } from "@xhire/db/schemas";
+import type { CvReport, GithubReport, LinkedinReport, ReportBySource } from "@xhire/db/schemas";
 import { MAX_CV_CHARACTERS } from "@/cv/criteria";
 import { FIXED_TOPICS_TEXT } from "@/interview/screening/fixed";
 import { buildJobValues, type JobBrief, jobSection } from "@/shared/job";
@@ -114,16 +114,6 @@ const sourcesPrompt = prompt(
 	}),
 	analysisSection,
 );
-
-/** What analysis found, by source; null for a source not analyzed. */
-export type ReportBySource = {
-	/** What reading the CV found. */
-	cv: CvReport | null;
-	/** What reading the LinkedIn found. */
-	linkedin: LinkedinReport | null;
-	/** What reading the GitHub found. */
-	github: GithubReport | null;
-};
 
 /** Everything the message is made of. */
 export type Sources = {

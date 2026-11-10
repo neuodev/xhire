@@ -30,6 +30,7 @@ import {
 	ApplicationRunStateSchema,
 	ApplicationState,
 } from "@/workflows/application/state";
+import { summarizeAnalysis } from "@/workflows/application/summary";
 import { evaluateTechnical, inviteToTechnical } from "@/workflows/application/technical";
 import { renderInterviewVideo } from "@/workflows/application/video";
 
@@ -44,7 +45,8 @@ import { renderInterviewVideo } from "@/workflows/application/video";
  * - The main loop works out the phase from the state (phase.ts) and runs that phase's work,
  *   or sleeps until an accepted event moves it to another phase. Candidate
  *   analysis comes first; its results go to D1, and it is paid for from the
- *   organisation's credit, waiting until there is enough (billing.ts). The candidate then waits for
+ *   organisation's credit, waiting until there is enough (billing.ts), then each source's summary is
+ *   written for the recruiter (summary.ts). The candidate then waits for
  *   the job to advance them, when they are invited to the screening interview while the budget
  *   allows: its plan written, its charge held until the probe finds it over (interview.ts, probe.ts),
  *   when it is evaluated and the charge resolved, then its final video built from its recordings
@@ -184,7 +186,7 @@ const WORK: {
 		Work
 	>;
 } = {
-	analysis: { reading: analyzeAndCharge },
+	analysis: { reading: analyzeAndCharge, summarizing: summarizeAnalysis },
 	screening: {
 		inviting: inviteToScreening,
 		probing: probeInterview,

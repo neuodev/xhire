@@ -77,6 +77,13 @@ describe("ApplicationState.determinePhase", () => {
 		expect(isIdle(phase)).toBe(false);
 	});
 
+	it("reads analysis writing its summaries as summarizing, with work to do", () => {
+		const phase = determinePhaseAt({ name: "analysis", status: "summarizing", rest: "analyzed" });
+
+		expect(phase).toEqual({ name: "analysis", sub: "summarizing" });
+		expect(isIdle(phase)).toBe(false);
+	});
+
 	it.each(STATUSES)("reads a screening interview that is %j, idle: %s", (interview, idle) => {
 		const phase = determinePhaseAt({ name: "screening", interview });
 

@@ -50,6 +50,7 @@ function buildStateInAnalysis(): ApplicationState {
 function buildInvitedState(): ApplicationState {
 	const state = buildStateInAnalysis();
 	state.record("analyzed", {});
+	state.record("analysis-summarized", {});
 	state.apply("advance", FROM_ANALYZED);
 	state.record("interview-invited", { id: interviewId, lookAt: LOOK_AT });
 	return state;
@@ -176,6 +177,10 @@ describe("ApplicationState", () => {
 		const state = buildStateInAnalysis();
 
 		state.record("flagged", {});
+		expect(state.stage).toEqual({ name: "analysis", status: "summarizing", rest: "flagged" });
+		expect(state.determinePhase()).toEqual({ name: "analysis", sub: "summarizing" });
+
+		state.record("analysis-summarized", {});
 		expect(state.stage).toEqual({ name: "analysis", status: "flagged" });
 		expect(state.determinePhase()).toEqual({ name: "analysis", sub: "flagged" });
 
@@ -184,6 +189,7 @@ describe("ApplicationState", () => {
 		expect(state.stage).toEqual({ name: "analysis", status: "flagged" });
 
 		state.record("analyzed", {});
+		state.record("analysis-summarized", {});
 		expect(state.stage).toEqual({ name: "analysis", status: "flagged" });
 	});
 
@@ -194,6 +200,10 @@ describe("ApplicationState", () => {
 		expect(state.stage).toEqual({ name: "analysis", status: "reading" });
 
 		state.record("analyzed", {});
+		expect(state.stage).toEqual({ name: "analysis", status: "summarizing", rest: "analyzed" });
+		expect(state.apply("advance", FROM_ANALYZED)).toBe(false);
+
+		state.record("analysis-summarized", {});
 		expect(state.stage).toEqual({ name: "analysis", status: "analyzed" });
 
 		expect(state.apply("advance", FROM_SCREENED)).toBe(false);
@@ -213,8 +223,17 @@ describe("ApplicationState", () => {
 		const before = state.toObject();
 
 		state.record("analyzed", {});
+		state.record("analysis-summarized", {});
 
 		expect(state.toObject()).toEqual(before);
+	});
+
+	it("rests only once its summaries are written", () => {
+		const state = buildStateInAnalysis();
+
+		state.record("analysis-summarized", {});
+
+		expect(state.stage).toEqual({ name: "analysis", status: "reading" });
 	});
 
 	it.each(["applied", "resume"] as const)("accepts %s, which changes nothing", (signal) => {
@@ -429,6 +448,7 @@ describe("ApplicationState's interview", () => {
 
 		const notInvited = buildStateInAnalysis();
 		notInvited.record("analyzed", {});
+		notInvited.record("analysis-summarized", {});
 		notInvited.apply("advance", FROM_ANALYZED);
 		notInvited.record("interview-uninvited", {});
 		notInvited.record("interview-closed", {});
@@ -464,6 +484,7 @@ describe("ApplicationState's assessment", () => {
 		const over = buildStateInAnalysis();
 		const fromUninvited = { from: { name: "screening", sub: "uninvited" } } as const;
 		over.record("analyzed", {});
+		over.record("analysis-summarized", {});
 		over.apply("advance", FROM_ANALYZED);
 		over.record("interview-uninvited", {});
 		expect(over.apply("advance", FROM_SCREENED)).toBe(false);

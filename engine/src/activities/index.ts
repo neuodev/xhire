@@ -89,6 +89,13 @@ export {
 	savePlaygroundVideo,
 } from "@/activities/playground";
 export { saveScore } from "@/activities/scoring";
+export { saveSummary } from "@/activities/summary";
+export {
+	askForCvSummary,
+	collectCvSummary,
+	readCvSummarySources,
+	storeCvSummaryPrompt,
+} from "@/activities/summary/cv";
 export { recordUsage } from "@/activities/usage";
 
 /**
