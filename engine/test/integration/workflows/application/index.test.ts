@@ -79,7 +79,10 @@ import { VERSION as SCORE_VERSION } from "@/scoring/analysis";
 import { VERSION as ASSESSMENT_SCORE_VERSION } from "@/scoring/assessment";
 import { VERSION as SCREENING_SCORE_VERSION } from "@/scoring/screening";
 import { VERSION as TECHNICAL_SCORE_VERSION } from "@/scoring/technical";
+import type { CheckedAnswer } from "@/shared/attempts";
 import type { Judgement, ModelRequest } from "@/shared/judge";
+import { renderCvSummaryMessage } from "@/summary/cv";
+import type { SummaryAnswer } from "@/summary/shared";
 import { GIVE_UP_EVALUATING_MS } from "@/workflows/application/interview";
 import { isSamePhase } from "@/workflows/application/phase";
 import { MAX_REMINDERS, REMINDER_INTERVAL_MS } from "@/workflows/application/state";
@@ -464,6 +467,24 @@ const TECHNICAL_REJECTED: TechnicalAnswer = {
 	tokens: PLAN_TOKENS,
 };
 
+/** What Haiku's summary took, as the summary's activities report it. */
+const SUMMARY_TOKENS = {
+	inputTokens: 9_000,
+	outputTokens: 1_200,
+	cacheWriteTokens: 0,
+	cacheReadTokens: 0,
+};
+
+/** Haiku's summary of the CV, keeping every rule. */
+const SUMMARY_KEPT: CheckedAnswer<SummaryAnswer> = {
+	answer: {
+		summary: { en: "Backend engineer at two fintechs.", ar: "the same, in Arabic" },
+		checks: {},
+	},
+	failed: [],
+	tokens: SUMMARY_TOKENS,
+};
+
 /** The item the stubbed profile actor returned, whole: kept as it is. */
 const PROFILE_ITEM = { publicIdentifier: "galal-ahmed", followerCount: 812 };
 
@@ -593,6 +614,10 @@ function stub(overrides: Partial<Activities> = {}) {
 		evaluations: AssessmentEvaluation[];
 	} = { assigned: [], emails: [], dormant: [], evaluations: [] };
 	const technical: { emailed: string[] } = { emailed: [] };
+	const summaries: {
+		prompts: Parameters<Activities["storeCvSummaryPrompt"]>[0][];
+		saved: Parameters<Activities["saveSummary"]>[0][];
+	} = { prompts: [], saved: [] };
 	const activities: Activities = {
 		...real,
 		readApplicationDbState: async (applicationId) => ({ ...NOTHING_DONE, applicationId }),
@@ -779,6 +804,15 @@ function stub(overrides: Partial<Activities> = {}) {
 			return { interviewId, evidence: buildTechnicalEvidence() };
 		},
 		judgeTechnical: answerAboutTechnical,
+		readCvSummarySources: async () => null,
+		storeCvSummaryPrompt: async (stored) => {
+			summaries.prompts.push(stored);
+		},
+		askForCvSummary: async () => ({ kind: "answered", checked: SUMMARY_KEPT }),
+		collectCvSummary: async () => SUMMARY_KEPT,
+		saveSummary: async (written) => {
+			summaries.saved.push(written);
+		},
 		...overrides,
 	};
 	const recorded = Object.fromEntries(
@@ -806,6 +840,7 @@ function stub(overrides: Partial<Activities> = {}) {
 		livekit,
 		assessment,
 		technical,
+		summaries,
 		allSaved,
 		paid,
 		invited,
@@ -1497,6 +1532,149 @@ describe("the application workflow", () => {
 	});
 });
 
+/** The keys of the CV summary's files, as the workflow names them. */
+const CV_SUMMARY_KEYS = storage.applications.analysis.prompts.summary.cv;
+
+/** What the stubbed readCvSummarySources reads: the prompt Clef read, and what it answered. */
+const CV_SUMMARY_SOURCES = { clefPrompt: "# Candidate's CV\n\nSara", clefAnswers: cvAnswers };
+
+/** The application a run is of, from its workflow's id. */
+function applicationOf(handle: { workflowId: string }): ApplicationId {
+	return ApplicationIdSchema.parse(handle.workflowId.replace(`${APPLICATION_WORKFLOW}-`, ""));
+}
+
+/** The calls the run makes between settling analysis's charge and telling the job, in order. */
+function summaryCalls(calls: readonly string[]): string[] {
+	return calls.slice(calls.indexOf("settleCharge") + 1, calls.indexOf("saveSummary") + 1);
+}
+
+describe("the analysis's summaries", () => {
+	it("writes the CV's summary once analysis is paid for, before the job hears of the candidate", async () => {
+		const { activities, calls, summaries, usage, reports, invited } = stub({
+			readCvSummarySources: async () => CV_SUMMARY_SOURCES,
+		});
+
+		await run(activities, APPLIED, async (handle) => {
+			await invited;
+			const applicationId = applicationOf(handle);
+
+			expect(summaries.prompts).toEqual([
+				{
+					promptKey: CV_SUMMARY_KEYS.prompt(applicationId),
+					schemaKey: CV_SUMMARY_KEYS.schema(applicationId),
+					message: renderCvSummaryMessage(CV_SUMMARY_SOURCES),
+				},
+			]);
+			expect(summaries.saved).toEqual([
+				{
+					applicationId,
+					subject: "cv",
+					answer: SUMMARY_KEPT.answer,
+					answerKey: CV_SUMMARY_KEYS.answer(applicationId),
+					createdAt: expect.any(Number),
+				},
+			]);
+		});
+
+		expect(summaryCalls(calls)).toEqual([
+			"readCvSummarySources",
+			"storeCvSummaryPrompt",
+			"loadApplication",
+			"askForCvSummary",
+			"recordUsage",
+			"saveSummary",
+		]);
+		expect(usage).toContainEqual(
+			expect.objectContaining({
+				phase: "analysis",
+				task: "cv-summary",
+				model: "claude-haiku-5-5",
+				mode: "direct",
+				inputTokens: SUMMARY_TOKENS.inputTokens,
+			}),
+		);
+		expect(reports.at(0)?.phase).toEqual({ name: "analysis", sub: "analyzed" });
+	});
+
+	it("collects a batched summary once its batch has ended, recorded at the batch's price", async () => {
+		const { activities, calls, summaries, usage, invited } = stub({
+			readCvSummarySources: async () => CV_SUMMARY_SOURCES,
+			askForCvSummary: async () => ({ kind: "batched", batchId: "msgbatch_1" }),
+		});
+
+		await run(activities, APPLIED, () => invited);
+
+		expect(calls).toContain("collectCvSummary");
+		expect(summaries.saved).toHaveLength(1);
+		expect(usage).toContainEqual(expect.objectContaining({ task: "cv-summary", mode: "batch" }));
+	});
+
+	it("asks again with what the last summary broke, under the second attempt's key", async () => {
+		const failed = [{ key: "agrees", rationale: "It calls them mid." }];
+		const asked: Parameters<Activities["askForCvSummary"]>[0][] = [];
+		const { activities, summaries, invited } = stub({
+			readCvSummarySources: async () => CV_SUMMARY_SOURCES,
+			askForCvSummary: async (asking) => {
+				asked.push(asking);
+				if (asked.length === 1) return { kind: "answered", checked: { ...SUMMARY_KEPT, failed } };
+				return { kind: "answered", checked: SUMMARY_KEPT };
+			},
+		});
+
+		await run(activities, APPLIED, () => invited);
+
+		const [first, second] = asked;
+		if (first === undefined || second === undefined)
+			throw new Error("Sonnet should be asked twice");
+		expect(first.feedback).toBeNull();
+		expect(second.feedback).toMatchObject({ answer: SUMMARY_KEPT.answer, failed });
+		expect(second.requestKey).toBe(CV_SUMMARY_KEYS.attempt(second.applicationId, 2));
+		expect(summaries.saved).toHaveLength(1);
+	});
+
+	it("saves no summary once both attempts break a rule, and moves the candidate on", async () => {
+		const failed = [{ key: "agrees", rationale: "It calls them mid." }];
+		const { activities, summaries, reports, invited } = stub({
+			readCvSummarySources: async () => CV_SUMMARY_SOURCES,
+			askForCvSummary: async () => ({ kind: "answered", checked: { ...SUMMARY_KEPT, failed } }),
+		});
+
+		await run(activities, APPLIED, () => invited);
+
+		expect(summaries.saved).toEqual([]);
+		expect(reports.at(0)?.phase).toEqual({ name: "analysis", sub: "analyzed" });
+	});
+
+	it("logs a summary that fails, and moves the candidate on without it", async () => {
+		const { activities, summaries, reports, invited } = stub({
+			readCvSummarySources: async () => {
+				throw ApplicationFailure.nonRetryable("D1 is down", "DatabaseDown");
+			},
+		});
+
+		await run(activities, APPLIED, () => invited);
+
+		expect(summaries.saved).toEqual([]);
+		expect(reports.at(0)?.phase).toEqual({ name: "analysis", sub: "analyzed" });
+		expect(logged).toContainEqual(
+			expect.objectContaining({ level: "ERROR", message: "Could not write a summary" }),
+		);
+	});
+
+	it("has a fresh run rest where the score said, writing no summary again", async () => {
+		const { activities, calls, reports } = stub({
+			readCvSummarySources: async () => CV_SUMMARY_SOURCES,
+		});
+
+		await runFrom({ ...ANALYZED, flagged: true }, activities, RESUME, async (handle) => {
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(calls).not.toContain("readCvSummarySources");
+		expect(reports.at(0)?.phase).toEqual({ name: "analysis", sub: "flagged" });
+	});
+});
+
 describe("the application workflow's billing", () => {
 	it("holds candidate analysis's price before analyzing, and settles it once analysis is saved", async () => {
 		const { activities, charges, paid } = stub();
@@ -1592,9 +1770,12 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 /** What the stubbed plan costs at Sonnet's list prices, in USD: (9,000 × 2 + 3,000 × 10 + 1,500 × 2.5) / 1,000,000. */
 const PLAN_COST_USD = 0.05175;
 
-/** The calls the run made after analysis: the interview's. */
+/**
+ * The calls the run made after analysis: the interview's. Analysis ends looking for the CV's summary to
+ * write, which the stub finds nothing for.
+ */
 function interviewCalls(calls: readonly string[]): string[] {
-	return calls.slice(calls.indexOf("settleCharge") + 1);
+	return calls.slice(calls.indexOf("readCvSummarySources") + 1);
 }
 
 describe("the screening interview", () => {

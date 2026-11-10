@@ -8,6 +8,7 @@
  *   await putText({ key: "prompts/0b6f…/cv.txt", text: "# Job" });
  *   await putJson({ key: "prompts/0b6f…/schema.json", value: { type: "object" } });
  *   await getObject("prompts/0b6f…/cv.txt")   // the bytes, or null for no such key
+ *   await readR2File("prompts/0b6f…/cv.txt")  // "# Job", or null for no such key
  *   await downloadObject({ key: "applications/0b6f…/assessment/repo.bundle", file })   // false for no such key
  *   await listKeys("applications/0b6f…/interviews/screening/")   // every key under it
  *
@@ -83,6 +84,17 @@ export async function getObject(
 	const body = await read(key, bucket);
 	if (body === null) return null;
 	return await body.transformToByteArray();
+}
+
+/**
+ * Downloads the file under the key and gives its contents as a string; null for no key (a source not
+ * analyzed, or analyzed with nothing to read), or a key the bucket does not hold.
+ */
+export async function readR2File(key: string | null | undefined): Promise<string | null> {
+	if (key === null || key === undefined) return null;
+	const body = await read(key);
+	if (body === null) return null;
+	return await body.transformToString();
 }
 
 /**

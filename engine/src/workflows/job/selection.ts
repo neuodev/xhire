@@ -129,12 +129,13 @@ const ATTENDANCE_BY_INTERVIEW_SUB: Record<
 	dormant: "no-show",
 };
 
-/** Analysis's sub-phases: reads in progress count as its open invitations. */
+/** Analysis's sub-phases: reads in progress, summaries included, count as its open invitations. */
 const ATTENDANCE_BY_ANALYSIS_SUB: Record<
 	Extract<ApplicationPhase, { name: "analysis" }>["sub"],
 	Attendance
 > = {
 	reading: "open",
+	summarizing: "open",
 	unread: "out",
 	analyzed: "finished",
 	flagged: "finished",

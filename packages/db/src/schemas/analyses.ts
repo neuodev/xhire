@@ -270,3 +270,16 @@ export const AnalysisSchema = z.discriminatedUnion("source", [
 
 /** See AnalysisSchema. */
 export type Analysis = z.infer<typeof AnalysisSchema>;
+
+/**
+ * What analysis found, by source; null for a source not analysed yet.
+ *   a CV and a GitHub analysed → { cv: report, linkedin: null, github: report }
+ */
+export type ReportBySource = {
+	/** What reading the CV found. */
+	cv: CvReport | null;
+	/** What reading the LinkedIn found. */
+	linkedin: LinkedinReport | null;
+	/** What reading the GitHub found. */
+	github: GithubReport | null;
+};

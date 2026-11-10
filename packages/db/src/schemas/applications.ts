@@ -1,3 +1,7 @@
+/**
+ * Applications: what a candidate sends a job, how the candidate's and the recruiter's pages read them,
+ * how a recruiter narrows a job's applicants, and what the application workflow rebuilds its state from.
+ */
 import {
 	ApplicationIdSchema,
 	CvIdSchema,
@@ -27,78 +31,117 @@ import { TransactionFieldsSchema } from "@/schemas/transactions";
  */
 const StoredInterviewSchema = z.discriminatedUnion("status", [
 	z.object({
+		/** Invited, and not over: the candidate may still join. */
 		status: z.literal("invited"),
+		/** The interview. */
 		id: InterviewIdSchema,
+		/** When they were invited, in ms since the epoch. */
 		invitedAt: z.number().int(),
+		/** When its first question began; null before. */
 		startedAt: z.number().int().nullable(),
+		/** When they last left the call; null while they never have. */
 		leftAt: z.number().int().nullable(),
 	}),
 	z.object({
+		/** Over. */
 		status: z.literal("completed"),
+		/** The interview. */
 		id: InterviewIdSchema,
+		/** Why it ended. */
 		endReason: z.enum(INTERVIEW_END_REASONS),
+		/** Its final video's key; null until it is built. */
 		video: z.string().min(1).nullable(),
 	}),
-	z.object({ status: z.literal("dormant"), id: InterviewIdSchema }),
+	z.object({
+		/** Over, with no question reached in time. */
+		status: z.literal("dormant"),
+		/** The interview. */
+		id: InterviewIdSchema,
+	}),
 ]);
 
+/** See StoredInterviewSchema. */
 export type StoredInterview = z.infer<typeof StoredInterviewSchema>;
 
 /** A charge, as the application workflow rebuilds its Temporal state from it. */
 const StoredChargeSchema = TransactionFieldsSchema.pick({ id: true, status: true, stage: true });
 
+/** See StoredChargeSchema. */
 export type StoredCharge = z.infer<typeof StoredChargeSchema>;
+
+/** A SQL `exists` as D1 answers it, 0 or 1, read as a boolean. */
+const ExistsSchema = z.union([z.literal(0), z.literal(1)]).transform((exists) => exists === 1);
 
 /**
  * Everything in D1 the application workflow needs to rebuild its Temporal state after a restart, as
- * Applications.getFullState reads it in one query: the application and its job; the charges, oldest
- * first; both interviews, null until invited; the assessment's submission, null until assigned;
- * whether the assessment and each interview were evaluated, a skipped report not counting; and
- * whether candidate analysis's score raised a flag:
+ * Applications.getFullState reads it in one query:
  *
  *   assessmentEvaluated column 1 → assessmentEvaluated: true
  *   charges column '[{"id":"…","status":"settled","stage":"assessment"}]' → charges: [{ id, … }]
  */
 export const ApplicationFullStateSchema = z.strictObject({
+	/** The application. */
 	applicationId: ApplicationIdSchema,
+	/** Its job. */
 	jobId: JobIdSchema,
+	/** Its charges, oldest first. */
 	charges: jsonColumn(z.array(StoredChargeSchema)),
+	/** The screening interview; null until invited. */
 	screening: jsonColumn(StoredInterviewSchema).nullable(),
+	/** The technical interview; null until invited. */
 	technical: jsonColumn(StoredInterviewSchema).nullable(),
+	/** The assessment's submission; null until assigned. */
 	submission: jsonColumn(AssessmentSubmissionSchema).nullable(),
-	assessmentEvaluated: z.union([z.literal(0), z.literal(1)]).transform((exists) => exists === 1),
-	screeningEvaluated: z.union([z.literal(0), z.literal(1)]).transform((exists) => exists === 1),
-	technicalEvaluated: z.union([z.literal(0), z.literal(1)]).transform((exists) => exists === 1),
-	flagged: z.union([z.literal(0), z.literal(1)]).transform((exists) => exists === 1),
+	/** Whether the assessment was evaluated. */
+	assessmentEvaluated: ExistsSchema,
+	/** Whether the screening interview was evaluated, a skipped report not counting. */
+	screeningEvaluated: ExistsSchema,
+	/** Whether the technical interview was evaluated, a skipped report not counting. */
+	technicalEvaluated: ExistsSchema,
+	/** Whether candidate analysis's score raised a flag. */
+	flagged: ExistsSchema,
 });
 
+/** See ApplicationFullStateSchema. */
 export type ApplicationFullState = z.infer<typeof ApplicationFullStateSchema>;
 
 /** A phase as D1 keeps it for a move: its names are the workflows' to check (@xhire/workflows). */
-const StoredPhaseSchema = z.strictObject({ name: z.string().min(1), sub: z.string().min(1) });
+const StoredPhaseSchema = z.strictObject({
+	/** The phase: "analysis". */
+	name: z.string().min(1),
+	/** The sub-phase within it: "analyzed". */
+	sub: z.string().min(1),
+});
 
 /** A move the job has ordered: where the application was seen, and where that leaves it. */
-const StoredAdvanceSchema = z.strictObject({ from: StoredPhaseSchema, to: StoredPhaseSchema });
+const StoredAdvanceSchema = z.strictObject({
+	/** Where it was seen. */
+	from: StoredPhaseSchema,
+	/** Where the move leaves it. */
+	to: StoredPhaseSchema,
+});
 
 /**
  * A move the job is about to order, written before it is sent:
  *   { applicationId, from: { name: "analysis", sub: "analyzed" }, to: { name: "screening", sub: "inviting" } }
  */
 export const ReservedAdvanceSchema = StoredAdvanceSchema.extend({
+	/** The application it moves. */
 	applicationId: ApplicationIdSchema,
 });
 
+/** See ReservedAdvanceSchema. */
 export type ReservedAdvance = z.infer<typeof ReservedAdvanceSchema>;
 
-/**
- * An application as a job's fresh run reads it: its full state, how many times it has told the job where
- * it stands, 0 before the first, and the move ordered that it has not reported on since, null for none.
- */
+/** An application as a job's fresh run reads it: its full state, and how it last reported. */
 export const JobApplicationStateSchema = ApplicationFullStateSchema.extend({
+	/** How many times it has told the job where it stands; 0 before the first. */
 	version: z.number().int().min(0),
+	/** The move ordered that it has not reported on since; null for none. */
 	advance: jsonColumn(StoredAdvanceSchema).nullable(),
 });
 
+/** See JobApplicationStateSchema. */
 export type JobApplicationState = z.infer<typeof JobApplicationStateSchema>;
 
 /** The most a candidate can ask for, in EGP a month: refuses a typo such as an extra zero. */
@@ -107,7 +150,13 @@ export const MAX_MONTHLY_SALARY = 1_000_000;
 /** Whole pounds a month, from 1 to MAX_MONTHLY_SALARY. */
 const AmountSchema = z.number().int().positive().max(MAX_MONTHLY_SALARY);
 
-const salaryShape = { salaryMin: AmountSchema, salaryMax: AmountSchema };
+/** The salary a candidate asks for, in EGP a month. */
+const salaryShape = {
+	/** The least they ask for. */
+	salaryMin: AmountSchema,
+	/** The most they ask for. */
+	salaryMax: AmountSchema,
+};
 
 /**
  * The salary range a candidate asks for, in EGP a month. Equal ends are one figure; the maximum
@@ -120,6 +169,7 @@ export const SalarySchema = z
 		message: "salaryMax must be at least salaryMin",
 	});
 
+/** See SalarySchema. */
 export type Salary = z.infer<typeof SalarySchema>;
 
 /**
@@ -127,15 +177,21 @@ export type Salary = z.infer<typeof SalarySchema>;
  * the salary's order, so reading it back needs only its shape.
  */
 export const ApplicationSchema = z.strictObject({
+	/** The application. */
 	id: ApplicationIdSchema,
+	/** The job applied to. */
 	jobId: JobIdSchema,
+	/** The candidate. */
 	userId: UserIdSchema,
+	/** The CV sent. */
 	cvId: CvIdSchema,
 	...salaryShape,
 	...ApplicantProgressSchema.shape,
+	/** When they applied, in ms since the epoch. */
 	createdAt: z.number().int(),
 });
 
+/** See ApplicationSchema. */
 export type Application = z.infer<typeof ApplicationSchema>;
 
 /**
@@ -152,6 +208,7 @@ export const AppliedJobSchema = JobSchema.pick({
 	workplace: true,
 });
 
+/** See AppliedJobSchema. */
 export type AppliedJob = z.infer<typeof AppliedJobSchema>;
 
 /**
@@ -160,43 +217,57 @@ export type AppliedJob = z.infer<typeof AppliedJobSchema>;
  */
 export const ApplicationViewSchema = z.strictObject({
 	...ApplicationSchema.shape,
+	/** The job applied to. */
 	job: AppliedJobSchema,
+	/** The name of the CV sent. */
 	cvName: z.string().min(1),
 });
 
+/** See ApplicationViewSchema. */
 export type ApplicationView = z.infer<typeof ApplicationViewSchema>;
 
 /**
  * An application as the candidate's list of them shows it: the view, and what says where it
- * stands, each null before its stage reaches it: the screening interview, the assessment's
- * submission, and the technical interview.
+ * stands, each null before its stage reaches it.
  */
 export const ListedApplicationSchema = z.strictObject({
 	...ApplicationViewSchema.shape,
+	/** The screening interview. */
 	screening: jsonColumn(InterviewSchema).nullable(),
+	/** The assessment's submission. */
 	submission: jsonColumn(AssessmentSubmissionSchema).nullable(),
+	/** The technical interview. */
 	technical: jsonColumn(InterviewSchema).nullable(),
 });
 
+/** See ListedApplicationSchema. */
 export type ListedApplication = z.infer<typeof ListedApplicationSchema>;
 
 /** Orders for a job's applicants: latest, most experienced or lowest salary first. */
 export const APPLICANT_SORTS = ["newest", "experience", "salary"] as const;
 
+/** One of APPLICANT_SORTS. */
 export type ApplicantSort = (typeof APPLICANT_SORTS)[number];
 
 /** Ranges of experience a filter keeps, the fewest years first (BOUNDS_BY_EXPERIENCE). */
 export const EXPERIENCE_RANGES = ["0-2", "3-5", "6-9", "10-plus"] as const;
 
+/** One of EXPERIENCE_RANGES. */
 export type ExperienceRange = (typeof EXPERIENCE_RANGES)[number];
 
 /** Ranges of the lowest monthly salary asked for a filter keeps, the lowest first (BOUNDS_BY_SALARY). */
 export const SALARY_RANGES = ["under-10k", "10k-20k", "20k-30k", "30k-50k", "50k-plus"] as const;
 
+/** One of SALARY_RANGES. */
 export type SalaryRange = (typeof SALARY_RANGES)[number];
 
-/** What a range keeps: from `min` up to `below`, not included; null for no upper end. */
-export type Bounds = { min: number; below: number | null };
+/** What a range keeps: from `min` up to `below`, not included. */
+export type Bounds = {
+	/** Its least value. */
+	min: number;
+	/** The value just above it; null for no upper end. */
+	below: number | null;
+};
 
 /** Each experience range's years: "3-5" keeps 3, 4 or 5. */
 export const BOUNDS_BY_EXPERIENCE: Record<ExperienceRange, Bounds> = {
@@ -227,13 +298,19 @@ export const BOUNDS_BY_SALARY: Record<SalaryRange, Bounds> = {
  * Cairo keeps Nasr City. Who gave no experience is in no experience range.
  */
 export const ApplicantFiltersSchema = z.strictObject({
+	/** The stages kept. */
 	stages: z.array(z.enum(STAGES)),
+	/** How their states stand. */
 	statuses: z.array(z.enum(APPLICANT_STATUSES)),
+	/** Where they live. */
 	places: z.array(LocationIdSchema),
+	/** Their years of experience. */
 	experience: z.array(z.enum(EXPERIENCE_RANGES)),
+	/** The lowest monthly salary they ask for. */
 	salary: z.array(z.enum(SALARY_RANGES)),
 });
 
+/** See ApplicantFiltersSchema. */
 export type ApplicantFilters = z.infer<typeof ApplicantFiltersSchema>;
 
 /** Every applicant. */
@@ -250,29 +327,39 @@ export const NO_APPLICANT_FILTERS: ApplicantFilters = {
  * of the organization's own.
  */
 export const ApplicantPlaceSchema = z.strictObject({
+	/** The place. */
 	id: LocationIdSchema,
+	/** Its name, in Arabic and English. */
 	name: json(NameSchema),
 });
 
+/** See ApplicantPlaceSchema. */
 export type ApplicantPlace = z.infer<typeof ApplicantPlaceSchema>;
 
 /** A row of a job's applicants list. Name, email and photo come from Clerk. */
 export const ApplicantSchema = z.strictObject({
 	...ApplicationSchema.omit({ cvId: true, stage: true, state: true, since: true }).shape,
+	/** Where they live. */
 	location: ChosenLocationSchema,
+	/** Their years of experience, as they gave them. */
 	experienceYears: CandidateProfileSchema.shape.experienceYears,
 });
 
+/** See ApplicantSchema. */
 export type Applicant = z.infer<typeof ApplicantSchema>;
 
-/** An applicant's page: the row, contacts, links, skills (strongest first) and the CV sent. */
+/** An applicant's page: the row, contacts, links, skills and the CV sent. */
 export const ApplicantDetailsSchema = z.strictObject({
 	...ApplicantSchema.shape,
 	...CandidateProfileSchema.pick({ phone: true, github: true, linkedin: true, portfolio: true })
 		.shape,
+	/** Their skills, the strongest first. */
 	skills: z.array(ChosenSkillSchema),
+	/** The CV sent. */
 	cvId: CvIdSchema,
+	/** Its name. */
 	cvName: z.string().min(1),
 });
 
+/** See ApplicantDetailsSchema. */
 export type ApplicantDetails = z.infer<typeof ApplicantDetailsSchema>;

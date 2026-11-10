@@ -6,7 +6,15 @@ import { localBucket } from "@test/bucket";
 import { safe } from "@xhire/common";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { downloadObject, getObject, listKeys, putJson, putObject, putText } from "@/clients/r2";
+import {
+	downloadObject,
+	getObject,
+	listKeys,
+	putJson,
+	putObject,
+	putText,
+	readR2File,
+} from "@/clients/r2";
 
 vi.mock("@aws-sdk/client-s3", () => import("@test/s3"));
 
@@ -100,6 +108,20 @@ describe("putText", () => {
 		await putText({ key: "prompts/0b6f/job.txt", text: "# Job" });
 
 		expect(text("prompts/0b6f/job.txt")).toBe("# Job");
+	});
+});
+
+describe("readR2File", () => {
+	it("gives the contents of the file under the key, as a string", async () => {
+		await putText({ key: "prompts/0b6f/cv.txt", text: "# Candidate's CV" });
+
+		expect(await readR2File("prompts/0b6f/cv.txt")).toBe("# Candidate's CV");
+	});
+
+	it("gives null for no key, or a key the bucket does not hold", async () => {
+		expect(await readR2File(null)).toBeNull();
+		expect(await readR2File(undefined)).toBeNull();
+		expect(await readR2File("prompts/0b6f/gone.txt")).toBeNull();
 	});
 });
 

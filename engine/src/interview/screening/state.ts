@@ -3,11 +3,12 @@ import type {
 	InterviewQuestion,
 	InterviewSection,
 	InterviewSummary,
+	ReportBySource,
 	ScreeningSkipReason,
 } from "@xhire/db/schemas";
 
 import { MAX_CV_CHARACTERS } from "@/cv/criteria";
-import { analysisSection, buildFindings, type ReportBySource } from "@/interview/screening/prompt";
+import { analysisSection, buildFindings } from "@/interview/screening/prompt";
 import { buildJobValues, type JobBrief, jobSection } from "@/shared/job";
 import { truncateNullable } from "@/shared/text";
 

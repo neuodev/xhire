@@ -105,8 +105,9 @@ const EMAIL: ActivityOptions = {
 };
 
 /**
- * Asking Sonnet for the interview's plan: in development it answers in the same call, streamed, in
- * two to six minutes; in production the request only goes into a batch, in seconds. Each event
+ * Asking Sonnet for the interview's plan, or a stage's summary: in development it answers in the same
+ * call, streamed, a plan in two to six minutes; in production the request only goes into a batch, in
+ * seconds. Each event
  * streamed is a heartbeat, so an answer as slow as 15 minutes finishes, and one that stalls stops
  * within the minute instead of holding the attempt. A rate limit or an overloaded API passes, so a
  * few more tries, well spaced.
@@ -246,6 +247,8 @@ export const {
 	markAssessmentDormant,
 	saveEvaluation,
 	holdCharge,
+	storeCvSummaryPrompt,
+	saveSummary,
 } = proxyActivities<typeof activities>(DATABASE);
 
 /** Emailing the candidate about a stage. */
@@ -264,18 +267,22 @@ export const {
 	readTechnicalEvidence,
 } = proxyActivities<typeof activities>(ARCHIVING);
 
-/** Asking Sonnet for an interview's plan. */
-export const { askForPlan, askForTechnicalPlan } = proxyActivities<typeof activities>(PLANNING);
+/** Asking Sonnet for an interview's plan, or a stage's summary. */
+export const { askForPlan, askForTechnicalPlan, askForCvSummary } =
+	proxyActivities<typeof activities>(PLANNING);
 
-/** Collecting a batched plan: the retries are the poll. */
-export const { collectPlan, collectTechnicalPlan } = proxyActivities<typeof activities>(BATCH);
+/** Collecting a batched plan or summary: the retries are the poll. */
+export const { collectPlan, collectTechnicalPlan, collectCvSummary } =
+	proxyActivities<typeof activities>(BATCH);
 
 /** Reading GitHub. */
 export const { readGithubProfile, readGithubRepository, archiveIssuesAndPulls } =
 	proxyActivities<typeof activities>(GITHUB);
 
-/** Reading the CV, what a plan is written from, and what an interview left to evaluate. */
-export const { readCv, readPlanSources, readScreeningEvidence } =
+/**
+ * Reading the CV, what a plan or a summary is written from, and what an interview left to evaluate.
+ */
+export const { readCv, readPlanSources, readCvSummarySources, readScreeningEvidence } =
 	proxyActivities<typeof activities>(READING);
 
 /** Running a scraper on Apify. */

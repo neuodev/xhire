@@ -186,6 +186,36 @@ describe("Analyses", () => {
 		expect(await analyses.ofApplication(applicationId)).toEqual([]);
 	});
 
+	it("reads the CV's report alone, and nothing before the CV was analysed", async () => {
+		const applicationId = await application();
+		await analyses.save(buildLinkedinAnalysis(applicationId));
+
+		expect(await analyses.cvReport(applicationId)).toBeNull();
+
+		await analyses.save({ applicationId, source: "cv", version: 1, report: cv, createdAt: 1 });
+		expect(await analyses.cvReport(applicationId)).toEqual(cv);
+	});
+
+	it("reads every source's report under its source, null for one not analysed", async () => {
+		const applicationId = await application();
+		await analyses.save(buildLinkedinAnalysis(applicationId));
+		await analyses.save({ applicationId, source: "cv", version: 1, report: cv, createdAt: 1 });
+		await analyses.save({
+			applicationId,
+			source: "github",
+			version: 1,
+			report: github,
+			createdAt: 1,
+		});
+
+		expect(await analyses.reportBySource(applicationId)).toEqual({ cv, linkedin, github });
+		expect(await analyses.reportBySource(await application())).toEqual({
+			cv: null,
+			linkedin: null,
+			github: null,
+		});
+	});
+
 	it("refuses a report in another source's shape", async () => {
 		const applicationId = await application();
 		const crossed = { ...buildLinkedinAnalysis(applicationId), source: "cv" };
