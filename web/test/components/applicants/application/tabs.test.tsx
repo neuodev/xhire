@@ -94,6 +94,10 @@ describe("ApplicationTabs", () => {
 		expect(html).toContain('aria-label="No activity"');
 	});
 
+	it("has no line under it", () => {
+		expect(tabs({ tab: "overview", view: null })).not.toContain("border-b-");
+	});
+
 	it("shows no views on a tab without any", () => {
 		expect(tabs({ tab: "screening", view: null })).not.toContain("application-view");
 	});
