@@ -36,7 +36,7 @@ export function Shortlist({ p }: SceneProps) {
 				<header className="mb-2.5 flex items-baseline justify-between">
 					<b className="text-[17px] font-semibold text-ink">{t("shortlist")}</b>
 					<span dir="ltr" className="font-mono text-body-md text-mute">
-						{START.shortlist} / {START.applied}
+						{START.interview} / {START.applied}
 					</span>
 				</header>
 				{PEOPLE.map((person, rank) => (

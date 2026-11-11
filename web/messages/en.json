@@ -159,17 +159,10 @@
 				"control": "Technical interview",
 				"line": "Technical interview",
 				"about": "A one-hour live video interview, technical and behavioural, recorded, with a report and evidence for each score."
-			},
-			"shortlist": {
-				"count": "shortlisted",
-				"control": "Shortlist",
-				"line": "Shortlist",
-				"about": "The best candidates, ranked with reasons. Free."
 			}
 		},
 		"about": "About: {stage}",
 		"each": "{price} EGP per candidate",
-		"free": "Free",
 		"currency": "EGP",
 		"total": "Total"
 	},
@@ -867,12 +860,6 @@
 		"placeholder": "fill job",
 		"empty": "No matching commands.",
 		"failed": "“{label}” failed",
-		"choices": {
-			"search": "Search the options",
-			"empty": "No matching options.",
-			"mark": "Mark",
-			"apply": "Apply {summary}"
-		},
 		"fillSeniorFullStack": "Fill with a Senior Full Stack Engineer job",
 		"fillStaffSoftwareEngineer": "Fill with Digital Zone's Staff Software Engineer job",
 		"fillPost": "Fill with the post “{title}”",
@@ -1219,19 +1206,29 @@
 		"captionsOff": "Hide captions",
 		"captionsOn": "Show captions",
 		"timeLeft": "{time} left",
-		"voice": "Interview on {setup}",
-		"voiceCurrent": "Interview on {setup} (current)",
-		"voiceOptions": "Voice",
-		"thinkingOptions": "Thinking",
-		"thinkingLevels": {
-			"low": "Low",
-			"medium": "Medium",
-			"high": "High"
-		},
-		"voiceGenders": {
-			"male": "Male",
-			"female": "Female",
-			"unknown": "Not yet known"
+		"voiceSetup": {
+			"command": "Choose the model the call uses",
+			"crumb": "Interview",
+			"title": "The model the call uses",
+			"kind": "Runs on",
+			"kinds": {
+				"pipeline": "Speech-to-text, LLM and text-to-speech",
+				"realtime": "OpenAI Realtime ({model})",
+				"live": "OpenAI Live ({model})",
+				"gemini": "Gemini Live ({model})",
+				"gemini-thinking": "Gemini Live, thinking ({model})"
+			},
+			"stt": "Speech-to-text",
+			"llm": "LLM",
+			"tts": "Text-to-speech",
+			"voice": "Voice",
+			"thinking": "Thinking",
+			"thinkingLevels": {
+				"low": "Low",
+				"medium": "Medium",
+				"high": "High"
+			},
+			"use": "Save"
 		},
 		"leave": "Leave call",
 		"leaveConfirm": {

@@ -159,17 +159,10 @@
 				"control": "المقابلة التقنية",
 				"line": "المقابلة التقنية",
 				"about": "مقابلة فيديو مباشرة مدتها ساعة، تقنية وسلوكية، مسجّلة، مع تقرير ودليل لكل تقييم."
-			},
-			"shortlist": {
-				"count": "في القائمة النهائية",
-				"control": "القائمة النهائية",
-				"line": "القائمة النهائية",
-				"about": "أفضل المرشحين بالترتيب، مع سبب كل ترتيب، مجانًا."
 			}
 		},
 		"about": "عن: {stage}",
 		"each": "{price} ج.م للمرشح",
-		"free": "مجانًا",
 		"currency": "ج.م",
 		"total": "الإجمالي"
 	},
@@ -867,12 +860,6 @@
 		"placeholder": "املأ الوظيفة",
 		"empty": "لا توجد أوامر مطابقة.",
 		"failed": "تعذّر تنفيذ “{label}”",
-		"choices": {
-			"search": "ابحث في الاختيارات",
-			"empty": "لا توجد اختيارات مطابقة.",
-			"mark": "حدّد",
-			"apply": "طبّق {summary}"
-		},
 		"fillSeniorFullStack": "املأ بوظيفة Senior Full Stack Engineer",
 		"fillStaffSoftwareEngineer": "املأ بوظيفة Staff Software Engineer من Digital Zone",
 		"fillPost": "املأ بمقالة \"{title}\"",
@@ -1219,19 +1206,29 @@
 		"captionsOff": "أخفِ النص",
 		"captionsOn": "اعرض النص",
 		"timeLeft": "باقي {time}",
-		"voice": "المقابلة على {setup}",
-		"voiceCurrent": "المقابلة على {setup} (الحالي)",
-		"voiceOptions": "الصوت",
-		"thinkingOptions": "التفكير",
-		"thinkingLevels": {
-			"low": "قليل",
-			"medium": "متوسط",
-			"high": "عالي"
-		},
-		"voiceGenders": {
-			"male": "ذكر",
-			"female": "أنثى",
-			"unknown": "غير معروف بعد"
+		"voiceSetup": {
+			"command": "اختار ال model المستخدم في المكالمة",
+			"crumb": "المقابلة",
+			"title": "ال model المستخدم في المكالمة",
+			"kind": "تشتغل على",
+			"kinds": {
+				"pipeline": "Speech-to-text و LLM و Text-to-speech",
+				"realtime": "OpenAI Realtime ({model})",
+				"live": "OpenAI Live ({model})",
+				"gemini": "Gemini Live ({model})",
+				"gemini-thinking": "Gemini Live بالتفكير ({model})"
+			},
+			"stt": "Speech-to-text",
+			"llm": "LLM",
+			"tts": "Text-to-speech",
+			"voice": "الصوت",
+			"thinking": "التفكير",
+			"thinkingLevels": {
+				"low": "قليل",
+				"medium": "متوسط",
+				"high": "عالي"
+			},
+			"use": "حفظ"
 		},
 		"leave": "اخرج من المكالمة",
 		"leaveConfirm": {

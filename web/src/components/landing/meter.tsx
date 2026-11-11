@@ -16,8 +16,8 @@ const FOCUS: (Cell | null)[] = [null, "applied", "call", "task", "interview", "b
 
 /**
  * The funnel along the bottom of the stage, carried across every step: how many applied, then
- * how many are left for the call, the task, the interview and the shortlist as the story
- * reaches them. Example: reading CVs (step 2) counts the call cell down from 150 to 45.
+ * how many are left for the call, the task and the interview, and the best of them, the
+ * interviewed themselves, as the story reaches them. Example: reading CVs (step 2) counts the call cell down from 100 to 40.
  */
 function readings(at: number): Record<Cell, Reading> {
 	const run = (start: number, length: number) => glide(phase({ value: at, at: start, length }));
@@ -27,7 +27,7 @@ function readings(at: number): Record<Cell, Reading> {
 		call: { value: count(START.applied, START.call, run(2.1, 0.5)), reached: at >= 2 },
 		task: { value: count(START.call, START.task, run(3.2, 0.4)), reached: at >= 3 },
 		interview: { value: count(START.task, START.interview, run(4.2, 0.4)), reached: at >= 4 },
-		best: { value: START.shortlist, reached: at >= 5.66 },
+		best: { value: START.interview, reached: at >= 5.66 },
 	};
 }
 

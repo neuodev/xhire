@@ -1,7 +1,8 @@
 "use client";
 
+import { GrainGradient } from "@paper-design/shaders-react";
 import { type Egp, route } from "@xhire/common";
-import { cx } from "class-variance-authority";
+import { cva, cx } from "class-variance-authority";
 import { useTranslations } from "next-intl";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 
@@ -14,10 +15,9 @@ import {
 	amount,
 	type Counts,
 	countStagePrice,
+	FINAL,
 	formatPounds,
 	limits,
-	PAID,
-	type PaidStage,
 	PRICE,
 	STAGES,
 	START,
@@ -27,13 +27,15 @@ import {
 } from "@/components/landing/prices";
 import {
 	createRiver,
-	GATES,
-	type Palette,
+	GATE_BY_STAGE,
+	measureReveal,
+	RIVER_BY_SCHEME,
 	RIVER_HEIGHT,
-	revealed,
+	type WaterColors,
 } from "@/components/landing/river";
 import { useClock } from "@/hooks/clock";
 import { useDirection } from "@/hooks/direction";
+import { useScheme } from "@/hooks/scheme";
 import { useVisible } from "@/hooks/visible";
 
 /** Sets one stage's count, the others settling to fit it. */
@@ -75,33 +77,73 @@ export function Pricing() {
 /**
  * The river under its counts, each over its own gate. It draws itself in the first time it is
  * seen and flows only while on screen.
+ *
+ * Two layers: the water, Paper Shaders' grain gradient in waves of blue (Water), and over it the
+ * canvas (river.ts), which paints the card's colour all around the river, so the waves show in
+ * the river alone, and draws its banks, the candidates and the final list. Both take their
+ * colours from the scheme (RIVER_BY_SCHEME), as neither reads CSS tokens.
  */
-function River({ counts }: { counts: Counts }) {
+export function River({ counts }: { counts: Counts }) {
 	const box = useRef<HTMLDivElement>(null);
 	const canvas = useRef<HTMLCanvasElement>(null);
-	const time = useClock({ running: useVisible(box), still: 12 });
+	const visible = useVisible(box);
+	const time = useClock({ running: visible, still: 12 });
 	const width = useCanvasWidth(canvas);
-	const palette = usePalette(canvas);
+	const colors = RIVER_BY_SCHEME[useScheme()];
 	const rtl = useDirection() === "rtl";
 	const [draw] = useState(createRiver);
 
 	/** Redraws the river on every tick, resize, theme or count change, once it can be drawn. */
 	useEffect(() => {
 		const context = canvas.current?.getContext("2d");
-		if (!context || !palette || width === 0) return;
-		draw({ context, width, time, counts, rtl, palette });
-	}, [draw, time, counts, width, rtl, palette]);
+		if (!context || width === 0) return;
+		draw({ context, width, time, counts, rtl, palette: colors.palette });
+	}, [draw, time, counts, width, rtl, colors]);
 
 	return (
 		<div ref={box}>
 			<div className="relative hidden h-14 sm:block">
 				{STAGES.map((stage) => (
-					<Gate key={stage} stage={stage} shown={revealed({ time, share: GATES[stage] })}>
+					<Gate
+						key={stage}
+						stage={stage}
+						shown={measureReveal({ time, share: GATE_BY_STAGE[stage] })}
+					>
 						<Count stage={stage} value={counts[stage]} />
 					</Gate>
 				))}
 			</div>
-			<canvas ref={canvas} className="block w-full" style={{ height: RIVER_HEIGHT }} />
+			<div className="relative">
+				<Water colors={colors.water} flowing={visible} />
+				<canvas ref={canvas} className="relative block w-full" style={{ height: RIVER_HEIGHT }} />
+			</div>
+		</div>
+	);
+}
+
+/** How fast the water's waves move, in the shader's own units: a slow drift, under the dots. */
+const WAVE_SPEED = 0.6;
+
+/**
+ * The water: grain gradient waves from deep blue through to the link's, falling away to the card
+ * between them, grainy as print. Laid under the river's canvas, which shows it in the river
+ * alone, and mirrored for Arabic, so it flows toward the final list as the dots do. It moves only
+ * while on screen, as the canvas does.
+ */
+function Water({ colors, flowing }: { colors: WaterColors; flowing: boolean }) {
+	const speed = flowing ? WAVE_SPEED : 0;
+	return (
+		<div className="absolute inset-0 rtl:-scale-x-100">
+			<GrainGradient
+				className="absolute inset-0"
+				colorBack={colors.card}
+				colors={[colors.deep, colors.glow, colors.link]}
+				shape="wave"
+				softness={0.7}
+				intensity={0.25}
+				noise={0.2}
+				speed={speed}
+			/>
 		</div>
 	);
 }
@@ -112,7 +154,7 @@ function Gate({ stage, shown, children }: { stage: Stage; shown: number; childre
 		<div
 			className="absolute top-0 flex w-0 justify-center"
 			style={{
-				insetInlineStart: `${GATES[stage] * 100}%`,
+				insetInlineStart: `${GATE_BY_STAGE[stage] * 100}%`,
 				opacity: shown,
 				translate: `0 ${(1 - shown) * 8}px`,
 			}}
@@ -122,19 +164,17 @@ function Gate({ stage, shown, children }: { stage: Stage; shown: number; childre
 	);
 }
 
-/** How many candidates reach a stage, over its name; the shortlist's in blue. */
+/** A stage's count, in the link's blue for the final list's (FINAL), its slider blue too. */
+const countLook = cva("block font-mono text-2xl leading-tight font-medium", {
+	variants: { final: { true: "text-link", false: "text-ink" } },
+});
+
+/** How many candidates reach a stage, over its name; the final list's in blue. */
 function Count({ stage, value }: { stage: Stage; value: number }) {
 	const t = useTranslations("pricing.stages");
 	return (
 		<>
-			<b
-				className={cx(
-					"block font-mono text-2xl leading-tight font-medium",
-					stage === "shortlist" ? "text-link" : "text-ink",
-				)}
-			>
-				{amount.format(value)}
-			</b>
+			<b className={countLook({ final: stage === FINAL })}>{amount.format(value)}</b>
 			<span className="text-body-sm text-mute">{t(`${stage}.count`)}</span>
 		</>
 	);
@@ -147,10 +187,14 @@ function Count({ stage, value }: { stage: Stage; value: number }) {
 function Control({ stage, counts, onChange }: { stage: Stage; counts: Counts; onChange: Change }) {
 	const t = useTranslations("pricing");
 
-	/** Its bounds, and steps of 10 applicants or 1 candidate at the later stages. */
+	/**
+	 * Its bounds, steps of 10 applicants or 1 candidate at the later stages, and its slider in
+	 * blue for the final list's.
+	 */
 	const { min, max } = limits(counts)[stage];
 	const label = t(`stages.${stage}.control`);
 	const step = stage === "applied" ? 10 : 1;
+	const tone = stage === FINAL ? "link" : "ink";
 	const set = (value: number) => onChange(stage, value);
 
 	return (
@@ -183,17 +227,16 @@ function Control({ stage, counts, onChange }: { stage: Stage; counts: Counts; on
 				min={min}
 				max={max}
 				step={step}
-				tone={stage === "shortlist" ? "link" : "ink"}
+				tone={tone}
 				onChange={set}
 			/>
 		</div>
 	);
 }
 
-/** A stage's price per candidate; the shortlist's is free. */
+/** A stage's price per candidate: "20 EGP per candidate". */
 function Price({ stage }: { stage: Stage }) {
 	const t = useTranslations("pricing");
-	if (stage === "shortlist") return t("free");
 	return t("each", { price: formatPounds(PRICE[stage].units) });
 }
 
@@ -213,30 +256,21 @@ function Total({ counts }: { counts: Counts }) {
 	);
 }
 
-/** Each paid stage's line, then the shortlist, free. */
+/** Each stage's line, the technical interview's last. */
 function Bill({ counts }: { counts: Counts }) {
-	const t = useTranslations("pricing");
-
 	return (
 		<table className="mt-4 w-full border-t border-hairline text-body-sm">
 			<tbody>
-				{PAID.map((stage) => (
+				{STAGES.map((stage) => (
 					<Line key={stage} stage={stage} count={counts[stage]} />
 				))}
-				<tr>
-					<td className="py-1.5 text-body">{t("stages.shortlist.line")}</td>
-					<td dir="ltr" className="text-center font-mono text-mute">
-						{counts.shortlist}
-					</td>
-					<td className="text-end text-link">{t("free")}</td>
-				</tr>
 			</tbody>
 		</table>
 	);
 }
 
-/** A paid stage's line: its name, its candidates times its price, and what they cost. */
-function Line({ stage, count }: { stage: PaidStage; count: number }) {
+/** A stage's line: its name, its candidates times its price, and what they cost. */
+function Line({ stage, count }: { stage: Stage; count: number }) {
 	const t = useTranslations("pricing.stages");
 
 	return (
@@ -291,42 +325,4 @@ function useCanvasWidth(canvas: RefObject<HTMLCanvasElement | null>): number {
 	}, [canvas]);
 
 	return width;
-}
-
-/**
- * The design tokens the river paints with, resolved for the page's theme, and again whenever
- * the device switches theme.
- */
-function usePalette(canvas: RefObject<HTMLCanvasElement | null>): Palette | null {
-	const [palette, setPalette] = useState<Palette | null>(null);
-
-	useEffect(() => {
-		const element = canvas.current;
-		if (!element) return;
-
-		/** A CSS colour as the browser computes it here: "var(--link)" → "rgb(…)". */
-		const resolve = (color: string) => {
-			element.style.color = color;
-			const resolved = getComputedStyle(element).color;
-			element.style.color = "";
-			return resolved;
-		};
-		const read = () =>
-			setPalette({
-				mute: resolve("var(--mute)"),
-				faint: resolve("var(--faint)"),
-				body: resolve("var(--body)"),
-				link: resolve("var(--link)"),
-				hairline: resolve("var(--hairline)"),
-				water: resolve("color-mix(in srgb, var(--hairline-soft) 70%, var(--link-soft))"),
-			});
-
-		/** Read now, and again whenever the device switches theme. */
-		read();
-		const scheme = matchMedia("(prefers-color-scheme: dark)");
-		scheme.addEventListener("change", read);
-		return () => scheme.removeEventListener("change", read);
-	}, [canvas]);
-
-	return palette;
 }
