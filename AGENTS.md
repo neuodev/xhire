@@ -23,6 +23,8 @@ A pnpm + turbo monorepo, linted and formatted by Biome. Each workspace name is a
   so Egress's recordings and Temporal's archive land in the one `xhire` bucket web and the engine read.
 - `temporal`: Go build of the Temporal server, carrying our auto-scaled-workers fork (the
   `cloudflare-container` compute provider).
+- `infra`: the VPS (Redis, Temporal, LiveKit) in Terraform: a DigitalOcean droplet, its data
+  volume, firewall and DNS, every setting from our vault, through `pnpm infra plan|apply`.
 - `scripts`: Node tooling, e.g. the Temporal token signer.
 - `video`: our videos, made with Remotion in the DESIGN.md style, one folder each under
   `src/projects/`. Previewed in Remotion Studio (`pnpm video dev`); its own rules are in

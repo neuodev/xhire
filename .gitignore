@@ -3,6 +3,13 @@
 temporal/temporal
 bin/
 
+# Terraform's providers and any state or plan left locally: the state lives in R2 (infra/main.tf),
+# and holds secrets. The provider lock file (.terraform.lock.hcl) is committed.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+
 # Go test and profiling output
 *.test
 *.out

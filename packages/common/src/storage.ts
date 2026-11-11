@@ -395,6 +395,15 @@ export const storage = {
 		payload: (id: string) => join("temporal", "payloads", id),
 	},
 
+	/**
+	 * Terraform's state, in the private bucket: the VPS's (infra/) at terraform/vps.tfstate.
+	 * infra/main.tf's backend names this key too, as HCL cannot read it from here, so the two
+	 * change together.
+	 */
+	terraform: {
+		state: join("terraform", "vps.tfstate"),
+	},
+
 	/** The blog's images, in the public bucket, a folder per post. */
 	blog: {
 		folder: "blog",

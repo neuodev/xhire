@@ -5,6 +5,7 @@ packages:
   - "r2dev"
   - "engine"
   - "temporal"
+  - "infra"
   - "scripts"
   - "video"
   - "email"
