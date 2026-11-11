@@ -45,6 +45,8 @@ import {
 	type ScreeningReport,
 	ScreeningReportSchema,
 	START_GRACE_MS,
+	type TechnicalReport,
+	TechnicalReportSchema,
 } from "@/schemas/interviews";
 
 /**
@@ -634,6 +636,19 @@ export class Interviews {
 			.executeTakeFirst();
 		if (row === undefined) return null;
 		return ScreeningReportSchema.parse(JSON.parse(row.report));
+	}
+
+	/** What evaluating the application's technical interview found; null before it was evaluated. */
+	async technicalReport(applicationId: ApplicationId): Promise<TechnicalReport | null> {
+		const row = await db
+			.selectFrom("interviewEvaluations")
+			.innerJoin("interviews", "interviews.id", "interviewEvaluations.interviewId")
+			.select("interviewEvaluations.report")
+			.where("interviews.applicationId", "=", ApplicationIdSchema.parse(applicationId))
+			.where("interviews.kind", "=", "technical")
+			.executeTakeFirst();
+		if (row === undefined) return null;
+		return TechnicalReportSchema.parse(JSON.parse(row.report));
 	}
 
 	/**

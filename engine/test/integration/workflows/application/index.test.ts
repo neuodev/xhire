@@ -90,6 +90,7 @@ import { type GithubSummarySources, renderGithubSummaryMessage } from "@/summary
 import { type LinkedinSummarySources, renderLinkedinSummaryMessage } from "@/summary/linkedin";
 import { renderScreeningSummaryMessage, type ScreeningSummarySources } from "@/summary/screening";
 import type { SummaryAnswer } from "@/summary/shared";
+import { renderTechnicalSummaryMessage, type TechnicalSummarySources } from "@/summary/technical";
 import { GIVE_UP_EVALUATING_MS } from "@/workflows/application/interview";
 import { isSamePhase } from "@/workflows/application/phase";
 import { MAX_REMINDERS, REMINDER_INTERVAL_MS } from "@/workflows/application/state";
@@ -415,6 +416,18 @@ const EVALUATED: ApplicationFullState = {
 		dormantAt: null,
 	},
 	assessmentEvaluated: true,
+};
+
+/** What D1 holds once the candidate left the technical interview, before it is evaluated. */
+const TECHNICAL_ENDED_PENDING: ApplicationFullState = {
+	...EVALUATED,
+	charges: [...EVALUATED.charges, { id: CHARGE_ID, stage: "technical", status: "pending" }],
+	technical: {
+		status: "completed",
+		id: INTERVIEW_ID,
+		endReason: "candidate-left",
+		video: null,
+	},
 };
 
 /** The activities that only read or report, left out of the calls a test checks the order of. */
@@ -835,6 +848,12 @@ function stub(overrides: Partial<Activities> = {}) {
 		},
 		askForScreeningSummary: async () => ({ kind: "answered", checked: SUMMARY_KEPT }),
 		collectScreeningSummary: async () => SUMMARY_KEPT,
+		readTechnicalSummarySources: async () => null,
+		storeTechnicalSummaryPrompt: async (stored) => {
+			summaries.prompts.push(stored);
+		},
+		askForTechnicalSummary: async () => ({ kind: "answered", checked: SUMMARY_KEPT }),
+		collectTechnicalSummary: async () => SUMMARY_KEPT,
 		readAssessmentSummarySources: async () => null,
 		storeAssessmentSummaryPrompt: async (stored) => {
 			summaries.prompts.push(stored);
@@ -1617,6 +1636,27 @@ const SCREENING_SUMMARY_SOURCES: ScreeningSummarySources = {
 		must: { done: 1, total: 2 },
 		talkedMs: 540_000,
 		transcripts: { read: 1, lost: 0 },
+	},
+};
+
+/**
+ * What the stubbed readTechnicalSummarySources reads: the assessment review judged, the DSA question not
+ * reached.
+ */
+const TECHNICAL_SUMMARY_SOURCES: TechnicalSummarySources = {
+	assessmentReview: {
+		clefPrompt: "# Transcript\n\n## Call 1\n\nThe limiter refills per key.",
+		clefQuestions: {},
+	},
+	dsaQuestion: { clefPrompt: null, clefQuestions: null },
+	clefAnswers: {},
+	measures: {
+		reason: "candidate-left",
+		must: { done: 2, total: 3 },
+		talkedMs: 1_500_000,
+		transcripts: { read: 1, lost: 0 },
+		handover: false,
+		approaches: [],
 	},
 };
 
@@ -3789,18 +3829,8 @@ describe("the technical interview", () => {
 
 	it("evaluates a fresh run's ended interview with its charge pending, and rests it cut short", async () => {
 		const stubbed = stub();
-		const dbState: ApplicationFullState = {
-			...EVALUATED,
-			charges: [...EVALUATED.charges, { id: CHARGE_ID, stage: "technical", status: "pending" }],
-			technical: {
-				status: "completed",
-				id: INTERVIEW_ID,
-				endReason: "candidate-left",
-				video: null,
-			},
-		};
 
-		await runFrom(dbState, stubbed.activities, RESUME, async (handle) => {
+		await runFrom(TECHNICAL_ENDED_PENDING, stubbed.activities, RESUME, async (handle) => {
 			expect(await idle(handle)).toBe(true);
 		});
 
@@ -3813,9 +3843,63 @@ describe("the technical interview", () => {
 			"recordUsage",
 			"saveScore",
 			"settleCharge",
+			"readTechnicalSummarySources",
 			...VIDEO_CALLS,
 		]);
 		expect(stubbed.charges.settled).toEqual([CHARGE_ID]);
+		expect(stubbed.reports.map(({ phase }) => phase)).toEqual([
+			{ name: "technical", sub: "abandoned" },
+		]);
+	});
+
+	it("writes the interview's summary once it is evaluated, before its video", async () => {
+		const stubbed = stub({ readTechnicalSummarySources: async () => TECHNICAL_SUMMARY_SOURCES });
+		const technicalSummaryFiles = storage.applications.interviews.technical.prompts.summary;
+
+		await runFrom(TECHNICAL_ENDED_PENDING, stubbed.activities, RESUME, async (handle) => {
+			expect(await idle(handle)).toBe(true);
+			const applicationId = applicationOf(handle);
+
+			expect(stubbed.summaries.prompts).toEqual([
+				{
+					promptKey: technicalSummaryFiles.prompt(applicationId),
+					schemaKey: technicalSummaryFiles.schema(applicationId),
+					message: renderTechnicalSummaryMessage(TECHNICAL_SUMMARY_SOURCES),
+				},
+			]);
+			expect(stubbed.summaries.saved).toEqual([
+				expect.objectContaining({
+					subject: "technical",
+					answerKey: technicalSummaryFiles.answer(applicationId),
+				}),
+			]);
+		});
+
+		expect(stubbed.calls.indexOf("settleCharge")).toBeLessThan(
+			stubbed.calls.indexOf("readTechnicalSummarySources"),
+		);
+		expect(stubbed.calls.indexOf("saveSummary")).toBeLessThan(stubbed.calls.indexOf("renderAudio"));
+		expect(stubbed.usage).toContainEqual(
+			expect.objectContaining({ phase: "interview", task: "technical-summary" }),
+		);
+	});
+
+	it("logs a summary that fails, and builds the video all the same", async () => {
+		const stubbed = stub({
+			readTechnicalSummarySources: async () => {
+				throw ApplicationFailure.nonRetryable("D1 is down", "DatabaseDown");
+			},
+		});
+
+		await runFrom(TECHNICAL_ENDED_PENDING, stubbed.activities, RESUME, async (handle) => {
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(stubbed.summaries.saved).toEqual([]);
+		expect(stubbed.calls).toContain("saveVideo");
+		expect(logged).toContainEqual(
+			expect.objectContaining({ level: "ERROR", message: "Could not write a summary" }),
+		);
 		expect(stubbed.reports.map(({ phase }) => phase)).toEqual([
 			{ name: "technical", sub: "abandoned" },
 		]);

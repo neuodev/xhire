@@ -83,3 +83,26 @@ export async function readClefQuestions(questionsKey: string): Promise<ClefQuest
 	if (json === null) return null;
 	return ClefQuestionsSchema.parse(JSON.parse(json));
 }
+
+/** What Clef read in one request, and the questions it was asked; null for what the bucket holds none of. */
+export type ClefRequest = {
+	/** The text Clef read. */
+	clefPrompt: string | null;
+	/** The questions it was asked over it. */
+	clefQuestions: ClefQuestions | null;
+};
+
+/**
+ * What Clef read and was asked in one request, as `judge` kept them. A request never made kept nothing,
+ * so both are null:
+ *
+ *   …/evaluation/review's files → { clefPrompt: "# Job …", clefQuestions: { "question-1": … } }
+ *   …/evaluation/coding's files, the call never reached it → { clefPrompt: null, clefQuestions: null }
+ */
+export async function readClefRequest(files: ClefFiles): Promise<ClefRequest> {
+	const [clefPrompt, clefQuestions] = await Promise.all([
+		readR2File(files.prompt),
+		readClefQuestions(files.questions),
+	]);
+	return { clefPrompt, clefQuestions };
+}
