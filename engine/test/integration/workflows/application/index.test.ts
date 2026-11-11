@@ -635,7 +635,7 @@ function stub(overrides: Partial<Activities> = {}) {
 	} = { assigned: [], emails: [], dormant: [], evaluations: [] };
 	const technical: { emailed: string[] } = { emailed: [] };
 	const summaries: {
-		prompts: Parameters<Activities["storeCvSummaryPrompt"]>[0][];
+		prompts: Parameters<Activities["storeSummaryPrompt"]>[0][];
 		saved: Parameters<Activities["saveSummary"]>[0][];
 	} = { prompts: [], saved: [] };
 	const activities: Activities = {
@@ -824,40 +824,25 @@ function stub(overrides: Partial<Activities> = {}) {
 			return { interviewId, evidence: buildTechnicalEvidence() };
 		},
 		judgeTechnical: answerAboutTechnical,
-		readCvSummarySources: async () => null,
-		storeCvSummaryPrompt: async (stored) => {
+		storeSummaryPrompt: async (stored) => {
 			summaries.prompts.push(stored);
 		},
+		readCvSummarySources: async () => null,
 		askForCvSummary: async () => ({ kind: "answered", checked: SUMMARY_KEPT }),
 		collectCvSummary: async () => SUMMARY_KEPT,
 		readLinkedinSummarySources: async () => null,
-		storeLinkedinSummaryPrompt: async (stored) => {
-			summaries.prompts.push(stored);
-		},
 		askForLinkedinSummary: async () => ({ kind: "answered", checked: SUMMARY_KEPT }),
 		collectLinkedinSummary: async () => SUMMARY_KEPT,
 		readGithubSummarySources: async () => null,
-		storeGithubSummaryPrompt: async (stored) => {
-			summaries.prompts.push(stored);
-		},
 		askForGithubSummary: async () => ({ kind: "answered", checked: SUMMARY_KEPT }),
 		collectGithubSummary: async () => SUMMARY_KEPT,
 		readScreeningSummarySources: async () => null,
-		storeScreeningSummaryPrompt: async (stored) => {
-			summaries.prompts.push(stored);
-		},
 		askForScreeningSummary: async () => ({ kind: "answered", checked: SUMMARY_KEPT }),
 		collectScreeningSummary: async () => SUMMARY_KEPT,
 		readTechnicalSummarySources: async () => null,
-		storeTechnicalSummaryPrompt: async (stored) => {
-			summaries.prompts.push(stored);
-		},
 		askForTechnicalSummary: async () => ({ kind: "answered", checked: SUMMARY_KEPT }),
 		collectTechnicalSummary: async () => SUMMARY_KEPT,
 		readAssessmentSummarySources: async () => null,
-		storeAssessmentSummaryPrompt: async (stored) => {
-			summaries.prompts.push(stored);
-		},
 		askForAssessmentSummary: async () => ({ kind: "answered", checked: SUMMARY_KEPT }),
 		collectAssessmentSummary: async () => SUMMARY_KEPT,
 		saveSummary: async (written) => {
@@ -1677,7 +1662,6 @@ describe("the analysis's summaries", () => {
 			expect(summaries.prompts).toEqual([
 				{
 					promptKey: CV_SUMMARY_KEYS.prompt(applicationId),
-					schemaKey: CV_SUMMARY_KEYS.schema(applicationId),
 					message: renderCvSummaryMessage(brief, CV_SUMMARY_SOURCES),
 				},
 			]);
@@ -1695,7 +1679,7 @@ describe("the analysis's summaries", () => {
 		expect(summaryCalls(calls)).toEqual([
 			"readCvSummarySources",
 			"loadApplication",
-			"storeCvSummaryPrompt",
+			"storeSummaryPrompt",
 			"askForCvSummary",
 			"recordUsage",
 			"saveSummary",
@@ -1729,12 +1713,10 @@ describe("the analysis's summaries", () => {
 				expect.arrayContaining([
 					{
 						promptKey: linkedinFiles.prompt(applicationId),
-						schemaKey: linkedinFiles.schema(applicationId),
 						message: renderLinkedinSummaryMessage(brief, LINKEDIN_SUMMARY_SOURCES),
 					},
 					{
 						promptKey: githubFiles.prompt(applicationId),
-						schemaKey: githubFiles.schema(applicationId),
 						message: renderGithubSummaryMessage(brief, GITHUB_SUMMARY_SOURCES),
 					},
 				]),
@@ -3387,7 +3369,6 @@ describe("the assessment", () => {
 
 			expect(summaries.prompts).toContainEqual({
 				promptKey: assessmentSummaryFiles.prompt(applicationId),
-				schemaKey: assessmentSummaryFiles.schema(applicationId),
 				message: renderAssessmentSummaryMessage(brief, ASSESSMENT_SUMMARY_SOURCES),
 			});
 			expect(summaries.saved).toContainEqual(
@@ -3854,7 +3835,6 @@ describe("the technical interview", () => {
 			expect(stubbed.summaries.prompts).toEqual([
 				{
 					promptKey: technicalSummaryFiles.prompt(applicationId),
-					schemaKey: technicalSummaryFiles.schema(applicationId),
 					message: renderTechnicalSummaryMessage(brief, TECHNICAL_SUMMARY_SOURCES),
 				},
 			]);
@@ -4380,7 +4360,6 @@ describe("the screening interview's evaluation", () => {
 			expect(stubbed.summaries.prompts).toEqual([
 				{
 					promptKey: screeningSummaryFiles.prompt(applicationId),
-					schemaKey: screeningSummaryFiles.schema(applicationId),
 					message: renderScreeningSummaryMessage(brief, SCREENING_SUMMARY_SOURCES),
 				},
 			]);

@@ -22,7 +22,6 @@ import {
 	askForTechnicalSummary,
 	collectTechnicalSummary,
 	readTechnicalSummarySources,
-	storeTechnicalSummaryPrompt,
 } from "@/activities/summary/technical";
 import { outputFormat } from "@/clients/anthropic";
 import { TechnicalSummarySchema } from "@/summary/technical";
@@ -176,27 +175,8 @@ describe("readTechnicalSummarySources", () => {
 	});
 });
 
-describe("storeTechnicalSummaryPrompt", () => {
-	it("keeps the message, and the schema Haiku answers in beside it", async () => {
-		const { applicationId } = await invite();
-
-		await storeTechnicalSummaryPrompt({
-			promptKey: TECHNICAL_SUMMARY_FILES.prompt(applicationId),
-			schemaKey: TECHNICAL_SUMMARY_FILES.schema(applicationId),
-			message: "# What the analysis read of the assessment review",
-		});
-
-		expect(text(TECHNICAL_SUMMARY_FILES.prompt(applicationId))).toBe(
-			"# What the analysis read of the assessment review",
-		);
-		expect(JSON.parse(kept(TECHNICAL_SUMMARY_FILES.schema(applicationId)))).toEqual(
-			outputFormat(TechnicalSummarySchema).schema,
-		);
-	});
-});
-
 describe("askForTechnicalSummary", () => {
-	it("asks Haiku with the interview's cached instructions, and reads and checks its answer", async () => {
+	it("keeps the schema, asks Haiku with the interview's cached instructions, and reads and checks its answer", async () => {
 		const { applicationId } = await invite();
 		const posted = serveHaiku(technicalSummary());
 
@@ -205,12 +185,16 @@ describe("askForTechnicalSummary", () => {
 			message: "# What the analysis read of the assessment review",
 			feedback: null,
 			requestKey: TECHNICAL_SUMMARY_FILES.attempt(applicationId, 1),
+			schemaKey: TECHNICAL_SUMMARY_FILES.schema(applicationId),
 		});
 
 		expect(asked).toEqual({
 			kind: "answered",
 			checked: { answer: technicalSummary(), failed: [], tokens: HAIKU_TOKENS },
 		});
+		expect(JSON.parse(kept(TECHNICAL_SUMMARY_FILES.schema(applicationId)))).toEqual(
+			outputFormat(TechnicalSummarySchema).schema,
+		);
 		const [request] = posted;
 		expect(JSON.parse(kept(TECHNICAL_SUMMARY_FILES.attempt(applicationId, 1)))).toMatchObject({
 			...request,
@@ -235,6 +219,7 @@ describe("askForTechnicalSummary", () => {
 			message: "# What the analysis read of the assessment review",
 			feedback: null,
 			requestKey: TECHNICAL_SUMMARY_FILES.attempt(applicationId, 1),
+			schemaKey: TECHNICAL_SUMMARY_FILES.schema(applicationId),
 		});
 
 		expect(asked).toMatchObject({

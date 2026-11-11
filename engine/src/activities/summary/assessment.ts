@@ -2,18 +2,18 @@
  * The assessment summary's activities, each one step of writing it (workflows/application/summary.ts),
  * and each safe to retry:
  *
- *   readAssessmentSummarySources → (the workflow renders the message) → storeAssessmentSummaryPrompt
+ *   readAssessmentSummarySources → (the workflow renders the message) → storeSummaryPrompt
  *     → askForAssessmentSummary ─┬─ answered (development)
  *                                └─ batched → collectAssessmentSummary
  *     → saveSummary
  */
 import { type ApplicationId, storage } from "@xhire/common";
 import { models } from "@xhire/db/node";
-
+import type { SummaryAsking } from "@/activities/summary";
 import { outputFormat, received } from "@/clients/anthropic";
-import { putJson, putText } from "@/clients/r2";
+import { putJson } from "@/clients/r2";
 import { storeRequestAndAsk } from "@/shared/ask";
-import type { Asked, CheckedAnswer, Feedback } from "@/shared/attempts";
+import type { Asked, CheckedAnswer } from "@/shared/attempts";
 import { readClefQuestions } from "@/shared/judge";
 import {
 	AssessmentSummarySchema,
@@ -54,51 +54,26 @@ export async function readAssessmentSummarySources(
 	};
 }
 
-/** Keeps the message in the bucket, and the JSON schema Haiku answers in beside it. */
-export async function storeAssessmentSummaryPrompt({
-	promptKey,
-	schemaKey,
-	message,
-}: {
-	/** Where the message goes: …/assessment/prompts/summary/prompt.txt. */
-	promptKey: string;
-	/** Where the schema goes: …/assessment/prompts/summary/schema.json. */
-	schemaKey: string;
-	/** The message Haiku reads. */
-	message: string;
-}): Promise<void> {
-	await Promise.all([
-		putText({ key: promptKey, text: message }),
-		putJson({ key: schemaKey, value: outputFormat(AssessmentSummarySchema).schema }),
-	]);
-}
-
 /**
  * Asks Haiku for the assessment's summary, as config.anthropic's mode says (clients/anthropic.ts): in
  * development the answer comes back read and checked; in production the request goes in a batch, which
- * collectAssessmentSummary collects. The whole request is kept under `requestKey` before it is sent.
+ * collectAssessmentSummary collects. The schema it answers in, and the whole request, are kept before it
+ * is sent.
  */
 export async function askForAssessmentSummary({
 	applicationId,
 	message,
 	feedback,
 	requestKey,
-}: {
-	/** The application, which names the request in its batch. */
-	applicationId: ApplicationId;
-	/** The message. */
-	message: string;
-	/** The last answer and the rules it broke; null the first time. */
-	feedback: Feedback<SummaryAnswer>;
-	/** Where to keep the request: …/assessment/prompts/summary/attempt-1.json. */
-	requestKey: string;
-}): Promise<Asked<SummaryAnswer>> {
+	schemaKey,
+}: SummaryAsking): Promise<Asked<SummaryAnswer>> {
 	const request = buildSummaryRequest({
 		instructions: assessmentSummaryInstructions,
 		schema: AssessmentSummarySchema,
 		message,
 		feedback,
 	});
+	await putJson({ key: schemaKey, value: outputFormat(AssessmentSummarySchema).schema });
 	return await storeRequestAndAsk({
 		id: applicationId,
 		request,

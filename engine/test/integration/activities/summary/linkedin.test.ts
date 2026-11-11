@@ -16,7 +16,6 @@ import {
 	askForLinkedinSummary,
 	collectLinkedinSummary,
 	readLinkedinSummarySources,
-	storeLinkedinSummaryPrompt,
 } from "@/activities/summary/linkedin";
 import { outputFormat } from "@/clients/anthropic";
 import { LinkedinSummarySchema } from "@/summary/linkedin";
@@ -129,25 +128,8 @@ describe("readLinkedinSummarySources", () => {
 	});
 });
 
-describe("storeLinkedinSummaryPrompt", () => {
-	it("keeps the message, and the schema Haiku answers in beside it", async () => {
-		const applicationId = await application({ linkedin: "sara-ahmed" });
-
-		await storeLinkedinSummaryPrompt({
-			promptKey: LINKEDIN_SUMMARY_FILES.prompt(applicationId),
-			schemaKey: LINKEDIN_SUMMARY_FILES.schema(applicationId),
-			message: "# What the analysis read",
-		});
-
-		expect(text(LINKEDIN_SUMMARY_FILES.prompt(applicationId))).toBe("# What the analysis read");
-		expect(JSON.parse(kept(LINKEDIN_SUMMARY_FILES.schema(applicationId)))).toEqual(
-			outputFormat(LinkedinSummarySchema).schema,
-		);
-	});
-});
-
 describe("askForLinkedinSummary", () => {
-	it("asks Haiku with the LinkedIn's cached instructions, and reads and checks its answer", async () => {
+	it("keeps the schema, asks Haiku with the LinkedIn's cached instructions, and reads and checks its answer", async () => {
 		const applicationId = await application({ linkedin: "sara-ahmed" });
 		const posted = serveHaiku(linkedinSummary());
 
@@ -156,12 +138,16 @@ describe("askForLinkedinSummary", () => {
 			message: "# What the analysis read",
 			feedback: null,
 			requestKey: LINKEDIN_SUMMARY_FILES.attempt(applicationId, 1),
+			schemaKey: LINKEDIN_SUMMARY_FILES.schema(applicationId),
 		});
 
 		expect(asked).toEqual({
 			kind: "answered",
 			checked: { answer: linkedinSummary(), failed: [], tokens: HAIKU_TOKENS },
 		});
+		expect(JSON.parse(kept(LINKEDIN_SUMMARY_FILES.schema(applicationId)))).toEqual(
+			outputFormat(LinkedinSummarySchema).schema,
+		);
 		const [request] = posted;
 		expect(JSON.parse(kept(LINKEDIN_SUMMARY_FILES.attempt(applicationId, 1)))).toMatchObject({
 			...request,
@@ -182,6 +168,7 @@ describe("askForLinkedinSummary", () => {
 			message: "# What the analysis read",
 			feedback: null,
 			requestKey: LINKEDIN_SUMMARY_FILES.attempt(applicationId, 1),
+			schemaKey: LINKEDIN_SUMMARY_FILES.schema(applicationId),
 		});
 
 		expect(asked).toMatchObject({

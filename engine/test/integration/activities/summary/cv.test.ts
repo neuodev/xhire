@@ -11,12 +11,7 @@ import { type ApplicationId, storage } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-	askForCvSummary,
-	collectCvSummary,
-	readCvSummarySources,
-	storeCvSummaryPrompt,
-} from "@/activities/summary/cv";
+import { askForCvSummary, collectCvSummary, readCvSummarySources } from "@/activities/summary/cv";
 import { outputFormat } from "@/clients/anthropic";
 import { CvSummarySchema } from "@/summary/cv";
 import { summaryRevision } from "@/summary/shared";
@@ -99,25 +94,8 @@ describe("readCvSummarySources", () => {
 	});
 });
 
-describe("storeCvSummaryPrompt", () => {
-	it("keeps the message, and the schema Haiku answers in beside it", async () => {
-		const applicationId = await application({ linkedin: null });
-
-		await storeCvSummaryPrompt({
-			promptKey: CV_SUMMARY_FILES.prompt(applicationId),
-			schemaKey: CV_SUMMARY_FILES.schema(applicationId),
-			message: "# What the analysis read",
-		});
-
-		expect(text(CV_SUMMARY_FILES.prompt(applicationId))).toBe("# What the analysis read");
-		expect(JSON.parse(kept(CV_SUMMARY_FILES.schema(applicationId)))).toEqual(
-			outputFormat(CvSummarySchema).schema,
-		);
-	});
-});
-
 describe("askForCvSummary", () => {
-	it("asks Haiku with the CV's cached instructions, and reads and checks its answer", async () => {
+	it("keeps the schema, asks Haiku with the CV's cached instructions, and reads and checks its answer", async () => {
 		const applicationId = await application({ linkedin: null });
 		const posted = serveHaiku(cvSummary());
 
@@ -126,12 +104,16 @@ describe("askForCvSummary", () => {
 			message: "# What the analysis read",
 			feedback: null,
 			requestKey: CV_SUMMARY_FILES.attempt(applicationId, 1),
+			schemaKey: CV_SUMMARY_FILES.schema(applicationId),
 		});
 
 		expect(asked).toEqual({
 			kind: "answered",
 			checked: { answer: cvSummary(), failed: [], tokens: HAIKU_TOKENS },
 		});
+		expect(JSON.parse(kept(CV_SUMMARY_FILES.schema(applicationId)))).toEqual(
+			outputFormat(CvSummarySchema).schema,
+		);
 		const [request] = posted;
 		expect(JSON.parse(kept(CV_SUMMARY_FILES.attempt(applicationId, 1)))).toMatchObject({
 			...request,
@@ -156,6 +138,7 @@ describe("askForCvSummary", () => {
 			message: "# What the analysis read",
 			feedback: null,
 			requestKey: CV_SUMMARY_FILES.attempt(applicationId, 1),
+			schemaKey: CV_SUMMARY_FILES.schema(applicationId),
 		});
 
 		expect(asked).toMatchObject({
@@ -174,6 +157,7 @@ describe("askForCvSummary", () => {
 			message: "# What the analysis read",
 			feedback: { answer: cvSummary(), failed },
 			requestKey: CV_SUMMARY_FILES.attempt(applicationId, 2),
+			schemaKey: CV_SUMMARY_FILES.schema(applicationId),
 		});
 
 		expect(posted.at(0)?.messages).toEqual([

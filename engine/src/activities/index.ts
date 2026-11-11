@@ -89,42 +89,36 @@ export {
 	savePlaygroundVideo,
 } from "@/activities/playground";
 export { saveScore } from "@/activities/scoring";
-export { saveSummary } from "@/activities/summary";
+export { saveSummary, storeSummaryPrompt } from "@/activities/summary";
 export {
 	askForAssessmentSummary,
 	collectAssessmentSummary,
 	readAssessmentSummarySources,
-	storeAssessmentSummaryPrompt,
 } from "@/activities/summary/assessment";
 export {
 	askForCvSummary,
 	collectCvSummary,
 	readCvSummarySources,
-	storeCvSummaryPrompt,
 } from "@/activities/summary/cv";
 export {
 	askForGithubSummary,
 	collectGithubSummary,
 	readGithubSummarySources,
-	storeGithubSummaryPrompt,
 } from "@/activities/summary/github";
 export {
 	askForLinkedinSummary,
 	collectLinkedinSummary,
 	readLinkedinSummarySources,
-	storeLinkedinSummaryPrompt,
 } from "@/activities/summary/linkedin";
 export {
 	askForScreeningSummary,
 	collectScreeningSummary,
 	readScreeningSummarySources,
-	storeScreeningSummaryPrompt,
 } from "@/activities/summary/screening";
 export {
 	askForTechnicalSummary,
 	collectTechnicalSummary,
 	readTechnicalSummarySources,
-	storeTechnicalSummaryPrompt,
 } from "@/activities/summary/technical";
 export { recordUsage } from "@/activities/usage";
 

@@ -16,7 +16,6 @@ import {
 	askForAssessmentSummary,
 	collectAssessmentSummary,
 	readAssessmentSummarySources,
-	storeAssessmentSummaryPrompt,
 } from "@/activities/summary/assessment";
 import { outputFormat } from "@/clients/anthropic";
 import { AssessmentSummarySchema } from "@/summary/assessment";
@@ -147,25 +146,8 @@ describe("readAssessmentSummarySources", () => {
 	});
 });
 
-describe("storeAssessmentSummaryPrompt", () => {
-	it("keeps the message, and the schema Haiku answers in beside it", async () => {
-		const applicationId = await application({ linkedin: null });
-
-		await storeAssessmentSummaryPrompt({
-			promptKey: ASSESSMENT_SUMMARY_FILES.prompt(applicationId),
-			schemaKey: ASSESSMENT_SUMMARY_FILES.schema(applicationId),
-			message: "# What the analysis read",
-		});
-
-		expect(text(ASSESSMENT_SUMMARY_FILES.prompt(applicationId))).toBe("# What the analysis read");
-		expect(JSON.parse(kept(ASSESSMENT_SUMMARY_FILES.schema(applicationId)))).toEqual(
-			outputFormat(AssessmentSummarySchema).schema,
-		);
-	});
-});
-
 describe("askForAssessmentSummary", () => {
-	it("asks Haiku with the assessment's cached instructions, and reads and checks its answer", async () => {
+	it("keeps the schema, asks Haiku with the assessment's cached instructions, and reads and checks its answer", async () => {
 		const applicationId = await application({ linkedin: null });
 		const posted = serveHaiku(assessmentSummary());
 
@@ -174,12 +156,16 @@ describe("askForAssessmentSummary", () => {
 			message: "# What the analysis read",
 			feedback: null,
 			requestKey: ASSESSMENT_SUMMARY_FILES.attempt(applicationId, 1),
+			schemaKey: ASSESSMENT_SUMMARY_FILES.schema(applicationId),
 		});
 
 		expect(asked).toEqual({
 			kind: "answered",
 			checked: { answer: assessmentSummary(), failed: [], tokens: HAIKU_TOKENS },
 		});
+		expect(JSON.parse(kept(ASSESSMENT_SUMMARY_FILES.schema(applicationId)))).toEqual(
+			outputFormat(AssessmentSummarySchema).schema,
+		);
 		const [request] = posted;
 		expect(JSON.parse(kept(ASSESSMENT_SUMMARY_FILES.attempt(applicationId, 1)))).toMatchObject({
 			...request,
@@ -200,6 +186,7 @@ describe("askForAssessmentSummary", () => {
 			message: "# What the analysis read",
 			feedback: null,
 			requestKey: ASSESSMENT_SUMMARY_FILES.attempt(applicationId, 1),
+			schemaKey: ASSESSMENT_SUMMARY_FILES.schema(applicationId),
 		});
 
 		expect(asked).toMatchObject({

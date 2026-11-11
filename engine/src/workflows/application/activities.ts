@@ -247,12 +247,7 @@ export const {
 	markAssessmentDormant,
 	saveEvaluation,
 	holdCharge,
-	storeCvSummaryPrompt,
-	storeLinkedinSummaryPrompt,
-	storeGithubSummaryPrompt,
-	storeAssessmentSummaryPrompt,
-	storeScreeningSummaryPrompt,
-	storeTechnicalSummaryPrompt,
+	storeSummaryPrompt,
 	saveSummary,
 } = proxyActivities<typeof activities>(DATABASE);
 
