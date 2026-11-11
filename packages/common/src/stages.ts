@@ -18,15 +18,15 @@ export type Stage = (typeof STAGES)[number];
  * charge copies its stage's price when it is made, so changing one here leaves past charges as they were.
  */
 export const PRICE_BY_STAGE: Record<Stage, EgpQ> = {
-	analysis: egp(8),
+	analysis: egp(20),
 	screening: egp(60),
-	assessment: egp(12),
+	assessment: egp(35),
 	technical: egp(220),
 };
 
 /**
  * Each stage's price per candidate, as a line a model reads, e.g. in a budget tool's description:
- *   "analysis 8 EGP, screening 60 EGP, assessment 12 EGP, technical 220 EGP"
+ *   "analysis 20 EGP, screening 60 EGP, assessment 35 EGP, technical 220 EGP"
  */
 export function stagePriceList(): string {
 	return STAGES.map((stage) => `${stage} ${PRICE_BY_STAGE[stage].toString()} EGP`).join(", ");

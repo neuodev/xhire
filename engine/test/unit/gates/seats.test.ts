@@ -16,26 +16,26 @@ describe("sumFunds", () => {
 			chargedCountByStage: { analysis: 10, screening: 2, assessment: 0, technical: 0 },
 		});
 
-		expect(funds).toBe(egp(3_200).units);
+		expect(funds).toBe(egp(3_320).units);
 	});
 });
 
 describe("countSeatsPerStage", () => {
-	it("prices one technical interview and the seats that reach it at 776 EGP", () => {
-		expect(COST_OF_ONE_TECHNICAL_INTERVIEW).toEqual(egp(776));
+	it("prices one technical interview and the seats that reach it at 1,085 EGP", () => {
+		expect(COST_OF_ONE_TECHNICAL_INTERVIEW).toEqual(egp(1_085));
 	});
 
 	it("takes as many technical interviews as the credit affords", () => {
 		expect(countSeatsPerStage({ capByStage: NO_CAPS, funds: egp(5_000).units })).toEqual({
-			analysis: 120,
-			screening: 36,
-			assessment: 18,
-			technical: 6,
+			analysis: 80,
+			screening: 24,
+			assessment: 12,
+			technical: 4,
 		});
 	});
 
 	it("counts only whole technical interviews", () => {
-		expect(countSeatsPerStage({ capByStage: NO_CAPS, funds: egp(1_551).units }).technical).toBe(1);
+		expect(countSeatsPerStage({ capByStage: NO_CAPS, funds: egp(2_169).units }).technical).toBe(1);
 	});
 
 	it("sizes the other stages for a technical cap the credit can pay for", () => {
@@ -50,7 +50,7 @@ describe("countSeatsPerStage", () => {
 	});
 
 	it("shrinks the funnel to what the credit affords", () => {
-		expect(countSeatsPerStage({ capByStage: NO_CAPS, funds: egp(2_000).units })).toEqual({
+		expect(countSeatsPerStage({ capByStage: NO_CAPS, funds: egp(2_500).units })).toEqual({
 			analysis: 40,
 			screening: 12,
 			assessment: 6,
@@ -59,7 +59,7 @@ describe("countSeatsPerStage", () => {
 	});
 
 	it("gives no seats with less credit than one technical interview costs", () => {
-		expect(countSeatsPerStage({ capByStage: NO_CAPS, funds: egp(775).units })).toEqual({
+		expect(countSeatsPerStage({ capByStage: NO_CAPS, funds: egp(1_084).units })).toEqual({
 			analysis: 0,
 			screening: 0,
 			assessment: 0,

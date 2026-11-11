@@ -28,7 +28,7 @@ export const SEATS_PER_TECHNICAL_INTERVIEW: Record<Stage, CountQ> = {
 /**
  * What one technical interview costs with every earlier seat it takes to reach it, not the interview
  * alone:
- *   20 × 8 + 6 × 60 + 3 × 12 + 1 × 220 = 776 EGP
+ *   20 × 20 + 6 × 60 + 3 × 35 + 1 × 220 = 1,085 EGP
  */
 export const COST_OF_ONE_TECHNICAL_INTERVIEW = STAGES.reduce(
 	(sum, stage) => sum.plus(PRICE_BY_STAGE[stage].times(SEATS_PER_TECHNICAL_INTERVIEW[stage])),
@@ -38,14 +38,14 @@ export const COST_OF_ONE_TECHNICAL_INTERVIEW = STAGES.reduce(
 /**
  * What the job's seats are worked out from: the credit still available, and what this job has already
  * spent or holds, so its seats do not shrink as it spends its own money:
- *   available 3,000 EGP, 10 analysis and 2 screening charged → 3,000 + 10 × 8 + 2 × 60 = 3,200 EGP
+ *   available 3,000 EGP, 10 analysis and 2 screening charged → 3,000 + 10 × 20 + 2 × 60 = 3,320 EGP
  */
 export function sumFunds({
 	available,
 	chargedCountByStage,
 }: {
 	available: Egp;
-	/** How many candidates each stage has charged, not money: 10 analysis at 8 EGP is 10. */
+	/** How many candidates each stage has charged, not money: 10 analysis at 20 EGP is 10. */
 	chargedCountByStage: Record<Stage, number>;
 }): Egp {
 	const spent = STAGES.map((stage) =>
@@ -69,8 +69,8 @@ function countTechnicalInterviewsEachCapAllows(capByStage: StageCaps): CountQ[] 
 /**
  * How many seats each stage has. `funds` is the available credit and what this job has already spent
  * or holds, so a job's seats do not shrink as it spends its own money:
- *   no caps, funds 5,000 EGP               → 5,000 / 776 = 6 technical interviews → 120 / 36 / 18 / 6
- *   no caps, funds 2,000 EGP               → 2,000 / 776 = 2 technical interviews → 40 / 12 / 6 / 2
+ *   no caps, funds 5,000 EGP               → 5,000 / 1,085 = 4 technical interviews → 80 / 24 / 12 / 4
+ *   no caps, funds 2,500 EGP               → 2,500 / 1,085 = 2 technical interviews → 40 / 12 / 6 / 2
  *   assessment capped at 15, funds plenty  → 15 / 3 = 5 technical interviews → 100 / 30 / 15 / 5
  *   technical capped at 20, funds plenty   → 20 technical interviews → 400 / 120 / 60 / 20
  *   every stage capped                     → the caps, whatever the funds

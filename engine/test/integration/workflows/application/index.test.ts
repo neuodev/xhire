@@ -1497,7 +1497,7 @@ describe("the application workflow's billing", () => {
 
 		const analysis = heldFor(charges, "analysis");
 		expect(analysis).toEqual([
-			expect.objectContaining({ stage: "analysis", amount: -800, status: "pending" }),
+			expect.objectContaining({ stage: "analysis", amount: -2_000, status: "pending" }),
 		]);
 		expect(charges.settled).toEqual(analysis.map(({ id }) => id));
 		expect(charges.cancelled).toEqual([]);
