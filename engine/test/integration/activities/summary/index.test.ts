@@ -1,4 +1,4 @@
-/** Saving a stage's summary, against D1 in memory and a local bucket. */
+/** What every stage's summary does the same, against D1 in memory and a local bucket. */
 import { localBucket } from "@test/bucket";
 import { application, memoryDb } from "@test/db";
 import { cvSummary } from "@test/summary";
@@ -6,7 +6,7 @@ import { storage } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { saveSummary } from "@/activities/summary";
+import { saveSummary, storeSummaryPrompt } from "@/activities/summary";
 
 /** The local bucket the engine writes, set before the first write. */
 const { text, stubEnv } = await localBucket("xhire");
@@ -17,6 +17,17 @@ beforeAll(stubEnv);
 /** A database of its own for each test. */
 beforeEach(() => {
 	memoryDb();
+});
+
+describe("storeSummaryPrompt", () => {
+	it("keeps the message Haiku reads", async () => {
+		const applicationId = await application({ linkedin: null });
+		const promptKey = storage.applications.analysis.prompts.summary.cv.prompt(applicationId);
+
+		await storeSummaryPrompt({ promptKey, message: "# Job" });
+
+		expect(text(promptKey)).toBe("# Job");
+	});
 });
 
 describe("saveSummary", () => {

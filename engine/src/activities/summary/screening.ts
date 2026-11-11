@@ -2,18 +2,18 @@
  * The screening summary's activities, each one step of writing it (workflows/application/summary.ts),
  * and each safe to retry:
  *
- *   readScreeningSummarySources → (the workflow renders the message) → storeScreeningSummaryPrompt
+ *   readScreeningSummarySources → (the workflow renders the message) → storeSummaryPrompt
  *     → askForScreeningSummary ─┬─ answered (development)
  *                               └─ batched → collectScreeningSummary
  *     → saveSummary
  */
 import { type ApplicationId, storage } from "@xhire/common";
 import { models } from "@xhire/db/node";
-
+import type { SummaryAsking } from "@/activities/summary";
 import { outputFormat, received } from "@/clients/anthropic";
-import { putJson, putText } from "@/clients/r2";
+import { putJson } from "@/clients/r2";
 import { storeRequestAndAsk } from "@/shared/ask";
-import type { Asked, CheckedAnswer, Feedback } from "@/shared/attempts";
+import type { Asked, CheckedAnswer } from "@/shared/attempts";
 import { readClefQuestions } from "@/shared/judge";
 import { buildSummaryRequest, readSummaryAnswer } from "@/summary/request";
 import {
@@ -46,52 +46,26 @@ export async function readScreeningSummarySources(
 	};
 }
 
-/** Keeps the message in the bucket, and the JSON schema Haiku answers in beside it. */
-export async function storeScreeningSummaryPrompt({
-	promptKey,
-	schemaKey,
-	message,
-}: {
-	/** Where the message goes: …/interviews/screening/prompts/summary/prompt.txt. */
-	promptKey: string;
-	/** Where the schema goes: …/interviews/screening/prompts/summary/schema.json. */
-	schemaKey: string;
-	/** The message Haiku reads. */
-	message: string;
-}): Promise<void> {
-	await Promise.all([
-		putText({ key: promptKey, text: message }),
-		putJson({ key: schemaKey, value: outputFormat(ScreeningSummarySchema).schema }),
-	]);
-}
-
 /**
  * Asks Haiku for the screening interview's summary, as config.anthropic's mode says
  * (clients/anthropic.ts): in development the answer comes back read and checked; in production the
- * request goes in a batch, which collectScreeningSummary collects. The whole request is kept under
- * `requestKey` before it is sent.
+ * request goes in a batch, which collectScreeningSummary collects. The schema it answers in, and the
+ * whole request, are kept before it is sent.
  */
 export async function askForScreeningSummary({
 	applicationId,
 	message,
 	feedback,
 	requestKey,
-}: {
-	/** The application, which names the request in its batch. */
-	applicationId: ApplicationId;
-	/** The message. */
-	message: string;
-	/** The last answer and the rules it broke; null the first time. */
-	feedback: Feedback<SummaryAnswer>;
-	/** Where to keep the request: …/interviews/screening/prompts/summary/attempt-1.json. */
-	requestKey: string;
-}): Promise<Asked<SummaryAnswer>> {
+	schemaKey,
+}: SummaryAsking): Promise<Asked<SummaryAnswer>> {
 	const request = buildSummaryRequest({
 		instructions: screeningSummaryInstructions,
 		schema: ScreeningSummarySchema,
 		message,
 		feedback,
 	});
+	await putJson({ key: schemaKey, value: outputFormat(ScreeningSummarySchema).schema });
 	return await storeRequestAndAsk({
 		id: applicationId,
 		request,

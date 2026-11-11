@@ -17,7 +17,6 @@ import {
 	askForGithubSummary,
 	collectGithubSummary,
 	readGithubSummarySources,
-	storeGithubSummaryPrompt,
 } from "@/activities/summary/github";
 import { outputFormat } from "@/clients/anthropic";
 import { GithubSummarySchema } from "@/summary/github";
@@ -191,25 +190,8 @@ describe("readGithubSummarySources", () => {
 	});
 });
 
-describe("storeGithubSummaryPrompt", () => {
-	it("keeps the message, and the schema Haiku answers in beside it", async () => {
-		const applicationId = await application({ linkedin: null, github: "sara" });
-
-		await storeGithubSummaryPrompt({
-			promptKey: GITHUB_SUMMARY_FILES.prompt(applicationId),
-			schemaKey: GITHUB_SUMMARY_FILES.schema(applicationId),
-			message: "# What the analysis read",
-		});
-
-		expect(text(GITHUB_SUMMARY_FILES.prompt(applicationId))).toBe("# What the analysis read");
-		expect(JSON.parse(kept(GITHUB_SUMMARY_FILES.schema(applicationId)))).toEqual(
-			outputFormat(GithubSummarySchema).schema,
-		);
-	});
-});
-
 describe("askForGithubSummary", () => {
-	it("asks Haiku with the GitHub's cached instructions, and reads and checks its answer", async () => {
+	it("keeps the schema, asks Haiku with the GitHub's cached instructions, and reads and checks its answer", async () => {
 		const applicationId = await application({ linkedin: null, github: "sara" });
 		const posted = serveHaiku(githubSummary());
 
@@ -218,12 +200,16 @@ describe("askForGithubSummary", () => {
 			message: "# What the analysis read",
 			feedback: null,
 			requestKey: GITHUB_SUMMARY_FILES.attempt(applicationId, 1),
+			schemaKey: GITHUB_SUMMARY_FILES.schema(applicationId),
 		});
 
 		expect(asked).toEqual({
 			kind: "answered",
 			checked: { answer: githubSummary(), failed: [], tokens: HAIKU_TOKENS },
 		});
+		expect(JSON.parse(kept(GITHUB_SUMMARY_FILES.schema(applicationId)))).toEqual(
+			outputFormat(GithubSummarySchema).schema,
+		);
 		const [request] = posted;
 		expect(JSON.parse(kept(GITHUB_SUMMARY_FILES.attempt(applicationId, 1)))).toMatchObject({
 			...request,
@@ -246,6 +232,7 @@ describe("askForGithubSummary", () => {
 			message: "# What the analysis read",
 			feedback: null,
 			requestKey: GITHUB_SUMMARY_FILES.attempt(applicationId, 1),
+			schemaKey: GITHUB_SUMMARY_FILES.schema(applicationId),
 		});
 
 		expect(asked).toMatchObject({

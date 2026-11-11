@@ -163,12 +163,29 @@ function buildClefRequest<A extends unknown[]>(folder: (...args: A) => string) {
 	};
 }
 
+/** The keys of one request to Claude, asked again while its answer breaks a rule, by its application. */
+export type ClaudeRequestKeys = {
+	/** Its folder. */
+	folder: (applicationId: ApplicationId) => string;
+	/** What Claude read: …/prompt.txt */
+	prompt: (applicationId: ApplicationId) => string;
+	/** The JSON schema it answered in: …/schema.json */
+	schema: (applicationId: ApplicationId) => string;
+	/** One attempt's whole request, as sent: ("0b6f…", 2) → …/attempt-2.json */
+	attempt: (applicationId: ApplicationId, attempt: number) => string;
+	/** Claude's whole answer: …/answer.json */
+	answer: (applicationId: ApplicationId) => string;
+};
+
 /**
  * A request to Claude, asked again while its answer breaks a rule: its folder, named in `parent`, and
  * each of its files:
  *   buildClaudeRequest(prompts, "plan").attempt("0b6f…", 2) → …/prompts/plan/attempt-2.json
  */
-function buildClaudeRequest(parent: (applicationId: ApplicationId) => string, name: string) {
+function buildClaudeRequest(
+	parent: (applicationId: ApplicationId) => string,
+	name: string,
+): ClaudeRequestKeys {
 	const folder = (applicationId: ApplicationId): string => join(parent(applicationId), name);
 	return {
 		/** Its folder. */

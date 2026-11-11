@@ -22,7 +22,6 @@ import {
 	askForScreeningSummary,
 	collectScreeningSummary,
 	readScreeningSummarySources,
-	storeScreeningSummaryPrompt,
 } from "@/activities/summary/screening";
 import { outputFormat } from "@/clients/anthropic";
 import { ScreeningSummarySchema } from "@/summary/screening";
@@ -166,25 +165,8 @@ describe("readScreeningSummarySources", () => {
 	});
 });
 
-describe("storeScreeningSummaryPrompt", () => {
-	it("keeps the message, and the schema Haiku answers in beside it", async () => {
-		const { applicationId } = await invite();
-
-		await storeScreeningSummaryPrompt({
-			promptKey: SCREENING_SUMMARY_FILES.prompt(applicationId),
-			schemaKey: SCREENING_SUMMARY_FILES.schema(applicationId),
-			message: "# What the analysis read",
-		});
-
-		expect(text(SCREENING_SUMMARY_FILES.prompt(applicationId))).toBe("# What the analysis read");
-		expect(JSON.parse(kept(SCREENING_SUMMARY_FILES.schema(applicationId)))).toEqual(
-			outputFormat(ScreeningSummarySchema).schema,
-		);
-	});
-});
-
 describe("askForScreeningSummary", () => {
-	it("asks Haiku with the interview's cached instructions, and reads and checks its answer", async () => {
+	it("keeps the schema, asks Haiku with the interview's cached instructions, and reads and checks its answer", async () => {
 		const { applicationId } = await invite();
 		const posted = serveHaiku(screeningSummary());
 
@@ -193,12 +175,16 @@ describe("askForScreeningSummary", () => {
 			message: "# What the analysis read",
 			feedback: null,
 			requestKey: SCREENING_SUMMARY_FILES.attempt(applicationId, 1),
+			schemaKey: SCREENING_SUMMARY_FILES.schema(applicationId),
 		});
 
 		expect(asked).toEqual({
 			kind: "answered",
 			checked: { answer: screeningSummary(), failed: [], tokens: HAIKU_TOKENS },
 		});
+		expect(JSON.parse(kept(SCREENING_SUMMARY_FILES.schema(applicationId)))).toEqual(
+			outputFormat(ScreeningSummarySchema).schema,
+		);
 		const [request] = posted;
 		expect(JSON.parse(kept(SCREENING_SUMMARY_FILES.attempt(applicationId, 1)))).toMatchObject({
 			...request,
@@ -221,6 +207,7 @@ describe("askForScreeningSummary", () => {
 			message: "# What the analysis read",
 			feedback: null,
 			requestKey: SCREENING_SUMMARY_FILES.attempt(applicationId, 1),
+			schemaKey: SCREENING_SUMMARY_FILES.schema(applicationId),
 		});
 
 		expect(asked).toMatchObject({
