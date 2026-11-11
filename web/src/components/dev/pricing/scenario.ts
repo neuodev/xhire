@@ -2,9 +2,10 @@
  * The simulator's state and every rule for changing it.
  *
  * The page holds one `Scenario` (defined in cost/simulate.ts): a price per candidate per stage,
- * the applicants per job, the share of them who reach each later stage, how long the screening
- * call runs, the voice models both calls run on, the Claude writing the summaries, the seniors per interview, our share of the
- * market and the EGP per USD every cost is converted at. The components never edit a scenario
+ * the applicants per job, how many of them reach each later stage, how long the screening
+ * call runs, the voice models both calls run on, the Claude writing the summaries, the seniors
+ * per interview, our share of the market, and two EGP per USD: today's, every cost is converted
+ * at, and a higher one the margin presets price against. The components never edit a scenario
  * by hand; they call the functions below, so each rule (a stage never holds more candidates than
  * the one before it, for one) is written once, here. Every function returns a new scenario and
  * leaves the one it was given as it was.
@@ -13,41 +14,49 @@
 import { type EgpQ, egp, VOICE_MODELS, type VoiceModels } from "@xhire/common";
 
 import { PRICE } from "@/components/landing/prices";
-import { stagePrice } from "@/cost/calc";
+import { priceStage } from "@/cost/calc";
 import { callMinutes } from "@/cost/call";
-import { funnel, shares, usualApplicants } from "@/cost/job";
+import { funnel, shareByStage, usualApplicants } from "@/cost/job";
 import { goalShare } from "@/cost/market";
 import { currency, SPEECH_MODELS, type SpeechModel } from "@/cost/rates";
 import { interviewerCounts } from "@/cost/savings";
 import type { Scenario, VoicePicks } from "@/cost/scenario";
-import { funnelOf } from "@/cost/simulate";
+import { buildScenarioFunnel } from "@/cost/simulate";
 import { usualSummarizer } from "@/cost/summary";
 
 /** The lowest and highest number each field takes. */
 export const LIMITS = {
-	/** The lowest price per candidate, in pounds: a stage given away. */
-	fewestPrice: 0,
-	/** The fewest applicants per job. */
-	fewestApplicants: 20,
-	/** The most applicants per job. */
-	mostApplicants: 500,
-	/** The lowest EGP per USD to assume, well under any rate since the 2024 float. */
-	fewestEgpPerUsd: 40,
-	/** The highest EGP per USD to assume: room for a devaluation of half again on 53. */
-	mostEgpPerUsd: 80,
-	/** Our smallest share of the market, in percent: at 0 we run no jobs at all. */
-	fewestSharePercent: 1,
-	/** Our largest share of the market, in percent: every job posted. */
-	mostSharePercent: 100,
-	/** The shortest screening call, in minutes; it has no longest. */
-	fewestCallMinutes: 1,
+	price: {
+		/** The lowest price per candidate, in pounds: a stage given away. */
+		fewest: 0,
+	},
+	candidates: {
+		/** The fewest candidates a stage holds, the applicants included; none has a most of its own. */
+		fewest: 1,
+	},
+	rate: {
+		/** The lowest EGP per USD to assume, well under any rate since the 2024 float. */
+		fewest: 40,
+		/** The highest EGP per USD to assume: room for a devaluation of half again on 54. */
+		most: 80,
+	},
+	share: {
+		/** Our smallest share of the market, in percent: at 0 we run no jobs at all. */
+		fewest: 1,
+		/** Our largest share of the market, in percent: every job posted. */
+		most: 100,
+	},
+	minutes: {
+		/** The shortest screening call, in minutes; it has no longest. */
+		fewest: 1,
+	},
 };
 
 /**
  * The price per candidate each stage opens at: what the landing charges today
  * (landing/prices.ts), keyed by the word for who reaches the stage (cost/job.ts).
  */
-const STARTING_PRICES: Record<string, EgpQ> = {
+const STARTING_PRICE_BY_REACHED: Record<string, EgpQ> = {
 	Analyzed: PRICE.applied,
 	Called: PRICE.call,
 	Assessed: PRICE.task,
@@ -56,50 +65,62 @@ const STARTING_PRICES: Record<string, EgpQ> = {
 
 /**
  * The scenario the page opens on: the model's own assumptions, each stage at the landing's
- * price, in whole pounds, today's exchange rate, the agent's own pipeline (the first
- * speech-to-speech model waiting on its tab), the usual applicants (cost/job.ts) and one senior
- * per interview. Moving the rate or the voice later keeps the prices, so the margins move.
+ * price, in whole pounds, costs at today's exchange rate and the presets priced against ours
+ * (rates.ts, `currency`), the agent's own pipeline (the first speech-to-speech model waiting on
+ * its tab), the usual applicants (cost/job.ts) and one senior per interview. Moving a rate or the
+ * voice later keeps the prices, so the margins move.
  *
  *   the landing charges 22,000 piastres for an interview → 220
  */
 export const START: Scenario = {
 	prices: funnel.map(({ stage, reached }) => {
-		const price = STARTING_PRICES[reached];
+		const price = STARTING_PRICE_BY_REACHED[reached];
 		if (price === undefined) throw new Error(`${stage.name} has no starting price`);
 		return price.toNumber();
 	}),
 	applicants: usualApplicants,
-	shares,
-	callMinutes: callMinutes.usual,
-	voice: { kind: "pipeline", pipeline: VOICE_MODELS, speech: first(SPEECH_MODELS, "speech model") },
+	/** The model's expected shares of the usual applicants, as whole people: 100 × 0.4 → 40. */
+	countByStage: mapStages((stage) =>
+		Math.max(LIMITS.candidates.fewest, Math.round(usualApplicants * shareByStage[stage])),
+	),
+	minutes: callMinutes.usual,
+	voice: {
+		kind: "pipeline",
+		pipeline: VOICE_MODELS,
+		speech: takeFirst(SPEECH_MODELS, "speech model"),
+	},
 	summarizer: usualSummarizer,
-	interviewers: first(interviewerCounts, "interviewer count"),
-	goalShare,
-	usdToEgp: currency.usdToEgp.toNumber(),
+	interviewers: takeFirst(interviewerCounts, "interviewer count"),
+	share: goalShare,
+	rate: { cost: currency.rate.toNumber(), price: currency.pricing.toNumber() },
 };
 
 // --- Prices ----------------------------------------------------------------------------
 
 /**
- * Each stage's price, in whole pounds, at `margin` on the scenario's costs as they stand (its
- * voice, call length and rate), rounded up as the stage rounds its price (calc.ts, priceAtMargin).
+ * Prices each stage, in whole pounds, at `margin` on the scenario's costs as they stand (its
+ * voice and call length), each dollar of them at the rate prices are set against, not today's,
+ * rounded up as the stage rounds its price (calc.ts, priceCost). At today's rate the margin kept
+ * is then above `margin`:
  *
- *   the interview costing 80.41 EGP, at 0.5, in steps of 5 → 80.41 / 0.5 = 160.82 → 165
+ *   the interview costing $1.49, at 0.5, against 60, in steps of 5
+ *   → 1.49 × 60 = 89.40 EGP → 89.40 / 0.5 = 178.80 → 180;
+ *   costing 1.49 × 54 = 80.46 EGP today, it keeps (180 − 80.46) / 180 = 55%
  */
-function pricesAt(scenario: Scenario, margin: number): number[] {
-	return funnelOf(scenario).map(({ stage }) => {
-		const price = stagePrice({ stage, grossMargin: margin, usdToEgp: scenario.usdToEgp });
+function priceStagesAt(scenario: Scenario, margin: number): number[] {
+	return buildScenarioFunnel(scenario).map(({ stage }) => {
+		const price = priceStage({ stage, margin, rate: scenario.rate.price });
 		return egp.of(price).toNumber();
 	});
 }
 
 /**
- * Every stage priced at `margin`: the preset buttons.
+ * Sets every stage's price at `margin`: the preset buttons.
  *
- *   withAllMargins(scenario, 0.5).prices → [5, 40, 8, 185]
+ *   setAllMargins(scenario, 0.5).prices → [5, 40, 8, 185]
  */
-export function withAllMargins(scenario: Scenario, margin: number): Scenario {
-	return { ...scenario, prices: pricesAt(scenario, margin) };
+export function setAllMargins(scenario: Scenario, margin: number): Scenario {
+	return { ...scenario, prices: priceStagesAt(scenario, margin) };
 }
 
 /**
@@ -107,19 +128,20 @@ export function withAllMargins(scenario: Scenario, margin: number): Scenario {
  * price, a cost or the rate changes after it was picked.
  *
  *   prices [5, 40, 8, 185], all at 50% → isAllAt(…, 0.5) is true, isAllAt(…, 0.7) false
- *   prices [8, 60, 12, 220]            → false for every preset
+ *   prices [20, 60, 35, 220]           → false for every preset
  */
 export function isAllAt(scenario: Scenario, margin: number): boolean {
-	const atMargin = pricesAt(scenario, margin);
+	const atMargin = priceStagesAt(scenario, margin);
 	return scenario.prices.every((price, index) => price === atMargin.at(index));
 }
 
 /**
- * The stage at `index` (in funnel order) at `price` pounds a candidate; the others as they were.
+ * Sets the stage at `index` (in funnel order) at `price` pounds a candidate; the others as they
+ * were.
  *
- *   withPrice({ prices: [8, 60, 12, 220] }, 3, 250).prices → [8, 60, 12, 250]
+ *   setPrice({ prices: [20, 60, 35, 220] }, 3, 250).prices → [20, 60, 35, 250]
  */
-export function withPrice(scenario: Scenario, index: number, price: number): Scenario {
+export function setPrice(scenario: Scenario, index: number, price: number): Scenario {
 	return {
 		...scenario,
 		prices: scenario.prices.map((current, at) => (at === index ? price : current)),
@@ -129,53 +151,71 @@ export function withPrice(scenario: Scenario, index: number, price: number): Sce
 // --- Settings nothing else depends on ---------------------------------------------------
 
 /**
- * The applicants, the call's length, the model writing the summaries, the seniors per interview,
- * our market share or the exchange rate. Changing the applicants keeps the shares, so every later stage's count
- * follows them; changing the rate keeps the prices, so every margin moves with its cost:
- *
- *   100 applicants, 40 called (a share of 0.4) → 250 applicants: 100 called
- *   53 → 60 EGP a dollar: the interview's 80.41 EGP → 80.41 × 60 / 53 = 91.03 EGP,
- *   still at 220 EGP → (220 − 91.03) / 220 = 59% margin, down from 63%
+ * Changes the call's length, the model writing the summaries, the seniors per interview or our
+ * market share.
  */
-export function withSetting(
+export function changeSetting(
 	scenario: Scenario,
-	change: Partial<
-		Pick<
-			Scenario,
-			"applicants" | "callMinutes" | "summarizer" | "interviewers" | "goalShare" | "usdToEgp"
-		>
-	>,
+	change: Partial<Pick<Scenario, "minutes" | "summarizer" | "interviewers" | "share">>,
 ): Scenario {
 	return { ...scenario, ...change };
 }
 
 /**
- * The pipeline's models given swapped in, the rest kept: both calls are then priced on them, on
- * the pipeline.
+ * Sets today's exchange rate, the one costs are at. The prices stay as they are, so every margin
+ * moves with its cost; the rate prices are set against is raised to it where it would fall under.
  *
- *   withPipeline(scenario, { llm: "claude-sonnet-5-5" }).voice.pipeline
+ *   { cost: 54, price: 60 }: 58 → { cost: 58, price: 60 }
+ *                            65 → { cost: 65, price: 65 }
+ *   the interview's $1.49 at 54 → 80.46 EGP, at 58 → 86.42 EGP; still at 220 EGP,
+ *   its margin falls from (220 − 80.46) / 220 = 63% to (220 − 86.42) / 220 = 61%
+ */
+export function setCostRate(scenario: Scenario, cost: number): Scenario {
+	const price = Math.max(scenario.rate.price, cost);
+	return { ...scenario, rate: { cost, price } };
+}
+
+/**
+ * Sets the exchange rate the margin presets price against, never under today's; costs and the
+ * prices set stay as they are, so it moves only what a preset prices at.
+ *
+ *   { cost: 54, price: 60 }: 65 → { cost: 54, price: 65 }
+ *                            50 → { cost: 54, price: 54 }
+ */
+export function setPriceRate(scenario: Scenario, price: number): Scenario {
+	return {
+		...scenario,
+		rate: { cost: scenario.rate.cost, price: Math.max(scenario.rate.cost, price) },
+	};
+}
+
+/**
+ * Sets the pipeline's models given, the rest kept: both calls are then priced on them, on the
+ * pipeline.
+ *
+ *   setPipeline(scenario, { llm: "claude-sonnet-5-5" }).voice.pipeline
  *   → { stt: unchanged, llm: "claude-sonnet-5-5", tts: unchanged }
  */
-export function withPipeline(scenario: Scenario, change: Partial<VoiceModels>): Scenario {
+export function setPipeline(scenario: Scenario, change: Partial<VoiceModels>): Scenario {
 	const pipeline = { ...scenario.voice.pipeline, ...change };
 	return { ...scenario, voice: { ...scenario.voice, kind: "pipeline", pipeline } };
 }
 
 /**
- * Both calls on one speech-to-speech model; the pipeline's picks kept for going back to it.
+ * Sets both calls on one speech-to-speech model; the pipeline's picks kept for going back to it.
  *
- *   withSpeech(scenario, "gpt-live-1").voice → { kind: "speech", speech: "gpt-live-1", pipeline: unchanged }
+ *   setSpeech(scenario, "gpt-live-1").voice → { kind: "speech", speech: "gpt-live-1", pipeline: unchanged }
  */
-export function withSpeech(scenario: Scenario, speech: SpeechModel): Scenario {
+export function setSpeech(scenario: Scenario, speech: SpeechModel): Scenario {
 	return { ...scenario, voice: { ...scenario.voice, kind: "speech", speech } };
 }
 
 /**
- * Which kind runs both calls, each kind on its own last pick: the tabs.
+ * Sets which kind runs both calls, each kind on its own last pick: the tabs.
  *
- *   withVoiceKind(scenario, "speech").voice.kind → "speech", on voice.speech
+ *   setVoiceKind(scenario, "speech").voice.kind → "speech", on voice.speech
  */
-export function withVoiceKind(scenario: Scenario, kind: VoicePicks["kind"]): Scenario {
+export function setVoiceKind(scenario: Scenario, kind: VoicePicks["kind"]): Scenario {
 	return { ...scenario, voice: { ...scenario.voice, kind } };
 }
 
@@ -189,44 +229,31 @@ export const REACHED = ["called", "assessed", "interviewed"] as const;
 /** One of those stages: "called", "assessed" or "interviewed". */
 export type Reached = (typeof REACHED)[number];
 
-/** A number for each of those stages: a count of candidates, or a share of the applicants. */
+/** A number for each of those stages: a count of candidates. */
 export type Counts = Record<Reached, number>;
 
 /**
- * The expected candidates at each stage, as whole people.
- *
- *   100 applicants at { called: 0.4, assessed: 0.2, interviewed: 0.05 }
- *   → { called: 40, assessed: 20, interviewed: 5 }
- *   150 applicants at the same shares → { called: 60, assessed: 30, interviewed: 8 }
- *   (7.5 interviewed rounds to 8, as the model counts it too)
- */
-export function countsOf(scenario: Scenario): Counts {
-	return byStage((stage) => Math.round(scenario.applicants * scenario.shares[stage]));
-}
-
-/**
- * The most candidates each stage can take: everyone who reached the stage before it, or
+ * Reads the most candidates each stage can take: everyone who reached the stage before it, or
  * every applicant for the first.
  *
  *   100 applicants, 40 called, 20 assessed → { called: 100, assessed: 40, interviewed: 20 }
  */
-export function mostOf(scenario: Scenario): Counts {
-	const counts = countsOf(scenario);
-	return byStage((stage) => {
-		const before = stageBefore(stage);
+export function readMostCandidates(scenario: Scenario): Counts {
+	return mapStages((stage) => {
+		const before = findStageBefore(stage);
 		if (!before) return scenario.applicants;
-		return counts[before];
+		return scenario.countByStage[before];
 	});
 }
 
 /**
- * The reached stage just before `stage`, or null for the first one (whose candidates come
+ * Finds the reached stage just before `stage`, or null for the first one (whose candidates come
  * from the applicants).
  *
- *   stageBefore("assessed") → "called"
- *   stageBefore("called")   → null
+ *   findStageBefore("assessed") → "called"
+ *   findStageBefore("called")   → null
  */
-export function stageBefore(stage: Reached): Reached | null {
+export function findStageBefore(stage: Reached): Reached | null {
 	const index = REACHED.indexOf(stage);
 	// `.at(-1)` would wrap round to the last stage, so the first one is checked first.
 	if (index === 0) return null;
@@ -234,47 +261,62 @@ export function stageBefore(stage: Reached): Reached | null {
 }
 
 /**
- * `count` candidates at `stage`. The stages before it stay as they were; a stage after it
- * that would now hold more is brought down to it. Counts are kept as shares of the
- * applicants, so they scale when the applicants change.
+ * Sets `count` candidates at `stage`, kept between 1 and the stage before it's. The stages before
+ * it stay as they were; a stage after it that would now hold more is brought down to it, so no
+ * stage ever holds more than the one before it. Raising one never raises the ones after it.
  *
  *   100 applicants, { called: 40, assessed: 20, interviewed: 5 }
- *   withCount(…, "called", 10)   → { called: 10, assessed: 10, interviewed: 5 }
- *   withCount(…, "called", 0)    → { called: 0, assessed: 0, interviewed: 0 }
- *   withCount(…, "assessed", 30) → { called: 40, assessed: 30, interviewed: 5 }
- *                                  (raising one never raises the ones after it)
+ *   setCount(…, "called", 10)   → { called: 10, assessed: 10, interviewed: 5 }
+ *   setCount(…, "assessed", 30) → { called: 40, assessed: 30, interviewed: 5 }
+ *   setCount(…, "assessed", 90) → { called: 40, assessed: 40, interviewed: 5 }
+ *   setCount(…, "called", 0)    → { called: 1, assessed: 1, interviewed: 1 }
  */
-export function withCount(scenario: Scenario, stage: Reached, count: number): Scenario {
-	const share = count / scenario.applicants;
+export function setCount(scenario: Scenario, stage: Reached, count: number): Scenario {
+	const most = readMostCandidates(scenario)[stage];
+	const set = Math.min(most, Math.max(LIMITS.candidates.fewest, count));
 	const target = REACHED.indexOf(stage);
-	const next = byStage((each) => {
-		const current = scenario.shares[each];
+	const countByStage = mapStages((each) => {
+		const current = scenario.countByStage[each];
 		const order = REACHED.indexOf(each);
 		if (order < target) return current;
-		if (order === target) return share;
-		return Math.min(current, share);
+		if (order === target) return set;
+		return Math.min(current, set);
 	});
-	return { ...scenario, shares: next };
+	return { ...scenario, countByStage };
+}
+
+/**
+ * Sets `applicants` applicants, at least one; every stage keeps its count, brought down to them
+ * only where it would hold more.
+ *
+ *   { called: 40, assessed: 20, interviewed: 5 }: 250 applicants → as they were
+ *                                                 30 applicants  → { called: 30, assessed: 20, interviewed: 5 }
+ *                                                 10 applicants  → { called: 10, assessed: 10, interviewed: 5 }
+ */
+export function setApplicants(scenario: Scenario, applicants: number): Scenario {
+	const set = Math.max(LIMITS.candidates.fewest, applicants);
+	const capped = { ...scenario, applicants: set };
+	return setCount(capped, "called", Math.min(scenario.countByStage.called, set));
 }
 
 // --- Helpers ----------------------------------------------------------------------------
 
-/** A value for every reached stage, in order: a count or a share. */
-function byStage(valueFor: (stage: Reached) => number): Counts {
+/** Maps every reached stage, in order, to a value: a count or a share. */
+function mapStages(compute: (stage: Reached) => number): Counts {
 	return {
-		called: valueFor("called"),
-		assessed: valueFor("assessed"),
-		interviewed: valueFor("interviewed"),
+		called: compute("called"),
+		assessed: compute("assessed"),
+		interviewed: compute("interviewed"),
 	};
 }
 
 /**
- * A list's first value, which the page opens on; `what` names it in the error when the model
+ * Takes a list's first value, which the page opens on; `what` names it in the error when the model
  * lists none.
  *
- *   first([1, 2], "interviewer count") → 1
+ *   takeFirst([1, 2], "interviewer count") → 1
  */
-function first<T>(list: readonly T[], what: string): T {
+function takeFirst<T>(list: readonly T[], what: string): T {
 	const value = list.at(0);
 	if (value === undefined) throw new Error(`the cost model lists no ${what}`);
 	return value;

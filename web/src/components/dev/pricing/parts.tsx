@@ -87,7 +87,7 @@ export const SETTING_ROW = "grid min-h-9 grid-cols-[minmax(0,1fr)_8rem] items-ce
 
 /** What a number field takes. */
 type SettingProps = {
-	/** What the number is, at the row's start: "Interview", "Called". */
+	/** What the number is, at the row's start: "Technical interview", "Called". */
 	label: string;
 	/**
 	 * What it counts, written in the field after the number, its space included: "%" shows
@@ -111,7 +111,7 @@ type SettingProps = {
  * DESIGN.md's 32px text input, its 0.5px edge on the raised fill), its unit inside after the
  * number, a note in grey under the row:
  *
- *   Interview                   [ 220 EGP      ]
+ *   Technical interview         [ 220 EGP      ]
  *   Costs 87.73 EGP · 60% margin
  *
  * The field groups thousands and keeps its suffix as it is typed (react-number-format): typing
@@ -128,12 +128,12 @@ export function Setting({ label, suffix, value, note, min, max, onChange }: Sett
 	/** What is typed while the field has focus, number or not; null shows `value`. */
 	const [typed, setTyped] = useState<string | null>(null);
 	const text = typed ?? String(value);
-	const invalid = numberIn({ text, min, max }) === null;
+	const invalid = readNumberInRange({ text, min, max }) === null;
 
 	/** Keeps what is typed, and applies it when it is a number in range: "6" of 40–100 is kept only. */
 	const applyTyped = (next: string) => {
 		setTyped(next);
-		const number = numberIn({ text: next, min, max });
+		const number = readNumberInRange({ text: next, min, max });
 		if (number !== null) onChange(number);
 	};
 
@@ -179,15 +179,15 @@ function runIfTyped(source: SourceInfo["source"], apply: () => void): void {
 }
 
 /**
- * The number in `text` when it is one from `min` to `max` (or `min` and up, with no `max`), or
- * null.
+ * Reads the number in `text` when it is one from `min` to `max` (or `min` and up, with no `max`),
+ * or null.
  *
  *   ("60", 40–100) → 60
  *   ("6", 40–100)  → null: under the range
  *   ("", 40–100)   → null: nothing typed yet
  *   ("90", 1 and up) → 90
  */
-function numberIn({
+function readNumberInRange({
 	text,
 	min,
 	max,
@@ -226,7 +226,7 @@ function Note({
 	if (invalid)
 		return (
 			<p id={id} className="pb-1 text-meta text-error tabular-nums">
-				{rangeText({ min, max })}
+				{describeRange({ min, max })}
 			</p>
 		);
 	if (note === undefined) return null;
@@ -237,8 +237,8 @@ function Note({
 	);
 }
 
-/** The numbers a field takes, in words: "From 0 to 90.", or "At least 1." with no upper bound. */
-function rangeText({ min, max }: { min: number; max: number | undefined }): string {
+/** Describes the numbers a field takes, in words: "From 0 to 90.", or "At least 1." with no upper bound. */
+function describeRange({ min, max }: { min: number; max: number | undefined }): string {
 	if (max === undefined) return `At least ${formatWhole(min)}.`;
 	return `From ${formatWhole(min)} to ${formatWhole(max)}.`;
 }

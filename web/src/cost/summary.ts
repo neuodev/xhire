@@ -15,15 +15,14 @@
  * /dev/pricing recomputes.
  */
 
-import type { LlmModel } from "@xhire/common";
-
-import { claudeItem, type LineItem } from "@/cost/calc";
+import { buildClaudeItem, type LineItem } from "@/cost/calc";
+import type { SummaryModel } from "@/cost/rates";
 
 /**
  * The model we price summaries on, as the simulator opens: Haiku, a twentieth of Sonnet's price,
  * until real summaries show whether it writes them well enough.
  */
-export const usualSummarizer: LlmModel = "claude-haiku-5-5";
+export const usualSummarizer: SummaryModel = "claude-haiku-5-5";
 
 /**
  * What every request sends first, the same for every candidate, so cached: the system prompt (the
@@ -63,22 +62,23 @@ export function costSummary(summary: {
 	/** What it summarises, as the costs table names it: "CV", "submission". */
 	subject: string;
 	/** The Claude that writes it. */
-	model: LlmModel;
+	model: SummaryModel;
 	/** The text it reads, the same Clef read for the stage. */
 	sources: number;
 	/** Clef's findings, one per question it answered. */
 	findings: number;
 }): LineItem {
-	return claudeItem({
+	return buildClaudeItem({
 		name: `Summary: ${summary.subject}`,
 		why: "Write what the stage found in a few sentences, in English and Arabic, for the recruiter.",
 		model: summary.model,
-		cachedPrefixTokens: INSTRUCTIONS_TOKENS,
-		candidatesPerCacheWrite: REQUESTS_PER_CACHE_WRITE,
-		inputTokens: summary.sources + summary.findings * TOKENS_PER_FINDING,
-		outputTokens: answerTokens.english + answerTokens.arabic,
-		thinkingTokens: THINKING_TOKENS,
+		cache: { tokens: INSTRUCTIONS_TOKENS, candidates: REQUESTS_PER_CACHE_WRITE },
+		tokens: {
+			input: summary.sources + summary.findings * TOKENS_PER_FINDING,
+			output: answerTokens.english + answerTokens.arabic,
+			thinking: THINKING_TOKENS,
+		},
 		batch: true,
-		callsPerCandidate: 1,
+		calls: 1,
 	});
 }

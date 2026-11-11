@@ -32,7 +32,7 @@ export function formatExactEgp(value: Egp): string {
 
 /**
  * One job's amount over a period's jobs.
- *   6,340 EGP over 250 jobs, 12 months → 6,340 × 250 × 12 = 19,020,000 EGP
+ *   8,600 EGP over 250 jobs, 12 months → 8,600 × 250 × 12 = 25,800,000 EGP
  */
 export function formatEgpOverJobs({
 	amount,

@@ -25,10 +25,8 @@
  * here, and the simulator at /dev/pricing recomputes.
  */
 
-import type { LlmModel } from "@xhire/common";
-
-import { clefItem, feeItem, type Stage } from "@/cost/calc";
-import { apify, type ClefModel } from "@/cost/rates";
+import { buildClefItem, buildFeeItem, type Stage } from "@/cost/calc";
+import { apify, type ClefModel, type SummaryModel } from "@/cost/rates";
 import { costSummary } from "@/cost/summary";
 
 /** The Clef model every request here runs on. Swap in "clef-flash" for a cheaper one. */
@@ -46,22 +44,22 @@ const linkedinReads = {
 };
 
 /**
- * Each Clef request, the questions it asks and the state it reads, sized so the two add up to
- * what the measured request read:
+ * Each Clef request, the questions it asks and the state it reads (in tokens), sized so the two add
+ * up to what the measured request read:
  *   LinkedIn  13,982 tokens: the job, profile, posts, comments, CV and photo, ~15 questions;
  *             measured before comments were skipped and posts cut to 5, so it errs high
  *   CV         2,318 tokens: the job and the CV, 6 questions
  *   pick      26,199 tokens: each repository's summary and README opening, a question each
- *   pull reqs 13,109 tokens: each pull request's title and body, a question each
+ *   pulls     13,109 tokens: each pull request's title and body, a question each
  *   repo       9,478 tokens: one repository's README, tree, manifests, commits, sources and
  *              tests (47,388 for 5), 7 questions
  */
 const requests = {
-	linkedin: { stateTokens: 13_080, questions: 15 },
-	cv: { stateTokens: 1_958, questions: 6 },
-	pickRepos: { stateTokens: 23_799, questions: 40 },
-	pullRequests: { stateTokens: 11_909, questions: 20 },
-	repository: { stateTokens: 9_058, questions: 7 },
+	linkedin: { state: 13_080, questions: 15 },
+	cv: { state: 1_958, questions: 6 },
+	pick: { state: 23_799, questions: 40 },
+	pulls: { state: 11_909, questions: 20 },
+	repository: { state: 9_058, questions: 7 },
 };
 
 /** The most repositories Clef keeps to read, as it did for the measured application. */
@@ -74,98 +72,93 @@ const reposRead = 5;
  * What the GitHub's findings are: each kept repository's answers and each pull request's kind.
  *   5 × 7 + 20 = 55
  */
-const githubFindings = reposRead * requests.repository.questions + requests.pullRequests.questions;
+const githubFindings = reposRead * requests.repository.questions + requests.pulls.questions;
 
 /**
- * The analysis stage, as the simulator at /dev/pricing prices it, per candidate, its summaries
- * written by `summarizer`.
+ * Builds the analysis stage, as the simulator at /dev/pricing prices it, per candidate, its
+ * summaries written by `summarizer`.
  */
-export function analysisFor({ summarizer }: { summarizer: LlmModel }): Stage {
+export function buildAnalysisStage({ summarizer }: { summarizer: SummaryModel }): Stage {
 	return {
 		name: "Analysis",
 		items: [
-			feeItem({
+			buildFeeItem({
 				name: "LinkedIn profile",
 				why: "Read the public profile through HarvestAPI's Apify actor.",
 				vendor: "apify",
-				usdPerUse: apify.usdPerProfile,
+				price: apify.usd.profile,
 				unit: "profile",
-				usesPerCandidate: 1,
+				uses: 1,
 			}),
-			feeItem({
+			buildFeeItem({
 				name: "LinkedIn posts",
 				why: "Read the last year's posts, 5 at most.",
 				vendor: "apify",
-				usdPerUse: apify.usdPerItem,
+				price: apify.usd.item,
 				unit: "item",
-				usesPerCandidate: linkedinReads.posts,
+				uses: linkedinReads.posts,
 			}),
-			clefItem({
+			buildClefItem({
 				name: "Clef: LinkedIn",
 				why: "Judge the profile, posts and photo against the CV and the job.",
 				model,
-				stateTokens: requests.linkedin.stateTokens,
+				tokens: { state: requests.linkedin.state, question: TOKENS_PER_QUESTION },
 				questions: requests.linkedin.questions,
-				tokensPerQuestion: TOKENS_PER_QUESTION,
-				requestsPerCandidate: 1,
+				requests: 1,
 			}),
-			clefItem({
+			buildClefItem({
 				name: "Clef: CV",
 				why: "Judge the CV against the job.",
 				model,
-				stateTokens: requests.cv.stateTokens,
+				tokens: { state: requests.cv.state, question: TOKENS_PER_QUESTION },
 				questions: requests.cv.questions,
-				tokensPerQuestion: TOKENS_PER_QUESTION,
-				requestsPerCandidate: 1,
+				requests: 1,
 			}),
-			clefItem({
+			buildClefItem({
 				name: "Clef: pick repos",
 				why: "Pick the repositories most worth reading, at most 5.",
 				model,
-				stateTokens: requests.pickRepos.stateTokens,
-				questions: requests.pickRepos.questions,
-				tokensPerQuestion: TOKENS_PER_QUESTION,
-				requestsPerCandidate: 1,
+				tokens: { state: requests.pick.state, question: TOKENS_PER_QUESTION },
+				questions: requests.pick.questions,
+				requests: 1,
 			}),
-			clefItem({
+			buildClefItem({
 				name: "Clef: pull requests",
 				why: "Sort the candidate's pull requests by kind.",
 				model,
-				stateTokens: requests.pullRequests.stateTokens,
-				questions: requests.pullRequests.questions,
-				tokensPerQuestion: TOKENS_PER_QUESTION,
-				requestsPerCandidate: 1,
+				tokens: { state: requests.pulls.state, question: TOKENS_PER_QUESTION },
+				questions: requests.pulls.questions,
+				requests: 1,
 			}),
-			clefItem({
+			buildClefItem({
 				name: "Clef: each repo",
 				why: "Judge a kept repository: complexity, commits, docs, structure, tests, errors, security.",
 				model,
-				stateTokens: requests.repository.stateTokens,
+				tokens: { state: requests.repository.state, question: TOKENS_PER_QUESTION },
 				questions: requests.repository.questions,
-				tokensPerQuestion: TOKENS_PER_QUESTION,
-				requestsPerCandidate: reposRead,
+				requests: reposRead,
 			}),
 			costSummary({
 				subject: "LinkedIn",
 				model: summarizer,
-				sources: requests.linkedin.stateTokens,
+				sources: requests.linkedin.state,
 				findings: requests.linkedin.questions,
 			}),
 			costSummary({
 				subject: "CV",
 				model: summarizer,
-				sources: requests.cv.stateTokens,
+				sources: requests.cv.state,
 				findings: requests.cv.questions,
 			}),
 			costSummary({
 				subject: "GitHub",
 				model: summarizer,
-				sources: requests.pickRepos.stateTokens,
+				sources: requests.pick.state,
 				findings: githubFindings,
 			}),
 		],
 		pricing: {
-			roundUpTo: 1,
+			step: 1,
 		},
 	};
 }

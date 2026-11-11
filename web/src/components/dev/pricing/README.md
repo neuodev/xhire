@@ -1,10 +1,12 @@
 # Pricing simulator
 
 The page at `/dev/pricing`, in development only (`pnpm web dev`; a 404 in any other build).
-It tries prices against the cost model in [`src/cost`](../../../cost/README.md): set the EGP
-per USD to plan on (it opens on today's, `currency.usdToEgp`; the prices hold as it moves, so
-margins follow costs), a price per candidate per stage (it opens on the landing's; or every
-stage at one gross margin), the applicants per job, a screening call, the voice models both
+It tries prices against the cost model in [`src/cost`](../../../cost/README.md): set two EGP
+per USD, today's that every cost is at (it opens on `currency.rate`; the prices hold as it
+moves, so margins follow costs) and a higher one the margin presets price against (it opens on
+`currency.pricing`, never under today's: $1 at 50% against 60 → 120 EGP, keeping 55% at 54), a
+price per candidate per stage (it opens on the landing's; or every stage at one gross margin),
+the applicants per job, a screening call, the voice models both
 calls run on, the Claude writing the summaries (Haiku or Sonnet; it opens on Haiku), how many go
 on to each stage and our share of the market, and read what a job
 costs, earns and saves the company.

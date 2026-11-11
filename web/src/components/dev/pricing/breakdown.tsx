@@ -62,18 +62,18 @@ export function Breakdown({ outcome }: { outcome: Outcome }) {
 /**
  * One stage's row, its totals each with their share of the job's.
  *
- *   Interview   5   63%   80.41 EGP   220 EGP   402 EGP 27%   1,100 EGP 17%   698 EGP 14%
+ *   Technical interview   5   63%   80.41 EGP   220 EGP   402 EGP 27%   1,100 EGP 17%   698 EGP 14%
  *   (5 candidates × 80.41 = 402 cost; 5 × 220 = 1,100 revenue; 1,100 − 402 = 698 profit)
  */
 function StageRow({ stage, totals }: { stage: JobStage; totals: Totals }) {
-	const profit = profitOf({ cost: stage.cost, revenue: stage.revenue });
+	const profit = computeProfit({ cost: stage.cost, revenue: stage.revenue });
 	return (
 		<Row>
 			<RowHead>{stage.name}</RowHead>
 			<Cell align="end">{formatWhole(candidates.of(stage.candidates).toNumber())}</Cell>
-			<Cell align="end">{formatPercent(stage.grossMargin)}</Cell>
-			<Cell align="end">{formatExactEgp(stage.costPerCandidate)}</Cell>
-			<Cell align="end">{formatEgp(stage.pricePerCandidate)}</Cell>
+			<Cell align="end">{formatPercent(stage.margin)}</Cell>
+			<Cell align="end">{formatExactEgp(stage.candidate.cost)}</Cell>
+			<Cell align="end">{formatEgp(stage.candidate.price)}</Cell>
 			<AmountCell amount={stage.cost} of={totals.cost} />
 			<AmountCell amount={stage.revenue} of={totals.revenue} />
 			<AmountCell amount={profit} of={totals.profit} />
@@ -82,10 +82,10 @@ function StageRow({ stage, totals }: { stage: JobStage; totals: Totals }) {
 }
 
 /**
- * What a stage keeps: its revenue less its cost, below 0 for a loss.
+ * Computes what a stage keeps: its revenue less its cost, below 0 for a loss.
  *   revenue 1,100, cost 402 → 698;  revenue 50, cost 53 → −3
  */
-function profitOf({ cost, revenue }: { cost: Egp; revenue: Egp }): Egp {
+function computeProfit({ cost, revenue }: { cost: Egp; revenue: Egp }): Egp {
 	return egp.of(revenue).minus(egp.of(cost)).units;
 }
 

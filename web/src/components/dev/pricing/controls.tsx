@@ -19,33 +19,35 @@ import {
 	Setting,
 } from "@/components/dev/pricing/parts";
 import {
-	llmPriceRows,
+	listLlmPrices,
+	listSpeechPrices,
+	listSttPrices,
+	listTtsPrices,
 	type PriceRow,
-	speechPriceRows,
-	sttPriceRows,
-	ttsPriceRows,
 } from "@/components/dev/pricing/prices";
 import {
 	type Counts,
-	countsOf,
+	changeSetting,
+	findStageBefore,
 	isAllAt,
 	LIMITS,
-	mostOf,
 	REACHED,
 	type Reached,
-	stageBefore,
-	withAllMargins,
-	withCount,
-	withPipeline,
-	withPrice,
-	withSetting,
-	withSpeech,
-	withVoiceKind,
+	readMostCandidates,
+	setAllMargins,
+	setApplicants,
+	setCostRate,
+	setCount,
+	setPipeline,
+	setPrice,
+	setPriceRate,
+	setSpeech,
+	setVoiceKind,
 } from "@/components/dev/pricing/scenario";
 import type { JobStage } from "@/cost/calc";
-import { grossMargins, shares } from "@/cost/job";
+import { grossMargins, shareByStage } from "@/cost/job";
 import { jobsPostedPerMonth } from "@/cost/market";
-import { currency, SPEECH_MODELS } from "@/cost/rates";
+import { currency, SPEECH_MODELS, SUMMARY_MODELS } from "@/cost/rates";
 import { interviewerCounts } from "@/cost/savings";
 import type { Scenario, VoicePicks } from "@/cost/scenario";
 import type { Outcome } from "@/cost/simulate";
@@ -88,27 +90,40 @@ export function Controls(props: Props) {
 // --- Exchange rate ----------------------------------------------------------------------
 
 /**
- * The EGP per USD every vendor's bill is converted at, in whole pounds, so a plan can rest on
- * a stable rate of its own rather than the day's. The prices stay as they are, so every margin
- * moves with its cost.
+ * The two EGP per USD, in whole pounds: today's, every vendor's bill is converted at (the costs,
+ * so the margins), and the one the margin presets price against, never under today's. Moving
+ * either keeps the prices set; today's above the other raises it along (setCostRate).
  *
  *   Exchange rate
- *   Today 53 EGP a dollar.
- *   1 USD                             60 EGP
+ *   Costs at today's, prices against ours, never under it.
+ *   Today (costs)                     54 EGP
+ *   Opens on 54 EGP.
+ *   Prices against                    60 EGP
+ *   Opens on 60 EGP.
  */
 function ExchangeRate({ scenario, onChange }: Props) {
 	return (
 		<ControlCard
 			title="Exchange rate"
-			note={`Today ${formatEgp(currency.usdToEgp.units)} a dollar.`}
+			note="Costs at today's, prices against ours, never under it."
 		>
 			<Setting
-				label="1 USD"
+				label="Today (costs)"
 				suffix=" EGP"
-				value={scenario.usdToEgp}
-				min={LIMITS.fewestEgpPerUsd}
-				max={LIMITS.mostEgpPerUsd}
-				onChange={(usdToEgp) => onChange(withSetting(scenario, { usdToEgp }))}
+				value={scenario.rate.cost}
+				note={`Opens on ${formatEgp(currency.rate.units)}.`}
+				min={LIMITS.rate.fewest}
+				max={LIMITS.rate.most}
+				onChange={(cost) => onChange(setCostRate(scenario, cost))}
+			/>
+			<Setting
+				label="Prices against"
+				suffix=" EGP"
+				value={scenario.rate.price}
+				note={`Opens on ${formatEgp(currency.pricing.units)}.`}
+				min={scenario.rate.cost}
+				max={LIMITS.rate.most}
+				onChange={(price) => onChange(setPriceRate(scenario, price))}
 			/>
 		</ControlCard>
 	);
@@ -132,7 +147,7 @@ function Prices({ scenario, outcome, onChange }: Props) {
 						key={margin}
 						label={`All ${formatPercent(margin)}`}
 						pressed={isAllAt(scenario, margin)}
-						onPick={() => onChange(withAllMargins(scenario, margin))}
+						onPick={() => onChange(setAllMargins(scenario, margin))}
 					/>
 				))}
 			</Segments>
@@ -140,7 +155,7 @@ function Prices({ scenario, outcome, onChange }: Props) {
 				<StagePrice
 					key={stage.name}
 					stage={stage}
-					onChange={(price) => onChange(withPrice(scenario, index, price))}
+					onChange={(price) => onChange(setPrice(scenario, index, price))}
 				/>
 			))}
 		</ControlCard>
@@ -151,7 +166,7 @@ function Prices({ scenario, outcome, onChange }: Props) {
  * One stage's price, in whole pounds, with what a candidate costs us there and the margin the
  * price keeps.
  *
- *   Interview                         220 EGP
+ *   Technical interview               220 EGP
  *   Costs 80.41 EGP · 63% margin
  */
 function StagePrice({ stage, onChange }: { stage: JobStage; onChange(price: number): void }) {
@@ -159,9 +174,9 @@ function StagePrice({ stage, onChange }: { stage: JobStage; onChange(price: numb
 		<Setting
 			label={stage.name}
 			suffix=" EGP"
-			value={egp.of(stage.pricePerCandidate).toNumber()}
-			note={`Costs ${formatExactEgp(stage.costPerCandidate)} · ${formatPercent(stage.grossMargin)} margin`}
-			min={LIMITS.fewestPrice}
+			value={egp.of(stage.candidate.price).toNumber()}
+			note={`Costs ${formatExactEgp(stage.candidate.cost)} · ${formatPercent(stage.margin)} margin`}
+			min={LIMITS.price.fewest}
 			onChange={onChange}
 		/>
 	);
@@ -170,7 +185,7 @@ function StagePrice({ stage, onChange }: { stage: JobStage; onChange(price: numb
 // --- Candidates per job -----------------------------------------------------------------
 
 /** Each reached stage's label, and the word for its candidates in the next stage's note. */
-const REACHED_WORDS: Record<Reached, { label: string; word: string }> = {
+const WORDING_BY_STAGE: Record<Reached, { label: string; word: string }> = {
 	called: { label: "Called", word: "called" },
 	assessed: { label: "Assessed", word: "assessed" },
 	interviewed: { label: "Interviewed", word: "interviewed" },
@@ -178,8 +193,8 @@ const REACHED_WORDS: Record<Reached, { label: string; word: string }> = {
 
 /**
  * A job's candidates, stage by stage: the applicants (every one of them screened), then how many
- * reach each stage after screening. Each stage holds at most the one before it; scenario.ts
- * brings the later ones down when an earlier one drops below them.
+ * reach each stage after screening, each any number from 1 to the stage before's. Changing one never
+ * changes another, but for a later stage that would now hold more, which scenario.ts brings down to it.
  *
  *   Applicants     100
  *   Called          40   40% of applicants
@@ -188,29 +203,28 @@ const REACHED_WORDS: Record<Reached, { label: string; word: string }> = {
  */
 function Candidates({ scenario, onChange }: Props) {
 	/** How many reach each stage, and the most each field takes (the stage before's count). */
-	const counts = countsOf(scenario);
-	const most = mostOf(scenario);
+	const countByStage = scenario.countByStage;
+	const mostByStage = readMostCandidates(scenario);
 
 	return (
 		<ControlCard
 			title="Candidates per job"
-			note={`Every applicant is screened. The model expects ${formatPercent(shares.called)} called, ${formatPercent(shares.assessed)} assessed and ${formatPercent(shares.interviewed)} interviewed.`}
+			note={`Every applicant is screened. The model expects ${formatPercent(shareByStage.called)} called, ${formatPercent(shareByStage.assessed)} assessed and ${formatPercent(shareByStage.interviewed)} interviewed.`}
 		>
 			<Setting
 				label="Applicants"
 				value={scenario.applicants}
-				min={LIMITS.fewestApplicants}
-				max={LIMITS.mostApplicants}
-				onChange={(applicants) => onChange(withSetting(scenario, { applicants }))}
+				min={LIMITS.candidates.fewest}
+				onChange={(applicants) => onChange(setApplicants(scenario, applicants))}
 			/>
 			{REACHED.map((stage) => (
 				<ReachCount
 					key={stage}
 					stage={stage}
-					counts={counts}
-					most={most}
+					countByStage={countByStage}
+					mostByStage={mostByStage}
 					applicants={scenario.applicants}
-					onChange={(count) => onChange(withCount(scenario, stage, count))}
+					onChange={(count) => onChange(setCount(scenario, stage, count))}
 				/>
 			))}
 		</ControlCard>
@@ -225,50 +239,49 @@ function Candidates({ scenario, onChange }: Props) {
  */
 function ReachCount({
 	stage,
-	counts,
-	most,
+	countByStage,
+	mostByStage,
 	applicants,
 	onChange,
 }: {
 	stage: Reached;
-	counts: Counts;
-	most: Counts;
+	countByStage: Counts;
+	mostByStage: Counts;
 	applicants: number;
 	onChange(count: number): void;
 }) {
 	return (
 		<Setting
-			label={REACHED_WORDS[stage].label}
-			value={counts[stage]}
-			note={reachNote({ stage, counts, applicants })}
-			min={0}
-			max={most[stage]}
+			label={WORDING_BY_STAGE[stage].label}
+			value={countByStage[stage]}
+			note={describeReach({ stage, countByStage, applicants })}
+			min={LIMITS.candidates.fewest}
+			max={mostByStage[stage]}
 			onChange={onChange}
 		/>
 	);
 }
 
 /**
- * A stage's count as a share of the stage before it (when that is not the applicants) and of
- * all applicants.
+ * Describes a stage's count as a share of the stage before it (when that is not the applicants)
+ * and of all applicants.
  *
  *   called 40 of 100      → "40% of applicants"
  *   assessed 20, called 40 → "50% of those called, 20% of applicants"
- *   interviewed 0, assessed 0 → "– of those assessed, 0% of applicants" (nothing to divide by)
  */
-function reachNote({
+function describeReach({
 	stage,
-	counts,
+	countByStage,
 	applicants,
 }: {
 	stage: Reached;
-	counts: Counts;
+	countByStage: Counts;
 	applicants: number;
 }): string {
-	const ofApplicants = `${formatShare(counts[stage], applicants)} of applicants`;
-	const before = stageBefore(stage);
+	const ofApplicants = `${formatShare(countByStage[stage], applicants)} of applicants`;
+	const before = findStageBefore(stage);
 	if (!before) return ofApplicants;
-	const ofBefore = `${formatShare(counts[stage], counts[before])} of those ${REACHED_WORDS[before].word}`;
+	const ofBefore = `${formatShare(countByStage[stage], countByStage[before])} of those ${WORDING_BY_STAGE[before].word}`;
 	return `${ofBefore}, ${ofApplicants}`;
 }
 
@@ -296,11 +309,9 @@ function Calls(props: Props) {
 			<Setting
 				label="Screening length"
 				suffix=" minutes"
-				value={props.scenario.callMinutes}
-				min={LIMITS.fewestCallMinutes}
-				onChange={(minutes) =>
-					props.onChange(withSetting(props.scenario, { callMinutes: minutes }))
-				}
+				value={props.scenario.minutes}
+				min={LIMITS.minutes.fewest}
+				onChange={(minutes) => props.onChange(changeSetting(props.scenario, { minutes }))}
 			/>
 			<Segments>
 				{VOICE_TABS.map((tab) => (
@@ -308,7 +319,7 @@ function Calls(props: Props) {
 						key={tab.kind}
 						label={tab.label}
 						pressed={tab.kind === props.scenario.voice.kind}
-						onPick={() => props.onChange(withVoiceKind(props.scenario, tab.kind))}
+						onPick={() => props.onChange(setVoiceKind(props.scenario, tab.kind))}
 					/>
 				))}
 			</Segments>
@@ -323,7 +334,7 @@ function PipelineTab({ scenario, onChange }: Props) {
 	if (scenario.voice.kind !== "pipeline") return null;
 
 	/** Swaps one slot's model, keeping the other two. */
-	const swapSlot = (change: Partial<VoiceModels>) => onChange(withPipeline(scenario, change));
+	const swapSlot = (change: Partial<VoiceModels>) => onChange(setPipeline(scenario, change));
 
 	return (
 		<>
@@ -331,21 +342,21 @@ function PipelineTab({ scenario, onChange }: Props) {
 				label="Speech-to-text"
 				models={STT_MODELS}
 				picked={scenario.voice.pipeline.stt}
-				priceRowsOf={sttPriceRows}
+				listPrices={listSttPrices}
 				onPick={(stt) => swapSlot({ stt })}
 			/>
 			<ModelSelect
 				label="LLM"
 				models={LLM_MODELS}
 				picked={scenario.voice.pipeline.llm}
-				priceRowsOf={llmPriceRows}
+				listPrices={listLlmPrices}
 				onPick={(llm) => swapSlot({ llm })}
 			/>
 			<ModelSelect
 				label="Text-to-speech"
 				models={TTS_MODELS}
 				picked={scenario.voice.pipeline.tts}
-				priceRowsOf={ttsPriceRows}
+				listPrices={listTtsPrices}
 				onPick={(tts) => swapSlot({ tts })}
 			/>
 		</>
@@ -360,8 +371,8 @@ function SpeechTab({ scenario, onChange }: Props) {
 			label="Model"
 			models={SPEECH_MODELS}
 			picked={scenario.voice.speech}
-			priceRowsOf={speechPriceRows}
-			onPick={(speech) => onChange(withSpeech(scenario, speech))}
+			listPrices={listSpeechPrices}
+			onPick={(speech) => onChange(setSpeech(scenario, speech))}
 		/>
 	);
 }
@@ -381,14 +392,14 @@ function ModelSelect<Model extends string>({
 	label,
 	models,
 	picked,
-	priceRowsOf,
+	listPrices,
 	onPick,
 }: {
 	label: string;
 	models: readonly Model[];
 	picked: Model;
-	/** A model's prices, a row each. */
-	priceRowsOf(model: Model): PriceRow[];
+	/** Lists a model's prices, a row each; it may price more models than `models` lists. */
+	listPrices(model: NoInfer<Model>): PriceRow[];
 	onPick(model: Model): void;
 }) {
 	const id = useId();
@@ -408,7 +419,7 @@ function ModelSelect<Model extends string>({
 				{label}
 			</label>
 			<Select id={id} value={picked} options={options} onChange={pickById} fit />
-			<PriceRows rows={priceRowsOf(picked)} />
+			<PriceRows rows={listPrices(picked)} />
 		</div>
 	);
 }
@@ -454,10 +465,10 @@ function Summaries({ scenario, onChange }: Props) {
 		<ControlCard title="Summaries" note="Every stage's, in English and Arabic, batched.">
 			<ModelSelect
 				label="Model"
-				models={LLM_MODELS}
+				models={SUMMARY_MODELS}
 				picked={scenario.summarizer}
-				priceRowsOf={llmPriceRows}
-				onPick={(summarizer) => onChange(withSetting(scenario, { summarizer }))}
+				listPrices={listLlmPrices}
+				onPick={(summarizer) => onChange(changeSetting(scenario, { summarizer }))}
 			/>
 		</ControlCard>
 	);
@@ -484,7 +495,7 @@ function Market({ scenario, outcome, onChange }: Props) {
 							key={count}
 							label={formatWhole(count)}
 							pressed={count === scenario.interviewers}
-							onPick={() => onChange(withSetting(scenario, { interviewers: count }))}
+							onPick={() => onChange(changeSetting(scenario, { interviewers: count }))}
 						/>
 					))}
 				</Segments>
@@ -493,13 +504,11 @@ function Market({ scenario, outcome, onChange }: Props) {
 			<Setting
 				label="Market share"
 				suffix="%"
-				value={Math.round(scenario.goalShare * 100)}
-				note={`${formatWhole(outcome.jobsPerMonth)} of the ${formatWhole(jobsPostedPerMonth)} jobs posted a month.`}
-				min={LIMITS.fewestSharePercent}
-				max={LIMITS.mostSharePercent}
-				onChange={(percentValue) =>
-					onChange(withSetting(scenario, { goalShare: percentValue / 100 }))
-				}
+				value={Math.round(scenario.share * 100)}
+				note={`${formatWhole(outcome.jobs)} of the ${formatWhole(jobsPostedPerMonth)} jobs posted a month.`}
+				min={LIMITS.share.fewest}
+				max={LIMITS.share.most}
+				onChange={(percent) => onChange(changeSetting(scenario, { share: percent / 100 }))}
 			/>
 		</ControlCard>
 	);

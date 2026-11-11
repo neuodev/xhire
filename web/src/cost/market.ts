@@ -9,10 +9,10 @@
  * /dev/pricing recomputes.
  */
 
-/** Jobs posted in Egypt per month, by job board, all sectors. */
+/** Jobs posted in Egypt per month (`jobs`), by job board, all sectors. */
 export const boards = [
-	{ name: "LinkedIn", jobsPerMonth: 8_000 },
-	{ name: "Wuzzuf", jobsPerMonth: 2_700 },
+	{ name: "LinkedIn", jobs: 8_000 },
+	{ name: "Wuzzuf", jobs: 2_700 },
 ];
 
 /**
@@ -24,6 +24,6 @@ export const goalShare = 0.25;
 // ---------------------------------------------------------------------------------------
 // Derived values: nothing to tune below this line, only the parameters above combined.
 
-export const jobsPostedPerMonth = boards.reduce((sum, board) => sum + board.jobsPerMonth, 0);
+export const jobsPostedPerMonth = boards.reduce((sum, board) => sum + board.jobs, 0);
 /** The jobs we would run per month at our goal: 10,700 × 0.25 = 2,675. */
 export const jobsPerMonth = jobsPostedPerMonth * goalShare;

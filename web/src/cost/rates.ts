@@ -22,22 +22,33 @@ import {
  */
 
 /**
- * Who bills us for a line item, each directly: the model vendors (Clef through Cloudflare's
- * Workers AI, on our Cloudflare invoice) and Apify for LinkedIn. Our own infrastructure (the
- * engine's containers, R2, the call servers) is not costed.
+ * Who bills us for a line item, each directly: the model vendors (Cloudflare for Workers AI's
+ * models, Clef and the open-weight LLMs a pipeline may try, on our Cloudflare invoice or the AI
+ * Gateway's credits) and Apify for LinkedIn. Our own infrastructure (the engine's containers, R2,
+ * the call servers) is not costed.
  */
-export const VENDORS = ["anthropic", "clef", "google", "openai", "elevenlabs", "apify"] as const;
+export const VENDORS = [
+	"anthropic",
+	"cloudflare",
+	"google",
+	"openai",
+	"elevenlabs",
+	"apify",
+] as const;
 
 /** Who bills us for a line item (VENDORS). */
 export type Vendor = (typeof VENDORS)[number];
 
 /**
- * Currency. We pay vendors in USD, each dollar at the exchange rate.
- *   $1 at 53 EGP → 53 EGP
+ * Currency. We pay vendors in USD, each dollar at today's exchange rate; we price in EGP against a
+ * higher one, so a price set today still keeps its margin after the pound falls that far.
+ *   $1 of cost at 54 EGP → 54 EGP; priced at a 50% margin against 60 → 60 / 0.5 = 120 EGP
  */
 export const currency = {
-	/** The pounds a dollar buys today, as the simulator opens on. Checked 2026-10-07. */
-	usdToEgp: egp(53),
+	/** The pounds a dollar buys today (EGP per USD): what our costs are. Checked 2026-11-11. */
+	rate: egp(54),
+	/** The pounds a dollar is priced against (EGP per USD): today's, with room for the pound to fall. */
+	pricing: egp(60),
 };
 
 /**
@@ -46,13 +57,25 @@ export const currency = {
  * true` on a call) halves every rate, in exchange for results arriving within minutes to hours
  * instead of seconds.
  */
-export const claude = {
+export const claudePriceByModel = {
 	"claude-haiku-5-5": pricesFor("claude-haiku-5-5"),
 	"claude-sonnet-5-5": pricesFor("claude-sonnet-5-5"),
 	"claude-opus-5-5": pricesFor("claude-opus-5-5"),
 };
 
-export type ClaudeModel = keyof typeof claude;
+export type ClaudeModel = keyof typeof claudePriceByModel;
+
+/**
+ * The Claudes the simulator offers to write the stages' summaries, Haiku first: the engine writes
+ * them through Anthropic's Batch API, so no other provider's model is offered.
+ */
+export const SUMMARY_MODELS = [
+	"claude-haiku-5-5",
+	"claude-sonnet-5-5",
+] as const satisfies readonly ClaudeModel[];
+
+/** A model that writes the summaries (SUMMARY_MODELS). */
+export type SummaryModel = (typeof SUMMARY_MODELS)[number];
 
 /** Fraction of the price left after the Batch API discount. */
 export const batchMultiplier = BATCH_MULTIPLIER;
@@ -64,12 +87,12 @@ export const batchMultiplier = BATCH_MULTIPLIER;
  * bills input tokens only. Its context holds 64K tokens. Workers AI's free daily allowance is
  * shared across the account; we ignore it.
  */
-export const clef = {
+export const clefPriceByModel = {
 	clef: pricesFor("clef"),
 	"clef-flash": pricesFor("clef-flash"),
 };
 
-export type ClefModel = keyof typeof clef;
+export type ClefModel = keyof typeof clefPriceByModel;
 
 /**
  * Reading a candidate's LinkedIn through HarvestAPI's Apify actors, as the engine does
@@ -80,8 +103,13 @@ export type ClefModel = keyof typeof clef;
  * Sources: apify.com/harvestapi/linkedin-profile-posts and …-comments, checked 2026-11-10.
  */
 export const apify = {
-	usdPerProfile: 0.004,
-	usdPerItem: 0.002,
+	/** In USD, each thing read. */
+	usd: {
+		/** A profile. */
+		profile: 0.004,
+		/** A post or a comment. */
+		item: 0.002,
+	},
 };
 
 /**
@@ -89,13 +117,9 @@ export const apify = {
  * send it, from the same price list the agent records each call's cost with, where its sources
  * are. It listens to the candidate's track for the whole call, silences included.
  */
-export const speechToText: Record<SttModel, { usdPerMinute: number }> = {
-	"elevenlabs/scribe-v2-realtime": {
-		usdPerMinute: pricesFor("elevenlabs/scribe-v2-realtime").audio,
-	},
-	"google/gemini-3.5-transcribe-live": {
-		usdPerMinute: pricesFor("google/gemini-3.5-transcribe-live").audio,
-	},
+export const sttPriceByModel: Record<SttModel, number> = {
+	"elevenlabs/scribe-v2-realtime": pricesFor("elevenlabs/scribe-v2-realtime").audio,
+	"google/gemini-3.5-transcribe-live": pricesFor("google/gemini-3.5-transcribe-live").audio,
 };
 
 /**
@@ -104,33 +128,28 @@ export const speechToText: Record<SttModel, { usdPerMinute: number }> = {
  * gemini-3.8-flash-tts, 2026-11-02: 249 characters took 98 tokens of text and 461 of audio.
  *   98 / 249 × 1,000 = 394, 461 / 249 × 1,000 = 1,851
  */
-const geminiSpeech = { textTokens: 394, audioTokens: 1_851 };
+const geminiSpeech = { text: 394, audio: 1_851 };
 
 /**
- * A model that bills speech in tokens, in USD per 1,000 characters, at its last price announced:
+ * Prices 1,000 characters spoken by a model that bills speech in tokens, in USD, at its last
+ * price announced:
  *   google/gemini-3.8-flash-tts at $1 and $18 → (394 × 1 + 1,851 × 18) / 1,000,000 = $0.0337
  */
-function usdPer1kSpoken(model: "google/gemini-3.8-flash-tts" | "google/gemini-3.8-flash-lite-tts") {
+function priceSpokenCharacters(
+	model: "google/gemini-3.8-flash-tts" | "google/gemini-3.8-flash-lite-tts",
+) {
 	const prices = pricesFor(model);
-	return (
-		(geminiSpeech.textTokens * prices.input + geminiSpeech.audioTokens * prices.output) / 1_000_000
-	);
+	return (geminiSpeech.text * prices.input + geminiSpeech.audio * prices.output) / 1_000_000;
 }
 
 /**
  * Text-to-speech, one rate per TTS_MODELS id in @xhire/common, in USD per 1,000 characters
  * of text it speaks, from the same price list, where its sources are.
  */
-export const textToSpeech: Record<TtsModel, { usdPer1000Characters: number }> = {
-	"elevenlabs/eleven-v4-turbo": {
-		usdPer1000Characters: pricesFor("elevenlabs/eleven-v4-turbo").characters,
-	},
-	"google/gemini-3.8-flash-tts": {
-		usdPer1000Characters: usdPer1kSpoken("google/gemini-3.8-flash-tts"),
-	},
-	"google/gemini-3.8-flash-lite-tts": {
-		usdPer1000Characters: usdPer1kSpoken("google/gemini-3.8-flash-lite-tts"),
-	},
+export const ttsPriceByModel: Record<TtsModel, number> = {
+	"elevenlabs/eleven-v4-turbo": pricesFor("elevenlabs/eleven-v4-turbo").characters,
+	"google/gemini-3.8-flash-tts": priceSpokenCharacters("google/gemini-3.8-flash-tts"),
+	"google/gemini-3.8-flash-lite-tts": priceSpokenCharacters("google/gemini-3.8-flash-lite-tts"),
 };
 
 /** The models that hear the candidate, think and speak on their own, instead of the pipeline's three. */
@@ -157,23 +176,32 @@ export type TokenPrices = {
 /**
  * How a speech-to-speech model bills:
  *
- *   minutes  a flat rate per minute of session, whatever is said
+ *   minutes  a flat rate per minute of session (`price`), whatever is said
  *   tokens   per million tokens of text and of audio, each in, cached and out, with how many
- *            audio tokens a minute of speech makes, heard and spoken, and the text tokens it
- *            thinks each turn; `raised`, for prices that are a raise already announced, is the
- *            day they start (ms since the epoch), as estimates go on paying them
+ *            audio tokens a minute of speech makes, `heard` and `spoken`, and the text tokens it
+ *            thinks each turn (`thinking`); `raised`, for prices that are a raise already
+ *            announced, is the day they start (ms since the epoch), as estimates go on paying them
  *
  * Either way, `vendor` is who bills it: OpenAI or Google.
  */
 export type SpeechRates =
-	| { bills: "minutes"; vendor: "openai" | "google"; usdPerMinute: number }
+	| {
+			bills: "minutes";
+			vendor: "openai" | "google";
+			/** In USD per minute of session. */
+			price: number;
+	  }
 	| {
 			bills: "tokens";
 			vendor: "openai" | "google";
 			text: TokenPrices;
 			audio: TokenPrices;
-			audioTokensPerMinute: { heard: number; spoken: number };
-			thinkingTokensPerTurn: number;
+			/** Audio tokens a minute of the candidate's speech makes, heard. */
+			heard: number;
+			/** Audio tokens a minute of the agent's speech makes, spoken. */
+			spoken: number;
+			/** Text tokens it thinks each turn. */
+			thinking: number;
 			raised?: number;
 	  };
 
@@ -193,14 +221,15 @@ const GEMINI_RAISE_FACTOR = 2;
  *   audio { input: 3 × 2 = 6, output: 12 × 2 = 24 }
  */
 const geminiLive = {
-	text: raisedPrices({ input: 0.75, cached: 0.75, output: 4.5 }),
-	audio: raisedPrices({ input: 3, cached: 3, output: 12 }),
-	audioTokensPerMinute: { heard: 1_500, spoken: 1_500 },
+	text: raisePrices({ input: 0.75, cached: 0.75, output: 4.5 }),
+	audio: raisePrices({ input: 3, cached: 3, output: 12 }),
+	heard: 1_500,
+	spoken: 1_500,
 	raised: GEMINI_SPEECH_RAISE,
 };
 
-/** Today's Gemini prices at Google's raise: each doubled (GEMINI_RAISE_FACTOR). */
-function raisedPrices(today: TokenPrices): TokenPrices {
+/** Raises today's Gemini prices to Google's raise: each doubled (GEMINI_RAISE_FACTOR). */
+function raisePrices(today: TokenPrices): TokenPrices {
 	return {
 		input: today.input * GEMINI_RAISE_FACTOR,
 		cached: today.cached * GEMINI_RAISE_FACTOR,
@@ -226,21 +255,22 @@ function raisedPrices(today: TokenPrices): TokenPrices {
  *
  * Thinking per turn is assumed, as the pipeline's Claude's is (interview.ts).
  */
-export const speechToSpeech: Record<SpeechModel, SpeechRates> = {
+export const speechRateByModel: Record<SpeechModel, SpeechRates> = {
 	[REALTIME_MODEL]: {
 		bills: "tokens",
 		vendor: "openai",
 		text: { input: 4, cached: 0.4, output: 24 },
 		audio: { input: 32, cached: 0.4, output: 64 },
-		audioTokensPerMinute: { heard: 600, spoken: 1_200 },
-		thinkingTokensPerTurn: 100,
+		heard: 600,
+		spoken: 1_200,
+		thinking: 100,
 	},
-	[LIVE_MODEL]: { bills: "minutes", vendor: "openai", usdPerMinute: 0.05 },
-	[GEMINI_MODEL]: { bills: "tokens", vendor: "google", ...geminiLive, thinkingTokensPerTurn: 0 },
+	[LIVE_MODEL]: { bills: "minutes", vendor: "openai", price: 0.05 },
+	[GEMINI_MODEL]: { bills: "tokens", vendor: "google", ...geminiLive, thinking: 0 },
 	[GEMINI_THINKING_MODEL]: {
 		bills: "tokens",
 		vendor: "google",
 		...geminiLive,
-		thinkingTokensPerTurn: 500,
+		thinking: 500,
 	},
 };

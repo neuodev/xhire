@@ -28,9 +28,9 @@ import { simulate } from "@/cost/simulate";
  * in a properties column beside them, the two scrolling together under the header. Ours alone,
  * so English only and left to right whatever the locale.
  *
- *   ┌ Development › Pricing simulator ─────────── 1 USD = 55 EGP  (Reset) ┐
- *   │ Pricing simulator                          │ ┌ Exchange rate ───┐ │
- *   │ ┌ price │ cost │ profit │ net saving ┐     │ │ 1 USD   55 EGP   │ │
+ *   ┌ Development › Pricing simulator ─ 1 USD = 54 EGP today · 60 EGP in prices  (Reset) ┐
+ *   │ Pricing simulator                          │ ┌ Exchange rate ───────┐ │
+ *   │ ┌ price │ cost │ profit │ net saving ┐     │ │ Today (costs) 54 EGP │ │
  *   │ Margins side by side                       │ ┌ Price per candidate ┐ │
  *   │ ┌──────────────────────────────────┐       │ │ …                │ │
  *   └────────────────────────────────────────────┴────────────────────┘
@@ -54,7 +54,7 @@ export function Simulator() {
 						<div className="grid items-start lg:grid-cols-[minmax(0,1fr)_24rem]">
 							<article className="mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-8 px-8 py-8">
 								<Intro />
-								<Summary outcome={outcome} />
+								<Summary scenario={scenario} outcome={outcome} />
 								<Comparison scenario={scenario} outcome={outcome} />
 								<Breakdown outcome={outcome} />
 								<Savings outcome={outcome} />
@@ -85,14 +85,16 @@ function Intro() {
 }
 
 /**
- * The exchange rate set, in grey at the header's end, as the numbers rest on it.
+ * The two exchange rates set, in grey at the header's end, as the numbers rest on them.
  *
- *   55 EGP a dollar → "1 USD = 55 EGP"
+ *   { cost: 54, price: 60 } → "1 USD = 54 EGP today · 60 EGP in prices"
  */
 function Rate({ scenario }: { scenario: Scenario }) {
+	const today = formatEgp(egp(scenario.rate.cost).units);
+	const priced = formatEgp(egp(scenario.rate.price).units);
 	return (
 		<span className="text-meta text-mute tabular-nums">
-			1 USD = {formatEgp(egp(scenario.usdToEgp).units)}
+			1 USD = {today} today · {priced} in prices
 		</span>
 	);
 }

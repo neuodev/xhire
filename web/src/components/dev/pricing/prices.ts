@@ -4,9 +4,9 @@ import { formatUsd, formatWhole } from "@/components/dev/pricing/format";
 import {
 	type SpeechModel,
 	type SpeechRates,
-	speechToSpeech,
+	speechRateByModel,
 	type TokenPrices,
-	textToSpeech,
+	ttsPriceByModel,
 } from "@/cost/rates";
 
 /**
@@ -22,10 +22,13 @@ import {
 /** One row of a model's prices: what it is for, in grey, and the price. */
 export type PriceRow = { label: string; value: string };
 
-/** A model's token rates, as the price list holds them, in USD per million. */
+/**
+ * A model's token rates, as the price list holds them, in USD per million. Its field names are
+ * the price list's own (@xhire/common, pricing.ts).
+ */
 type Rates = { input: number; output: number; cacheWrite: number; cacheRead: number };
 
-/** How a model in the price list bills (pricing.ts, Pricing). */
+/** How a model in the price list bills (pricing.ts, Pricing), in the price list's own field names. */
 type Billing =
 	| { bills: "tokens"; tiers: readonly { over: number; rates: Rates }[] }
 	| { bills: "audio"; perMinute: number }
@@ -39,32 +42,36 @@ type Billing =
 /** A model in the price list: how it bills, and a price already announced, from a date. */
 type Listed = { pricing: Billing; next?: { from: number; pricing: Billing } };
 
-/** A speech-to-text model's prices. */
-export function sttPriceRows(model: SttModel): PriceRow[] {
-	return listedRows(MODELS[model]);
+/** Lists a speech-to-text model's prices. */
+export function listSttPrices(model: SttModel): PriceRow[] {
+	return listListedPrices(MODELS[model]);
 }
 
-/** A Claude's prices. */
-export function llmPriceRows(model: LlmModel): PriceRow[] {
-	return listedRows(MODELS[model]);
+/** Lists a pipeline LLM's prices: a Claude's, or OpenAI's gpt-6-luna's. */
+export function listLlmPrices(model: LlmModel): PriceRow[] {
+	return listListedPrices(MODELS[model]);
 }
 
 /**
- * A text-to-speech model's prices, then, for a model billing tokens, what 1,000 characters spoken
- * come to as we estimate it (rates.ts, textToSpeech); one billing characters already says so.
+ * Lists a text-to-speech model's prices, then, for a model billing tokens, what 1,000 characters
+ * spoken come to as we estimate it (rates.ts, ttsPriceByModel); one billing characters already says
+ * so.
  *
  *   google/gemini-3.8-flash-tts → …, { "Per 1,000 characters", "≈ $0.033712" }
  *   elevenlabs/eleven-v4-turbo  → [{ "Per 1,000 characters", "$0.04" }]
  */
-export function ttsPriceRows(model: TtsModel): PriceRow[] {
+export function listTtsPrices(model: TtsModel): PriceRow[] {
 	const listed: Listed = MODELS[model];
-	if (listed.pricing.bills === "characters") return listedRows(listed);
-	const perThousand = formatUsd(textToSpeech[model].usdPer1000Characters);
-	return [...listedRows(listed), { label: "Per 1,000 characters", value: `≈ ${perThousand}` }];
+	if (listed.pricing.bills === "characters") return listListedPrices(listed);
+	const perThousand = formatUsd(ttsPriceByModel[model]);
+	return [
+		...listListedPrices(listed),
+		{ label: "Per 1,000 characters", value: `≈ ${perThousand}` },
+	];
 }
 
 /**
- * A speech-to-speech model's prices, by how it bills:
+ * Lists a speech-to-speech model's prices, by how it bills:
  *
  *   gpt-live-1        → Per minute          $0.05, billed per second
  *                       Backend model       billed apart, when a tool runs
@@ -73,41 +80,41 @@ export function ttsPriceRows(model: TtsModel): PriceRow[] {
  *                       Audio a minute      600 tokens heard · 1,200 spoken
  *                       Thinking a turn     100 tokens, billed as text out
  */
-export function speechPriceRows(model: SpeechModel): PriceRow[] {
-	const rates = speechToSpeech[model];
+export function listSpeechPrices(model: SpeechModel): PriceRow[] {
+	const rates = speechRateByModel[model];
 	if (rates.bills === "minutes")
 		return [
-			{ label: "Per minute", value: `${formatUsd(rates.usdPerMinute)}, billed per second` },
+			{ label: "Per minute", value: `${formatUsd(rates.price)}, billed per second` },
 			{ label: "Backend model", value: "billed apart, when a tool runs" },
 		];
-	return speechTokenRows(rates);
+	return listSpeechTokenPrices(rates);
 }
 
-/** A speech-to-speech model billed in tokens (see speechPriceRows). */
-function speechTokenRows(rates: Extract<SpeechRates, { bills: "tokens" }>): PriceRow[] {
-	const heard = formatWhole(rates.audioTokensPerMinute.heard);
-	const spoken = formatWhole(rates.audioTokensPerMinute.spoken);
+/** Lists a speech-to-speech model billed in tokens (see listSpeechPrices). */
+function listSpeechTokenPrices(rates: Extract<SpeechRates, { bills: "tokens" }>): PriceRow[] {
+	const heard = formatWhole(rates.heard);
+	const spoken = formatWhole(rates.spoken);
 	return [
-		{ label: "Text, per M tokens", value: tokenPricesText(rates.text) },
-		{ label: "Audio, per M tokens", value: tokenPricesText(rates.audio) },
+		{ label: "Text, per M tokens", value: describeTokenPrices(rates.text) },
+		{ label: "Audio, per M tokens", value: describeTokenPrices(rates.audio) },
 		{ label: "Audio a minute", value: `${heard} tokens heard · ${spoken} spoken` },
-		...thinkingRows(rates.thinkingTokensPerTurn),
-		...raisedRows(rates.raised),
+		...listThinking(rates.thinking),
+		...listRaise(rates.raised),
 	];
 }
 
 /**
- * That a model's prices are a raise already announced, and from when; nothing for one priced as
- * it is today.
+ * Lists that a model's prices are a raise already announced, and from when; nothing for one
+ * priced as it is today.
  *   2027-01-01 → [{ "Price", "Google's from 2027-01-01, double today's" }]
  */
-function raisedRows(raised: number | undefined): PriceRow[] {
+function listRaise(raised: number | undefined): PriceRow[] {
 	if (raised === undefined) return [];
-	return [{ label: "Price", value: `Google's from ${isoDay(raised)}, double today's` }];
+	return [{ label: "Price", value: `Google's from ${formatDay(raised)}, double today's` }];
 }
 
-/** A moment's day, UTC, as ISO writes it: 2027-01-01. */
-function isoDay(at: number): string {
+/** Formats a moment's day, UTC, as ISO writes it: 2027-01-01. */
+function formatDay(at: number): string {
 	return new Date(at).toISOString().slice(0, DATE_LENGTH);
 }
 
@@ -115,52 +122,50 @@ function isoDay(at: number): string {
 const DATE_LENGTH = 10;
 
 /**
- * One kind of token's prices; "no cache" when what is sent again costs as much as new.
+ * Describes one kind of token's prices; "no cache" when what is sent again costs as much as new.
  *
  *   { input: 32, cached: 0.4, output: 64 } → "$32.00 in · $0.40 cached · $64.00 out"
  *   { input: 6, cached: 6, output: 24 }    → "$6.00 in · $24.00 out, no cache"
  */
-function tokenPricesText(prices: TokenPrices): string {
+function describeTokenPrices(prices: TokenPrices): string {
 	const input = `${formatUsd(prices.input)} in`;
 	const output = `${formatUsd(prices.output)} out`;
 	if (prices.cached === prices.input) return `${input} · ${output}, no cache`;
 	return `${input} · ${formatUsd(prices.cached)} cached · ${output}`;
 }
 
-/** What a model thinks each turn, or nothing for one that does not. */
-function thinkingRows(tokensPerTurn: number): PriceRow[] {
-	if (tokensPerTurn === 0) return [];
-	return [
-		{ label: "Thinking a turn", value: `${formatWhole(tokensPerTurn)} tokens, billed as text out` },
-	];
+/** Lists what a model thinks each turn, or nothing for one that does not. */
+function listThinking(tokens: number): PriceRow[] {
+	if (tokens === 0) return [];
+	return [{ label: "Thinking a turn", value: `${formatWhole(tokens)} tokens, billed as text out` }];
 }
 
-/** A price-list model's rows: how it bills, then its announced price with the day it starts. */
-function listedRows(listed: Listed): PriceRow[] {
-	return [...billingRows(listed.pricing), ...nextRows(listed.next)];
+/** Lists a price-list model's rows: how it bills, then its announced price with the day it starts. */
+function listListedPrices(listed: Listed): PriceRow[] {
+	return [...listBilling(listed.pricing), ...listNextPrices(listed.next)];
 }
 
 /**
- * A price already announced, its rows labelled with the day it starts (UTC):
+ * Lists a price already announced, its rows labelled with the day it starts (UTC):
  *   { from: 2027-01-01, … } → [{ "From 2027-01-01", "$1.00 in · $18.00 out" }]
  *   with a per-minute row too → …, { "Per minute, from 2027-01-01", "$0.018" }
  */
-function nextRows(next: Listed["next"]): PriceRow[] {
+function listNextPrices(next: Listed["next"]): PriceRow[] {
 	if (next === undefined) return [];
-	const day = isoDay(next.from);
-	return billingRows(next.pricing).map((row) => ({
-		label: fromDay({ label: row.label, day }),
+	const day = formatDay(next.from);
+	return listBilling(next.pricing).map((row) => ({
+		label: labelFromDay({ label: row.label, day }),
 		value: row.value,
 	}));
 }
 
 /**
- * A row's label for the price announced from `day`: "From …" in place of the per-M-tokens one,
+ * Labels a row for the price announced from `day`: "From …" in place of the per-M-tokens one,
  * which every token price has, and the day after any other.
  *   "Per M tokens", 2027-01-01 → "From 2027-01-01"
  *   "Per minute", 2027-01-01   → "Per minute, from 2027-01-01"
  */
-function fromDay({ label, day }: { label: string; day: string }): string {
+function labelFromDay({ label, day }: { label: string; day: string }): string {
 	if (label === PER_MILLION) return `From ${day}`;
 	return `${label}, from ${day}`;
 }
@@ -169,7 +174,7 @@ function fromDay({ label, day }: { label: string; day: string }): string {
 const PER_MILLION = "Per M tokens";
 
 /**
- * How a model bills, as rows:
+ * Lists how a model bills, as rows:
  *
  *   tokens        a row per tier: "Per M tokens" for the first, "Over 100,000 prompt" after it
  *   audio         "Per minute"            $0.0065
@@ -177,8 +182,8 @@ const PER_MILLION = "Per M tokens";
  *                 "Per minute"            $0.005 + $0.004 = $0.009
  *   characters    "Per 1,000 characters"  $0.04
  */
-function billingRows(billing: Billing): PriceRow[] {
-	if (billing.bills === "tokens") return billing.tiers.map(tierRow);
+function listBilling(billing: Billing): PriceRow[] {
+	if (billing.bills === "tokens") return billing.tiers.map(buildTierRow);
 	if (billing.bills === "audio")
 		return [{ label: "Per minute", value: formatUsd(billing.perMinute) }];
 	if (billing.bills === "characters")
@@ -195,18 +200,18 @@ function billingRows(billing: Billing): PriceRow[] {
 	];
 }
 
-/** One tier's rates, labelled with where it starts unless it is the first. */
-function tierRow(tier: { over: number; rates: Rates }): PriceRow {
-	if (tier.over === 0) return { label: PER_MILLION, value: ratesText(tier.rates) };
-	return { label: `Over ${formatWhole(tier.over)} prompt`, value: ratesText(tier.rates) };
+/** Builds one tier's row of rates, labelled with where it starts unless it is the first. */
+function buildTierRow(tier: { over: number; rates: Rates }): PriceRow {
+	if (tier.over === 0) return { label: PER_MILLION, value: describeRates(tier.rates) };
+	return { label: `Over ${formatWhole(tier.over)} prompt`, value: describeRates(tier.rates) };
 }
 
 /**
- * The rates a model bills, the ones it does not (0) left out:
+ * Describes the rates a model bills, the ones it does not (0) left out:
  *   Sonnet          → "$2.00 in · $10.00 out · $2.50 cache write · $0.10 cache read"
  *   Gemini 3.8 TTS  → "$0.50 in · $9.00 out"
  */
-function ratesText(rates: Rates): string {
+function describeRates(rates: Rates): string {
 	const labelled = [
 		{ label: "in", usd: rates.input },
 		{ label: "out", usd: rates.output },

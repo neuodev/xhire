@@ -9,15 +9,18 @@ import { hours } from "@/cost/units";
  * what it pays us instead, and what it keeps, in the shared table (common/table.tsx); then the
  * bar of how much of the saving we take.
  *
- *   their time 13,715 EGP, our price 4,540 EGP → net saving 9,175 EGP, the bar 33% full
+ *   their time 15,454 EGP, our price 6,200 EGP → net saving 9,254 EGP, the bar 40% full
  */
 export function Savings({ outcome }: { outcome: Outcome }) {
 	const lines = [
 		{
 			label: "Recruiter hours",
-			value: formatWhole(hours.of(outcome.savings.recruiterHours).toNumber()),
+			value: formatWhole(hours.of(outcome.savings.hours.recruiter).toNumber()),
 		},
-		{ label: "Senior hours", value: formatWhole(hours.of(outcome.savings.seniorHours).toNumber()) },
+		{
+			label: "Senior hours",
+			value: formatWhole(hours.of(outcome.savings.hours.senior).toNumber()),
+		},
 		{ label: "Their time costs", value: formatEgp(outcome.savings.saved) },
 		{ label: "Our price", value: formatEgp(outcome.job.revenue) },
 	];
@@ -37,7 +40,7 @@ export function Savings({ outcome }: { outcome: Outcome }) {
 				))}
 				<Row tone="total">
 					<RowHead>Net saving</RowHead>
-					<Cell align="end">{formatEgp(outcome.netSaved)}</Cell>
+					<Cell align="end">{formatEgp(outcome.net)}</Cell>
 				</Row>
 			</Table>
 			<Bar part={outcome.job.revenue} whole={outcome.savings.saved} />

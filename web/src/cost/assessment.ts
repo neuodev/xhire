@@ -20,10 +20,8 @@
  * at /dev/pricing recomputes.
  */
 
-import type { LlmModel } from "@xhire/common";
-
-import { clefItem, type Stage } from "@/cost/calc";
-import type { ClefModel } from "@/cost/rates";
+import { buildClefItem, type Stage } from "@/cost/calc";
+import type { ClefModel, SummaryModel } from "@/cost/rates";
 import { costSummary } from "@/cost/summary";
 
 /** The Clef model judging the submission. Swap in "clef-flash" for a cheaper one. */
@@ -33,41 +31,40 @@ const model: ClefModel = "clef";
 const TOKENS_PER_QUESTION = 60;
 
 /**
- * The Clef request, its questions and the state it reads, sized so the two add up to what the
- * measured request read: 24,180 + 21 × 60 = 25,440 tokens. 21 questions: 12 rubric checks and
- * the 9 quality ones.
+ * The Clef request, its questions and the state it reads (in tokens), sized so the two add up to
+ * what the measured request read: 24,180 + 21 × 60 = 25,440 tokens. 21 questions: 12 rubric
+ * checks and the 9 quality ones.
  */
 const request = {
-	stateTokens: 24_180,
+	state: 24_180,
 	questions: 21,
 };
 
 /**
- * The assessment review, as the simulator at /dev/pricing prices it, per candidate, its summary
- * written by `summarizer`.
+ * Builds the assessment review, as the simulator at /dev/pricing prices it, per candidate, its
+ * summary written by `summarizer`.
  */
-export function assessmentFor({ summarizer }: { summarizer: LlmModel }): Stage {
+export function buildAssessmentStage({ summarizer }: { summarizer: SummaryModel }): Stage {
 	return {
 		name: "Assessment review",
 		items: [
-			clefItem({
+			buildClefItem({
 				name: "Clef: submission",
 				why: "Judge the repository against the task's rubric and on its quality.",
 				model,
-				stateTokens: request.stateTokens,
+				tokens: { state: request.state, question: TOKENS_PER_QUESTION },
 				questions: request.questions,
-				tokensPerQuestion: TOKENS_PER_QUESTION,
-				requestsPerCandidate: 1,
+				requests: 1,
 			}),
 			costSummary({
 				subject: "submission",
 				model: summarizer,
-				sources: request.stateTokens,
+				sources: request.state,
 				findings: request.questions,
 			}),
 		],
 		pricing: {
-			roundUpTo: 1,
+			step: 1,
 		},
 	};
 }
