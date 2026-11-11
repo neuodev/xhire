@@ -68,7 +68,7 @@ export async function summarizeAnalysis(state: ApplicationState): Promise<void> 
 /**
  * Writes the CV's summary, in three steps:
  *
- *   1. read its sources, render the message Haiku reads from them, and keep it in the bucket;
+ *   1. read its sources and the job, render the message Haiku reads from them, and keep it in the bucket;
  *   2. draft: ask Haiku, and again with feedback while it breaks a rule (drafting.ts);
  *   3. save it, with Haiku's whole answer beside what it read.
  *
@@ -78,14 +78,14 @@ async function writeCvSummary(applicationId: ApplicationId): Promise<void> {
 	/** Step 1: what Haiku reads, kept before it is sent. */
 	const sources = await readCvSummarySources(applicationId);
 	if (sources === null) return;
-	const message = renderCvSummaryMessage(sources);
+	const applicant = await loadApplication(applicationId);
+	const message = renderCvSummaryMessage(applicant.brief, sources);
 	const cvSummaryFiles = SOURCE_SUMMARY_FILES.cv;
 	const promptKey = cvSummaryFiles.prompt(applicationId);
 	const schemaKey = cvSummaryFiles.schema(applicationId);
 	await storeCvSummaryPrompt({ promptKey, schemaKey, message });
 
 	/** Step 2: the answer, or null once no attempt kept every rule. */
-	const applicant = await loadApplication(applicationId);
 	const answer = await draftAnswer<SummaryAnswer>({
 		applicant,
 		prompt: promptKey,
@@ -119,14 +119,14 @@ async function writeLinkedinSummary(applicationId: ApplicationId): Promise<void>
 	/** Step 1: what Haiku reads, kept before it is sent. */
 	const sources = await readLinkedinSummarySources(applicationId);
 	if (sources === null) return;
-	const message = renderLinkedinSummaryMessage(sources);
+	const applicant = await loadApplication(applicationId);
+	const message = renderLinkedinSummaryMessage(applicant.brief, sources);
 	const linkedinSummaryFiles = SOURCE_SUMMARY_FILES.linkedin;
 	const promptKey = linkedinSummaryFiles.prompt(applicationId);
 	const schemaKey = linkedinSummaryFiles.schema(applicationId);
 	await storeLinkedinSummaryPrompt({ promptKey, schemaKey, message });
 
 	/** Step 2: the answer, or null once no attempt kept every rule. */
-	const applicant = await loadApplication(applicationId);
 	const answer = await draftAnswer<SummaryAnswer>({
 		applicant,
 		prompt: promptKey,
@@ -160,14 +160,14 @@ async function writeGithubSummary(applicationId: ApplicationId): Promise<void> {
 	/** Step 1: what Haiku reads, kept before it is sent. */
 	const sources = await readGithubSummarySources(applicationId);
 	if (sources === null) return;
-	const message = renderGithubSummaryMessage(sources);
+	const applicant = await loadApplication(applicationId);
+	const message = renderGithubSummaryMessage(applicant.brief, sources);
 	const githubSummaryFiles = SOURCE_SUMMARY_FILES.github;
 	const promptKey = githubSummaryFiles.prompt(applicationId);
 	const schemaKey = githubSummaryFiles.schema(applicationId);
 	await storeGithubSummaryPrompt({ promptKey, schemaKey, message });
 
 	/** Step 2: the answer, or null once no attempt kept every rule. */
-	const applicant = await loadApplication(applicationId);
 	const answer = await draftAnswer<SummaryAnswer>({
 		applicant,
 		prompt: promptKey,
@@ -210,14 +210,14 @@ async function writeAssessmentSummary(applicationId: ApplicationId): Promise<voi
 	/** Step 1: what Haiku reads, kept before it is sent. */
 	const sources = await readAssessmentSummarySources(applicationId);
 	if (sources === null) return;
-	const message = renderAssessmentSummaryMessage(sources);
+	const applicant = await loadApplication(applicationId);
+	const message = renderAssessmentSummaryMessage(applicant.brief, sources);
 	const assessmentSummaryFiles = storage.applications.assessment.prompts.summary;
 	const promptKey = assessmentSummaryFiles.prompt(applicationId);
 	const schemaKey = assessmentSummaryFiles.schema(applicationId);
 	await storeAssessmentSummaryPrompt({ promptKey, schemaKey, message });
 
 	/** Step 2: the answer, or null once no attempt kept every rule. */
-	const applicant = await loadApplication(applicationId);
 	const answer = await draftAnswer<SummaryAnswer>({
 		applicant,
 		prompt: promptKey,
@@ -260,14 +260,14 @@ async function writeScreeningSummary(applicationId: ApplicationId): Promise<void
 	/** Step 1: what Haiku reads, kept before it is sent. */
 	const sources = await readScreeningSummarySources(applicationId);
 	if (sources === null) return;
-	const message = renderScreeningSummaryMessage(sources);
+	const applicant = await loadApplication(applicationId);
+	const message = renderScreeningSummaryMessage(applicant.brief, sources);
 	const screeningSummaryFiles = storage.applications.interviews.screening.prompts.summary;
 	const promptKey = screeningSummaryFiles.prompt(applicationId);
 	const schemaKey = screeningSummaryFiles.schema(applicationId);
 	await storeScreeningSummaryPrompt({ promptKey, schemaKey, message });
 
 	/** Step 2: the answer, or null once no attempt kept every rule. */
-	const applicant = await loadApplication(applicationId);
 	const answer = await draftAnswer<SummaryAnswer>({
 		applicant,
 		prompt: promptKey,
@@ -310,14 +310,14 @@ async function writeTechnicalSummary(applicationId: ApplicationId): Promise<void
 	/** Step 1: what Haiku reads, kept before it is sent. */
 	const sources = await readTechnicalSummarySources(applicationId);
 	if (sources === null) return;
-	const message = renderTechnicalSummaryMessage(sources);
+	const applicant = await loadApplication(applicationId);
+	const message = renderTechnicalSummaryMessage(applicant.brief, sources);
 	const technicalSummaryFiles = storage.applications.interviews.technical.prompts.summary;
 	const promptKey = technicalSummaryFiles.prompt(applicationId);
 	const schemaKey = technicalSummaryFiles.schema(applicationId);
 	await storeTechnicalSummaryPrompt({ promptKey, schemaKey, message });
 
 	/** Step 2: the answer, or null once no attempt kept every rule. */
-	const applicant = await loadApplication(applicationId);
 	const answer = await draftAnswer<SummaryAnswer>({
 		applicant,
 		prompt: promptKey,

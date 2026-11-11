@@ -11,7 +11,7 @@ import { type ApplicationId, storage } from "@xhire/common";
 import { models } from "@xhire/db/node";
 
 import { outputFormat, received } from "@/clients/anthropic";
-import { putJson, putText, readR2File } from "@/clients/r2";
+import { putJson, putText } from "@/clients/r2";
 import { storeRequestAndAsk } from "@/shared/ask";
 import type { Asked, CheckedAnswer, Feedback } from "@/shared/attempts";
 import { readClefQuestions } from "@/shared/judge";
@@ -24,8 +24,8 @@ import { buildSummaryRequest, readSummaryAnswer } from "@/summary/request";
 import type { SummaryAnswer } from "@/summary/shared";
 
 /**
- * What the assessment's summary is written from: the prompt Clef read, the questions it was asked and
- * what it answered, and what our code counted. Null when Clef read no submission: not evaluated yet,
+ * What the assessment's summary is written from: the questions Clef was asked and what it answered, and
+ * what our code counted. Null when Clef read no submission: not evaluated yet,
  * or nothing in the archive to read. Reads only.
  */
 export async function readAssessmentSummarySources(
@@ -38,13 +38,11 @@ export async function readAssessmentSummarySources(
 	const submissionCounts = assessmentReport.summary;
 	if (submissionCounts === null) return null;
 
-	const [clefPrompt, clefQuestions] = await Promise.all([
-		readR2File(assessmentReport.prompt),
-		readClefQuestions(storage.applications.assessment.prompts.evaluation.questions(applicationId)),
-	]);
-	if (clefPrompt === null || clefQuestions === null) return null;
+	const clefQuestions = await readClefQuestions(
+		storage.applications.assessment.prompts.evaluation.questions(applicationId),
+	);
+	if (clefQuestions === null) return null;
 	return {
-		clefPrompt,
 		clefQuestions,
 		clefAnswers: assessmentReport.answers,
 		counts: {

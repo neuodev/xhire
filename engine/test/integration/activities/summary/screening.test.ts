@@ -36,10 +36,7 @@ const EVALUATION_FILES = storage.applications.interviews.screening.prompts.evalu
 /** The screening summary's files, as the workflow names them. */
 const SCREENING_SUMMARY_FILES = storage.applications.interviews.screening.prompts.summary;
 
-/** The prompt Clef read about the interview: a call dropped, and the candidate joined again. */
-const CLEF_PROMPT = "# Transcript\n\n## Call 1\n\nI led the rewrite.\n\n## Call 2\n\nIn Go.";
-
-/** The question Clef was asked over it. */
+/** The question Clef was asked about the interview. */
 const CLEF_QUESTIONS: ClefQuestions = {
 	experience: {
 		type: "choice",
@@ -89,9 +86,8 @@ async function invite(): Promise<{ applicationId: ApplicationId; interviewId: In
 	return { applicationId, interviewId };
 }
 
-/** Saves the interview's evaluation, and keeps what Clef read where it read it. */
+/** Saves the interview's evaluation, and keeps the questions Clef was asked where it was asked them. */
 async function evaluateInterview(applicationId: ApplicationId, interviewId: InterviewId) {
-	put(EVALUATION_FILES.prompt(applicationId), new TextEncoder().encode(CLEF_PROMPT));
 	put(
 		EVALUATION_FILES.questions(applicationId),
 		new TextEncoder().encode(JSON.stringify(CLEF_QUESTIONS)),
@@ -132,12 +128,11 @@ afterAll(() => {
 });
 
 describe("readScreeningSummarySources", () => {
-	it("gives the prompt Clef read, every call in order, its questions and answers, and the measures", async () => {
+	it("gives the questions Clef was asked and its answers, and the measures", async () => {
 		const { applicationId, interviewId } = await invite();
 		await evaluateInterview(applicationId, interviewId);
 
 		expect(await readScreeningSummarySources(applicationId)).toEqual({
-			clefPrompt: CLEF_PROMPT,
 			clefQuestions: CLEF_QUESTIONS,
 			clefAnswers: { experience: { concrete: 0.8, vague: 0.2 } },
 			measures: MEASURES,
@@ -158,7 +153,7 @@ describe("readScreeningSummarySources", () => {
 		expect(await readScreeningSummarySources(applicationId)).toBeNull();
 	});
 
-	it("gives nothing when the bucket no longer keeps what Clef read", async () => {
+	it("gives nothing when the bucket no longer keeps the questions Clef was asked", async () => {
 		const { applicationId, interviewId } = await invite();
 		await models.interviews.saveEvaluation({
 			interviewId,

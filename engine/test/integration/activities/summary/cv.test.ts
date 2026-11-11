@@ -22,7 +22,7 @@ import { CvSummarySchema } from "@/summary/cv";
 import { summaryRevision } from "@/summary/shared";
 
 /** The local bucket the engine reads and writes, set before the first read. */
-const { put, text, stubEnv } = await localBucket("xhire");
+const { text, stubEnv } = await localBucket("xhire");
 
 /** The CV summary's files, as the workflow names them. */
 const CV_SUMMARY_FILES = storage.applications.analysis.prompts.summary.cv;
@@ -34,13 +34,9 @@ function kept(key: string): string {
 	return found;
 }
 
-/** Saves what reading the CV found, its text kept where Clef read it. */
+/** Saves what reading the CV found. */
 async function analyzeCv(applicationId: ApplicationId): Promise<void> {
 	const prompt = storage.applications.analysis.prompts.cv.prompt(applicationId);
-	put(
-		prompt,
-		new TextEncoder().encode("# Job\n\nSenior Backend Engineer\n\n# Candidate's CV\n\nSara"),
-	);
 	await models.analyses.save({
 		applicationId,
 		source: "cv",
@@ -78,12 +74,11 @@ afterAll(() => {
 });
 
 describe("readCvSummarySources", () => {
-	it("gives the prompt Clef read, and what it answered", async () => {
+	it("gives what Clef answered", async () => {
 		const applicationId = await application({ linkedin: null });
 		await analyzeCv(applicationId);
 
 		expect(await readCvSummarySources(applicationId)).toEqual({
-			clefPrompt: "# Job\n\nSenior Backend Engineer\n\n# Candidate's CV\n\nSara",
 			clefAnswers: { seniority: { senior: 0.8, mid: 0.2 } },
 		});
 	});

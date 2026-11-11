@@ -12,7 +12,7 @@ import { models } from "@xhire/db/node";
 import type { GithubReport } from "@xhire/db/schemas";
 
 import { outputFormat, received } from "@/clients/anthropic";
-import { putJson, putText, readR2File } from "@/clients/r2";
+import { putJson, putText } from "@/clients/r2";
 import { storeRequestAndAsk } from "@/shared/ask";
 import type { Asked, CheckedAnswer, Feedback } from "@/shared/attempts";
 import { readClefQuestions } from "@/shared/judge";
@@ -29,23 +29,24 @@ import type { SummaryAnswer } from "@/summary/shared";
 const GITHUB_FILES = storage.applications.analysis.prompts.github;
 
 /**
- * What the GitHub's summary is written from: the prompts Clef read to pick the repositories and to judge
- * the pull requests, what our code counted, and each repository read closely with the questions Clef
- * was asked about it. Null when Clef picked from no repository: none given, one we could not read, or
+ * What the GitHub's summary is written from: what our code counted, the questions Clef was asked about
+ * the pull requests and what it answered, and each repository read closely with the questions Clef was
+ * asked about it. Null when Clef picked from no repository: none given, one we could not read, or
  * one with no repository of their own. Reads only.
  */
 export async function readGithubSummarySources(
 	applicationId: ApplicationId,
 ): Promise<GithubSummarySources | null> {
-	/** A GitHub that was skipped has nothing picked, and no open source. */
+	/**
+	 * A GitHub that was skipped has nothing picked, and no open source; one with no repository of their
+	 * own asked Clef nothing to pick from.
+	 */
 	const githubReport = await models.analyses.githubReport(applicationId);
-	if (githubReport === null || githubReport.pick === null || githubReport.openSource === null)
-		return null;
+	if (githubReport === null || githubReport.openSource === null) return null;
+	if (githubReport.pick === null || githubReport.pick.prompt === null) return null;
 	const openSource = githubReport.openSource;
 
-	const [pickPrompt, pullRequestsPrompt, pullRequestQuestions, repositories] = await Promise.all([
-		readR2File(githubReport.pick.prompt),
-		readR2File(openSource.prompt),
+	const [pullRequestQuestions, repositories] = await Promise.all([
 		readClefQuestions(GITHUB_FILES.pullRequests.questions(applicationId)),
 		Promise.all(
 			githubReport.repositories.map((closelyRead) =>
@@ -53,10 +54,7 @@ export async function readGithubSummarySources(
 			),
 		),
 	]);
-	if (pickPrompt === null) return null;
 	return {
-		pickPrompt,
-		pullRequestsPrompt,
 		activity: githubReport.activity,
 		openSource: {
 			level: openSource.level,

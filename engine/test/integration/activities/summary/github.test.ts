@@ -31,13 +31,6 @@ const GITHUB_FILES = storage.applications.analysis.prompts.github;
 /** The GitHub summary's files, as the workflow names them. */
 const GITHUB_SUMMARY_FILES = storage.applications.analysis.prompts.summary.github;
 
-/** The prompt Clef picked the repositories from. */
-const PICK_PROMPT =
-	"# Job\n\nSenior Backend Engineer\n\n# Candidate's GitHub repositories\n\nledger";
-
-/** The prompt Clef judged their pull requests from. */
-const PULL_REQUESTS_PROMPT = "# Their pull requests\n\n## Pull request 1: Fix rounding";
-
 /** The question Clef was asked about the repository it read closely. */
 const REPOSITORY_QUESTIONS: ClefQuestions = {
 	tests: {
@@ -67,7 +60,7 @@ function kept(key: string): string {
 }
 
 /**
- * Saves what reading the GitHub found, each prompt and its questions kept where Clef read them; with
+ * Saves what reading the GitHub found, each request's questions kept where Clef was asked them; with
  * `pullRequests` false, Clef was asked nothing about pull requests.
  */
 async function analyzeGithub({
@@ -79,18 +72,15 @@ async function analyzeGithub({
 }): Promise<GithubReport> {
 	const pickPrompt = GITHUB_FILES.pick.prompt(applicationId);
 	const pullRequestsPrompt = GITHUB_FILES.pullRequests.prompt(applicationId);
-	put(pickPrompt, encoder.encode(PICK_PROMPT));
 	put(
 		GITHUB_FILES.repositories.repository.questions(applicationId, "ledger"),
 		encoder.encode(JSON.stringify(REPOSITORY_QUESTIONS)),
 	);
-	if (pullRequests) {
-		put(pullRequestsPrompt, encoder.encode(PULL_REQUESTS_PROMPT));
+	if (pullRequests)
 		put(
 			GITHUB_FILES.pullRequests.questions(applicationId),
 			encoder.encode(JSON.stringify(PULL_REQUEST_QUESTIONS)),
 		);
-	}
 	const report: GithubReport = {
 		...githubReport,
 		pick: { repositories: ["ledger"], answers: {}, prompt: pickPrompt },
@@ -138,13 +128,11 @@ afterAll(() => {
 });
 
 describe("readGithubSummarySources", () => {
-	it("gives the prompts Clef read, what our code counted, and each repository with its questions", async () => {
+	it("gives what our code counted, the pull requests' questions, and each repository with its questions", async () => {
 		const applicationId = await application({ linkedin: null, github: "sara" });
 		const report = await analyzeGithub({ applicationId, pullRequests: true });
 
 		expect(await readGithubSummarySources(applicationId)).toEqual({
-			pickPrompt: PICK_PROMPT,
-			pullRequestsPrompt: PULL_REQUESTS_PROMPT,
 			activity: report.activity,
 			openSource: { level: "occasional", mergedCount: 1, pullRequestCount: 3, issueCount: 2 },
 			pullRequestQuestions: PULL_REQUEST_QUESTIONS,
@@ -161,12 +149,11 @@ describe("readGithubSummarySources", () => {
 		});
 	});
 
-	it("gives no pull requests' prompt or questions when Clef was asked nothing about them", async () => {
+	it("gives no pull requests' questions when Clef was asked nothing about them", async () => {
 		const applicationId = await application({ linkedin: null, github: "sara" });
 		await analyzeGithub({ applicationId, pullRequests: false });
 
 		expect(await readGithubSummarySources(applicationId)).toMatchObject({
-			pullRequestsPrompt: null,
 			pullRequestQuestions: null,
 			pullRequestAnswers: {},
 		});
@@ -249,7 +236,9 @@ describe("askForGithubSummary", () => {
 	it("names the rules a summary breaks", async () => {
 		const applicationId = await application({ linkedin: null, github: "sara" });
 		serveHaiku(
-			githubSummary({ discreet: { rationale: "It quotes a token.", isSatisfied: false } }),
+			githubSummary({
+				focused: { rationale: "It judges a repository not read closely.", isSatisfied: false },
+			}),
 		);
 
 		const asked = await askInActivity({
@@ -261,7 +250,9 @@ describe("askForGithubSummary", () => {
 
 		expect(asked).toMatchObject({
 			kind: "answered",
-			checked: { failed: [{ key: "discreet", rationale: "It quotes a token." }] },
+			checked: {
+				failed: [{ key: "focused", rationale: "It judges a repository not read closely." }],
+			},
 		});
 	});
 });

@@ -1,16 +1,14 @@
 /**
- * What Haiku reads to summarise the GitHub: what reading it found (github/questions.ts) and what our
- * code counted of it (github/measures.ts), in words, from the prompts Clef read to pick the repositories
- * (github/state.ts: the job, then each repository with its README's opening) and to judge their pull
- * requests. The repositories' code stays out: too long to read again, and what it showed is in the
- * findings.
+ * What Haiku reads to summarise the GitHub: the job, what our code counted of it (github/measures.ts),
+ * then what reading it found (github/questions.ts), each finding with what its answer means.
  *
  * - `githubSummaryInstructions`, the system prompt: every summary's rules, and the GitHub's own.
- * - `renderGithubSummaryMessage`, the message: the prompts Clef read, the counts, then what Clef found.
+ * - `renderGithubSummaryMessage`, the message: the job, the counts, then what Clef found.
  */
 import { type ClefQuestions, check, prompt, render, section } from "@xhire/common";
 import type { GithubReport } from "@xhire/db/schemas";
 
+import { buildJobValues, type JobBrief, jobSection } from "@/shared/job";
 import {
 	buildSummarySchema,
 	finding,
@@ -28,12 +26,8 @@ export const githubSummaryInstructions = prompt(
 	section({
 		title: "The GitHub",
 		body: `
-			- The sources list every repository the candidate owns, each with its README's opening, then
-			  their pull requests to others' repositories. The analysis read closely only the repositories
-			  its findings name: judge how the candidate builds software from those alone.
-			- A README is the candidate's own words about their project: report it as theirs, not as fact.
-			- Contributions, commits and open source were counted by our code: they are facts.
-			- Never repeat a password, key or token the sources show.
+			- The analysis read closely only the repositories its findings name: judge how the candidate
+			  builds software from those alone.
 		`,
 	}),
 	summaryRules,
@@ -45,7 +39,6 @@ export const GithubSummarySchema = buildSummarySchema({
 	focused: check(
 		"Does the summary judge how the candidate builds software only from the repositories the analysis read closely?",
 	),
-	discreet: check("Does the summary repeat no password, key or token from the sources?"),
 });
 
 /** "- Contributions over the last year: weekly, 480 on 120 days." */
@@ -92,22 +85,9 @@ const repository = section({
 	},
 });
 
-/** The message's template: the prompts Clef read, the counts, then what Clef found. */
+/** The message's template: the job, the counts, then what Clef found. */
 const messageTemplate = prompt(
-	section({
-		title: "What the analysis read",
-		body: `
-			<sources>
-			{pickPrompt}
-
-			{pullRequestsPrompt}
-			</sources>
-		`,
-		variables: {
-			pickPrompt: render.string(),
-			pullRequestsPrompt: render.optionalString("(no pull requests to others' repositories)"),
-		},
-	}),
+	jobSection,
 	section({
 		title: "What the analysis measured of the GitHub",
 		body: `
@@ -148,12 +128,8 @@ export type RepositorySummarySources = {
 	clefAnswers: GithubReport["repositories"][number]["answers"];
 };
 
-/** Everything the message is made of. */
+/** Everything the message is made of, besides the job. */
 export type GithubSummarySources = {
-	/** The prompt Clef picked the repositories from: the job, then each with its README's opening. */
-	pickPrompt: string;
-	/** The prompt Clef judged their pull requests from; null with none to judge. */
-	pullRequestsPrompt: string | null;
 	/** How regularly they contribute, over the year and its last half; null with no calendar. */
 	activity: GithubReport["activity"];
 	/** Their work on others' repositories, as our code counted it. */
@@ -179,14 +155,11 @@ function listActivityPeriods(activity: GithubSummarySources["activity"]) {
 }
 
 /**
- * The message, for this candidate:
+ * The message, for this candidate and the job they applied to:
  *
- *   renderGithubSummaryMessage({ pickPrompt, pullRequestsPrompt, activity, … }) →
- *     # What the analysis read
- *     <sources>
- *     # Job …
- *     # Their pull requests …
- *     </sources>
+ *   renderGithubSummaryMessage(job, { activity, openSource, … }) →
+ *     # Job
+ *     The job the candidate applied to. …
  *     # What the analysis measured of the GitHub
  *     - Contributions over the last year: weekly, 480 on 120 days.
  *     # What the analysis found about each repository it read closely
@@ -194,10 +167,9 @@ function listActivityPeriods(activity: GithubSummarySources["activity"]) {
  *     # What the analysis found about their pull requests
  *     - Pull request 1 (# Their pull requests): what kind of change does it make? …
  */
-export function renderGithubSummaryMessage(sources: GithubSummarySources): string {
+export function renderGithubSummaryMessage(job: JobBrief, sources: GithubSummarySources): string {
 	return messageTemplate.render({
-		pickPrompt: sources.pickPrompt,
-		pullRequestsPrompt: sources.pullRequestsPrompt,
+		...buildJobValues(job),
 		activity: listActivityPeriods(sources.activity),
 		openSource: sources.openSource,
 		repositories: sources.repositories.map((closelyRead) => ({

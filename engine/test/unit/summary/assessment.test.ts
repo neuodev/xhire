@@ -1,3 +1,4 @@
+import { brief } from "@test/linkedin";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -7,7 +8,6 @@ import {
 
 /** What the assessment's summary reads: a rubric check met, and what our code counted. */
 const SOURCES: AssessmentSummarySources = {
-	clefPrompt: "# Assessment\n\nBuild a rate limiter.",
 	clefQuestions: {
 		"rubric-1": {
 			type: "choice",
@@ -25,12 +25,10 @@ const SOURCES: AssessmentSummarySources = {
 };
 
 describe("renderAssessmentSummaryMessage", () => {
-	it("puts the text Clef read between tags, then what our code counted, then each finding", () => {
-		const message = renderAssessmentSummaryMessage(SOURCES);
+	it("opens with the job, then what our code counted, then each finding", () => {
+		const message = renderAssessmentSummaryMessage(brief, SOURCES);
 
-		expect(message).toContain(
-			"# What the analysis read\n\n<sources>\n# Assessment\n\nBuild a rate limiter.\n</sources>",
-		);
+		expect(message).toMatch(/^# Job\n\n.*\n\nRole: Senior Backend Engineer/);
 		expect(message).toContain(
 			[
 				"# What the analysis measured of the submission",
@@ -47,7 +45,7 @@ describe("renderAssessmentSummaryMessage", () => {
 	});
 
 	it("says when Clef found nothing", () => {
-		expect(renderAssessmentSummaryMessage({ ...SOURCES, clefAnswers: {} })).toContain(
+		expect(renderAssessmentSummaryMessage(brief, { ...SOURCES, clefAnswers: {} })).toContain(
 			"# What the analysis found about the submission\n\n(nothing)",
 		);
 	});

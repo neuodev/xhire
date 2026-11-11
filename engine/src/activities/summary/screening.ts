@@ -11,7 +11,7 @@ import { type ApplicationId, storage } from "@xhire/common";
 import { models } from "@xhire/db/node";
 
 import { outputFormat, received } from "@/clients/anthropic";
-import { putJson, putText, readR2File } from "@/clients/r2";
+import { putJson, putText } from "@/clients/r2";
 import { storeRequestAndAsk } from "@/shared/ask";
 import type { Asked, CheckedAnswer, Feedback } from "@/shared/attempts";
 import { readClefQuestions } from "@/shared/judge";
@@ -24,27 +24,22 @@ import {
 import type { SummaryAnswer } from "@/summary/shared";
 
 /**
- * What the screening interview's summary is written from: the prompt Clef read, the questions it was
- * asked and what it answered, and what our code measured. Null when Clef read no interview: not
- * evaluated, or skipped with nothing said to read. Reads only.
+ * What the screening interview's summary is written from: the questions Clef was asked and what it
+ * answered, and what our code measured. Null when Clef read no interview: not evaluated, or skipped with
+ * nothing said to read. Reads only.
  */
 export async function readScreeningSummarySources(
 	applicationId: ApplicationId,
 ): Promise<ScreeningSummarySources | null> {
-	/** A skipped evaluation sent Clef nothing. */
+	/** A skipped evaluation asked Clef nothing. */
 	const screeningReport = await models.interviews.screeningReport(applicationId);
-	if (screeningReport === null) return null;
-	const clefPromptKey = screeningReport.prompt;
-	if (clefPromptKey === null) return null;
+	if (screeningReport === null || screeningReport.skipped !== null) return null;
 
-	const evaluationFiles = storage.applications.interviews.screening.prompts.evaluation;
-	const [clefPrompt, clefQuestions] = await Promise.all([
-		readR2File(clefPromptKey),
-		readClefQuestions(evaluationFiles.questions(applicationId)),
-	]);
-	if (clefPrompt === null || clefQuestions === null) return null;
+	const clefQuestions = await readClefQuestions(
+		storage.applications.interviews.screening.prompts.evaluation.questions(applicationId),
+	);
+	if (clefQuestions === null) return null;
 	return {
-		clefPrompt,
 		clefQuestions,
 		clefAnswers: screeningReport.answers,
 		measures: screeningReport.summary,

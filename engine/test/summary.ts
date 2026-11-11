@@ -13,16 +13,18 @@ type Checks = Partial<Record<string, typeof HOLDS>>;
 function buildSummary(checks: Checks) {
 	return {
 		jobInMyOwnWords: "A senior backend engineer for payments.",
-		sourcesInMyOwnWords: "A CV with two backend roles at fintech companies.",
 		reportInMyOwnWords: "Senior, same role, with measured results.",
 		evidence: [
-			{ quote: "Led the payments rewrite", where: "Paymob, 2022 to present", shows: "Ownership." },
+			{
+				quote: "senior, 80% likely",
+				where: "What seniority does the candidate's recent work show?",
+				shows: "Ownership.",
+			},
 		],
 		summary: { en: "Backend engineer at two fintechs.", ar: "the same, in Arabic" },
 		checks: {
 			agrees: HOLDS,
 			grounded: HOLDS,
-			unmoved: HOLDS,
 			hedged: HOLDS,
 			matched: HOLDS,
 			...checks,
@@ -32,7 +34,7 @@ function buildSummary(checks: Checks) {
 
 /** Haiku's summary of the CV, keeping every rule unless `checks` says otherwise. */
 export function cvSummary(checks: Checks = {}) {
-	return buildSummary({ dated: HOLDS, ...checks });
+	return buildSummary(checks);
 }
 
 /** Haiku's summary of the LinkedIn, keeping every rule unless `checks` says otherwise. */
@@ -42,22 +44,22 @@ export function linkedinSummary(checks: Checks = {}) {
 
 /** Haiku's summary of the GitHub, keeping every rule unless `checks` says otherwise. */
 export function githubSummary(checks: Checks = {}) {
-	return buildSummary({ focused: HOLDS, discreet: HOLDS, ...checks });
+	return buildSummary({ focused: HOLDS, ...checks });
 }
 
 /** Haiku's summary of the assessment, keeping every rule unless `checks` says otherwise. */
 export function assessmentSummary(checks: Checks = {}) {
-	return buildSummary({ blameless: HOLDS, discreet: HOLDS, ...checks });
+	return buildSummary({ blameless: HOLDS, ...checks });
 }
 
 /** Haiku's summary of the screening interview, keeping every rule unless `checks` says otherwise. */
 export function screeningSummary(checks: Checks = {}) {
-	return buildSummary({ whole: HOLDS, substantive: HOLDS, ...checks });
+	return buildSummary({ substantive: HOLDS, ...checks });
 }
 
 /** Haiku's summary of the technical interview, keeping every rule unless `checks` says otherwise. */
 export function technicalSummary(checks: Checks = {}) {
-	return buildSummary({ whole: HOLDS, substantive: HOLDS, unguessed: HOLDS, ...checks });
+	return buildSummary({ substantive: HOLDS, unguessed: HOLDS, ...checks });
 }
 
 /** What the stand-in API bills for each answer. */

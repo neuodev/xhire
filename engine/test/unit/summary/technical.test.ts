@@ -1,22 +1,19 @@
+import { brief } from "@test/linkedin";
 import { describe, expect, it } from "vitest";
 
 import { renderTechnicalSummaryMessage, type TechnicalSummarySources } from "@/summary/technical";
 
 /** What the technical interview's summary reads: both halves judged, a finding each, and the measures. */
 const SOURCES: TechnicalSummarySources = {
-	assessmentReview: {
-		clefPrompt: "# Transcript\n\n## Call 1\n\nThe limiter refills per key.",
-		clefQuestions: {
+	clefQuestions: {
+		assessmentReview: {
 			understanding: {
 				type: "choice",
 				instructions: "Does the candidate understand what the lines really do?",
 				criteria: { accurate: "Says what they do.", partial: "Misses a case." },
 			},
 		},
-	},
-	dsaQuestion: {
-		clefPrompt: "# Transcript\n\n## Call 1\n\nA sliding window.\n\n## Call 2\n\nNow in O(n).",
-		clefQuestions: {
+		dsaQuestion: {
 			correct: {
 				type: "choice",
 				instructions: "Does the solution solve the question?",
@@ -39,15 +36,10 @@ const SOURCES: TechnicalSummarySources = {
 };
 
 describe("renderTechnicalSummaryMessage", () => {
-	it("puts each text Clef read between tags, then what our code measured, then each half's findings", () => {
-		const message = renderTechnicalSummaryMessage(SOURCES);
+	it("opens with the job, then what our code measured, then each half's findings", () => {
+		const message = renderTechnicalSummaryMessage(brief, SOURCES);
 
-		expect(message).toContain(
-			"# What the analysis read of the assessment review\n\n<sources>\n# Transcript\n\n## Call 1\n\nThe limiter refills per key.\n</sources>",
-		);
-		expect(message).toContain(
-			"# What the analysis read of the DSA question\n\n<sources>\n# Transcript\n\n## Call 1\n\nA sliding window.\n\n## Call 2\n\nNow in O(n).\n</sources>",
-		);
+		expect(message).toMatch(/^# Job\n\n.*\n\nRole: Senior Backend Engineer/);
 		expect(message).toContain(
 			[
 				"# What the analysis measured of the interview",
@@ -67,17 +59,13 @@ describe("renderTechnicalSummaryMessage", () => {
 		);
 	});
 
-	it("says what the analysis read nothing of, and found nothing about", () => {
-		const message = renderTechnicalSummaryMessage({
+	it("says when Clef found nothing about a half it was not asked about", () => {
+		const message = renderTechnicalSummaryMessage(brief, {
 			...SOURCES,
-			dsaQuestion: { clefPrompt: null, clefQuestions: null },
-			clefAnswers: { understanding: { accurate: 0.75, partial: 0.25 } },
+			clefQuestions: { ...SOURCES.clefQuestions, dsaQuestion: null },
 			measures: { ...SOURCES.measures, handover: false },
 		});
 
-		expect(message).toContain(
-			"# What the analysis read of the DSA question\n\n<sources>\n(nothing: the call never reached this half, or nothing was said in it)\n</sources>",
-		);
 		expect(message).toContain("- Moved on to the DSA question: no.");
 		expect(message).toContain("# What the analysis found about the DSA question\n\n(nothing)");
 	});
