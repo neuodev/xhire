@@ -26,14 +26,14 @@ export const SUMMARY_VERSION = 1;
 const EnglishTextSchema = z
 	.string()
 	.min(1)
-	.describe("The summary in English, for the recruiter: two to four plain sentences.");
+	.describe("The summary in English, for the recruiter: short, plain and quick to read.");
 
 /** The summary in Arabic. */
 const ArabicTextSchema = z
 	.string()
 	.min(1)
 	.describe(
-		"The summary in Arabic, for the recruiter: two to four plain sentences, saying what the English does.",
+		"The summary in Arabic, for the recruiter: concise, plain and quick to read, saying what the English does.",
 	);
 
 /** What the summary's text holds, by the language it is written in. */
@@ -84,8 +84,9 @@ export const messageRules = section({
 export const summaryRules = section({
 	title: "The summary",
 	body: `
-		- Two to four plain sentences a busy recruiter reads in seconds.
-		- Say what the stage found, never whether to hire the candidate.
+		- Write for a recruiter who reads it at a glance: plain words, no filler, the most telling
+		  point first.
+		- Say what the stage found, and what it means for the job the message describes.
 		- Say what the findings show of the candidate, never how they were found: no probabilities,
 		  questions or classifier.
 		- Where the analysis was unsure, say so in words ("seems", "may", "unclear"), and state as
@@ -134,6 +135,18 @@ export const finding = section({
 	},
 });
 
+/** One finding: a question Clef was asked, the answer it found likeliest, and what that answer means. */
+export type Finding = {
+	/** The question, as Clef was asked it. */
+	question: string;
+	/** The answer it found likeliest. */
+	option: string;
+	/** How likely it found that answer, from 0 to 1. */
+	probability: number;
+	/** What the answer means; undefined when the question does not describe it. */
+	meaning: string | undefined;
+};
+
 /**
  * Each question Clef was asked, with the answer it found likeliest and what that answer means, in the
  * order asked; a question it gave no answer to is left out, and none are listed when its questions were
@@ -146,7 +159,7 @@ export const finding = section({
 export function listFindings(
 	questions: ClefQuestions | null,
 	answers: Record<string, Record<string, number>>,
-) {
+): Finding[] {
 	if (questions === null) return [];
 	return Object.entries(questions).flatMap(([id, question]) => {
 		const probabilityByOption = answers[id];
@@ -199,7 +212,12 @@ export function buildSummarySchema<const C extends Record<string, ReturnType<typ
 			),
 		summary: TEXT_SCHEMA_BY_LANGUAGE[SUMMARY_LANGUAGE],
 		checks: z.strictObject({
-			agrees: check("Does the summary agree with every finding, contradicting none?"),
+			agrees: check(
+				"Does the summary agree with every finding and every measure, contradicting none?",
+			),
+			relevant: check(
+				"Does the summary say what the findings mean for this job, as the message describes it?",
+			),
 			grounded: check(
 				"Does every statement in the summary rest on the evidence above, saying nothing the findings or the measures do not show?",
 			),

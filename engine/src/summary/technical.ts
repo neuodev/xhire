@@ -25,22 +25,78 @@ import {
 	summaryRules,
 } from "@/summary/shared";
 
-/** The system prompt: the same for every candidate, so it is cached. */
+/** The technical interview's own rules. */
+const technicalRules = section({
+	title: "The technical interview",
+	body: `
+		- The interview has two halves, each judged on its own: the review of the candidate's
+		  assessment, then a DSA question.
+		- Say what the candidate showed in each half, never how they speak or who they are.
+		- A half with no findings was not reached, or nothing was said in it: never guess how the
+		  candidate would have done.
+		- Where the interview ended early, or a call left no transcript, say the findings cover only
+		  what was said.
+	`,
+});
+
+/** What our code measured of the interview. */
+const technicalStats = section({
+	title: "What the analysis measured of the interview",
+	body: `
+		- Ended: {reason}.
+		- Must questions: {mustDone} of {mustTotal} done.
+		- Moved on to the DSA question: {handover}.
+		- Talked: {talked} minutes.
+		- Calls: {callsRead} read, {callsLost} left no transcript.
+	`,
+	variables: {
+		reason: render.string(),
+		mustDone: render.number(),
+		mustTotal: render.number(),
+		handover: render.boolean("yes", "no"),
+		talked: minutes,
+		callsRead: render.number(),
+		callsLost: render.number(),
+	},
+});
+
+/** What Clef found about the assessment review. */
+const assessmentReviewFindings = section({
+	title: "What the analysis found about the assessment review",
+	body: "{assessmentReviewFindings}",
+	variables: { assessmentReviewFindings: render.array(finding, "(nothing)") },
+});
+
+/** What Clef found about the DSA question. */
+const dsaQuestionFindings = section({
+	title: "What the analysis found about the DSA question",
+	body: "{dsaQuestionFindings}",
+	variables: { dsaQuestionFindings: render.array(finding, "(nothing)") },
+});
+
+/**
+ * The system prompt, the same for every candidate, so it is cached:
+ *   # The message, # The technical interview, # The summary, # Languages
+ */
 export const technicalSummaryInstructions = prompt(
 	identity,
 	messageRules,
-	section({
-		title: "The technical interview",
-		body: `
-			- The interview has two halves, each judged on its own: the review of the candidate's
-			  assessment, then a DSA question.
-			- Say what the candidate showed in each half, never how they speak or who they are.
-			- A half with no findings was not reached, or nothing was said in it: never guess how the
-			  candidate would have done.
-		`,
-	}),
+	technicalRules,
 	summaryRules,
 	languageRules,
+);
+
+/**
+ * The message:
+ *   # Job, # What the analysis measured of the interview,
+ *   # What the analysis found about the assessment review,
+ *   # What the analysis found about the DSA question
+ */
+const technicalSummaryMessage = prompt(
+	jobSection,
+	technicalStats,
+	assessmentReviewFindings,
+	dsaQuestionFindings,
 );
 
 /** The schema Haiku answers in: every summary's, and the interview's own rules. */
@@ -49,41 +105,10 @@ export const TechnicalSummarySchema = buildSummarySchema({
 		"Does the summary say nothing of the candidate's language, accent or grammar, or of who they are?",
 	),
 	unguessed: check("Does the summary judge only the halves the analysis has findings for?"),
+	scoped: check(
+		"Where the measures show the interview ended early or a call left no transcript, does the summary say the findings cover only what was said?",
+	),
 });
-
-/** The message's template: the job, the measures, then what Clef found of each half. */
-const messageTemplate = prompt(
-	jobSection,
-	section({
-		title: "What the analysis measured of the interview",
-		body: `
-			- Ended: {reason}.
-			- Must questions: {mustDone} of {mustTotal} done.
-			- Moved on to the DSA question: {handover}.
-			- Talked: {talked} minutes.
-			- Calls: {callsRead} read, {callsLost} left no transcript.
-		`,
-		variables: {
-			reason: render.string(),
-			mustDone: render.number(),
-			mustTotal: render.number(),
-			handover: render.boolean("yes", "no"),
-			talked: minutes,
-			callsRead: render.number(),
-			callsLost: render.number(),
-		},
-	}),
-	section({
-		title: "What the analysis found about the assessment review",
-		body: "{assessmentReviewFindings}",
-		variables: { assessmentReviewFindings: render.array(finding, "(nothing)") },
-	}),
-	section({
-		title: "What the analysis found about the DSA question",
-		body: "{dsaQuestionFindings}",
-		variables: { dsaQuestionFindings: render.array(finding, "(nothing)") },
-	}),
-);
 
 /** Everything the message is made of, besides the job. */
 export type TechnicalSummarySources = {
@@ -119,7 +144,7 @@ export function renderTechnicalSummaryMessage(
 	job: JobBrief,
 	{ clefQuestions, clefAnswers, measures }: TechnicalSummarySources,
 ): string {
-	return messageTemplate.render({
+	return technicalSummaryMessage.render({
 		...buildJobValues(job),
 		reason: measures.reason,
 		mustDone: measures.must.done,

@@ -6,7 +6,7 @@
  * - `renderGithubSummaryMessage`, the message: the job, the counts, then what Clef found.
  */
 import { type ClefQuestions, check, prompt, render, section } from "@xhire/common";
-import type { GithubReport } from "@xhire/db/schemas";
+import type { GithubActivity, GithubReport } from "@xhire/db/schemas";
 
 import { buildJobValues, type JobBrief, jobSection } from "@/shared/job";
 import {
@@ -19,26 +19,13 @@ import {
 	summaryRules,
 } from "@/summary/shared";
 
-/** The system prompt: the same for every candidate, so it is cached. */
-export const githubSummaryInstructions = prompt(
-	identity,
-	messageRules,
-	section({
-		title: "The GitHub",
-		body: `
-			- The analysis read closely only the repositories its findings name: judge how the candidate
-			  builds software from those alone.
-		`,
-	}),
-	summaryRules,
-	languageRules,
-);
-
-/** The schema Haiku answers in: every summary's, and the GitHub's own rules. */
-export const GithubSummarySchema = buildSummarySchema({
-	focused: check(
-		"Does the summary judge how the candidate builds software only from the repositories the analysis read closely?",
-	),
+/** The GitHub's own rules. */
+const githubRules = section({
+	title: "The GitHub",
+	body: `
+		- The analysis read closely only the repositories its findings name: judge how the candidate
+		  builds software from those alone.
+	`,
 });
 
 /** "- Contributions over the last year: weekly, 480 on 120 days." */
@@ -85,31 +72,64 @@ const repository = section({
 	},
 });
 
-/** The message's template: the job, the counts, then what Clef found. */
-const messageTemplate = prompt(
-	jobSection,
-	section({
-		title: "What the analysis measured of the GitHub",
-		body: `
-			{activity}
-			{openSource}
-		`,
-		variables: {
-			activity: render.array(activityPeriod, "- Contributions: no calendar to count."),
-			openSource: openSourceCounts,
-		},
-	}),
-	section({
-		title: "What the analysis found about each repository it read closely",
-		body: "{repositories}",
-		variables: { repositories: render.array(repository, "(none)", "\n\n") },
-	}),
-	section({
-		title: "What the analysis found about their pull requests",
-		body: "{pullRequestFindings}",
-		variables: { pullRequestFindings: render.array(finding, "(nothing)") },
-	}),
+/** What our code counted: their contributions, and their work on others' repositories. */
+const githubActivity = section({
+	title: "What the analysis measured of the GitHub",
+	body: `
+		{activity}
+		{openSource}
+	`,
+	variables: {
+		activity: render.array(activityPeriod, "- Contributions: no calendar to count."),
+		openSource: openSourceCounts,
+	},
+});
+
+/** What Clef found about each repository it read closely, one under the other. */
+const repositoryFindings = section({
+	title: "What the analysis found about each repository it read closely",
+	body: "{repositories}",
+	variables: { repositories: render.array(repository, "(none)", "\n\n") },
+});
+
+/** What Clef found about their pull requests to others' repositories. */
+const pullRequestFindings = section({
+	title: "What the analysis found about their pull requests",
+	body: "{pullRequestFindings}",
+	variables: { pullRequestFindings: render.array(finding, "(nothing)") },
+});
+
+/**
+ * The system prompt, the same for every candidate, so it is cached:
+ *   # The message, # The GitHub, # The summary, # Languages
+ */
+export const githubSummaryInstructions = prompt(
+	identity,
+	messageRules,
+	githubRules,
+	summaryRules,
+	languageRules,
 );
+
+/**
+ * The message:
+ *   # Job, # What the analysis measured of the GitHub,
+ *   # What the analysis found about each repository it read closely,
+ *   # What the analysis found about their pull requests
+ */
+const githubSummaryMessage = prompt(
+	jobSection,
+	githubActivity,
+	repositoryFindings,
+	pullRequestFindings,
+);
+
+/** The schema Haiku answers in: every summary's, and the GitHub's own rules. */
+export const GithubSummarySchema = buildSummarySchema({
+	focused: check(
+		"Does the summary judge how the candidate builds software only from the repositories the analysis read closely?",
+	),
+});
 
 /** Their work on others' repositories, as the GitHub's report keeps it. */
 type OpenSource = NonNullable<GithubReport["openSource"]>;
@@ -142,11 +162,14 @@ export type GithubSummarySources = {
 	repositories: RepositorySummarySources[];
 };
 
+/** Their contributions over one stretch of the calendar, with the words that name it. */
+type ActivityPeriod = GithubActivity & { period: string };
+
 /**
  * Their contributions over each stretch of the calendar; none with no calendar:
  *   { year, halfYear } → [{ period: "the last year", … }, { period: "the last six months", … }]
  */
-function listActivityPeriods(activity: GithubSummarySources["activity"]) {
+function listActivityPeriods(activity: GithubSummarySources["activity"]): ActivityPeriod[] {
 	if (activity === null) return [];
 	return [
 		{ period: "the last year", ...activity.year },
@@ -168,7 +191,7 @@ function listActivityPeriods(activity: GithubSummarySources["activity"]) {
  *     - Pull request 1 (# Their pull requests): what kind of change does it make? …
  */
 export function renderGithubSummaryMessage(job: JobBrief, sources: GithubSummarySources): string {
-	return messageTemplate.render({
+	return githubSummaryMessage.render({
 		...buildJobValues(job),
 		activity: listActivityPeriods(sources.activity),
 		openSource: sources.openSource,
