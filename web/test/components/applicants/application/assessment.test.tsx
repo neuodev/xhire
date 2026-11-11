@@ -113,11 +113,11 @@ describe("ApplicationAssessment", () => {
 		expect(html).toContain("How it&#x27;s built");
 	});
 
-	it("shows its summary atop the rail, and none before it is written", () => {
-		expect(assessment(EVALUATED, "instructions")).toContain("Clean token bucket, thin on tests.");
-		expect(assessment({ ...EVALUATED, summary: null }, "instructions")).not.toContain(
-			"Clean token bucket",
-		);
+	it("shows its summary atop the rail, under its title, and none before it is written", () => {
+		const html = assessment(EVALUATED, "instructions");
+		expect(html).toContain(">Summary</h2>");
+		expect(html).toContain("Clean token bucket, thin on tests.");
+		expect(assessment({ ...EVALUATED, summary: null }, "instructions")).not.toContain("Summary");
 	});
 
 	it("says when there are no instructions", () => {

@@ -718,6 +718,7 @@
 				}
 			},
 			"assessment": {
+				"summary": "Summary",
 				"checks": "Checks",
 				"built": "How it's built",
 				"repository": "Repository",

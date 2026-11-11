@@ -46,8 +46,8 @@ const ParamsSchema = z.strictObject({ id: JobIdSchema, applicationId: Applicatio
  * One application to one of the organization's jobs: its tabs and under them every part of it, all
  * read before the page is sent (its loading.tsx shows meanwhile), so the browser moves between them
  * without asking the server for anything (application/open.tsx). The overview is laid out as
- * Linear lays out an issue: the applicant's photo and name, each stage on a timeline and every flag
- * as the document, and beside it a rail of what they told us, the CV they sent among their links
+ * Linear lays out an issue: the applicant's photo and name, each stage on a timeline with its
+ * summary, and every flag as the document, and beside it a rail of what they told us, the CV they sent among their links
  * (under the document on a narrow screen). The breadcrumb leads back to each level above, and the
  * pager on to the applicants around them, in the list's order and filters (the display's cookie and
  * the query's filters, never its tab). An application to another job is not found. In development,
@@ -99,6 +99,18 @@ export default async function ApplicantPage({
 	/** Where the viewers download the submitted repository. */
 	const head = route("rApplicantHead", { id: job.id, applicationId });
 
+	/** Each stage's summary, as its tab shows it, for the overview. */
+	const summaries = {
+		analysis: {
+			cv: findings.cv.summary,
+			linkedin: findings.linkedin.summary,
+			github: findings.github.summary,
+		},
+		screening: screening === null ? null : screening.summary,
+		assessment: record === null ? null : record.summary,
+		technical: technical === null ? null : technical.summary,
+	};
+
 	/** Where the player reads an interview's final video. */
 	const videoOf = (kind: InterviewKind) =>
 		route("rApplicantVideo", { id: job.id, applicationId, kind });
@@ -117,6 +129,7 @@ export default async function ApplicantPage({
 						ids={{ id: job.id, applicationId }}
 						overview={overview}
 						states={applicant.states}
+						summaries={summaries}
 					/>
 				</Document>
 			}

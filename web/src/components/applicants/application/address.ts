@@ -17,7 +17,7 @@ export const APPLICATION_TABS = ["overview", ...STAGES] as const;
 export type ApplicationTab = (typeof APPLICATION_TABS)[number];
 
 /** What Candidate analysis read. */
-const ANALYSIS_VIEWS = ["cv", "linkedin", "github"] as const;
+export const ANALYSIS_VIEWS = ["cv", "linkedin", "github"] as const;
 
 /** See ANALYSIS_VIEWS. */
 export type AnalysisView = (typeof ANALYSIS_VIEWS)[number];
