@@ -10,7 +10,7 @@ import type { ReactNode } from "react";
 
 import { type Check, countMet, readChecks } from "@/applications/overview";
 import type { AssessmentView } from "@/components/applicants/application/address";
-import { Likeliest } from "@/components/applicants/application/answers";
+import { Likeliest, Summary } from "@/components/applicants/application/answers";
 import { StageEmpty, Standing, useDate } from "@/components/applicants/application/panel";
 import {
 	SubmissionCode,
@@ -57,6 +57,8 @@ export type AssessmentRecord = {
 	title: string;
 	/** The task the candidate read, in Markdown; null while unset. */
 	instructions: string | null;
+	/** What the assessment found, in a paragraph; null until it is written. */
+	summary: string | null;
 };
 
 /** The view the address opens. */
@@ -147,11 +149,17 @@ function CodeView({
 	);
 }
 
-/** The rail: each card decides itself whether it has anything to show. */
+/**
+ * The rail, the summary first: each card decides itself whether it has anything to show, the
+ * summary's hiding while it is empty.
+ */
 function Rail({ record }: { record: AssessmentRecord }) {
 	const t = useTranslations("applicants.fields");
 	return (
 		<Properties label={t("label")}>
+			<PropertyCard>
+				<Summary text={record.summary} />
+			</PropertyCard>
 			<DatesCard submission={record.submission} />
 			<ChecksCard record={record} />
 			<BuiltCard report={record.report} />

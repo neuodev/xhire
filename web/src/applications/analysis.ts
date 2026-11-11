@@ -41,19 +41,21 @@ export type AnalysisRecords = {
 };
 
 /**
- * The subject's summary in the recruiter's language; null until it is written, or when it was
- * written only in the other:
- *   [{ subject: "cv", textByLocale: { en: "Built two APIs." } }], cv, en → "Built two APIs."
- *   [{ subject: "cv", textByLocale: { en: "Built two APIs." } }], cv, ar → null
+ * The subject's summary in the recruiter's language, or else in the one language it was written
+ * in; null until it is written:
+ *   [{ subject: "cv", textByLocale: { ar: "(Arabic)", en: "Built two APIs." } }], cv, en → "Built two APIs."
+ *   [{ subject: "cv", textByLocale: { en: "Built two APIs." } }], cv, ar → "Built two APIs."
  */
 export function summaryOf(
 	summaries: readonly WrittenSummary[],
 	subject: Summary["subject"],
 	locale: Locale,
 ): string | null {
-	const summary = summaries.find((written) => written.subject === subject);
-	if (summary === undefined) return null;
-	return summary.textByLocale[locale] ?? null;
+	/** Its text in the recruiter's language first, then in each it was written in. */
+	const texts = summaries
+		.filter((written) => written.subject === subject)
+		.flatMap((written) => [written.textByLocale[locale], ...Object.values(written.textByLocale)]);
+	return texts.find((text) => text !== undefined) ?? null;
 }
 
 /** A source: its analysis, null before it was read, and its summary, null until it is written. */

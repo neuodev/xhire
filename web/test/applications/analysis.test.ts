@@ -50,7 +50,7 @@ describe("summaryOf", () => {
 		["cv", "en", "Built two APIs."],
 		["cv", "ar", "The CV, in Arabic."],
 		["screening", "en", "Answered every question."],
-		["screening", "ar", null],
+		["screening", "ar", "Answered every question."],
 		["technical", "en", null],
 	])("reads the %s summary in %s as %s", (subject, locale, text) => {
 		expect(summaryOf(SUMMARIES, subject, locale)).toBe(text);

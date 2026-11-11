@@ -83,6 +83,7 @@ const EVALUATED: AssessmentRecord = {
 	report: REPORT,
 	title: "Rate limiter",
 	instructions: "## Context\n\nLimit how often each key calls.",
+	summary: "Clean token bucket, thin on tests.",
 };
 
 /** A view of a record, as markup. */
@@ -110,6 +111,13 @@ describe("ApplicationAssessment", () => {
 		expect(html).toContain("Rate limiter</h1>");
 		expect(html).toContain("Context</h2>");
 		expect(html).toContain("How it&#x27;s built");
+	});
+
+	it("shows its summary atop the rail, and none before it is written", () => {
+		expect(assessment(EVALUATED, "instructions")).toContain("Clean token bucket, thin on tests.");
+		expect(assessment({ ...EVALUATED, summary: null }, "instructions")).not.toContain(
+			"Clean token bucket",
+		);
 	});
 
 	it("says when there are no instructions", () => {
