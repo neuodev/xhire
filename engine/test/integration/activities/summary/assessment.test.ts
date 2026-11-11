@@ -30,10 +30,7 @@ const EVALUATION_FILES = storage.applications.assessment.prompts.evaluation;
 /** The assessment summary's files, as the workflow names them. */
 const ASSESSMENT_SUMMARY_FILES = storage.applications.assessment.prompts.summary;
 
-/** The prompt Clef read about the submission. */
-const CLEF_PROMPT = "# Assessment\n\nBuild a rate limiter.\n\n# Files\n\nsrc/limiter.ts";
-
-/** The question Clef was asked over it: the rubric's one check. */
+/** The question Clef was asked about the submission: the rubric's one check. */
 const CLEF_QUESTIONS: ClefQuestions = {
 	"rubric-1": {
 		type: "choice",
@@ -57,10 +54,9 @@ function kept(key: string): string {
 	return found;
 }
 
-/** Saves what evaluating the submission found, its prompt and questions kept where Clef read them. */
+/** Saves what evaluating the submission found, its questions kept where Clef was asked them. */
 async function evaluateSubmission(applicationId: ApplicationId): Promise<void> {
 	const prompt = EVALUATION_FILES.prompt(applicationId);
-	put(prompt, new TextEncoder().encode(CLEF_PROMPT));
 	put(
 		EVALUATION_FILES.questions(applicationId),
 		new TextEncoder().encode(JSON.stringify(CLEF_QUESTIONS)),
@@ -107,12 +103,11 @@ afterAll(() => {
 });
 
 describe("readAssessmentSummarySources", () => {
-	it("gives the prompt Clef read, its questions and answers, and what our code counted", async () => {
+	it("gives the questions Clef was asked and its answers, and what our code counted", async () => {
 		const applicationId = await application({ linkedin: null });
 		await evaluateSubmission(applicationId);
 
 		expect(await readAssessmentSummarySources(applicationId)).toEqual({
-			clefPrompt: CLEF_PROMPT,
 			clefQuestions: CLEF_QUESTIONS,
 			clefAnswers: { "rubric-1": { met: 0.9, "not-met": 0.1 } },
 			counts: COUNTS,
@@ -133,7 +128,7 @@ describe("readAssessmentSummarySources", () => {
 		expect(await readAssessmentSummarySources(applicationId)).toBeNull();
 	});
 
-	it("gives nothing when the bucket no longer keeps what Clef read", async () => {
+	it("gives nothing when the bucket no longer keeps the questions Clef was asked", async () => {
 		const applicationId = await application({ linkedin: null });
 		await models.assessments.evaluations.save({
 			applicationId,

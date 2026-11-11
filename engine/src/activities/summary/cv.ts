@@ -11,7 +11,7 @@ import type { ApplicationId } from "@xhire/common";
 import { models } from "@xhire/db/node";
 
 import { outputFormat, received } from "@/clients/anthropic";
-import { putJson, putText, readR2File } from "@/clients/r2";
+import { putJson, putText } from "@/clients/r2";
 import { storeRequestAndAsk } from "@/shared/ask";
 import type { Asked, CheckedAnswer, Feedback } from "@/shared/attempts";
 import { CvSummarySchema, type CvSummarySources, cvSummaryInstructions } from "@/summary/cv";
@@ -19,17 +19,16 @@ import { buildSummaryRequest, readSummaryAnswer } from "@/summary/request";
 import type { SummaryAnswer } from "@/summary/shared";
 
 /**
- * What the CV's summary is written from: the prompt Clef read, and what it answered. Null when Clef read
- * no CV: not analyzed yet, one that does not open, or a scan with no text. Reads only.
+ * What the CV's summary is written from: what Clef answered. Null when Clef read no CV: not analyzed
+ * yet, one that does not open, or a scan with no text. Reads only.
  */
 export async function readCvSummarySources(
 	applicationId: ApplicationId,
 ): Promise<CvSummarySources | null> {
+	/** A skipped CV asked Clef nothing. */
 	const cvReport = await models.analyses.cvReport(applicationId);
-	if (cvReport === null) return null;
-	const clefPrompt = await readR2File(cvReport.prompt);
-	if (clefPrompt === null) return null;
-	return { clefPrompt, clefAnswers: cvReport.answers };
+	if (cvReport === null || cvReport.skipped !== null) return null;
+	return { clefAnswers: cvReport.answers };
 }
 
 /** Keeps the message in the bucket, and the JSON schema Haiku answers in beside it. */

@@ -1,10 +1,10 @@
+import { brief } from "@test/linkedin";
 import { describe, expect, it } from "vitest";
 
 import { type LinkedinSummarySources, renderLinkedinSummaryMessage } from "@/summary/linkedin";
 
 /** What the LinkedIn's summary reads: a gap, the timeline's answer, and one recommendation's. */
 const SOURCES: LinkedinSummarySources = {
-	clefPrompt: "# Job\n\nSenior Backend Engineer",
 	clefQuestions: {
 		"timeline-match": {
 			type: "choice",
@@ -30,12 +30,10 @@ const SOURCES: LinkedinSummarySources = {
 };
 
 describe("renderLinkedinSummaryMessage", () => {
-	it("puts the text Clef read between tags, then the flags, then each finding", () => {
-		const message = renderLinkedinSummaryMessage(SOURCES);
+	it("opens with the job, then the flags, then each finding", () => {
+		const message = renderLinkedinSummaryMessage(brief, SOURCES);
 
-		expect(message).toContain(
-			"# What the analysis read\n\n<sources>\n# Job\n\nSenior Backend Engineer\n</sources>",
-		);
+		expect(message).toMatch(/^# Job\n\n.*\n\nRole: Senior Backend Engineer/);
 		expect(message).toContain(
 			"# What the analysis measured of the LinkedIn\n\n- gap: from 2021-04, to 2022-01, months 9",
 		);
@@ -45,7 +43,7 @@ describe("renderLinkedinSummaryMessage", () => {
 	});
 
 	it("lists each recommendation's answers under the question it was asked by, leaving out one not given", () => {
-		const message = renderLinkedinSummaryMessage(SOURCES);
+		const message = renderLinkedinSummaryMessage(brief, SOURCES);
 
 		expect(message).toContain(
 			"- Recommendation 1: who was its writer to the candidate?\n  Answer: managed-directly, 80% likely. Their manager.",
@@ -54,10 +52,10 @@ describe("renderLinkedinSummaryMessage", () => {
 	});
 
 	it("says when our code raised no flag, and a flag with no details", () => {
-		expect(renderLinkedinSummaryMessage({ ...SOURCES, flags: [] })).toContain(
+		expect(renderLinkedinSummaryMessage(brief, { ...SOURCES, flags: [] })).toContain(
 			"# What the analysis measured of the LinkedIn\n\n(no flags)",
 		);
-		const noPhoto = renderLinkedinSummaryMessage({
+		const noPhoto = renderLinkedinSummaryMessage(brief, {
 			...SOURCES,
 			flags: [{ flag: "no-photo", details: {} }],
 		});

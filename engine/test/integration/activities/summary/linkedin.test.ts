@@ -30,9 +30,6 @@ const LINKEDIN_FILES = storage.applications.analysis.prompts.linkedin;
 /** The LinkedIn summary's files, as the workflow names them. */
 const LINKEDIN_SUMMARY_FILES = storage.applications.analysis.prompts.summary.linkedin;
 
-/** The prompt Clef read about the LinkedIn. */
-const CLEF_PROMPT = "# Job\n\nSenior Backend Engineer\n\n# Candidate's LinkedIn\n\nSara";
-
 /** The questions Clef was asked over it: the timeline, and the first recommendation's writer. */
 const CLEF_QUESTIONS: ClefQuestions = {
 	"timeline-match": {
@@ -54,10 +51,9 @@ function kept(key: string): string {
 	return found;
 }
 
-/** Saves what reading the LinkedIn found, its prompt and questions kept where Clef read them. */
+/** Saves what reading the LinkedIn found, its questions kept where Clef was asked them. */
 async function analyzeLinkedin(applicationId: ApplicationId): Promise<void> {
 	const prompt = LINKEDIN_FILES.prompt(applicationId);
-	put(prompt, new TextEncoder().encode(CLEF_PROMPT));
 	put(
 		LINKEDIN_FILES.questions(applicationId),
 		new TextEncoder().encode(JSON.stringify(CLEF_QUESTIONS)),
@@ -99,12 +95,11 @@ afterAll(() => {
 });
 
 describe("readLinkedinSummarySources", () => {
-	it("gives the prompt Clef read, its questions and answers, each recommendation's, and the flags", async () => {
+	it("gives the questions Clef was asked and its answers, each recommendation's, and the flags", async () => {
 		const applicationId = await application({ linkedin: "sara-ahmed" });
 		await analyzeLinkedin(applicationId);
 
 		expect(await readLinkedinSummarySources(applicationId)).toEqual({
-			clefPrompt: CLEF_PROMPT,
 			clefQuestions: CLEF_QUESTIONS,
 			clefAnswers: linkedinReport.answers,
 			recommendationAnswers: [

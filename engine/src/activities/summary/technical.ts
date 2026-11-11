@@ -14,7 +14,7 @@ import { outputFormat, received } from "@/clients/anthropic";
 import { putJson, putText } from "@/clients/r2";
 import { storeRequestAndAsk } from "@/shared/ask";
 import type { Asked, CheckedAnswer, Feedback } from "@/shared/attempts";
-import { readClefRequest } from "@/shared/judge";
+import { readClefQuestions } from "@/shared/judge";
 import { buildSummaryRequest, readSummaryAnswer } from "@/summary/request";
 import type { SummaryAnswer } from "@/summary/shared";
 import {
@@ -24,25 +24,27 @@ import {
 } from "@/summary/technical";
 
 /**
- * What the technical interview's summary is written from: what Clef read and was asked about the
- * assessment review (kept as `review`) and the DSA question (kept as `coding`), what it answered, and what our code measured. Null when Clef read
- * nothing: not evaluated, skipped, or the bucket no longer keeps either request's prompt. Reads only.
+ * What the technical interview's summary is written from: the questions Clef was asked about the
+ * assessment review (kept as `review`) and the DSA question (kept as `coding`), what it answered, and
+ * what our code measured. Null when Clef read nothing: not evaluated, skipped, or the bucket no longer
+ * keeps either half's questions. Reads only.
  */
 export async function readTechnicalSummarySources(
 	applicationId: ApplicationId,
 ): Promise<TechnicalSummarySources | null> {
+	/** A skipped evaluation asked Clef nothing. */
 	const technicalReport = await models.interviews.technicalReport(applicationId);
-	if (technicalReport === null) return null;
+	if (technicalReport === null || technicalReport.skipped !== null) return null;
 
+	/** A half Clef was not asked about kept no questions, so it reads as null. */
 	const evaluationFiles = storage.applications.interviews.technical.prompts.evaluation;
 	const [assessmentReview, dsaQuestion] = await Promise.all([
-		readClefRequest(evaluationFiles.review.files(applicationId)),
-		readClefRequest(evaluationFiles.coding.files(applicationId)),
+		readClefQuestions(evaluationFiles.review.questions(applicationId)),
+		readClefQuestions(evaluationFiles.coding.questions(applicationId)),
 	]);
-	if (assessmentReview.clefPrompt === null && dsaQuestion.clefPrompt === null) return null;
+	if (assessmentReview === null && dsaQuestion === null) return null;
 	return {
-		assessmentReview,
-		dsaQuestion,
+		clefQuestions: { assessmentReview, dsaQuestion },
 		clefAnswers: technicalReport.answers,
 		measures: technicalReport.summary,
 	};

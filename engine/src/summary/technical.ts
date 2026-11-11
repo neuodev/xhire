@@ -1,25 +1,19 @@
 /**
- * What Haiku reads to summarise the technical interview: what evaluating each half found
- * (interview/technical/questions.ts) and what our code measured of the interview, in words, from the very
- * prompts Clef read (interview/technical/state.ts), one per half:
+ * What Haiku reads to summarise the technical interview: the job, what our code measured of the
+ * interview, then what evaluating each half found (interview/technical/questions.ts), each finding with
+ * what its answer means. Clef read every call's transcript of each half, in order, so its findings cover
+ * a dropped call's.
  *
- * - the assessment review: the job, the assessment's instructions, the plan, the notes, then that half's
- *   transcript;
- * - the DSA question: the job, the question, its reference solution, the candidate's solutions, the notes,
- *   then that half's transcript.
- *
- * Each holds every call's transcript of its half, in order, so a dropped call's are all there. The
- * evaluation names the halves `review` and `coding` in what it keeps; the summary reads them as
+ * The evaluation names the halves `review` and `coding` in what it keeps; the summary reads them as
  * `assessmentReview` and `dsaQuestion`.
  *
  * - `technicalSummaryInstructions`, the system prompt: every summary's rules, and the interview's own.
- * - `renderTechnicalSummaryMessage`, the message: each prompt Clef read, the measures, then what Clef
- *   found of each half.
+ * - `renderTechnicalSummaryMessage`, the message: the job, the measures, then what Clef found of each half.
  */
-import { check, prompt, render, section } from "@xhire/common";
+import { type ClefQuestions, check, prompt, render, section } from "@xhire/common";
 import type { TechnicalReport } from "@xhire/db/schemas";
 
-import type { ClefRequest } from "@/shared/judge";
+import { buildJobValues, type JobBrief, jobSection } from "@/shared/job";
 import {
 	buildSummarySchema,
 	finding,
@@ -38,21 +32,11 @@ export const technicalSummaryInstructions = prompt(
 	section({
 		title: "The technical interview",
 		body: `
-			- The interview has two halves, each read on its own: the review of the candidate's
+			- The interview has two halves, each judged on its own: the review of the candidate's
 			  assessment, then a DSA question.
-			- The assessment review's sources hold the job, the assessment's instructions, the plan with
-			  what each question's lines really do, the interviewer's notes, then that half's transcript.
-			- The DSA question's sources hold the job, the question, its reference solution, the
-			  candidate's solutions, the interviewer's notes, then that half's transcript.
-			- Say what the candidate showed in each half. The job, the assessment, the plan and the
-			  reference solution are background: never summarise them.
-			- A half the analysis read nothing of was not reached, or nothing was said in it: never guess
-			  how the candidate would have done.
-			- A candidate who left and joined again has several calls: read them as one interview.
-			- The transcript is speech-to-text of Egyptian Arabic mixed with English: judge only the
-			  substance, never language, accent, grammar, or a word that reads as a transcription error.
-			- The notes point at moments; they are not evidence.
-			- Never judge who the candidate is.
+			- Say what the candidate showed in each half, never how they speak or who they are.
+			- A half with no findings was not reached, or nothing was said in it: never guess how the
+			  candidate would have done.
 		`,
 	}),
 	summaryRules,
@@ -61,36 +45,15 @@ export const technicalSummaryInstructions = prompt(
 
 /** The schema Haiku answers in: every summary's, and the interview's own rules. */
 export const TechnicalSummarySchema = buildSummarySchema({
-	whole: check("Does the summary read every call as one interview?"),
 	substantive: check(
 		"Does the summary say nothing of the candidate's language, accent or grammar, or of who they are?",
 	),
-	unguessed: check("Does the summary judge only the halves the analysis read?"),
+	unguessed: check("Does the summary judge only the halves the analysis has findings for?"),
 });
 
-/** What the analysis read of a half it was not asked about. */
-const NOT_READ = "(nothing: the call never reached this half, or nothing was said in it)";
-
-/** The message's template: each prompt Clef read, the measures, then what Clef found of each half. */
+/** The message's template: the job, the measures, then what Clef found of each half. */
 const messageTemplate = prompt(
-	section({
-		title: "What the analysis read of the assessment review",
-		body: `
-			<sources>
-			{assessmentReviewPrompt}
-			</sources>
-		`,
-		variables: { assessmentReviewPrompt: render.optionalString(NOT_READ) },
-	}),
-	section({
-		title: "What the analysis read of the DSA question",
-		body: `
-			<sources>
-			{dsaQuestionPrompt}
-			</sources>
-		`,
-		variables: { dsaQuestionPrompt: render.optionalString(NOT_READ) },
-	}),
+	jobSection,
 	section({
 		title: "What the analysis measured of the interview",
 		body: `
@@ -122,12 +85,15 @@ const messageTemplate = prompt(
 	}),
 );
 
-/** Everything the message is made of. */
+/** Everything the message is made of, besides the job. */
 export type TechnicalSummarySources = {
-	/** What Clef read and was asked about the assessment review; both null when it was not asked. */
-	assessmentReview: ClefRequest;
-	/** What Clef read and was asked about the DSA question; both null when it was not asked. */
-	dsaQuestion: ClefRequest;
+	/** The questions Clef was asked about each half; null for a half it was not asked about. */
+	clefQuestions: {
+		/** About the assessment review. */
+		assessmentReview: ClefQuestions | null;
+		/** About the DSA question. */
+		dsaQuestion: ClefQuestions | null;
+	};
 	/** What Clef answered about both halves, whose questions' ids never meet. */
 	clefAnswers: TechnicalReport["answers"];
 	/** What our code measured of the interview. */
@@ -135,35 +101,26 @@ export type TechnicalSummarySources = {
 };
 
 /**
- * The message, for this candidate:
+ * The message, for this candidate and the job they applied to:
  *
- *   renderTechnicalSummaryMessage({ assessmentReview, dsaQuestion, clefAnswers, measures }) →
- *     # What the analysis read of the assessment review
- *     <sources>
- *     # Job …
- *     </sources>
- *     # What the analysis read of the DSA question
- *     <sources>
- *     (nothing: the call never reached this half, or nothing was said in it)
- *     </sources>
+ *   renderTechnicalSummaryMessage(job, { clefQuestions, clefAnswers, measures }) →
+ *     # Job
+ *     The job the candidate applied to. …
  *     # What the analysis measured of the interview
  *     - Ended: out-of-time.
  *     - Moved on to the DSA question: no.
  *     # What the analysis found about the assessment review
- *     - Does the candidate understand what the lines really do?
+ *     - In the transcript (# Transcript), … how well does what they say match what the lines really do?
  *       Answer: accurate, 75% likely. …
  *     # What the analysis found about the DSA question
  *     (nothing)
  */
-export function renderTechnicalSummaryMessage({
-	assessmentReview,
-	dsaQuestion,
-	clefAnswers,
-	measures,
-}: TechnicalSummarySources): string {
+export function renderTechnicalSummaryMessage(
+	job: JobBrief,
+	{ clefQuestions, clefAnswers, measures }: TechnicalSummarySources,
+): string {
 	return messageTemplate.render({
-		assessmentReviewPrompt: assessmentReview.clefPrompt,
-		dsaQuestionPrompt: dsaQuestion.clefPrompt,
+		...buildJobValues(job),
 		reason: measures.reason,
 		mustDone: measures.must.done,
 		mustTotal: measures.must.total,
@@ -171,7 +128,7 @@ export function renderTechnicalSummaryMessage({
 		talked: measures.talkedMs,
 		callsRead: measures.transcripts.read,
 		callsLost: measures.transcripts.lost,
-		assessmentReviewFindings: listFindings(assessmentReview.clefQuestions, clefAnswers),
-		dsaQuestionFindings: listFindings(dsaQuestion.clefQuestions, clefAnswers),
+		assessmentReviewFindings: listFindings(clefQuestions.assessmentReview, clefAnswers),
+		dsaQuestionFindings: listFindings(clefQuestions.dsaQuestion, clefAnswers),
 	});
 }

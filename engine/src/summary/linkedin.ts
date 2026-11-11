@@ -1,15 +1,16 @@
 /**
- * What Haiku reads to summarise the LinkedIn: what reading it found (linkedin/questions.ts) and what
- * our code measured of it (linkedin/flags.ts), in words, from the very prompt Clef read (linkedin/state.ts:
- * the job, the profile, the CV to compare it with, the recommendations, then their posts and comments).
+ * What Haiku reads to summarise the LinkedIn: the job, what our code measured of the profile
+ * (linkedin/flags.ts), then what reading it found (linkedin/questions.ts), each finding with what its
+ * answer means.
  *
  * - `linkedinSummaryInstructions`, the system prompt: every summary's rules, and the LinkedIn's own.
- * - `renderLinkedinSummaryMessage`, the message: the prompt Clef read, the flags, then what Clef found.
+ * - `renderLinkedinSummaryMessage`, the message: the job, the flags, then what Clef found.
  */
 import { type ClefQuestions, check, prompt, render, section } from "@xhire/common";
 import type { LinkedinReport } from "@xhire/db/schemas";
 
 import { QUESTION } from "@/linkedin/questions";
+import { buildJobValues, type JobBrief, jobSection } from "@/shared/job";
 import {
 	buildSummarySchema,
 	finding,
@@ -28,9 +29,7 @@ export const linkedinSummaryInstructions = prompt(
 		title: "The LinkedIn",
 		body: `
 			- A profile is what the candidate says about themselves: report it as theirs, not as fact.
-			- The CV is in the sources only to compare the profile with: name it only where the two
-			  agree or differ.
-			- The flags were measured by our code from the profile's own dates and counts: they are facts.
+			- Name the CV only where the findings compare the profile with it.
 			- Of the photo, say only how it presents the candidate, never how they look.
 		`,
 	}),
@@ -63,17 +62,9 @@ const flag = section({
 	variables: { name: render.string(), details: render.array(flagDetail, "no details", ", ") },
 });
 
-/** The message's template: the prompt Clef read, the flags, then what Clef found. */
+/** The message's template: the job, the flags, then what Clef found. */
 const messageTemplate = prompt(
-	section({
-		title: "What the analysis read",
-		body: `
-			<sources>
-			{clefPrompt}
-			</sources>
-		`,
-		variables: { clefPrompt: render.string() },
-	}),
+	jobSection,
 	section({
 		title: "What the analysis measured of the LinkedIn",
 		body: "{flags}",
@@ -92,11 +83,9 @@ type RecommendationAnswers = Pick<
 	"relationship" | "quality"
 >;
 
-/** Everything the message is made of. */
+/** Everything the message is made of, besides the job. */
 export type LinkedinSummarySources = {
-	/** The prompt Clef read: the job, the profile, the CV, the recommendations, posts and comments. */
-	clefPrompt: string;
-	/** The questions Clef was asked over it. */
+	/** The questions Clef was asked about the profile. */
 	clefQuestions: ClefQuestions;
 	/** What Clef answered about the profile as a whole. */
 	clefAnswers: LinkedinReport["answers"];
@@ -134,22 +123,23 @@ function joinAnswers({
 }
 
 /**
- * The message, for this candidate:
+ * The message, for this candidate and the job they applied to:
  *
- *   renderLinkedinSummaryMessage({ clefPrompt, clefQuestions, clefAnswers, … }) →
- *     # What the analysis read
- *     <sources>
- *     # Job …
- *     </sources>
+ *   renderLinkedinSummaryMessage(job, { clefQuestions, clefAnswers, … }) →
+ *     # Job
+ *     The job the candidate applied to. …
  *     # What the analysis measured of the LinkedIn
  *     - gap: from 2021-04, to 2022-01, months 9
  *     # What the analysis found about the LinkedIn
  *     - Do the employers and dates on the candidate's LinkedIn agree with those on their CV …?
  *       Answer: consistent, 90% likely. …
  */
-export function renderLinkedinSummaryMessage(sources: LinkedinSummarySources): string {
+export function renderLinkedinSummaryMessage(
+	job: JobBrief,
+	sources: LinkedinSummarySources,
+): string {
 	return messageTemplate.render({
-		clefPrompt: sources.clefPrompt,
+		...buildJobValues(job),
 		flags: sources.flags.map((raised) => ({
 			name: raised.flag,
 			details: Object.entries(raised.details).map(([name, value]) => ({ name, value })),

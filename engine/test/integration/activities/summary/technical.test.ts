@@ -36,11 +36,7 @@ const EVALUATION_FILES = storage.applications.interviews.technical.prompts.evalu
 /** The technical summary's files, as the workflow names them. */
 const TECHNICAL_SUMMARY_FILES = storage.applications.interviews.technical.prompts.summary;
 
-/** The prompt Clef read about the assessment review: a call dropped, and the candidate joined again. */
-const ASSESSMENT_REVIEW_PROMPT =
-	"# Transcript\n\n## Call 1\n\nThe limiter refills.\n\n## Call 2\n\nPer key.";
-
-/** The question Clef was asked over it. */
+/** The question Clef was asked about the assessment review. */
 const ASSESSMENT_REVIEW_QUESTIONS: ClefQuestions = {
 	understanding: {
 		type: "choice",
@@ -92,12 +88,11 @@ async function invite(): Promise<{ applicationId: ApplicationId; interviewId: In
 	return { applicationId, interviewId };
 }
 
-/** Saves the interview's evaluation, and keeps what Clef read of the assessment review where it read it. */
+/**
+ * Saves the interview's evaluation, and keeps the questions Clef was asked about the assessment review
+ * where it was asked them.
+ */
 async function evaluateInterview(applicationId: ApplicationId, interviewId: InterviewId) {
-	put(
-		EVALUATION_FILES.review.prompt(applicationId),
-		new TextEncoder().encode(ASSESSMENT_REVIEW_PROMPT),
-	);
 	put(
 		EVALUATION_FILES.review.questions(applicationId),
 		new TextEncoder().encode(JSON.stringify(ASSESSMENT_REVIEW_QUESTIONS)),
@@ -138,16 +133,12 @@ afterAll(() => {
 });
 
 describe("readTechnicalSummarySources", () => {
-	it("gives what Clef read of each half it judged, its questions and answers, and the measures", async () => {
+	it("gives the questions Clef was asked about each half it judged, its answers, and the measures", async () => {
 		const { applicationId, interviewId } = await invite();
 		await evaluateInterview(applicationId, interviewId);
 
 		expect(await readTechnicalSummarySources(applicationId)).toEqual({
-			assessmentReview: {
-				clefPrompt: ASSESSMENT_REVIEW_PROMPT,
-				clefQuestions: ASSESSMENT_REVIEW_QUESTIONS,
-			},
-			dsaQuestion: { clefPrompt: null, clefQuestions: null },
+			clefQuestions: { assessmentReview: ASSESSMENT_REVIEW_QUESTIONS, dsaQuestion: null },
 			clefAnswers: { understanding: { accurate: 0.75, partial: 0.25 } },
 			measures: MEASURES,
 		});
@@ -172,7 +163,7 @@ describe("readTechnicalSummarySources", () => {
 		expect(await readTechnicalSummarySources(applicationId)).toBeNull();
 	});
 
-	it("gives nothing when the bucket no longer keeps what Clef read", async () => {
+	it("gives nothing when the bucket no longer keeps the questions Clef was asked", async () => {
 		const { applicationId, interviewId } = await invite();
 		await models.interviews.saveEvaluation({
 			interviewId,

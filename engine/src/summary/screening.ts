@@ -1,15 +1,15 @@
 /**
- * What Haiku reads to summarise the screening interview: what evaluating it found
- * (interview/screening/questions.ts) and what our code measured of it, in words, from the very prompt
- * Clef read (interview/screening/state.ts: the job, the CV, what the analysis found, the plan, the
- * interviewer's notes, then every call's transcript, in order, so a dropped call's are all there).
+ * What Haiku reads to summarise the screening interview: the job, what our code measured of the
+ * interview, then what evaluating it found (interview/screening/questions.ts), each finding with what
+ * its answer means. Clef read every call's transcript, in order, so its findings cover a dropped call's.
  *
  * - `screeningSummaryInstructions`, the system prompt: every summary's rules, and the interview's own.
- * - `renderScreeningSummaryMessage`, the message: the prompt Clef read, the measures, then what Clef found.
+ * - `renderScreeningSummaryMessage`, the message: the job, the measures, then what Clef found.
  */
 import { type ClefQuestions, check, prompt, render, section } from "@xhire/common";
 import type { ScreeningReport } from "@xhire/db/schemas";
 
+import { buildJobValues, type JobBrief, jobSection } from "@/shared/job";
 import {
 	buildSummarySchema,
 	finding,
@@ -28,40 +28,23 @@ export const screeningSummaryInstructions = prompt(
 	section({
 		title: "The screening interview",
 		body: `
-			- The sources hold the job, the CV, what the analysis found of the CV, LinkedIn and GitHub,
-			  the plan, the interviewer's notes, then every call's transcript, in order.
-			- Say what the candidate showed in the interview. The CV and the analysis are background:
-			  never summarise them.
-			- A candidate who left and joined again has several calls: read them as one interview.
-			- The transcript is speech-to-text of Egyptian Arabic mixed with English: judge only the
-			  substance, never language, accent, grammar, or a word that reads as a transcription error.
-			- The notes point at moments; they are not evidence.
-			- Never judge who the candidate is.
+			- Say what the candidate showed in the interview, never how they speak or who they are.
 		`,
 	}),
 	summaryRules,
 	languageRules,
 );
 
-/** The schema Haiku answers in: every summary's, and the interview's own rules. */
+/** The schema Haiku answers in: every summary's, and the interview's own rule. */
 export const ScreeningSummarySchema = buildSummarySchema({
-	whole: check("Does the summary read every call as one interview?"),
 	substantive: check(
 		"Does the summary say nothing of the candidate's language, accent or grammar, or of who they are?",
 	),
 });
 
-/** The message's template: the prompt Clef read, the measures, then what Clef found. */
+/** The message's template: the job, the measures, then what Clef found. */
 const messageTemplate = prompt(
-	section({
-		title: "What the analysis read",
-		body: `
-			<sources>
-			{clefPrompt}
-			</sources>
-		`,
-		variables: { clefPrompt: render.string() },
-	}),
+	jobSection,
 	section({
 		title: "What the analysis measured of the interview",
 		body: `
@@ -86,11 +69,9 @@ const messageTemplate = prompt(
 	}),
 );
 
-/** Everything the message is made of. */
+/** Everything the message is made of, besides the job. */
 export type ScreeningSummarySources = {
-	/** The prompt Clef read: the job, the CV, the analysis, the plan, the notes, then every call. */
-	clefPrompt: string;
-	/** The questions Clef was asked over it. */
+	/** The questions Clef was asked about the interview. */
 	clefQuestions: ClefQuestions;
 	/** What Clef answered. */
 	clefAnswers: ScreeningReport["answers"];
@@ -99,28 +80,24 @@ export type ScreeningSummarySources = {
 };
 
 /**
- * The message, for this candidate:
+ * The message, for this candidate and the job they applied to:
  *
- *   renderScreeningSummaryMessage({ clefPrompt, clefQuestions, clefAnswers, measures }) →
- *     # What the analysis read
- *     <sources>
- *     # Job …
- *     </sources>
+ *   renderScreeningSummaryMessage(job, { clefQuestions, clefAnswers, measures }) →
+ *     # Job
+ *     The job the candidate applied to. …
  *     # What the analysis measured of the interview
  *     - Ended: covered.
  *     - Must questions: 2 of 3 done.
  *     # What the analysis found about the interview
- *     - In the transcript, … how real is the experience they describe …?
+ *     - In the transcript (# Transcript), … how real is the experience they describe …?
  *       Answer: concrete, 80% likely. …
  */
-export function renderScreeningSummaryMessage({
-	clefPrompt,
-	clefQuestions,
-	clefAnswers,
-	measures,
-}: ScreeningSummarySources): string {
+export function renderScreeningSummaryMessage(
+	job: JobBrief,
+	{ clefQuestions, clefAnswers, measures }: ScreeningSummarySources,
+): string {
 	return messageTemplate.render({
-		clefPrompt,
+		...buildJobValues(job),
 		reason: measures.reason,
 		mustDone: measures.must.done,
 		mustTotal: measures.must.total,

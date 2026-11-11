@@ -1,10 +1,10 @@
+import { brief } from "@test/linkedin";
 import { describe, expect, it } from "vitest";
 
 import { renderScreeningSummaryMessage, type ScreeningSummarySources } from "@/summary/screening";
 
-/** What the screening interview's summary reads: two calls, one finding, and what our code measured. */
+/** What the screening interview's summary reads: one finding, and what our code measured. */
 const SOURCES: ScreeningSummarySources = {
-	clefPrompt: "# Transcript\n\n## Call 1\n\nHello.\n\n## Call 2\n\nWhere were we?",
 	clefQuestions: {
 		experience: {
 			type: "choice",
@@ -22,12 +22,10 @@ const SOURCES: ScreeningSummarySources = {
 };
 
 describe("renderScreeningSummaryMessage", () => {
-	it("puts the text Clef read between tags, then what our code measured, then each finding", () => {
-		const message = renderScreeningSummaryMessage(SOURCES);
+	it("opens with the job, then what our code measured, then each finding", () => {
+		const message = renderScreeningSummaryMessage(brief, SOURCES);
 
-		expect(message).toContain(
-			"# What the analysis read\n\n<sources>\n# Transcript\n\n## Call 1\n\nHello.\n\n## Call 2\n\nWhere were we?\n</sources>",
-		);
+		expect(message).toMatch(/^# Job\n\n.*\n\nRole: Senior Backend Engineer/);
 		expect(message).toContain(
 			[
 				"# What the analysis measured of the interview",
@@ -44,7 +42,7 @@ describe("renderScreeningSummaryMessage", () => {
 	});
 
 	it("says when Clef found nothing", () => {
-		expect(renderScreeningSummaryMessage({ ...SOURCES, clefAnswers: {} })).toContain(
+		expect(renderScreeningSummaryMessage(brief, { ...SOURCES, clefAnswers: {} })).toContain(
 			"# What the analysis found about the interview\n\n(nothing)",
 		);
 	});

@@ -11,7 +11,7 @@ import { type ApplicationId, storage } from "@xhire/common";
 import { models } from "@xhire/db/node";
 
 import { outputFormat, received } from "@/clients/anthropic";
-import { putJson, putText, readR2File } from "@/clients/r2";
+import { putJson, putText } from "@/clients/r2";
 import { storeRequestAndAsk } from "@/shared/ask";
 import type { Asked, CheckedAnswer, Feedback } from "@/shared/attempts";
 import { readClefQuestions } from "@/shared/judge";
@@ -24,8 +24,8 @@ import { buildSummaryRequest, readSummaryAnswer } from "@/summary/request";
 import type { SummaryAnswer } from "@/summary/shared";
 
 /**
- * What the LinkedIn's summary is written from: the prompt Clef read, the questions it was asked and
- * what it answered, and the flags our code raised. Null when Clef read no LinkedIn: none given, one we
+ * What the LinkedIn's summary is written from: the questions Clef was asked and what it answered, and
+ * the flags our code raised. Null when Clef read no LinkedIn: none given, one we
  * could not read, or one with nothing to ask about. Reads only.
  */
 export async function readLinkedinSummarySources(
@@ -33,13 +33,11 @@ export async function readLinkedinSummarySources(
 ): Promise<LinkedinSummarySources | null> {
 	const linkedinReport = await models.analyses.linkedinReport(applicationId);
 	if (linkedinReport === null) return null;
-	const [clefPrompt, clefQuestions] = await Promise.all([
-		readR2File(linkedinReport.prompt),
-		readClefQuestions(storage.applications.analysis.prompts.linkedin.questions(applicationId)),
-	]);
-	if (clefPrompt === null || clefQuestions === null) return null;
+	const clefQuestions = await readClefQuestions(
+		storage.applications.analysis.prompts.linkedin.questions(applicationId),
+	);
+	if (clefQuestions === null) return null;
 	return {
-		clefPrompt,
 		clefQuestions,
 		clefAnswers: linkedinReport.answers,
 		recommendationAnswers: linkedinReport.recommendations.map((recommendation) => ({

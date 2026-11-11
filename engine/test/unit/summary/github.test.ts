@@ -1,11 +1,10 @@
+import { brief } from "@test/linkedin";
 import { describe, expect, it } from "vitest";
 
 import { type GithubSummarySources, renderGithubSummaryMessage } from "@/summary/github";
 
 /** What the GitHub's summary reads: weekly work, one repository read closely, one pull request. */
 const SOURCES: GithubSummarySources = {
-	pickPrompt: "# Job\n\nSenior Backend Engineer",
-	pullRequestsPrompt: "# Their pull requests\n\n## Pull request 1: Fix rounding",
 	activity: {
 		year: { level: "weekly", activeDays: 120, contributions: 480 },
 		halfYear: { level: "monthly", activeDays: 20, contributions: 60 },
@@ -37,12 +36,10 @@ const SOURCES: GithubSummarySources = {
 };
 
 describe("renderGithubSummaryMessage", () => {
-	it("puts both prompts Clef read between tags, then what our code counted", () => {
-		const message = renderGithubSummaryMessage(SOURCES);
+	it("opens with the job, then what our code counted", () => {
+		const message = renderGithubSummaryMessage(brief, SOURCES);
 
-		expect(message).toContain(
-			"<sources>\n# Job\n\nSenior Backend Engineer\n\n# Their pull requests\n\n## Pull request 1: Fix rounding\n</sources>",
-		);
+		expect(message).toMatch(/^# Job\n\n.*\n\nRole: Senior Backend Engineer/);
 		expect(message).toContain(
 			[
 				"# What the analysis measured of the GitHub",
@@ -55,7 +52,7 @@ describe("renderGithubSummaryMessage", () => {
 	});
 
 	it("lists what Clef found of each repository under its name, then of the pull requests", () => {
-		const message = renderGithubSummaryMessage(SOURCES);
+		const message = renderGithubSummaryMessage(brief, SOURCES);
 
 		expect(message).toContain(
 			"## Repository ledger\n\n- 200 of their commits, conventional commits: most.\n- How well is the repository tested?\n  Answer: thorough, 60% likely. Thorough tests.",
@@ -66,16 +63,14 @@ describe("renderGithubSummaryMessage", () => {
 	});
 
 	it("says what is missing: no pull requests, no calendar, no repository read closely", () => {
-		const message = renderGithubSummaryMessage({
+		const message = renderGithubSummaryMessage(brief, {
 			...SOURCES,
-			pullRequestsPrompt: null,
 			pullRequestQuestions: null,
 			pullRequestAnswers: {},
 			activity: null,
 			repositories: [],
 		});
 
-		expect(message).toContain("(no pull requests to others' repositories)\n</sources>");
 		expect(message).toContain("- Contributions: no calendar to count.");
 		expect(message).toContain(
 			"# What the analysis found about each repository it read closely\n\n(none)",

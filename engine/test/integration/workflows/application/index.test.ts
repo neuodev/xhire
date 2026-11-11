@@ -1585,8 +1585,8 @@ describe("the application workflow", () => {
 /** The keys of the CV summary's files, as the workflow names them. */
 const CV_SUMMARY_KEYS = storage.applications.analysis.prompts.summary.cv;
 
-/** What the stubbed readCvSummarySources reads: the prompt Clef read, and what it answered. */
-const CV_SUMMARY_SOURCES = { clefPrompt: "# Candidate's CV\n\nSara", clefAnswers: cvAnswers };
+/** What the stubbed readCvSummarySources reads: what Clef answered. */
+const CV_SUMMARY_SOURCES = { clefAnswers: cvAnswers };
 
 /** The application a run is of, from its workflow's id. */
 function applicationOf(handle: { workflowId: string }): ApplicationId {
@@ -1595,7 +1595,6 @@ function applicationOf(handle: { workflowId: string }): ApplicationId {
 
 /** What the stubbed readLinkedinSummarySources reads, for the message it renders. */
 const LINKEDIN_SUMMARY_SOURCES: LinkedinSummarySources = {
-	clefPrompt: "# Candidate's LinkedIn\n\nSara",
 	clefQuestions: {},
 	clefAnswers: {},
 	recommendationAnswers: [],
@@ -1604,8 +1603,6 @@ const LINKEDIN_SUMMARY_SOURCES: LinkedinSummarySources = {
 
 /** What the stubbed readGithubSummarySources reads, for the message it renders. */
 const GITHUB_SUMMARY_SOURCES: GithubSummarySources = {
-	pickPrompt: "# Candidate's GitHub repositories\n\nledger",
-	pullRequestsPrompt: null,
 	activity: null,
 	openSource: { level: "none", mergedCount: 0, pullRequestCount: 0, issueCount: 0 },
 	pullRequestQuestions: null,
@@ -1615,7 +1612,6 @@ const GITHUB_SUMMARY_SOURCES: GithubSummarySources = {
 
 /** What the stubbed readAssessmentSummarySources reads, for the message it renders. */
 const ASSESSMENT_SUMMARY_SOURCES: AssessmentSummarySources = {
-	clefPrompt: "# Assessment\n\nBuild a rate limiter.",
 	clefQuestions: {},
 	clefAnswers: {},
 	counts: {
@@ -1628,7 +1624,6 @@ const ASSESSMENT_SUMMARY_SOURCES: AssessmentSummarySources = {
 
 /** What the stubbed readScreeningSummarySources reads, for the message it renders. */
 const SCREENING_SUMMARY_SOURCES: ScreeningSummarySources = {
-	clefPrompt: "# Transcript\n\n## Call 1\n\nI led the rewrite.",
 	clefQuestions: {},
 	clefAnswers: {},
 	measures: {
@@ -1644,11 +1639,7 @@ const SCREENING_SUMMARY_SOURCES: ScreeningSummarySources = {
  * reached.
  */
 const TECHNICAL_SUMMARY_SOURCES: TechnicalSummarySources = {
-	assessmentReview: {
-		clefPrompt: "# Transcript\n\n## Call 1\n\nThe limiter refills per key.",
-		clefQuestions: {},
-	},
-	dsaQuestion: { clefPrompt: null, clefQuestions: null },
+	clefQuestions: { assessmentReview: {}, dsaQuestion: null },
 	clefAnswers: {},
 	measures: {
 		reason: "candidate-left",
@@ -1687,7 +1678,7 @@ describe("the analysis's summaries", () => {
 				{
 					promptKey: CV_SUMMARY_KEYS.prompt(applicationId),
 					schemaKey: CV_SUMMARY_KEYS.schema(applicationId),
-					message: renderCvSummaryMessage(CV_SUMMARY_SOURCES),
+					message: renderCvSummaryMessage(brief, CV_SUMMARY_SOURCES),
 				},
 			]);
 			expect(summaries.saved).toEqual([
@@ -1703,8 +1694,8 @@ describe("the analysis's summaries", () => {
 
 		expect(summaryCalls(calls)).toEqual([
 			"readCvSummarySources",
-			"storeCvSummaryPrompt",
 			"loadApplication",
+			"storeCvSummaryPrompt",
 			"askForCvSummary",
 			"recordUsage",
 			"saveSummary",
@@ -1739,12 +1730,12 @@ describe("the analysis's summaries", () => {
 					{
 						promptKey: linkedinFiles.prompt(applicationId),
 						schemaKey: linkedinFiles.schema(applicationId),
-						message: renderLinkedinSummaryMessage(LINKEDIN_SUMMARY_SOURCES),
+						message: renderLinkedinSummaryMessage(brief, LINKEDIN_SUMMARY_SOURCES),
 					},
 					{
 						promptKey: githubFiles.prompt(applicationId),
 						schemaKey: githubFiles.schema(applicationId),
-						message: renderGithubSummaryMessage(GITHUB_SUMMARY_SOURCES),
+						message: renderGithubSummaryMessage(brief, GITHUB_SUMMARY_SOURCES),
 					},
 				]),
 			);
@@ -3397,7 +3388,7 @@ describe("the assessment", () => {
 			expect(summaries.prompts).toContainEqual({
 				promptKey: assessmentSummaryFiles.prompt(applicationId),
 				schemaKey: assessmentSummaryFiles.schema(applicationId),
-				message: renderAssessmentSummaryMessage(ASSESSMENT_SUMMARY_SOURCES),
+				message: renderAssessmentSummaryMessage(brief, ASSESSMENT_SUMMARY_SOURCES),
 			});
 			expect(summaries.saved).toContainEqual(
 				expect.objectContaining({
@@ -3864,7 +3855,7 @@ describe("the technical interview", () => {
 				{
 					promptKey: technicalSummaryFiles.prompt(applicationId),
 					schemaKey: technicalSummaryFiles.schema(applicationId),
-					message: renderTechnicalSummaryMessage(TECHNICAL_SUMMARY_SOURCES),
+					message: renderTechnicalSummaryMessage(brief, TECHNICAL_SUMMARY_SOURCES),
 				},
 			]);
 			expect(stubbed.summaries.saved).toEqual([
@@ -4390,7 +4381,7 @@ describe("the screening interview's evaluation", () => {
 				{
 					promptKey: screeningSummaryFiles.prompt(applicationId),
 					schemaKey: screeningSummaryFiles.schema(applicationId),
-					message: renderScreeningSummaryMessage(SCREENING_SUMMARY_SOURCES),
+					message: renderScreeningSummaryMessage(brief, SCREENING_SUMMARY_SOURCES),
 				},
 			]);
 			expect(stubbed.summaries.saved).toEqual([

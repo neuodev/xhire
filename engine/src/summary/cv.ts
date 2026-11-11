@@ -1,14 +1,15 @@
 /**
- * What Haiku reads to summarise the CV: what reading it found (cv/questions.ts), in words, from the
- * very prompt Clef read (cv/state.ts: the job, then the CV, with today's date).
+ * What Haiku reads to summarise the CV: the job, then what reading the CV found (cv/questions.ts), each
+ * finding with what its answer means.
  *
  * - `cvSummaryInstructions`, the system prompt: every summary's rules, and the CV's own.
- * - `renderCvSummaryMessage`, the message: the prompt Clef read, then what it found.
+ * - `renderCvSummaryMessage`, the message: the job, then what Clef found.
  */
-import { check, prompt, render, section } from "@xhire/common";
+import { prompt, render, section } from "@xhire/common";
 import type { CvReport } from "@xhire/db/schemas";
 
 import { cvQuestions } from "@/cv/questions";
+import { buildJobValues, type JobBrief, jobSection } from "@/shared/job";
 import {
 	buildSummarySchema,
 	finding,
@@ -25,34 +26,18 @@ export const cvSummaryInstructions = prompt(
 	messageRules,
 	section({
 		title: "The CV",
-		body: `
-			- A CV is what the candidate says about themselves: report it as theirs, not as fact.
-			- Count any period, length or gap from the CV's own dates, up to the date the sources give
-			  as today.
-		`,
+		body: "- A CV is what the candidate says about themselves: report it as theirs, not as fact.",
 	}),
 	summaryRules,
 	languageRules,
 );
 
-/** The schema Haiku answers in: every summary's, and that its dates are the CV's. */
-export const CvSummarySchema = buildSummarySchema({
-	dated: check(
-		"Is every period, length or gap the summary names one the CV's own dates show, counted up to the date the sources give as today?",
-	),
-});
+/** The schema Haiku answers in: every summary's. */
+export const CvSummarySchema = buildSummarySchema({});
 
-/** The message's template: the prompt Clef read, then what it found. */
+/** The message's template: the job, then what Clef found. */
 const messageTemplate = prompt(
-	section({
-		title: "What the analysis read",
-		body: `
-			<sources>
-			{clefPrompt}
-			</sources>
-		`,
-		variables: { clefPrompt: render.string() },
-	}),
+	jobSection,
 	section({
 		title: "What the analysis found about the CV",
 		body: "{findings}",
@@ -60,29 +45,25 @@ const messageTemplate = prompt(
 	}),
 );
 
-/** Everything the message is made of. */
+/** Everything the message is made of, besides the job. */
 export type CvSummarySources = {
-	/** The prompt Clef read: the job, then the CV. */
-	clefPrompt: string;
-	/** What Clef answered about it. */
+	/** What Clef answered about the CV. */
 	clefAnswers: CvReport["answers"];
 };
 
 /**
- * The message, for this candidate:
+ * The message, for this candidate and the job they applied to:
  *
- *   renderCvSummaryMessage({ clefPrompt, clefAnswers }) →
- *     # What the analysis read
- *     <sources>
- *     # Job …
- *     </sources>
+ *   renderCvSummaryMessage(job, { clefAnswers }) →
+ *     # Job
+ *     The job the candidate applied to. …
  *     # What the analysis found about the CV
  *     - What seniority does the candidate's recent work show?
  *       Answer: senior, 80% likely. Owns large pieces of work.
  */
-export function renderCvSummaryMessage({ clefPrompt, clefAnswers }: CvSummarySources): string {
+export function renderCvSummaryMessage(job: JobBrief, { clefAnswers }: CvSummarySources): string {
 	return messageTemplate.render({
-		clefPrompt,
+		...buildJobValues(job),
 		findings: listFindings(cvQuestions.render(), clefAnswers),
 	});
 }

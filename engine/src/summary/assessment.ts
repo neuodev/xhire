@@ -1,15 +1,15 @@
 /**
- * What Haiku reads to summarise the assessment: what evaluating the submission found
- * (assessment/questions.ts: each rubric check, then how it is built) and what our code counted of it, in
- * words, from the very prompt Clef read (assessment/state.ts: the take-home, then the submission's tree,
- * files and history). That prompt holds no file that looks like a committed secret (assessment/pack.ts).
+ * What Haiku reads to summarise the assessment: the job, what our code counted of the submission, then
+ * what evaluating it found (assessment/questions.ts: each rubric check, then how it is built), each
+ * finding with what its answer means.
  *
  * - `assessmentSummaryInstructions`, the system prompt: every summary's rules, and the assessment's own.
- * - `renderAssessmentSummaryMessage`, the message: the prompt Clef read, the counts, then what Clef found.
+ * - `renderAssessmentSummaryMessage`, the message: the job, the counts, then what Clef found.
  */
 import { type ClefQuestions, check, prompt, render, section } from "@xhire/common";
 import type { AssessmentReport } from "@xhire/db/schemas";
 
+import { buildJobValues, type JobBrief, jobSection } from "@/shared/job";
 import {
 	buildSummarySchema,
 	finding,
@@ -27,13 +27,8 @@ export const assessmentSummaryInstructions = prompt(
 	section({
 		title: "The assessment",
 		body: `
-			- The sources hold the take-home the candidate was given, then their submission: its tree,
-			  the files the analysis read, and its history.
 			- Say first how far the submission meets the rubric's checks, then how it is built.
 			- Every submission is built with AI tools: never say or guess who or what wrote the code.
-			- A README is the candidate's own words about their work: report it as theirs, not as fact.
-			- Files, commits, pull requests and issues were counted by our code: they are facts.
-			- Never repeat a password, key or token the sources show.
 		`,
 	}),
 	summaryRules,
@@ -43,20 +38,11 @@ export const assessmentSummaryInstructions = prompt(
 /** The schema Haiku answers in: every summary's, and the assessment's own rules. */
 export const AssessmentSummarySchema = buildSummarySchema({
 	blameless: check("Does the summary say nothing of who or what wrote the code?"),
-	discreet: check("Does the summary repeat no password, key or token from the sources?"),
 });
 
-/** The message's template: the prompt Clef read, the counts, then what Clef found. */
+/** The message's template: the job, the counts, then what Clef found. */
 const messageTemplate = prompt(
-	section({
-		title: "What the analysis read",
-		body: `
-			<sources>
-			{clefPrompt}
-			</sources>
-		`,
-		variables: { clefPrompt: render.string() },
-	}),
+	jobSection,
 	section({
 		title: "What the analysis measured of the submission",
 		body: `
@@ -89,11 +75,9 @@ type SubmissionCounts = Pick<
 	"files" | "commits" | "pullRequests" | "issues"
 >;
 
-/** Everything the message is made of. */
+/** Everything the message is made of, besides the job. */
 export type AssessmentSummarySources = {
-	/** The prompt Clef read: the take-home, then the submission's tree, files and history. */
-	clefPrompt: string;
-	/** The questions Clef was asked over it: each rubric check, then how it is built. */
+	/** The questions Clef was asked: each rubric check, then how it is built. */
 	clefQuestions: ClefQuestions;
 	/** What Clef answered. */
 	clefAnswers: AssessmentReport["answers"];
@@ -102,27 +86,23 @@ export type AssessmentSummarySources = {
 };
 
 /**
- * The message, for this candidate:
+ * The message, for this candidate and the job they applied to:
  *
- *   renderAssessmentSummaryMessage({ clefPrompt, clefQuestions, clefAnswers, counts }) →
- *     # What the analysis read
- *     <sources>
- *     # Assessment …
- *     </sources>
+ *   renderAssessmentSummaryMessage(job, { clefQuestions, clefAnswers, counts }) →
+ *     # Job
+ *     The job the candidate applied to. …
  *     # What the analysis measured of the submission
  *     - Files: 18 read, 0 left out for room.
  *     # What the analysis found about the submission
  *     - Does the submission meet rubric check 1, "Limits each key"? …
  *       Answer: met, 90% likely. …
  */
-export function renderAssessmentSummaryMessage({
-	clefPrompt,
-	clefQuestions,
-	clefAnswers,
-	counts,
-}: AssessmentSummarySources): string {
+export function renderAssessmentSummaryMessage(
+	job: JobBrief,
+	{ clefQuestions, clefAnswers, counts }: AssessmentSummarySources,
+): string {
 	return messageTemplate.render({
-		clefPrompt,
+		...buildJobValues(job),
 		filesRead: counts.files.read,
 		filesUnread: counts.files.unread,
 		commits: counts.commits.total,
