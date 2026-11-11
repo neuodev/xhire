@@ -18,7 +18,7 @@ import {
 	buildCallUsage,
 	buildUsageRow,
 	type Charged,
-	type ClaudeUsage,
+	type LlmUsage,
 	readChargedParty,
 	type SpeechUsage,
 	type UsageReport,
@@ -56,8 +56,8 @@ const heard: metrics.STTMetrics = {
 };
 
 /** Anthropic's report of one request: 1,000 tokens at full price, 9,000 from the cache, 2,000 into it. */
-const answered: ClaudeUsage = {
-	type: "claude_usage",
+const answered: LlmUsage = {
+	type: "llm_usage",
 	timestamp: AT,
 	tokens: {
 		inputTokens: 1_000,

@@ -13,7 +13,7 @@ import type { LlmModel, SttModel, TtsModel } from "@/voice";
  */
 
 /** Who serves a model, and bills us for it. */
-export const PROVIDERS = ["cloudflare", "anthropic", "elevenlabs", "google"] as const;
+export const PROVIDERS = ["cloudflare", "anthropic", "openai", "elevenlabs", "google"] as const;
 
 export type Provider = (typeof PROVIDERS)[number];
 
@@ -71,8 +71,28 @@ type Pricing =
 type Priced = { provider: Provider; pricing: Pricing; next?: { from: number; pricing: Pricing } };
 
 /** A model with the same token rates whatever the length of its prompt. */
-function flatRates(rates: TokenRates) {
+function buildFlatPricing(rates: TokenRates) {
 	return { bills: "tokens", tiers: [{ over: 0, rates }] } as const;
+}
+
+/**
+ * An open-weight model on Workers AI, as its pricing page gives it: input, output and, for a model
+ * that caches, its cached input. What it writes to its cache is billed as input; a model with no
+ * cached price (null) reads nothing from a cache, so what it sends again is input too.
+ *   { input: 0.95, cached: 0.16, output: 4 } → input 0.95, cacheWrite 0.95, cacheRead 0.16, output 4
+ *   { input: 0.1, cached: null, output: 0.3 } → input 0.1, cacheWrite 0.1, cacheRead 0.1, output 0.3
+ */
+function buildWorkersAiPricing({
+	input,
+	cached,
+	output,
+}: {
+	input: number;
+	cached: number | null;
+	output: number;
+}) {
+	const cacheRead = cached === null ? input : cached;
+	return buildFlatPricing({ input, output, cacheWrite: input, cacheRead });
 }
 
 /**
@@ -96,6 +116,15 @@ export const GEMINI_SPEECH_RAISE = Date.UTC(2027, 0, 1);
  * 2026-11-02. The Batch API halves every price (BATCH_MULTIPLIER). Haiku 5.5 alone has two tiers,
  * and a request over 100,000 prompt tokens pays the higher prices on all of it.
  *
+ * gpt-6-luna, OpenAI's cheapest model, a pipeline's other LLM: $0.10 per million tokens in, $0.01
+ * cached, $0.125 written to the cache, $0.50 out. A request over 272,000 prompt tokens pays twice the
+ * input and cache prices and 1.5 times the output price on all of it. Source,
+ * developers.openai.com/api/docs/models/gpt-6-luna, checked 2026-11-10.
+ *
+ * The open-weight LLMs a pipeline may try, on Workers AI, by their Workers AI ids: called through our
+ * AI Gateway, which bills them to its prepaid credits, at Workers AI's own prices. Source,
+ * developers.cloudflare.com/workers-ai/platform/pricing, checked 2026-11-10.
+ *
  * ElevenLabs, a call's ears and voice; source, elevenlabs.io/pricing/api:
  * - elevenlabs/scribe-v2-realtime: $0.39 an hour on every plan, so $0.39 / 60 = $0.0065 a
  *   minute. Keyterm prompting would add $0.08 an hour; we send no keyterms. Checked 2026-10-31.
@@ -114,11 +143,11 @@ export const GEMINI_SPEECH_RAISE = Date.UTC(2027, 0, 1);
 export const MODELS = {
 	clef: {
 		provider: "cloudflare",
-		pricing: flatRates({ input: 0.24, output: 0, cacheWrite: 0, cacheRead: 0 }),
+		pricing: buildFlatPricing({ input: 0.24, output: 0, cacheWrite: 0, cacheRead: 0 }),
 	},
 	"clef-flash": {
 		provider: "cloudflare",
-		pricing: flatRates({ input: 0.09, output: 0, cacheWrite: 0, cacheRead: 0 }),
+		pricing: buildFlatPricing({ input: 0.09, output: 0, cacheWrite: 0, cacheRead: 0 }),
 	},
 	"claude-haiku-5-5": {
 		provider: "anthropic",
@@ -132,11 +161,53 @@ export const MODELS = {
 	},
 	"claude-sonnet-5-5": {
 		provider: "anthropic",
-		pricing: flatRates({ input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.1 }),
+		pricing: buildFlatPricing({ input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.1 }),
 	},
 	"claude-opus-5-5": {
 		provider: "anthropic",
-		pricing: flatRates({ input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 }),
+		pricing: buildFlatPricing({ input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 }),
+	},
+	"gpt-6-luna": {
+		provider: "openai",
+		pricing: {
+			bills: "tokens",
+			tiers: [
+				{ over: 0, rates: { input: 0.1, output: 0.5, cacheWrite: 0.125, cacheRead: 0.01 } },
+				{ over: 272_000, rates: { input: 0.2, output: 0.75, cacheWrite: 0.25, cacheRead: 0.02 } },
+			],
+		},
+	},
+	"@cf/google/gemma-4-26b-a4b-it": {
+		provider: "cloudflare",
+		pricing: buildWorkersAiPricing({ input: 0.1, cached: null, output: 0.3 }),
+	},
+	"@cf/qwen/qwen3.8-27b": {
+		provider: "cloudflare",
+		pricing: buildWorkersAiPricing({ input: 0.45, cached: null, output: 3.2 }),
+	},
+	"@cf/openai/gpt-oss-120b": {
+		provider: "cloudflare",
+		pricing: buildWorkersAiPricing({ input: 0.35, cached: null, output: 0.75 }),
+	},
+	"@cf/openai/gpt-oss-20b": {
+		provider: "cloudflare",
+		pricing: buildWorkersAiPricing({ input: 0.2, cached: null, output: 0.3 }),
+	},
+	"@cf/meta/llama-4-scout-17b-16e-instruct": {
+		provider: "cloudflare",
+		pricing: buildWorkersAiPricing({ input: 0.27, cached: null, output: 0.85 }),
+	},
+	"@cf/moonshotai/kimi-k2.6": {
+		provider: "cloudflare",
+		pricing: buildWorkersAiPricing({ input: 0.95, cached: 0.16, output: 4 }),
+	},
+	"@cf/moonshotai/kimi-k2.7-code": {
+		provider: "cloudflare",
+		pricing: buildWorkersAiPricing({ input: 0.95, cached: 0.19, output: 4 }),
+	},
+	"@cf/nvidia/nemotron-3-120b-a12b": {
+		provider: "cloudflare",
+		pricing: buildWorkersAiPricing({ input: 0.5, cached: null, output: 1.5 }),
 	},
 	"elevenlabs/scribe-v2-realtime": {
 		provider: "elevenlabs",
@@ -164,18 +235,18 @@ export const MODELS = {
 	},
 	"google/gemini-3.8-flash-tts": {
 		provider: "google",
-		pricing: flatRates({ input: 0.5, output: 9, cacheWrite: 0, cacheRead: 0 }),
+		pricing: buildFlatPricing({ input: 0.5, output: 9, cacheWrite: 0, cacheRead: 0 }),
 		next: {
 			from: GEMINI_SPEECH_RAISE,
-			pricing: flatRates({ input: 1, output: 18, cacheWrite: 0, cacheRead: 0 }),
+			pricing: buildFlatPricing({ input: 1, output: 18, cacheWrite: 0, cacheRead: 0 }),
 		},
 	},
 	"google/gemini-3.8-flash-lite-tts": {
 		provider: "google",
-		pricing: flatRates({ input: 0.5, output: 6, cacheWrite: 0, cacheRead: 0 }),
+		pricing: buildFlatPricing({ input: 0.5, output: 6, cacheWrite: 0, cacheRead: 0 }),
 		next: {
 			from: GEMINI_SPEECH_RAISE,
-			pricing: flatRates({ input: 1, output: 12, cacheWrite: 0, cacheRead: 0 }),
+			pricing: buildFlatPricing({ input: 1, output: 12, cacheWrite: 0, cacheRead: 0 }),
 		},
 	},
 } as const satisfies Record<string, Priced> & Record<SttModel | LlmModel | TtsModel, Priced>;
@@ -189,7 +260,7 @@ const NO_TOKENS: TokenRates = { input: 0, output: 0, cacheWrite: 0, cacheRead: 0
  * The rates of the tier a prompt falls in: the last one it is over, or else the first.
  *   Haiku, 100,000 prompt tokens → the first; 100,001 → the second
  */
-function tierRates(tiers: readonly [TokenTier, ...TokenTier[]], prompt: number): TokenRates {
+function pickTierRates(tiers: readonly [TokenTier, ...TokenTier[]], prompt: number): TokenRates {
 	const [first, ...others] = tiers;
 	return others.reduce((chosen, tier) => (prompt > tier.over ? tier : chosen), first).rates;
 }
@@ -198,7 +269,7 @@ function tierRates(tiers: readonly [TokenTier, ...TokenTier[]], prompt: number):
  * A request's whole prompt, as Anthropic reads it to pick a tier, cached or not:
  *   1,000 input, 2,000 written to the cache, 9,000 read from it → 12,000
  */
-function promptOf(tokens: Tokens): number {
+function countPromptTokens(tokens: Tokens): number {
 	return tokens.inputTokens + tokens.cacheWriteTokens + tokens.cacheReadTokens;
 }
 
@@ -209,7 +280,7 @@ function promptOf(tokens: Tokens): number {
  *   google/gemini-3.8-flash-tts, 2027-01-01 → audio out at $18
  *   google/gemini-3.8-flash-tts, no time    → audio out at $18
  */
-function pricingAt(priced: Priced, at: number | undefined): Pricing {
+function pickPricingAt(priced: Priced, at: number | undefined): Pricing {
 	if (priced.next === undefined) return priced.pricing;
 	if (at !== undefined && at < priced.next.from) return priced.pricing;
 	return priced.next.pricing;
@@ -218,7 +289,7 @@ function pricingAt(priced: Priced, at: number | undefined): Pricing {
 /**
  * What a request to `model` pays per unit, flat, by how the model bills, what the request used and
  * when it was sent (`at`, in ms since the epoch). Without `tokens`, as for an estimate, the prices of
- * a short prompt; without `at`, the last price announced (pricingAt):
+ * a short prompt; without `at`, the last price announced (pickPricingAt):
  *
  *   claude-haiku-5-5, 12,000 prompt tokens   → input $0.10, output $0.50, cache $0.125 and $0.01
  *   claude-haiku-5-5, 150,000 prompt tokens  → input $0.50, output $2.50, cache $0.625 and $0.05
@@ -232,10 +303,10 @@ export function pricesFor(
 	model: Model,
 	{ tokens, at }: { tokens?: Tokens; at?: number } = {},
 ): Prices {
-	const pricing = pricingAt(MODELS[model], at);
+	const pricing = pickPricingAt(MODELS[model], at);
 	if (pricing.bills === "tokens") {
-		const prompt = tokens === undefined ? 0 : promptOf(tokens);
-		return { ...tierRates(pricing.tiers, prompt), audio: 0, characters: 0 };
+		const prompt = tokens === undefined ? 0 : countPromptTokens(tokens);
+		return { ...pickTierRates(pricing.tiers, prompt), audio: 0, characters: 0 };
 	}
 	if (pricing.bills === "audio") return { ...NO_TOKENS, audio: pricing.perMinute, characters: 0 };
 	if (pricing.bills === "audio-tokens")
@@ -298,7 +369,7 @@ export function textOnly(tokens: Tokens): Used {
  *     → (28 × 0.5 + 147 × 9) / 1,000,000 = $0.001337
  */
 export function costOf(used: Used, prices: Prices, mode: RequestMode): number {
-	const listed = tokensCost(used, prices) + mediaCost(used, prices);
+	const listed = priceTokens(used, prices) + priceMedia(used, prices);
 	if (mode === "batch") return listed * BATCH_MULTIPLIER;
 	return listed;
 }
@@ -307,7 +378,7 @@ export function costOf(used: Used, prices: Prices, mode: RequestMode): number {
  * The tokens at their prices, each per million:
  *   10,000 input and 4,000 output at $2 and $10 → (10,000 × 2 + 4,000 × 10) / 1,000,000 = $0.06
  */
-function tokensCost(tokens: Tokens, prices: Prices): number {
+function priceTokens(tokens: Tokens, prices: Prices): number {
 	return (
 		(tokens.inputTokens * prices.input +
 			tokens.outputTokens * prices.output +
@@ -322,7 +393,7 @@ function tokensCost(tokens: Tokens, prices: Prices): number {
  *   90,000 ms at $0.0065 a minute → 90,000 / 60,000 × 0.0065 = $0.00975
  *   250 characters at $0.04 per 1,000 → 250 / 1,000 × 0.04 = $0.01
  */
-function mediaCost(used: Used, prices: Prices): number {
+function priceMedia(used: Used, prices: Prices): number {
 	return (
 		(used.audioMs / MS_PER_MINUTE) * prices.audio +
 		(used.characters / CHARACTERS_PER_PRICE) * prices.characters

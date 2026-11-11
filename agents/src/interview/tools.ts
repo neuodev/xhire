@@ -122,11 +122,22 @@ const NoteInput = z.strictObject({
 	),
 });
 
+/**
+ * The reasons the model may end the interview for: every one but candidate-left, which only the engine
+ * decides, once it finds the room empty past the invitation's time (engine/src/interview/decide.ts).
+ * A model that hears nothing back, as when its own voice fails and the candidate cannot hear it, must
+ * not take them for gone: ending it so skipped their evaluation and cancelled the charge, the interview
+ * over for good.
+ */
+const MODEL_END_REASONS = INTERVIEW_END_REASONS.filter(
+	(reason): reason is Exclude<InterviewEndReason, "candidate-left"> => reason !== "candidate-left",
+);
+
 /** Ending the interview. */
 const EndInput = z.strictObject({
 	/** Why the interview ends. */
 	reason: z
-		.enum(INTERVIEW_END_REASONS)
+		.enum(MODEL_END_REASONS)
 		.describe(
 			"covered: every question is done or skipped. out-of-time: the time ran out. candidate-asked: the candidate asked to stop.",
 		),
@@ -139,7 +150,7 @@ const EndInput = z.strictObject({
  *   finish-question(done) on a pending question → "…never started…"
  *   start-question on a done question           → "…already done…"
  */
-const MISMARKED: Record<QuestionStatus, string> = {
+const MISMARK_BY_STATUS: Record<QuestionStatus, string> = {
 	pending:
 		"This question was never started: call start-question before asking it, or finish it as skipped.",
 	"in-progress": "This question is in progress: finish it as done or skipped.",
@@ -318,7 +329,7 @@ export async function announceInterviewEnd(end: InterviewEnd): Promise<void> {
 /**
  * After marking a question: tells the candidate's call the interview's progress, and returns where
  * the question stands, for the model; an error it reads when the question did not end up
- * `wanted` (MISMARKED). Marking it so again is no error: the agent may repeat itself after a
+ * `wanted` (MISMARK_BY_STATUS). Marking it so again is no error: the agent may repeat itself after a
  * dropped call. The mark is in D1 whether the call hears or not, and the next one tells the whole
  * progress again.
  */
@@ -328,7 +339,7 @@ async function confirmMarked(
 ): Promise<{ status: QuestionStatus }> {
 	const sections = await models.interviews.readSections(interviewId);
 	const question = findQuestion(sections, questionId);
-	if (question.status !== wanted) throw new llm.ToolError(MISMARKED[question.status]);
+	if (question.status !== wanted) throw new llm.ToolError(MISMARK_BY_STATUS[question.status]);
 	await safeTell(room, {
 		topic: INTERVIEW_TOPIC,
 		message: { kind: "progress", ...interviewProgress(sections) },

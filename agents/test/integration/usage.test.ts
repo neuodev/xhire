@@ -16,7 +16,7 @@ import { models } from "@/database";
 import {
 	buildCallUsage,
 	buildUsageRow,
-	type ClaudeUsage,
+	type LlmUsage,
 	readChargedParty,
 	type UsageReport,
 } from "@/usage";
@@ -46,8 +46,8 @@ const heard: metrics.STTMetrics = {
 };
 
 /** Anthropic's report of one request: 1,000 tokens at full price, 9,000 from the cache, 2,000 into it. */
-const answered: ClaudeUsage = {
-	type: "claude_usage",
+const answered: LlmUsage = {
+	type: "llm_usage",
 	timestamp: AT,
 	tokens: {
 		inputTokens: 1_000,
@@ -82,7 +82,7 @@ const turned: metrics.EOUMetrics = {
 };
 
 /** The web's local D1 file, as agents/.env names it, resolved from agents/. */
-function localFile(): string {
+function resolveLocalFile(): string {
 	const settings = config.database();
 	if (settings.kind !== "local") throw new Error("agents/.env should name a local D1_FILE");
 	return path.resolve(AGENTS, settings.file);
@@ -93,13 +93,13 @@ const seeded: Seeded[] = [];
 
 /** A new application in the local file, taken out after the tests. */
 function seed(): Seeded {
-	const application = seededApplication(localFile());
+	const application = seededApplication(resolveLocalFile());
 	seeded.push(application);
 	return application;
 }
 
 afterAll(() => {
-	for (const application of seeded) removeApplication(localFile(), application);
+	for (const application of seeded) removeApplication(resolveLocalFile(), application);
 });
 
 describe("buildUsageRow", () => {
@@ -139,7 +139,7 @@ describe("readChargedParty", () => {
 	it("has no one to charge for an application whose job is gone", async () => {
 		const application = seed();
 		// D1 keeps a job while it has applications; only a write past the foreign keys loses it.
-		const sqlite = new DatabaseSync(localFile(), { enableForeignKeyConstraints: false });
+		const sqlite = new DatabaseSync(resolveLocalFile(), { enableForeignKeyConstraints: false });
 		sqlite.prepare("DELETE FROM jobs WHERE id = ?").run(application.jobId);
 		sqlite.close();
 

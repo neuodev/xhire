@@ -51,25 +51,34 @@ export const config = {
 
 	/** Claude, which the voice calls think with. */
 	anthropic: once(() =>
-		z.strictObject({ apiKey: z.string().min(1) }).parse({ apiKey: process.env.ANTHROPIC_API_KEY }),
+		z.strictObject({ key: z.string().min(1) }).parse({ key: process.env.ANTHROPIC_API_KEY }),
 	),
 
 	/** ElevenLabs, for speech-to-text and text-to-speech: its key needs both permissions. */
 	eleven: once(() =>
-		z.strictObject({ apiKey: z.string().min(1) }).parse({ apiKey: process.env.ELEVEN_API_KEY }),
+		z.strictObject({ key: z.string().min(1) }).parse({ key: process.env.ELEVEN_API_KEY }),
 	),
 
 	/** OpenAI, for a call on its Realtime or Live model; read only when one runs. */
 	openai: once(() =>
-		z.strictObject({ apiKey: z.string().min(1) }).parse({ apiKey: process.env.OPENAI_API_KEY }),
+		z.strictObject({ key: z.string().min(1) }).parse({ key: process.env.OPENAI_API_KEY }),
 	),
 
 	/**
-	 * Google's Gemini API, for a call on a Gemini Live model, Gemini 3.5 Transcribe or Gemini's
-	 * text-to-speech; read only when one runs.
+	 * Google's Gemini API (AI Studio), for a call on a Gemini Live model; read only when one runs.
+	 * Gemini 3.5 Transcribe and Gemini's text-to-speech run on Vertex AI instead (vertex below), whose
+	 * limits are not AI Studio's tiers; this key stays, to switch them back to it.
 	 */
 	gemini: once(() =>
-		z.strictObject({ apiKey: z.string().min(1) }).parse({ apiKey: process.env.GEMINI_API_KEY }),
+		z.strictObject({ key: z.string().min(1) }).parse({ key: process.env.GEMINI_API_KEY }),
+	),
+
+	/**
+	 * Gemini on Vertex AI (vertex.ts), for Gemini 3.5 Transcribe and Gemini's text-to-speech: a key of
+	 * our Google Cloud project restricted to the Agent Platform API; read only when one runs.
+	 */
+	vertex: once(() =>
+		z.strictObject({ key: z.string().min(1) }).parse({ key: process.env.VERTEX_API_KEY }),
 	),
 
 	/**
@@ -105,6 +114,19 @@ export const config = {
 				z.strictObject({ kind: z.literal("local"), file: z.string().min(1) }),
 			])
 			.parse(readDatabaseSettings()),
+	),
+
+	/**
+	 * Our AI Gateway (main.ts, GATEWAY_ID), which the pipeline's open-weight LLMs on Workers AI are
+	 * called through, billed to its prepaid credits (its Workers AI billing set to "Unified billing"):
+	 * the account, and a token with the Workers AI Read permission. Read only when a call runs on one
+	 * of them.
+	 */
+	gateway: once(() =>
+		z.strictObject({ accountId: z.string().min(1), token: z.string().min(1) }).parse({
+			accountId: process.env.CLOUDFLARE_ACCOUNT_ID,
+			token: process.env.AI_GATEWAY_TOKEN,
+		}),
 	),
 
 	/** Cloudflare's REST API, for D1 in production: a token with the D1 Edit permission. */

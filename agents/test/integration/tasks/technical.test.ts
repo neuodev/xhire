@@ -10,7 +10,7 @@ import { jobOf, joined, made } from "@test/livekit";
 import {
 	type ApplicationId,
 	CODE_TOPIC,
-	DEFAULT_VOICE,
+	DEFAULT_SETUP,
 	type InterviewId,
 	type TaskMetadata,
 } from "@xhire/common";
@@ -38,7 +38,7 @@ function dispatch(seeded: {
 		applicationId: seeded.applicationId,
 		interviewId: seeded.interviewId,
 		locale: "en",
-		voice: DEFAULT_VOICE.setup,
+		voice: DEFAULT_SETUP,
 		candidate: { name: null },
 	};
 }

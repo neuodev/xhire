@@ -1,143 +1,240 @@
 "use client";
 
-import { VOICE_OPTIONS, type VoiceOption } from "@xhire/common";
+import {
+	GEMINI_THINKING,
+	GEMINI_THINKING_MODEL,
+	GEMINI_VOICES,
+	LIVE_VOICES,
+	LLM_MODELS,
+	REALTIME_VOICES,
+	STT_MODELS,
+	TTS_MODELS,
+	type VoiceSetup,
+} from "@xhire/common";
 import { useTranslations } from "next-intl";
+import { useId, useState } from "react";
 
-import { type Choice, type Choices, type Line, useCommand } from "@/components/dev/commands";
-import { markedVoice, modelVoice } from "@/hooks/setup";
-
-/** The translations of the call's strings, which the lines of a model's panel are named from. */
-type Translate = ReturnType<typeof useTranslations<"call">>;
+import { Button } from "@/components/common/button";
+import { Field } from "@/components/common/field";
+import { Modal } from "@/components/common/modal";
+import { Select } from "@/components/common/select";
+import { useCommand } from "@/components/dev/commands";
+import {
+	buildStartingSetup,
+	describeSetup,
+	MODEL_BY_KIND,
+	readSetupKind,
+	SETUP_KINDS,
+	type SetupKind,
+} from "@/components/dev/setup";
 
 /**
- * Development only: the lobby's commands that pick what the call talks through, one per model, the
- * one picked marked as current, with its voice and thinking. Choosing a model picks it at once, in
- * its current or default voice and thinking (modelVoice); its arrow key or chevron opens its panel
- * to pick others. They exist only in the lobby, as a call holds its setup from the moment it joins.
- * Nothing here runs outside development, where there is no palette and the server ignores the choice
- * (server/calls.ts, voiceOf).
+ * Development only: one palette command in the lobby, naming what the call talks through, that opens
+ * a dialog to pick it, part by part: what it runs on, then that kind's own parts (the pipeline's
+ * three models, or a model's voice and thinking). Nothing changes until "Save"; then the call joins
+ * on it, and later calls too (hooks/setup.ts). It exists only in the lobby, as a call holds its setup
+ * from the moment it joins; outside development there is no palette, and the server ignores the
+ * choice (server/calls.ts, chooseVoiceSetup).
  *
- *   Interview on STT (Gemini 3.5 Transcribe) - LLM (Sonnet 5.5) - TTS (Gemini 3.8 Flash TTS)
- *   Interview on OpenAI Realtime (gpt-realtime-2.1) ›
- *   Interview on Gemini Live (…-extended-thinking): puck, Low (current) ›   →  Thinking  Low  Medium  High
- *                                                                               Voice
- *                                                                               puck    Male  ✓
- *                                                                               achird  Male
+ *   Choose the model the call uses   google/gemini-3.5-transcribe-live · claude-haiku-5-5 · …
+ *   ╭ Interview › The model the call uses            × ╮
+ *   │ Runs on          [Speech-to-text, LLM and TTS ⌄] │
+ *   │ Speech-to-text   [google/gemini-3.5-transcr… ⌄]  │
+ *   │ LLM              [claude-haiku-5-5          ⌄]  │
+ *   │ Text-to-speech   [google/gemini-3.8-flash-tts ⌄] │
+ *   │                                (Cancel) (Save)   │
+ *   ╰──────────────────────────────────────────────────╯
  */
-export function VoiceCommands({
-	voice,
+export function VoiceCommand({
+	setup,
 	pick,
 }: {
-	voice: VoiceOption;
-	pick(voice: VoiceOption): void;
+	setup: VoiceSetup;
+	pick(setup: VoiceSetup): void;
 }) {
-	const models = [...Map.groupBy(VOICE_OPTIONS, ({ model }) => model)];
-	return models.map(([model, options]) => (
-		<ModelCommand key={model} model={model} options={options} voice={voice} pick={pick} />
-	));
-}
+	const t = useTranslations("call.voiceSetup");
+	const modal = useTranslations("modal");
+	const [open, setOpen] = useState(false);
+	/** What the dialog shows: the setup as it stood when it opened, then each change made in it. */
+	const [draft, setDraft] = useState(setup);
 
-/**
- * How the picked option reads on its model's command:
- *   no voices     → "STT (Scribe v2) - LLM (Haiku 5.5) - TTS (Eleven v4 Turbo)"
- *   a voice       → "OpenAI Live (gpt-live-1): cinder"
- *   and thinking  → "Gemini Live (gemini-3.8-live-extended-thinking): puck, Low"
- */
-function setupOf(option: VoiceOption, t: Translate): string {
-	if (option.voice === null) return option.model;
-	const voiced = `${option.model}: ${option.voice.name}`;
-	if (option.thinking === null) return voiced;
-	return `${voiced}, ${t(`thinkingLevels.${option.thinking}`)}`;
-}
-
-/** One model's command; it renders nothing, as the palette draws it. */
-function ModelCommand({
-	model,
-	options,
-	voice,
-	pick,
-}: {
-	model: string;
-	options: readonly VoiceOption[];
-	voice: VoiceOption;
-	pick(voice: VoiceOption): void;
-}) {
-	const t = useTranslations("call");
-	/** The model, or, while it is the one picked, what was picked of it and that it is current. */
-	function label(): string {
-		if (voice.model === model) return t("voiceCurrent", { setup: setupOf(voice, t) });
-		return t("voice", { setup: model });
-	}
-	/** What choosing the model itself picks, without opening its panel. */
-	const chosen = modelVoice(options, voice);
 	useCommand({
-		id: `call-voice-${model}`,
+		id: "call-voice",
 		section: "interview",
-		label: label(),
-		choices: choicesOf({ options, chosen, pick, t }),
+		label: t("command"),
+		hint: describeSetup(setup),
 		run: () => {
-			if (chosen !== undefined) pick(chosen);
+			setDraft(setup);
+			setOpen(true);
 		},
 	});
-	return null;
-}
 
-/**
- * A model's panel: its voices to mark, and its thinking levels when it has some, starting from what
- * choosing the model would pick; none for a model with no voices to pick from.
- */
-function choicesOf({
-	options,
-	chosen,
-	pick,
-	t,
-}: {
-	options: readonly VoiceOption[];
-	chosen: VoiceOption | undefined;
-	pick(voice: VoiceOption): void;
-	t: Translate;
-}): Choices | undefined {
-	if (chosen?.voice === undefined || chosen.voice === null) return undefined;
-	return {
-		list: { title: t("voiceOptions"), items: voiceLines(options, t), picked: chosen.voice.name },
-		row: thinkingRow(options, chosen, t),
-		apply(marked) {
-			const option = markedVoice(options, { voice: marked.list, thinking: marked.row });
-			if (option !== undefined) pick(option);
-		},
-	};
-}
+	/** Joins on the setup drafted from now on, and closes. */
+	function saveDraft() {
+		pick(draft);
+		setOpen(false);
+	}
 
-/**
- * A model's voices, each once however many thinking levels it comes at, marked with how it sounds:
- *   puck-low, puck-medium, puck-high, kore-low, … → puck (Male), kore (Female), …
- */
-function voiceLines(options: readonly VoiceOption[], t: Translate): Line[] {
-	const voices = new Map(
-		options.flatMap(({ voice }) => (voice === null ? [] : [[voice.name, voice] as const])),
+	return (
+		<Modal
+			open={open}
+			onOpenChange={setOpen}
+			crumbs={[t("crumb"), t("title")]}
+			size="narrow"
+			footer={
+				<>
+					<Button variant="secondary" track="cancel-voice-setup" onClick={() => setOpen(false)}>
+						{modal("cancel")}
+					</Button>
+					<Button track="use-voice-setup" onClick={saveDraft}>
+						{t("use")}
+					</Button>
+				</>
+			}
+		>
+			<KindField setup={draft} onChange={setDraft} />
+			<PartFields setup={draft} onChange={setDraft} />
+		</Modal>
 	);
-	return [...voices.values()].map((voice) => ({
-		id: voice.name,
-		label: voice.name,
-		hint: t(`voiceGenders.${voice.gender}`),
-	}));
+}
+
+/** What a part of the setup is given: the setup drafted, and how to change it. */
+type PartProps = { setup: VoiceSetup; onChange(setup: VoiceSetup): void };
+
+/** What the call runs on; switching starts the kind on its own first parts (buildStartingSetup). */
+function KindField({ setup, onChange }: PartProps) {
+	const t = useTranslations("call.voiceSetup");
+	/** A kind as the field lists it, with the model it runs on: "OpenAI Live (gpt-live-1)". */
+	function labelKind(kind: SetupKind): string {
+		if (kind === "pipeline") return t("kinds.pipeline");
+		return t(`kinds.${kind}`, { model: MODEL_BY_KIND[kind] });
+	}
+	return (
+		<ChoiceField
+			label={t("kind")}
+			values={SETUP_KINDS}
+			value={readSetupKind(setup)}
+			labelValue={labelKind}
+			onPick={(kind) => onChange(buildStartingSetup(kind))}
+		/>
+	);
 }
 
 /**
- * A model's thinking levels, each once however many voices it comes in; null for a model with no
- * such choice, which then shows no such row:
- *   puck-low, puck-medium, puck-high, kore-low, … → Low, Medium, High
+ * The parts of the kind picked: a model per pipeline slot; a voice for OpenAI's models and Gemini's;
+ * a voice and how much it thinks for Gemini's thinking model.
  */
-function thinkingRow(
-	options: readonly VoiceOption[],
-	chosen: VoiceOption,
-	t: Translate,
-): Choice | null {
-	if (chosen.thinking === null) return null;
-	const levels = new Set(options.flatMap(({ thinking }) => (thinking === null ? [] : [thinking])));
-	return {
-		title: t("thinkingOptions"),
-		items: [...levels].map((level) => ({ id: level, label: t(`thinkingLevels.${level}`) })),
-		picked: chosen.thinking,
-	};
+function PartFields({ setup, onChange }: PartProps) {
+	const t = useTranslations("call.voiceSetup");
+	if (setup.kind === "pipeline")
+		return (
+			<>
+				<ChoiceField
+					label={t("stt")}
+					values={STT_MODELS}
+					value={setup.stt}
+					onPick={(stt) => onChange({ ...setup, stt })}
+				/>
+				<ChoiceField
+					label={t("llm")}
+					values={LLM_MODELS}
+					value={setup.llm}
+					searchable
+					onPick={(llm) => onChange({ ...setup, llm })}
+				/>
+				<ChoiceField
+					label={t("tts")}
+					values={TTS_MODELS}
+					value={setup.tts}
+					onPick={(tts) => onChange({ ...setup, tts })}
+				/>
+			</>
+		);
+	if (setup.kind === "realtime")
+		return (
+			<ChoiceField
+				label={t("voice")}
+				values={REALTIME_VOICES}
+				value={setup.voice}
+				onPick={(voice) => onChange({ ...setup, voice })}
+			/>
+		);
+	if (setup.kind === "live")
+		return (
+			<ChoiceField
+				label={t("voice")}
+				values={LIVE_VOICES}
+				value={setup.voice}
+				onPick={(voice) => onChange({ ...setup, voice })}
+			/>
+		);
+	if (setup.model === GEMINI_THINKING_MODEL)
+		return (
+			<>
+				<ChoiceField
+					label={t("voice")}
+					values={GEMINI_VOICES}
+					value={setup.voice}
+					searchable
+					onPick={(voice) => onChange({ ...setup, voice })}
+				/>
+				<ChoiceField
+					label={t("thinking")}
+					values={GEMINI_THINKING}
+					value={setup.thinking}
+					labelValue={(level) => t(`thinkingLevels.${level}`)}
+					onPick={(thinking) => onChange({ ...setup, thinking })}
+				/>
+			</>
+		);
+	return (
+		<ChoiceField
+			label={t("voice")}
+			values={GEMINI_VOICES}
+			value={setup.voice}
+			searchable
+			onPick={(voice) => onChange({ ...setup, voice })}
+		/>
+	);
+}
+
+/**
+ * One part of the setup as a labelled select of its values, each shown as it is unless `labelValue`
+ * names it; picking tells the value itself, typed as the list's, not the select's string.
+ */
+function ChoiceField<Value extends string>({
+	label,
+	values,
+	value,
+	labelValue = (each) => each,
+	searchable = false,
+	onPick,
+}: {
+	label: string;
+	values: readonly Value[];
+	value: Value;
+	labelValue?(value: Value): string;
+	/** Adds a search box, for a list too long to scan: the LLMs, Gemini's 30 voices. */
+	searchable?: boolean;
+	onPick(value: Value): void;
+}) {
+	const id = useId();
+	const options = values.map((each) => ({ value: each, label: labelValue(each) }));
+	/** The value picked, found in the list so its type is the list's; nothing for none. */
+	function pickById(picked: string | null) {
+		const found = values.find((each) => each === picked);
+		if (found !== undefined) onPick(found);
+	}
+	return (
+		<Field id={id} label={label}>
+			<Select
+				id={id}
+				value={value}
+				options={options}
+				onChange={pickById}
+				searchable={searchable}
+				fit
+			/>
+		</Field>
+	);
 }

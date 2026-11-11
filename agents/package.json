@@ -25,6 +25,7 @@
 		"@xhire/db": "workspace:*",
 		"@xhire/workflows": "workspace:*",
 		"livekit-server-sdk": "2.19.1",
+		"openai": "6.49.0",
 		"zod": "4.6.5"
 	},
 	"devDependencies": {

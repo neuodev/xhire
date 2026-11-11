@@ -9,7 +9,7 @@ import { browserStorage } from "@/browser/storage";
 const INTERVIEW = InterviewIdSchema.parse("7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c");
 
 /** A browser storage that throws on every call, as a blocked or full one does. */
-function failingStorage(area: "localStorage" | "sessionStorage") {
+function stubFailingStorage(area: "localStorage" | "sessionStorage") {
 	const fail = () => {
 		throw new Error("QuotaExceededError");
 	};
@@ -32,8 +32,15 @@ describe("browserStorage", () => {
 		memoryStorage("localStorage");
 
 		expect(browserStorage.voice.read()).toBeNull();
-		browserStorage.voice.write("realtime");
+		browserStorage.voice.write({ kind: "realtime", voice: "cedar" });
+		expect(browserStorage.voice.read()).toEqual({ kind: "realtime", voice: "cedar" });
 		browserStorage.voice.remove();
+		expect(browserStorage.voice.read()).toBeNull();
+	});
+
+	it("reads a voice kept by the palette's old option ids as nothing, so calls run on the default", () => {
+		memoryStorage("localStorage", { "call-voice": '"realtime-cedar"' });
+
 		expect(browserStorage.voice.read()).toBeNull();
 	});
 
@@ -63,7 +70,7 @@ describe("browserStorage", () => {
 	});
 
 	it("reads null, and drops what it writes, where the storage throws or is not there at all", () => {
-		failingStorage("localStorage");
+		stubFailingStorage("localStorage");
 
 		expect(browserStorage.starred.read()).toBeNull();
 		expect(() => browserStorage.starred.write(["theme-dark"])).not.toThrow();

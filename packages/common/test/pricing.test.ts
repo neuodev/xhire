@@ -35,6 +35,35 @@ describe("pricesFor", () => {
 		expect(pricesFor("claude-haiku-5-5", { tokens: over })).toMatchObject(SECOND);
 	});
 
+	it("moves to Luna's higher prices only over 272,000 prompt tokens", () => {
+		const at = { ...tokens, inputTokens: 272_000 };
+		const over = { ...tokens, inputTokens: 272_001 };
+		expect(pricesFor("gpt-6-luna", { tokens: at })).toMatchObject(FIRST);
+		expect(pricesFor("gpt-6-luna", { tokens: over })).toMatchObject({
+			input: 0.2,
+			output: 0.75,
+			cacheWrite: 0.25,
+			cacheRead: 0.02,
+		});
+		expect(MODELS["gpt-6-luna"].provider).toBe("openai");
+	});
+
+	it("bills a Workers AI model's cache writes as input, and its cache reads as input without a cache", () => {
+		expect(pricesFor("@cf/moonshotai/kimi-k2.6")).toMatchObject({
+			input: 0.95,
+			cacheWrite: 0.95,
+			cacheRead: 0.16,
+			output: 4,
+		});
+		expect(pricesFor("@cf/google/gemma-4-26b-a4b-it")).toMatchObject({
+			input: 0.1,
+			cacheWrite: 0.1,
+			cacheRead: 0.1,
+			output: 0.3,
+		});
+		expect(MODELS["@cf/google/gemma-4-26b-a4b-it"].provider).toBe("cloudflare");
+	});
+
 	it("counts cache reads and writes in the prompt, but not the output", () => {
 		const cached = { ...tokens, inputTokens: 1, cacheWriteTokens: 50_000, cacheReadTokens: 50_000 };
 		const written = { ...tokens, inputTokens: 1_000, outputTokens: 200_000 };

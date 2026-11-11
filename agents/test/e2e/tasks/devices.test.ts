@@ -9,7 +9,7 @@ import { AgentSession } from "@livekit/agents";
 import { type Room, TrackSource } from "@livekit/rtc-node";
 import { migratedFile, seededInterview } from "@test/db";
 import { jobOf, joined, made, muteTrack, publishDevice } from "@test/livekit";
-import { DEFAULT_VOICE } from "@xhire/common";
+import { DEFAULT_SETUP } from "@xhire/common";
 import { afterAll, beforeEach, expect, it, vi } from "vitest";
 
 import { technical } from "@/tasks/technical";
@@ -46,7 +46,7 @@ it("notes the microphone and the camera as the candidate mutes each, never reply
 		applicationId: seeded.applicationId,
 		interviewId: seeded.interviewId,
 		locale: "en",
-		voice: DEFAULT_VOICE.setup,
+		voice: DEFAULT_SETUP,
 		candidate: { name: "Galal" },
 	});
 

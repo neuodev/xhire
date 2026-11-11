@@ -4,6 +4,7 @@ import { migratedFile, seededInvitation, seedPlan } from "@test/db";
 import { made, toolOptions } from "@test/livekit";
 import { ApplicationIdSchema, INTERVIEW_TOPIC, InterviewIdSchema } from "@xhire/common";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 
 import { models } from "@/database";
 import { buildClock, buildStopwatch } from "@/interview/clock";
@@ -22,12 +23,12 @@ const interviewId = InterviewIdSchema.parse("7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7
 const RETRIES_MS = 15_000;
 
 /** What Temporal answers a signal it accepted. */
-function accepted(): Response {
+function answerAccepted(): Response {
 	return new Response(JSON.stringify({ runId: "run" }));
 }
 
 /** What Temporal answers while it is down. */
-function unavailable(): Response {
+function answerUnavailable(): Response {
 	return new Response("unavailable", { status: 503 });
 }
 
@@ -68,7 +69,14 @@ function buildEndTool(clock = buildCallClock()) {
 		session: { shutdown },
 	});
 	const end = (reason: string) => tool.execute({ reason }, { ...toolOptions(), ctx });
-	return { end, interviewId: seeded.interviewId, publishData, addDoneCallback, shutdown };
+	return {
+		end,
+		parameters: tool.parameters,
+		interviewId: seeded.interviewId,
+		publishData,
+		addDoneCallback,
+		shutdown,
+	};
 }
 
 describe("the start-question tool", () => {
@@ -139,8 +147,16 @@ describe("the start-question tool", () => {
 });
 
 describe("the end-interview tool", () => {
+	it("never lets the model take the candidate for gone, which only the engine decides", () => {
+		const { parameters } = buildEndTool();
+		if (!(parameters instanceof z.ZodType)) throw new Error("the tool's input should be zod's");
+
+		expect(parameters.safeParse({ reason: "candidate-left" }).success).toBe(false);
+		expect(parameters.safeParse({ reason: "candidate-asked" }).success).toBe(true);
+	});
+
 	it("writes the end to D1, tells the workflow and the call, and closes once its turn is over", async () => {
-		const fetch = vi.fn(async () => accepted());
+		const fetch = vi.fn(async () => answerAccepted());
 		vi.stubGlobal("fetch", fetch);
 		const { end, interviewId, publishData, addDoneCallback, shutdown } = buildEndTool();
 
@@ -158,12 +174,12 @@ describe("the end-interview tool", () => {
 	});
 
 	it("keeps the end in D1, and still closes, when the workflow cannot be told", async () => {
-		const fetch = vi.fn(async () => unavailable());
+		const fetch = vi.fn(async () => answerUnavailable());
 		vi.stubGlobal("fetch", fetch);
 		const { end, interviewId, publishData, addDoneCallback } = buildEndTool();
 		vi.useFakeTimers();
 
-		const ended = end("candidate-left");
+		const ended = end("candidate-asked");
 		await vi.advanceTimersByTimeAsync(RETRIES_MS);
 		const answer = await ended;
 		vi.useRealTimers();
@@ -171,14 +187,14 @@ describe("the end-interview tool", () => {
 		expect(answer).toEqual({ ended: true });
 		expect(await models.interviews.get(interviewId)).toMatchObject({
 			status: "completed",
-			endReason: "candidate-left",
+			endReason: "candidate-asked",
 		});
 		expect(publishData).toHaveBeenCalledTimes(1);
 		expect(addDoneCallback).toHaveBeenCalledTimes(1);
 	});
 
 	it("refuses while questions are left, writing nothing and telling no one", async () => {
-		const fetch = vi.fn(async () => accepted());
+		const fetch = vi.fn(async () => answerAccepted());
 		vi.stubGlobal("fetch", fetch);
 		const { end, interviewId, publishData, addDoneCallback } = buildEndTool();
 		seedPlan(FILE, interviewId);
@@ -194,7 +210,7 @@ describe("the end-interview tool", () => {
 	it("refuses out-of-time while the clock has time left, whatever must questions are left", async () => {
 		vi.stubGlobal(
 			"fetch",
-			vi.fn(async () => accepted()),
+			vi.fn(async () => answerAccepted()),
 		);
 		/** 9 of 15 minutes used: 6 left, though the seeded plan's must question still waits. */
 		const { end, interviewId } = buildEndTool(buildCallClock(9 * 60_000));
@@ -209,7 +225,7 @@ describe("the end-interview tool", () => {
 	it("ends out-of-time once the clock has run out, with questions left", async () => {
 		vi.stubGlobal(
 			"fetch",
-			vi.fn(async () => accepted()),
+			vi.fn(async () => answerAccepted()),
 		);
 		const { end, interviewId } = buildEndTool(buildCallClock(CALL_MINUTES * 60_000));
 		seedPlan(FILE, interviewId);
@@ -222,7 +238,7 @@ describe("the end-interview tool", () => {
 describe("announceInterviewEnd", () => {
 	it("tells the call at once, while the signal is still being tried again", async () => {
 		const fetch = vi.fn<() => Promise<Response>>();
-		fetch.mockResolvedValueOnce(unavailable()).mockResolvedValueOnce(accepted());
+		fetch.mockResolvedValueOnce(answerUnavailable()).mockResolvedValueOnce(answerAccepted());
 		vi.stubGlobal("fetch", fetch);
 		const publishData = vi.fn(async () => {});
 		vi.useFakeTimers();
@@ -240,7 +256,7 @@ describe("announceInterviewEnd", () => {
 
 	it("still tells the call, and logs why, when the signal never gets through", async () => {
 		const error = vi.spyOn(log(), "error");
-		const fetch = vi.fn(async () => unavailable());
+		const fetch = vi.fn(async () => answerUnavailable());
 		vi.stubGlobal("fetch", fetch);
 		const publishData = vi.fn(async () => {});
 		vi.useFakeTimers();
@@ -260,7 +276,7 @@ describe("announceInterviewEnd", () => {
 
 	it("still sends the signal, and logs why, when the call cannot be told", async () => {
 		const warn = vi.spyOn(log(), "warn");
-		const fetch = vi.fn(async () => accepted());
+		const fetch = vi.fn(async () => answerAccepted());
 		vi.stubGlobal("fetch", fetch);
 
 		await announce(async () => {

@@ -12,13 +12,13 @@ import { usd } from "@/cost/units";
  * (dev/inspector.tsx): the rate, what each stage has cost so far, then every request, the total on
  * the last row. In dollars, as we are billed, and in pounds, as we pay.
  *
- *   1 USD = 53.00 EGP
+ *   1 USD = 54.00 EGP
  *   Stage                Requests   USD         EGP
- *   Candidate analysis   10         $0.012000   0.6360
+ *   Candidate analysis   10         $0.012000   0.6480
  *
  *   Stage                Task  Model  Used                   When         USD         EGP
- *   Candidate analysis   cv    clef   1,000 in · 200 out     Nov 9, 8:19  $0.000240   0.0127
- *   Total                                                                 $0.012000   0.6360
+ *   Candidate analysis   cv    clef   1,000 in · 200 out     Nov 9, 8:19  $0.000240   0.0130
+ *   Total                                                                 $0.012000   0.6480
  */
 
 /** A dollar amount, as the rows add up. */
@@ -27,8 +27,8 @@ type UsdQ = ReturnType<typeof usd>;
 /** Pounds to four decimals: a request can cost a hundredth of a piastre, which `egp` would round off. */
 const fineEgp = Q.unit("fine-egp", 4);
 
-/** What a dollar costs us: the exchange rate, 53 EGP, to four decimals as the amounts are. */
-const EGP_PER_USD = fineEgp(currency.usdToEgp.toNumber());
+/** What a dollar costs us: the exchange rate (54 EGP), to four decimals as the amounts are. */
+const EGP_PER_USD = fineEgp(currency.rate.toNumber());
 
 /** Decimal places a dollar amount shows: a request can cost $0.000240. */
 const USD_PLACES = 6;
