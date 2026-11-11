@@ -1,6 +1,5 @@
 import {
 	AudioTranscriptionConfigMode,
-	GoogleGenAI,
 	type LiveServerMessage,
 	Modality,
 	type Session,
@@ -17,8 +16,10 @@ import {
 import type { AudioFrame } from "@livekit/rtc-node";
 import { type Locale, safe } from "@xhire/common";
 
+import { buildVertexClient } from "@/vertex";
+
 /**
- * Google's speech-to-text on the Gemini API, for LiveKit, whose Google plugin has none for it. It
+ * Google's speech-to-text, on Vertex AI (vertex.ts), for LiveKit, whose Google plugin has none for it. It
  * opens a Live session on the model, sends it the candidate's audio as it comes, and gives LiveKit
  * what comes back: a partial transcript about every 0.5 s while they speak, and the final one once
  * they pause (ai.google.dev/gemini-api/docs/live-api/live-transcribe, checked 2026-11-02).
@@ -27,7 +28,7 @@ import { type Locale, safe } from "@xhire/common";
  *   final     "أنا اشتغلت على النظام."                 the next partial starts anew
  */
 
-/** The model, on the Gemini API. */
+/** The model, as Vertex AI and the Gemini API both name it. */
 export const TRANSCRIBE_MODEL = "gemini-3.5-transcribe-live";
 
 /** What the model takes: 16 kHz, in chunks of 100 ms, 16,000 × 0.1 = 1,600 samples each. */
@@ -65,14 +66,15 @@ const USAGE_SAMPLES = SAMPLE_RATE * 5;
 const TRANSCRIPT_MODE = AudioTranscriptionConfigMode.SMART;
 
 /** The languages a call is heard in, as hints: Arabic calls keep their English terms too. */
-const LANGUAGES: Record<Locale, string[]> = {
+const LANGUAGE_CODES_BY_LOCALE: Record<Locale, string[]> = {
 	ar: ["ar-EG", "en-US"],
 	en: ["en-US"],
 };
 
 /** How a call is transcribed. */
 export type TranscribeOptions = {
-	apiKey: string;
+	/** Our Vertex AI key (config.vertex). */
+	key: string;
 	locale: Locale;
 	/**
 	 * Whether a call goes on without it: on a speech-to-speech model, which hears by itself, it is
@@ -154,14 +156,14 @@ class GeminiStream extends stt.SpeechStream {
 	/** Opens a session on the model, whose messages come to `handleMessage` until it closes. */
 	private async open(): Promise<Link> {
 		let dropped = false;
-		const ai = new GoogleGenAI({ apiKey: this.options.apiKey });
+		const ai = buildVertexClient(this.options.key);
 		const opening = await safe(
 			ai.live.connect({
 				model: TRANSCRIBE_MODEL,
 				config: {
 					responseModalities: [Modality.TEXT],
 					inputAudioTranscription: {
-						languageCodes: LANGUAGES[this.options.locale],
+						languageCodes: LANGUAGE_CODES_BY_LOCALE[this.options.locale],
 						mode: TRANSCRIPT_MODE,
 					},
 					realtimeInputConfig: { automaticActivityDetection: { silenceDurationMs: SILENCE_MS } },

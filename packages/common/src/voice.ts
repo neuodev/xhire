@@ -1,10 +1,11 @@
 import { z } from "zod";
 
 /**
- * The models a voice call runs on: speech-to-text, the Claude that answers, and text-to-speech, or
- * one OpenAI or Gemini model doing all three. A call runs on DEFAULT_VOICE; the price list
+ * The models a voice call runs on: speech-to-text, the LLM that answers, and text-to-speech, or
+ * one OpenAI or Gemini model doing all three. A call runs on DEFAULT_SETUP; the price list
  * (pricing.ts, MODELS) prices every id of the three slots, so one added here fails the typecheck
- * until it has a price. In development a call may run on another voice setup instead (VOICE_OPTIONS).
+ * until it has a price. In development a call may run on any other setup (VoiceSetupSchema), as
+ * web's voice dialog picks it.
  */
 
 /**
@@ -21,10 +22,27 @@ export const STT_MODELS = [
 /** A speech-to-text model id. */
 export type SttModel = (typeof STT_MODELS)[number];
 
-/** Haiku answers sooner; Sonnet writes better. */
-export const LLM_MODELS = ["claude-haiku-5-5", "claude-sonnet-5-5"] as const;
+/**
+ * The pipeline's LLMs. Haiku answers sooner; Sonnet writes better. OpenAI's gpt-6-luna is Haiku's
+ * price, through LiveKit's OpenAI plugin (agents/src/main.ts), on trial for its Arabic. The open-weight
+ * ones run on Workers AI, called through our AI Gateway on its prepaid credits, by their Workers AI
+ * ids, on trial too: none has published results in Egyptian Arabic.
+ */
+export const LLM_MODELS = [
+	"claude-haiku-5-5",
+	"claude-sonnet-5-5",
+	"gpt-6-luna",
+	"@cf/google/gemma-4-26b-a4b-it",
+	"@cf/qwen/qwen3.8-27b",
+	"@cf/openai/gpt-oss-120b",
+	"@cf/openai/gpt-oss-20b",
+	"@cf/meta/llama-4-scout-17b-16e-instruct",
+	"@cf/moonshotai/kimi-k2.6",
+	"@cf/moonshotai/kimi-k2.7-code",
+	"@cf/nvidia/nemotron-3-120b-a12b",
+] as const;
 
-/** A Claude model id. */
+/** A pipeline LLM's model id. */
 export type LlmModel = (typeof LLM_MODELS)[number];
 
 /**
@@ -45,12 +63,12 @@ export type TtsModel = (typeof TTS_MODELS)[number];
 export type VoiceModels = { stt: SttModel; llm: LlmModel; tts: TtsModel };
 
 /**
- * The pipeline's usual models: what every call runs on (DEFAULT_VOICE), and what our cost estimates
+ * The pipeline's usual models: what every call runs on (DEFAULT_SETUP), and what our cost estimates
  * assume; change a slot here to switch it.
  */
 export const VOICE_MODELS = {
 	stt: "google/gemini-3.5-transcribe-live",
-	llm: "claude-sonnet-5-5",
+	llm: "claude-haiku-5-5",
 	tts: "google/gemini-3.8-flash-tts",
 } as const satisfies VoiceModels;
 
@@ -121,10 +139,7 @@ export function geminiVoiceName(voice: GeminiVoice): string {
 	return `${voice.charAt(0).toUpperCase()}${voice.slice(1)}`;
 }
 
-/**
- * The voices REALTIME_MODEL speaks in, as the palette lists them; REALTIME_GENDERS says how each
- * sounds.
- */
+/** The voices REALTIME_MODEL speaks in, the one it starts on first. */
 export const REALTIME_VOICES = [
 	"cedar",
 	"alloy",
@@ -142,79 +157,8 @@ export const REALTIME_VOICES = [
 export const LIVE_VOICES = ["cinder", "stone", "beacon", "aster", "marin", "vesper"] as const;
 
 /**
- * How a voice sounds, as the palette marks it: "unknown" until its maker says or someone has
- * listened to it.
- */
-export type VoiceGender = "male" | "female" | "unknown";
-
-/**
- * How each of REALTIME_MODEL's voices sounds. OpenAI publishes no voice's gender, so these are by
- * ear; a voice added above fails the typecheck until it has a line here.
- */
-const REALTIME_GENDERS: Record<(typeof REALTIME_VOICES)[number], VoiceGender> = {
-	cedar: "male",
-	alloy: "male",
-	ash: "male",
-	ballad: "male",
-	marin: "female",
-	coral: "unknown",
-	echo: "unknown",
-	sage: "unknown",
-	shimmer: "unknown",
-	verse: "unknown",
-};
-
-/** How each of LIVE_MODEL's voices sounds, by ear as above; none has been listened to yet. */
-const LIVE_GENDERS: Record<(typeof LIVE_VOICES)[number], VoiceGender> = {
-	cinder: "unknown",
-	stone: "unknown",
-	beacon: "unknown",
-	aster: "unknown",
-	marin: "unknown",
-	vesper: "unknown",
-};
-
-/**
- * How each Gemini Live voice sounds, as Google publishes it for the same 30 voices under
- * Chirp 3: HD (docs.cloud.google.com/text-to-speech/docs/chirp3-hd, checked 2026-11-01); a voice
- * added above fails the typecheck until it has a line here.
- */
-const GEMINI_GENDERS: Record<GeminiVoice, VoiceGender> = {
-	achernar: "female",
-	achird: "male",
-	algenib: "male",
-	algieba: "male",
-	alnilam: "male",
-	aoede: "female",
-	autonoe: "female",
-	callirrhoe: "female",
-	charon: "male",
-	despina: "female",
-	enceladus: "male",
-	erinome: "female",
-	fenrir: "male",
-	gacrux: "female",
-	iapetus: "male",
-	kore: "female",
-	laomedeia: "female",
-	leda: "female",
-	orus: "male",
-	pulcherrima: "female",
-	puck: "male",
-	rasalgethi: "male",
-	sadachbia: "male",
-	sadaltager: "male",
-	schedar: "male",
-	sulafat: "female",
-	umbriel: "male",
-	vindemiatrix: "female",
-	zephyr: "female",
-	zubenelgenubi: "male",
-};
-
-/**
  * What a call talks through, as web dispatches it (agent.ts, the metadata's `voice`):
- *   pipeline  a model for each slot, named here: speech-to-text, the Claude, text-to-speech
+ *   pipeline  a model for each slot, named here: speech-to-text, the LLM, text-to-speech
  *   realtime  OpenAI's REALTIME_MODEL hears, thinks and speaks, in the voice named here
  *   live      OpenAI's LIVE_MODEL hears, thinks and speaks, in the voice named here
  *   gemini    the Gemini Live model named here hears, thinks and speaks, in the voice named here,
@@ -247,127 +191,8 @@ export const VoiceSetupSchema = z.discriminatedUnion("kind", [
 /** What a call talks through, once parsed. */
 export type VoiceSetup = z.infer<typeof VoiceSetupSchema>;
 
-/** A voice setup a call may run on, as development's command palette offers it. */
-export type VoiceOption = {
-	/** What the browser stores to remember the pick: "realtime-cedar". */
-	id: string;
-	/** What the palette lists first: "OpenAI Realtime (gpt-realtime-2.1)". */
-	model: string;
-	/** What the palette lists under the model; null for a model with no voices to pick from. */
-	voice: { name: string; gender: VoiceGender } | null;
-	/** How much it thinks, as the palette lets it be picked; null for a model with no such choice. */
-	thinking: GeminiThinking | null;
-	/** What web dispatches to the agent for this option. */
-	setup: VoiceSetup;
-};
-
-/** REALTIME_MODEL speaking in one of its voices, as the palette offers it. */
-function realtimeOption(voice: (typeof REALTIME_VOICES)[number]): VoiceOption {
-	return {
-		id: `realtime-${voice}`,
-		model: `OpenAI Realtime (${REALTIME_MODEL})`,
-		voice: { name: voice, gender: REALTIME_GENDERS[voice] },
-		thinking: null,
-		setup: { kind: "realtime", voice },
-	};
-}
-
-/** GEMINI_MODEL speaking in one of its voices, as the palette offers it. */
-function geminiOption(voice: GeminiVoice): VoiceOption {
-	return {
-		id: `${GEMINI_MODEL}-${voice}`,
-		model: `Gemini Live (${GEMINI_MODEL})`,
-		voice: { name: voice, gender: GEMINI_GENDERS[voice] },
-		thinking: null,
-		setup: { kind: "gemini", model: GEMINI_MODEL, voice },
-	};
-}
-
-/** GEMINI_THINKING_MODEL in one of its voices, thinking this much, as the palette offers it. */
-function geminiThinkingOption(voice: GeminiVoice, thinking: GeminiThinking): VoiceOption {
-	return {
-		id: `${GEMINI_THINKING_MODEL}-${voice}-${thinking}`,
-		model: `Gemini Live (${GEMINI_THINKING_MODEL})`,
-		voice: { name: voice, gender: GEMINI_GENDERS[voice] },
-		thinking,
-		setup: { kind: "gemini", model: GEMINI_THINKING_MODEL, voice, thinking },
-	};
-}
-
-/** The voice a Gemini Live model starts on: LiveKit's own default, and male. */
-const DEFAULT_GEMINI_VOICE: GeminiVoice = "puck";
-
-/** The Gemini Live voices as the palette lists them, the default first. */
-const LISTED_GEMINI_VOICES: readonly GeminiVoice[] = [
-	DEFAULT_GEMINI_VOICE,
-	...GEMINI_VOICES.filter((voice) => voice !== DEFAULT_GEMINI_VOICE),
-];
-
-/** A pipeline slot's model as an option shows it: its part of the id, and its name. */
-type SlotLabel = { id: string; name: string };
-
-/** Each speech-to-text model as an option shows it; ElevenLabs' adds nothing to the id. */
-const STT_LABELS: Record<SttModel, SlotLabel> = {
-	"elevenlabs/scribe-v2-realtime": { id: "", name: "Scribe v2" },
-	"google/gemini-3.5-transcribe-live": { id: "gemini-", name: "Gemini 3.5 Transcribe" },
-};
-
-/** Each Claude as an option shows it. */
-const LLM_LABELS: Record<LlmModel, SlotLabel> = {
-	"claude-haiku-5-5": { id: "haiku", name: "Haiku 5.5" },
-	"claude-sonnet-5-5": { id: "sonnet", name: "Sonnet 5.5" },
-};
-
-/** Each text-to-speech model as an option shows it; ElevenLabs' adds nothing to the id. */
-const TTS_LABELS: Record<TtsModel, SlotLabel> = {
-	"elevenlabs/eleven-v4-turbo": { id: "", name: "Eleven v4 Turbo" },
-	"google/gemini-3.8-flash-tts": { id: "-flash-tts", name: "Gemini 3.8 Flash TTS" },
-	"google/gemini-3.8-flash-lite-tts": { id: "-flash-lite-tts", name: "Gemini 3.8 Flash-Lite TTS" },
-};
-
 /**
- * A model for each slot, as the palette offers it:
- *   Scribe, Sonnet, Eleven              → "pipeline-sonnet"
- *   Gemini Transcribe, Haiku, Flash TTS → "pipeline-gemini-haiku-flash-tts"
+ * What every call runs on unless development picks another (web's voice dialog): the pipeline's
+ * usual models.
  */
-function pipelineOption(models: VoiceModels): VoiceOption {
-	const stt = STT_LABELS[models.stt];
-	const llm = LLM_LABELS[models.llm];
-	const tts = TTS_LABELS[models.tts];
-	return {
-		id: `pipeline-${stt.id}${llm.id}${tts.id}`,
-		model: `STT (${stt.name}) - LLM (${llm.name}) - TTS (${tts.name})`,
-		voice: null,
-		thinking: null,
-		setup: { kind: "pipeline", ...models },
-	};
-}
-
-/** Every pipeline the slots' models make, ElevenLabs' voice first: 3 voices × 2 ears × 2 Claudes. */
-const PIPELINE_OPTIONS: readonly VoiceOption[] = TTS_MODELS.flatMap((tts) =>
-	STT_MODELS.flatMap((stt) => LLM_MODELS.map((llm) => pipelineOption({ stt, llm, tts }))),
-);
-
-/** What every call runs on unless development's palette picks another: the pipeline's usual models. */
-export const DEFAULT_VOICE: VoiceOption = pipelineOption(VOICE_MODELS);
-
-/**
- * Every voice setup development's palette offers, the default first: a new model in a slot is a new
- * name in its list and its label, and a new voice a new name in its list.
- */
-export const VOICE_OPTIONS: readonly VoiceOption[] = [
-	DEFAULT_VOICE,
-	...PIPELINE_OPTIONS.filter((option) => option.id !== DEFAULT_VOICE.id),
-	...REALTIME_VOICES.map(realtimeOption),
-	...LIVE_VOICES.map((voice) => ({
-		id: `live-${voice}`,
-		model: `OpenAI Live (${LIVE_MODEL})`,
-		voice: { name: voice, gender: LIVE_GENDERS[voice] },
-		thinking: null,
-		setup: { kind: "live", voice } as const,
-	})),
-	...LISTED_GEMINI_VOICES.map(geminiOption),
-	...LISTED_GEMINI_VOICES.flatMap((voice) =>
-		GEMINI_THINKING.map((thinking) => geminiThinkingOption(voice, thinking)),
-	),
-];
+export const DEFAULT_SETUP: VoiceSetup = { kind: "pipeline", ...VOICE_MODELS };

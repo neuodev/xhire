@@ -64,7 +64,7 @@ function callShape<const T extends string>(task: T) {
 		 * sends it (web/src/server/calls.ts, CALL_LOCALE).
 		 */
 		locale: z.enum(LOCALES),
-		/** What the call talks through: DEFAULT_VOICE, unless development's palette picks another. */
+		/** What the call talks through: DEFAULT_SETUP, unless development's voice dialog picks another. */
 		voice: VoiceSetupSchema,
 		/**
 		 * The candidate's first name, from their Clerk account, which the agent takes as a first

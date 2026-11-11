@@ -1,13 +1,7 @@
 "use client";
 
 import { SessionProvider, type UseSessionReturn, useSession } from "@livekit/components-react";
-import {
-	type CallTask,
-	type InterviewProgress,
-	safe,
-	type VoiceOption,
-	type VoiceSetup,
-} from "@xhire/common";
+import { type CallTask, type InterviewProgress, safe, type VoiceSetup } from "@xhire/common";
 import { Room as LiveKitRoom, type RoomOptions } from "livekit-client";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -19,7 +13,7 @@ import { Lobby } from "@/components/call/lobby";
 import { type Panel, Room } from "@/components/call/room";
 import { joinTokens } from "@/components/call/tokens";
 import { Button, ButtonLink } from "@/components/common/button";
-import { VoiceCommands } from "@/components/dev/voice";
+import { VoiceCommand } from "@/components/dev/voice";
 import { useLatest } from "@/hooks/latest";
 import { useVoiceSetup } from "@/hooks/setup";
 import type { JoinAnswer } from "@/server/calls";
@@ -71,7 +65,7 @@ export function Call({
 	userAgent: string | null;
 	panel: Panel | null;
 }) {
-	/** What the call talks through: the default, unless development's palette picks another. */
+	/** What the call talks through: the default, unless development's voice dialog picks another. */
 	const [voice, setVoice] = useVoiceSetup();
 	const voiceNow = useLatest(voice);
 	/** Whether the join was refused for want of a seat, which the failed join below then shows. */
@@ -80,7 +74,7 @@ export function Call({
 	// start a new session and end the call. It reads the voice when it joins, not when it was made.
 	const [tokens] = useState(() =>
 		joinTokens(async () => {
-			const answer = await connect(voiceNow.current.setup);
+			const answer = await connect(voiceNow.current);
 			if (answer !== "filled") return answer;
 			filled.current = true;
 			throw new Error("No seat is left in this round");
@@ -201,8 +195,8 @@ function Screen({
 	end: (ending: Ending) => Promise<void>;
 	leave: () => void;
 	rejoin: () => void;
-	voice: VoiceOption;
-	pickVoice: (voice: VoiceOption) => void;
+	voice: VoiceSetup;
+	pickVoice: (voice: VoiceSetup) => void;
 }) {
 	const t = useTranslations("call");
 	if (stage === "in-call")
@@ -222,7 +216,7 @@ function Screen({
 	if (stage === "lobby")
 		return (
 			<>
-				<VoiceCommands voice={voice} pick={pickVoice} />
+				<VoiceCommand setup={voice} pick={pickVoice} />
 				<Lobby title={title} task={task} room={session.room} userAgent={userAgent} join={join} />
 			</>
 		);

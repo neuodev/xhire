@@ -1,58 +1,96 @@
 import type { Egp } from "@xhire/common";
 
-import { Section } from "@/components/common/section";
-import { exactEgp, share } from "@/components/dev/pricing/format";
-import { Bar } from "@/components/dev/pricing/parts";
-import { type LineItem, type Stage, stageCost, toEgp } from "@/cost/calc";
+import { Cell, HeadCell, Row, RowHead, Table } from "@/components/common/table";
+import { Tooltip } from "@/components/common/tooltip";
+import { formatExactEgp, formatShare } from "@/components/dev/pricing/format";
+import { Titled } from "@/components/dev/pricing/parts";
+import { convertToEgp, costStage, type LineItem, type Stage } from "@/cost/calc";
+import type { Vendor } from "@/cost/rates";
+import type { Scenario } from "@/cost/scenario";
 import type { Outcome } from "@/cost/simulate";
 
 /**
- * What one candidate costs us at each stage, item by item, straight from the model: what the
- * item is for, how its number was built, and its share of the stage. The screening call's
- * items follow the length set in the controls.
+ * What one candidate costs us at each stage, item by item, straight from the model, a table each
+ * (common/table.tsx): who bills the item, how its number was built, its share of the stage, and its
+ * cost; what it is for shows on its name's hover. The screening call's items follow the length set
+ * in the controls, and every amount today's exchange rate set there (`rate.cost`).
  */
-export function Costs({ outcome }: { outcome: Outcome }) {
+export function Costs({ scenario, outcome }: { scenario: Scenario; outcome: Outcome }) {
 	return (
-		<div className="flex flex-col gap-6">
+		<div className="flex flex-col gap-8">
 			{outcome.funnel.map(({ stage }) => (
-				<StageCosts key={stage.name} stage={stage} />
+				<StageCosts key={stage.name} stage={stage} rate={scenario.rate.cost} />
 			))}
 		</div>
 	);
 }
 
 /**
- * A stage's items, each with its share of the stage's cost.
+ * A stage's items, each with its share of the stage's cost, in EGP at `rate` pounds a
+ * dollar, then their total.
  *
- *   Screening interview: 20.42 EGP per candidate
- *   Speech-to-text   11.13 EGP, 55%   ($0.0133 a minute × 15 minutes, at 55.65 EGP a dollar)
+ *   Screening interview: 24.85 EGP per candidate
+ *   Item             Billed by   How                       Share   Cost
+ *   Speech-to-text   Google      $0.018 per minute × 15    58%     14.31 EGP
  */
-function StageCosts({ stage }: { stage: Stage }) {
-	const total = stageCost(stage);
+function StageCosts({ stage, rate }: { stage: Stage; rate: number }) {
+	const total = costStage({ stage, rate });
 	return (
-		<Section title={`${stage.name}: ${exactEgp(total)} per candidate`}>
-			<ul className="flex flex-col">
+		<Titled title={`${stage.name}: ${formatExactEgp(total)} per candidate`}>
+			<Table
+				head={
+					<>
+						<HeadCell>Item</HeadCell>
+						<HeadCell>Billed by</HeadCell>
+						<HeadCell>How</HeadCell>
+						<HeadCell end>Share</HeadCell>
+						<HeadCell end>Cost</HeadCell>
+					</>
+				}
+			>
 				{stage.items.map((item) => (
-					<Item key={item.name} item={item} total={total} />
+					<Item key={item.name} item={item} total={total} rate={rate} />
 				))}
-			</ul>
-		</Section>
+				<Row tone="total">
+					<RowHead span={4}>Per candidate</RowHead>
+					<Cell align="end">{formatExactEgp(total)}</Cell>
+				</Row>
+			</Table>
+		</Titled>
 	);
 }
 
-function Item({ item, total }: { item: LineItem; total: Egp }) {
-	const cost = toEgp(item.usd);
+/**
+ * One line item: its name (what it is for on hover), who bills it, how its number was built, its
+ * share of the stage and its cost.
+ *
+ *   Clef: CV   Cloudflare Workers AI   clef · 2.0k state + 6 questions = 2.3k in   1%   0.03 EGP
+ */
+function Item({ item, total, rate }: { item: LineItem; total: Egp; rate: number }) {
+	const cost = convertToEgp({ amount: item.usd, rate });
 	return (
-		<li className="flex flex-col gap-1.5 border-b border-hairline-soft py-3 last:border-0">
-			<div className="flex items-baseline justify-between gap-4">
-				<span className="text-label-sm text-ink">{item.name}</span>
-				<span className="text-body-md text-ink tabular-nums">
-					{exactEgp(cost)}, {share(cost, total)}
-				</span>
-			</div>
-			<p className="text-body-sm text-body">{item.why}</p>
-			<p className="font-mono text-body-sm text-mute">{item.detail}</p>
-			<Bar part={cost} whole={total} />
-		</li>
+		<Row>
+			<RowHead>
+				<Tooltip content={item.why}>
+					<span className="cursor-default">{item.name}</span>
+				</Tooltip>
+			</RowHead>
+			<Cell>{NAME_BY_VENDOR[item.vendor]}</Cell>
+			<Cell>
+				<span className="font-mono text-meta text-mute">{item.detail}</span>
+			</Cell>
+			<Cell align="end">{formatShare(cost, total)}</Cell>
+			<Cell align="end">{formatExactEgp(cost)}</Cell>
+		</Row>
 	);
 }
+
+/** Each vendor's name, as the table reads it: who sends the bill. */
+const NAME_BY_VENDOR: Record<Vendor, string> = {
+	anthropic: "Anthropic",
+	cloudflare: "Cloudflare Workers AI",
+	google: "Google",
+	openai: "OpenAI",
+	elevenlabs: "ElevenLabs",
+	apify: "Apify (HarvestAPI)",
+};

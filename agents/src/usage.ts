@@ -9,7 +9,8 @@
  * (meter.ts), never LiveKit's metric, which has a cancelled request to Claude use nothing though it
  * is billed in full, and has no tokens at all for Gemini's text-to-speech:
  *
- *   claude_usage  one request's tokens, cache reads and writes apart
+ *   llm_usage     one request's tokens to the pipeline's LLM (Claude, or OpenAI's), cache reads
+ *                 and writes apart
  *   speech_usage  one request's tokens of text in and audio out
  *
  * Each row is charged to the application's job and organisation, in phase `interview`, under the
@@ -41,14 +42,17 @@ import { models } from "@/database";
 /** Who a call's spending is charged to: its application, the job, and the job's organisation. */
 export type Charged = { orgId: OrgId; jobId: JobId; applicationId: ApplicationId };
 
-/** What Anthropic reports one request to Claude used (meter.ts), and when it finished. */
-export type ClaudeUsage = { type: "claude_usage"; timestamp: number; tokens: Tokens };
+/**
+ * What the provider reports one request to the pipeline's LLM used (meter.ts: Anthropic for Claude,
+ * OpenAI for its LLM), and when it finished.
+ */
+export type LlmUsage = { type: "llm_usage"; timestamp: number; tokens: Tokens };
 
 /** What Google reports one request to Gemini's text-to-speech used (meter.ts), and when it ended. */
 export type SpeechUsage = { type: "speech_usage"; timestamp: number; tokens: Tokens };
 
 /** A report of what a model used: LiveKit's metric, or the provider's on one request. */
-export type UsageReport = metrics.AgentMetrics | ClaudeUsage | SpeechUsage;
+export type UsageReport = metrics.AgentMetrics | LlmUsage | SpeechUsage;
 
 /**
  * A call's usage: records what a report says a model used; a report of no model's usage is let go.
@@ -82,14 +86,14 @@ export async function readChargedParty(applicationId: ApplicationId): Promise<Ch
 
 /**
  * What a report says a call's models used, by the model that reported it; null for one of no model
- * we pay for (voice activity, end of turn, the turn detector), for LiveKit's metric of Claude, which
- * claude_usage replaces, and for its metric of a text-to-speech model billing tokens, which
+ * we pay for (voice activity, end of turn, the turn detector), for LiveKit's metric of the LLM, which
+ * llm_usage replaces, and for its metric of a text-to-speech model billing tokens, which
  * speech_usage replaces. `models` are the ones the call runs on.
  */
 function readSpent(report: UsageReport, models: VoiceModels): Spent | null {
 	if (report.type === "stt_metrics")
 		return { model: models.stt, used: { ...NOTHING, audioMs: report.audioDurationMs } };
-	if (report.type === "claude_usage")
+	if (report.type === "llm_usage")
 		return { model: models.llm, used: { ...NOTHING, ...report.tokens } };
 	if (report.type === "speech_usage")
 		return { model: models.tts, used: { ...NOTHING, ...report.tokens } };

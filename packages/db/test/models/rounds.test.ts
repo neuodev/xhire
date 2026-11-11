@@ -77,7 +77,7 @@ describe("Rounds.readRoundData", () => {
 			status: "open",
 			capByStage,
 			chargedCountByStage: { analysis: 1, screening: 1, assessment: 0, technical: 0 },
-			available: egp(232).units,
+			available: egp(220).units,
 			scores: [score],
 		});
 	});
@@ -102,7 +102,7 @@ describe("Rounds.readRoundData", () => {
 
 		const round = await readRound(applied);
 
-		expect(round.available).toBe(egp(92).units);
+		expect(round.available).toBe(egp(80).units);
 		expect(round.chargedCountByStage.analysis).toBe(0);
 	});
 

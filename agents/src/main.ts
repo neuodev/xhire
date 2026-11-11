@@ -36,7 +36,9 @@ import {
 	type GeminiThinking,
 	geminiVoiceName,
 	LIVE_MODEL,
+	type LlmModel,
 	type Locale,
+	MODELS,
 	once,
 	REALTIME_MODEL,
 	type SttModel,
@@ -46,14 +48,15 @@ import {
 	type VoiceModels,
 	type VoiceSetup,
 } from "@xhire/common";
+import OpenAI from "openai";
 
 import { type Archive, buildCallArchive, buildCallFolder } from "@/archive";
 import { CachedClaude } from "@/cache";
 import { captionCall } from "@/captions";
 import { config } from "@/config";
-import { wrapContextNote } from "@/context";
+import { dropUnansweredCalls, wrapContextNote } from "@/context";
 import { trackSession } from "@/interview/session";
-import { meterClaude } from "@/meter";
+import { meterClaude, meterOpenAi } from "@/meter";
 import { record } from "@/recording";
 import { endSilentCall } from "@/silence";
 import { buildGeminiSpeech } from "@/speech";
@@ -100,10 +103,11 @@ const PAUSE_S = 0.5;
  * English terms in an Arabic sentence in Latin letters ("... fel Architecture"); English calls are
  * English.
  */
-const LANGUAGES: Record<Locale, { languageCode: string; secondaryLanguages?: string[] }> = {
-	ar: { languageCode: "ar", secondaryLanguages: ["en"] },
-	en: { languageCode: "en" },
-};
+const LANGUAGE_BY_LOCALE: Record<Locale, { languageCode: string; secondaryLanguages?: string[] }> =
+	{
+		ar: { languageCode: "ar", secondaryLanguages: ["en"] },
+		en: { languageCode: "en" },
+	};
 
 /**
  * Model errors a call lives through after LiveKit has given up retrying them: none. LiveKit's
@@ -118,8 +122,8 @@ const LANGUAGES: Record<Locale, { languageCode: string; secondaryLanguages?: str
  */
 const MAX_UNRECOVERABLE_ERRORS = 0;
 
-/** Retries of a Claude request that fails before its reply starts, e.g. a connection timeout. */
-const CLAUDE_RETRIES = 2;
+/** Retries of an LLM request that fails before its reply starts, e.g. a connection timeout. */
+const LLM_RETRIES = 2;
 
 /**
  * The process's connections to Claude, made at the first call and kept open between turns and
@@ -135,18 +139,160 @@ const readKeepAliveAgent = once(() => new HttpsAgent({ keepAlive: true }));
  */
 function buildClaudeClient({ archive, usage }: { archive: Archive; usage: CallUsage }): Anthropic {
 	return new Anthropic({
-		apiKey: config.anthropic().apiKey,
+		apiKey: config.anthropic().key,
 		httpAgent: readKeepAliveAgent(),
-		maxRetries: CLAUDE_RETRIES,
+		maxRetries: LLM_RETRIES,
 		fetch: async (url, init) => {
 			if (typeof init?.body === "string") archive.storeRequest(init.body);
 			const response = await fetch(url, init);
 			return meterClaude(response, (tokens) =>
-				usage({ type: "claude_usage", timestamp: Date.now(), tokens }),
+				usage({ type: "llm_usage", timestamp: Date.now(), tokens }),
 			);
 		},
 	});
 }
+
+/**
+ * Where an OpenAI-shaped client sends its chat completions, with what key and headers, and the
+ * fields every request's body gets beside what LiveKit's plugin sends (none for OpenAI's).
+ */
+type Endpoint = {
+	apiKey: string;
+	baseURL: string;
+	headers: Record<string, string>;
+	body: Record<string, unknown>;
+};
+
+/** OpenAI's own API. */
+const OPENAI_URL = "https://api.openai.com/v1";
+
+/** OpenAI's own API, on our OpenAI key. */
+function readOpenAiEndpoint(): Endpoint {
+	return { apiKey: config.openai().key, baseURL: OPENAI_URL, headers: {}, body: {} };
+}
+
+/**
+ * What every request to an open-weight model on Workers AI is sent beside the plugin's own: no
+ * thinking. Workers AI streams a model's thinking as `reasoning` deltas, which LiveKit's plugin does
+ * not read, so the agent stays silent for as long as it thinks, the candidate talks over it, and it
+ * never speaks. Each family takes its own switch in its chat template; a template ignores the other's.
+ * Tried on the call's real request, 2026-11-10:
+ *   Gemma 4, Qwen 3.8   enable_thinking: false   gemma, 11 to 25 s and 500 to 1,200 tokens → 2 s, 60
+ *   Kimi K2.6, K2.7     thinking: false          K2.6, "hi in two words": 25 s → 1 s
+ *   Llama 4, Nemotron 3                          do not think
+ * gpt-oss takes neither, and thinks least at reasoning effort low (buildPipelineLlm).
+ */
+const NO_THINKING = { chat_template_kwargs: { enable_thinking: false, thinking: false } };
+
+/** Our AI Gateway, whose prepaid credits the open-weight LLMs on Workers AI are billed to. */
+const GATEWAY_ID = "xhire";
+
+/**
+ * Our AI Gateway's OpenAI-shaped endpoint for Workers AI, with the gateway's id, which a Workers AI
+ * model needs to be billed to the gateway's credits
+ * (developers.cloudflare.com/ai-gateway/usage/rest-api, checked 2026-11-10):
+ *   account 71ff… → https://api.cloudflare.com/client/v4/accounts/71ff…/ai/v1/chat/completions
+ */
+function readGatewayEndpoint(): Endpoint {
+	const gateway = config.gateway();
+	return {
+		apiKey: gateway.token,
+		baseURL: `https://api.cloudflare.com/client/v4/accounts/${gateway.accountId}/ai/v1`,
+		headers: { "cf-aig-gateway-id": GATEWAY_ID },
+		body: NO_THINKING,
+	};
+}
+
+/**
+ * A request's body with the endpoint's own fields added, as it goes out; as it was for an endpoint
+ * with none:
+ *   {"model":"@cf/…","messages":[…]} + NO_THINKING → {"model":"@cf/…","messages":[…],"chat_template_kwargs":{…}}
+ */
+function addEndpointFields(body: string, fields: Record<string, unknown>): string {
+	if (Object.keys(fields).length === 0) return body;
+	return JSON.stringify({ ...JSON.parse(body), ...fields });
+}
+
+/** A request as it goes out: its JSON body with the endpoint's fields; one with no such body as it is. */
+function addRequestFields(
+	init: RequestInit | undefined,
+	fields: Record<string, unknown>,
+): RequestInit | undefined {
+	if (typeof init?.body !== "string") return init;
+	return { ...init, body: addEndpointFields(init.body, fields) };
+}
+
+/**
+ * A call's client for an OpenAI-shaped chat completions API (OpenAI's, or our AI Gateway's), as
+ * Claude's above: each request given the endpoint's own fields and archived as it goes out, and what
+ * it used read from its response (meter.ts). Node's own fetch keeps its connections open between
+ * requests, so it needs no agent of its own.
+ */
+function buildOpenAiClient({
+	endpoint,
+	archive,
+	usage,
+}: {
+	endpoint: Endpoint;
+	archive: Archive;
+	usage: CallUsage;
+}): OpenAI {
+	return new OpenAI({
+		apiKey: endpoint.apiKey,
+		baseURL: endpoint.baseURL,
+		defaultHeaders: endpoint.headers,
+		maxRetries: LLM_RETRIES,
+		fetch: async (url, init) => {
+			const sent = addRequestFields(init, endpoint.body);
+			if (typeof sent?.body === "string") archive.storeRequest(sent.body);
+			const response = await fetch(url, sent);
+			return meterOpenAi(response, (tokens) =>
+				usage({ type: "llm_usage", timestamp: Date.now(), tokens }),
+			);
+		},
+	});
+}
+
+/**
+ * The pipeline's LLM, by who serves it, each archived as it is sent and metered:
+ *   anthropic   Claude, each request cached (cache.ts)
+ *   openai      gpt-6-luna, which caches a prompt's repeated start by itself and thinks not at all
+ *               (`none`): on Chat Completions, which LiveKit's plugin calls, it calls tools only so
+ *               (developers.openai.com/api/docs/models/gpt-6-luna, checked 2026-11-10)
+ *   cloudflare  an open-weight model on Workers AI, through our AI Gateway, told not to think
+ *               (NO_THINKING); gpt-oss, which cannot be, at reasoning effort low: "hi in two words",
+ *               2.2 s and 150 to 200 tokens → under 1 s and 33 to 52
+ */
+function buildPipelineLlm({
+	model,
+	archive,
+	usage,
+}: {
+	model: LlmModel;
+	archive: Archive;
+	usage: CallUsage;
+}): llm.LLM {
+	const { provider } = MODELS[model];
+	if (provider === "anthropic")
+		return new CachedClaude({ model, client: buildClaudeClient({ archive, usage }) });
+	if (provider === "openai")
+		return new openai.LLM({
+			model,
+			client: buildOpenAiClient({ endpoint: readOpenAiEndpoint(), archive, usage }),
+			reasoningEffort: "none",
+		});
+	return new openai.LLM({
+		model,
+		client: buildOpenAiClient({ endpoint: readGatewayEndpoint(), archive, usage }),
+		reasoningEffort: REASONING_BY_MODEL[model],
+	});
+}
+
+/** The open-weight models whose thinking only a reasoning effort turns down: gpt-oss, to its least. */
+const REASONING_BY_MODEL: Partial<Record<LlmModel, "low">> = {
+	"@cf/openai/gpt-oss-120b": "low",
+	"@cf/openai/gpt-oss-20b": "low",
+};
 
 /**
  * Captions a call on a model whose own transcript comes too late (captions.ts): OpenAI's Realtime
@@ -166,12 +312,12 @@ function captionIfLate({
 	locale: Locale;
 }): void {
 	if (setup.kind !== "gemini" && setup.kind !== "realtime") return;
-	const key = safe(() => config.gemini().apiKey);
+	const key = safe(() => config.vertex().key);
 	if (key.errored()) {
-		log().warn("no GEMINI_API_KEY: this call has no live captions");
+		log().warn("no VERTEX_API_KEY: this call has no live captions");
 		return;
 	}
-	const model = new GeminiSTT({ apiKey: key.unwrap(), locale, captions: true });
+	const model = new GeminiSTT({ key: key.unwrap(), locale, captions: true });
 	const stop = captionCall({ room: ctx.room, session, model });
 	ctx.addShutdownCallback(async () => stop());
 }
@@ -202,18 +348,18 @@ function buildTalkingOptions({
  * Each speech-to-text model as a pipeline's ears; a model added to STT_MODELS fails the typecheck
  * until it is here.
  */
-const STT_PLUGINS: Record<SttModel, (locale: Locale) => stt.STT> = {
+const STT_PLUGIN_BY_MODEL: Record<SttModel, (locale: Locale) => stt.STT> = {
 	/** Scribe v2 Realtime: it keeps the English terms a candidate mixes into Arabic. */
 	"elevenlabs/scribe-v2-realtime": (locale) =>
 		new elevenlabs.STT({
-			apiKey: config.eleven().apiKey,
+			apiKey: config.eleven().key,
 			model: "scribe_v2_realtime",
 			serverVad: { vadSilenceThresholdSecs: PAUSE_S },
-			...LANGUAGES[locale],
+			...LANGUAGE_BY_LOCALE[locale],
 		}),
-	/** Gemini 3.5 Transcribe: its partial transcripts come about every 0.5 s. */
+	/** Gemini 3.5 Transcribe, on Vertex AI: its partial transcripts come about every 0.5 s. */
 	"google/gemini-3.5-transcribe-live": (locale) =>
-		new GeminiSTT({ apiKey: config.gemini().apiKey, locale, captions: false }),
+		new GeminiSTT({ key: config.vertex().key, locale, captions: false }),
 };
 
 /**
@@ -228,20 +374,20 @@ function buildSpeechReporter(usage: CallUsage): (tokens: Tokens) => void {
 }
 
 /** Each text-to-speech model as a pipeline's voice, likewise. */
-const TTS_PLUGINS: Record<TtsModel, (call: SpeechCall) => tts.TTS> = {
+const TTS_PLUGIN_BY_MODEL: Record<TtsModel, (call: SpeechCall) => tts.TTS> = {
 	/** v4 Turbo, which times every word to keep the captions in step (v4 through patches/). */
 	"elevenlabs/eleven-v4-turbo": ({ locale }) =>
 		new elevenlabs.TTS({
-			apiKey: config.eleven().apiKey,
+			apiKey: config.eleven().key,
 			model: "eleven_v4_turbo",
 			voiceId: VOICE_ID,
 			language: locale,
 		}),
-	/** Gemini 3.8 Flash TTS: tokens metered, as LiveKit reports none. */
+	/** Gemini 3.8 Flash TTS, on Vertex AI: tokens metered, as LiveKit reports none. */
 	"google/gemini-3.8-flash-tts": ({ locale, usage }) =>
 		buildGeminiSpeech({
 			model: "gemini-3.8-flash-tts",
-			apiKey: config.gemini().apiKey,
+			key: config.vertex().key,
 			locale,
 			report: buildSpeechReporter(usage),
 		}),
@@ -249,7 +395,7 @@ const TTS_PLUGINS: Record<TtsModel, (call: SpeechCall) => tts.TTS> = {
 	"google/gemini-3.8-flash-lite-tts": ({ locale, usage }) =>
 		buildGeminiSpeech({
 			model: "gemini-3.8-flash-lite-tts",
-			apiKey: config.gemini().apiKey,
+			key: config.vertex().key,
 			locale,
 			report: buildSpeechReporter(usage),
 		}),
@@ -268,10 +414,9 @@ function buildPipelineOptions({
 	usage: CallUsage;
 }): voice.AgentSessionOptions {
 	return {
-		stt: STT_PLUGINS[models.stt](locale),
-		/** Claude, each request cached (cache.ts), archived as it is sent, and metered (meter.ts). */
-		llm: new CachedClaude({ model: models.llm, client: buildClaudeClient({ archive, usage }) }),
-		tts: TTS_PLUGINS[models.tts]({ locale, usage }),
+		stt: STT_PLUGIN_BY_MODEL[models.stt](locale),
+		llm: buildPipelineLlm({ model: models.llm, archive, usage }),
+		tts: TTS_PLUGIN_BY_MODEL[models.tts]({ locale, usage }),
 		turnHandling: {
 			turnDetection: new inference.TurnDetector({ version: "v1-mini" }),
 			interruption: { mode: "vad" },
@@ -296,7 +441,7 @@ function buildOpenAiModel({
 	backend: string | undefined;
 	archive: Archive;
 }): openai.realtime.RealtimeModel | openai.realtime.GPTLiveModel {
-	const apiKey = config.openai().apiKey;
+	const apiKey = config.openai().key;
 	if (setup.kind === "realtime") {
 		archive.storeRequest(
 			JSON.stringify({ model: REALTIME_MODEL, voice: setup.voice, instructions }),
@@ -326,7 +471,7 @@ function buildOpenAiModel({
 const GEMINI_COMPRESSION = { slidingWindow: {} };
 
 /** Each thinking level as Google's SDK names it; a level added fails the typecheck until it is here. */
-const THINKING_LEVELS = {
+const THINKING_LEVEL_BY_GEMINI_THINKING = {
 	low: ThinkingLevel.LOW,
 	medium: ThinkingLevel.MEDIUM,
 	high: ThinkingLevel.HIGH,
@@ -342,7 +487,7 @@ function readThinkingConfig(
 	setup: Extract<VoiceSetup, { kind: "gemini" }>,
 ): ThinkingConfig | undefined {
 	if (setup.model === GEMINI_MODEL) return undefined;
-	return { thinkingLevel: THINKING_LEVELS[setup.thinking] };
+	return { thinkingLevel: THINKING_LEVEL_BY_GEMINI_THINKING[setup.thinking] };
 }
 
 /**
@@ -367,7 +512,7 @@ function buildGeminiModel({
 	return new google.realtime.RealtimeModel({
 		model: setup.model,
 		voice: geminiVoiceName(setup.voice),
-		apiKey: config.gemini().apiKey,
+		apiKey: config.gemini().key,
 		instructions,
 		thinkingConfig,
 		contextWindowCompression: GEMINI_COMPRESSION,
@@ -451,7 +596,8 @@ async function buildVoiceSession({
  * so the conversation the session keeps never holds a stale copy. It goes after the conversation,
  * in the user's turn and wrapped in CONTEXT_TAG, rather than in the system prompt: the
  * instructions and the conversation before it stay the same from call to call, as a prompt cache
- * needs.
+ * needs. Every call is sent the conversation without the tool calls the candidate interrupted
+ * (dropUnansweredCalls), which the model's API would refuse.
  */
 class TaskAgent extends Agent {
 	constructor(private readonly plan: Plan) {
@@ -464,11 +610,12 @@ class TaskAgent extends Agent {
 		modelSettings: voice.ModelSettings,
 	) {
 		const { readContext } = this.plan;
+		/** The conversation without the tool calls a candidate interrupted before their result. */
+		const conversation = dropUnansweredCalls(chatCtx);
 		if (readContext === undefined)
-			return Agent.default.llmNode(this, chatCtx, toolCtx, modelSettings);
-		const withContext = chatCtx.copy();
-		withContext.addMessage({ role: "user", content: wrapContextNote(readContext()) });
-		return Agent.default.llmNode(this, withContext, toolCtx, modelSettings);
+			return Agent.default.llmNode(this, conversation, toolCtx, modelSettings);
+		conversation.addMessage({ role: "user", content: wrapContextNote(readContext()) });
+		return Agent.default.llmNode(this, conversation, toolCtx, modelSettings);
 	}
 }
 

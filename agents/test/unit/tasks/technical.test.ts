@@ -15,7 +15,7 @@ import { job, made, textReader, toolOptions } from "@test/livekit";
 import {
 	type ApplicationId,
 	CODE_TOPIC,
-	DEFAULT_VOICE,
+	DEFAULT_SETUP,
 	EDITOR_TOPIC,
 	type InterviewId,
 	newInterviewId,
@@ -65,7 +65,7 @@ function metadata(seeded: {
 		applicationId: seeded.applicationId,
 		interviewId: seeded.interviewId,
 		locale: "ar",
-		voice: DEFAULT_VOICE.setup,
+		voice: DEFAULT_SETUP,
 		candidate: { name: "Galal" },
 	};
 }

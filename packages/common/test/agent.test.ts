@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { AgentMetadataSchema } from "@/agent";
-import { DEFAULT_VOICE } from "@/voice";
+import { DEFAULT_SETUP } from "@/voice";
 
 const applicationId = "0b6f2c9e-1d4a-4c8e-9f3b-5a7d2e1c4b60";
 
@@ -11,7 +11,7 @@ const interviewId = "7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c";
 const candidate = { name: "Sara" };
 
 /** The call on what every call runs on by default. */
-const voice = DEFAULT_VOICE.setup;
+const voice = DEFAULT_SETUP;
 
 describe("AgentMetadataSchema", () => {
 	it.each(["screening-interview", "technical-interview"] as const)(

@@ -163,18 +163,18 @@ describe("Transactions.hold", () => {
 
 	it("holds nothing when the available credit falls short of the price", async () => {
 		const applied = await application();
-		await grant(applied.orgId, egp(7.99));
+		await grant(applied.orgId, egp(19.99));
 
 		expect(await hold(applied, "analysis")).toBeNull();
 		expect(await transactions.readBalance(applied.orgId)).toMatchObject({
 			held: 0,
-			available: 799,
+			available: 1_999,
 		});
 	});
 
 	it("holds exactly the price the available credit covers, to the piastre", async () => {
 		const applied = await application();
-		await grant(applied.orgId, egp(8));
+		await grant(applied.orgId, egp(20));
 
 		expect(await hold(applied, "analysis")).not.toBeNull();
 		expect(await transactions.readBalance(applied.orgId)).toMatchObject({ available: 0 });
@@ -193,15 +193,15 @@ describe("Transactions.hold", () => {
 	it("lets candidates entering together take only the credit there is", async () => {
 		const first = await application();
 		const others = await Promise.all([sameJob(first), sameJob(first)]);
-		// Enough for one candidate analysis (800), not two.
-		await grant(first.orgId, egp(10));
+		// Enough for one candidate analysis (2,000), not two.
+		await grant(first.orgId, egp(30));
 
 		const held = await Promise.all([first, ...others].map((applied) => hold(applied, "analysis")));
 
 		expect(held.filter((charge) => charge !== null)).toHaveLength(1);
 		expect(await transactions.readBalance(first.orgId)).toMatchObject({
-			held: 800,
-			available: 200,
+			held: 2_000,
+			available: 1_000,
 		});
 	});
 
@@ -218,7 +218,7 @@ describe("Transactions.hold", () => {
 		expect(await transactions.hold(args)).toEqual(charge);
 		expect(await hold(applied, "assessment")).toEqual(charge);
 
-		expect(await transactions.readBalance(applied.orgId)).toMatchObject({ held: 1_200 });
+		expect(await transactions.readBalance(applied.orgId)).toMatchObject({ held: 3_500 });
 	});
 
 	it("gives the stage's settled charge when held again after it was spent", async () => {
@@ -233,7 +233,7 @@ describe("Transactions.hold", () => {
 			status: "settled",
 		});
 		expect(await transactions.readBalance(applied.orgId)).toMatchObject({
-			balance: 9_200,
+			balance: 8_000,
 			held: 0,
 		});
 	});
@@ -247,7 +247,7 @@ describe("Transactions.hold", () => {
 
 		const again = await hold(applied, "analysis");
 
-		expect(again).toMatchObject({ status: "pending", amount: -800 });
+		expect(again).toMatchObject({ status: "pending", amount: -2_000 });
 		expect(again?.id).not.toBe(first.id);
 	});
 
@@ -260,8 +260,8 @@ describe("Transactions.hold", () => {
 		await hold(applied, "assessment");
 		await hold(applied, "technical");
 
-		// 800 + 6,000 + 1,200 + 22,000
-		expect(await transactions.readBalance(applied.orgId)).toMatchObject({ held: 30_000 });
+		// 2,000 + 6,000 + 3,500 + 22,000
+		expect(await transactions.readBalance(applied.orgId)).toMatchObject({ held: 33_500 });
 	});
 });
 
@@ -282,9 +282,9 @@ describe("Transactions.settle and cancel", () => {
 		expect(await transactions.readHistory({ orgId: applied.orgId, limit: 1 })).toEqual([settled]);
 		expect(await transactions.readBalance(applied.orgId)).toEqual({
 			orgId: applied.orgId,
-			balance: 9_200,
+			balance: 8_000,
 			held: 0,
-			available: 9_200,
+			available: 8_000,
 		});
 	});
 
@@ -336,8 +336,8 @@ describe("Transactions.readBalances", () => {
 
 		expect(await transactions.readBalances([none, applied.orgId, other])).toEqual([
 			{ orgId: none, balance: 0, held: 0, available: 0 },
-			// 50,000 - 800 settled; 6,000 held; the pending purchase counts for nothing yet.
-			{ orgId: applied.orgId, balance: 49_200, held: 6_000, available: 43_200 },
+			// 50,000 - 2,000 settled; 6,000 held; the pending purchase counts for nothing yet.
+			{ orgId: applied.orgId, balance: 48_000, held: 6_000, available: 42_000 },
 			{ orgId: other, balance: 1_000, held: 0, available: 1_000 },
 		]);
 	});
@@ -452,14 +452,14 @@ describe("Transactions.readUsage", () => {
 				role: "Backend Engineer",
 				stage: "analysis",
 				candidates: 1,
-				spent: 800,
+				spent: 2_000,
 			},
 			{
 				jobId: frontend.jobId,
 				role: "Frontend Engineer",
 				stage: "analysis",
 				candidates: 2,
-				spent: 1_600,
+				spent: 4_000,
 			},
 			{
 				jobId: frontend.jobId,
@@ -504,9 +504,9 @@ describe("Transactions.readUsage", () => {
 
 		expect(await transactions.readUsage({ orgId, from, to: Date.now() + 1 })).toEqual([
 			expect.objectContaining({ jobId: kept.jobId, candidates: 1 }),
-			{ jobId: null, role: null, stage: "analysis", candidates: 1, spent: 800 },
+			{ jobId: null, role: null, stage: "analysis", candidates: 1, spent: 2_000 },
 		]);
-		expect(await transactions.readBalance(orgId)).toMatchObject({ balance: 8_400 });
+		expect(await transactions.readBalance(orgId)).toMatchObject({ balance: 6_000 });
 	});
 });
 

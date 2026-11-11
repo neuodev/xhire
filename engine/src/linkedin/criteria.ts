@@ -96,8 +96,11 @@ export const TITLES = {
 /** Clef answers up to 64 questions a request: five for the profile, two per recommendation. */
 export const MAX_RECOMMENDATIONS = 10;
 
-/** The most posts we read, from the last year. */
-export const MAX_POSTS = 10;
+/** The most posts we read, from the last year: 5, as each costs us an Apify item. */
+export const MAX_POSTS = 5;
 
-/** The most comments we read, from the last year. */
+/**
+ * The most comments we read, from the last year, when they are read. They are not for now
+ * (workflows/application/linkedin.ts): analysis skips them, though reading them still works.
+ */
 export const MAX_COMMENTS = 10;

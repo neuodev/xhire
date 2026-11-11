@@ -1087,15 +1087,14 @@ describe("the application workflow", () => {
 		});
 		expect(report(saved, "github")).toMatchObject({ skipped: null });
 		// Candidate analysis is held first, then the application and the CV are read. The CV and
-		// GitHub are then analyzed side by side with LinkedIn, and posts and comments are read side
-		// by side, so each in either order. The charge is settled last.
+		// GitHub are then analyzed side by side with LinkedIn, whose profile is read, then its
+		// posts; its comments are skipped. The charge is settled last.
 		expect(calls.slice(0, 3)).toEqual(["holdCharge", "loadApplication", "readCv"]);
 		const linkedin = analysisCalls(calls)
 			.slice(3)
 			.filter((name) => !CV_ACTIVITIES.has(name) && !GITHUB_ACTIVITIES.has(name));
-		expect(linkedin.at(0)).toBe("scrapeLinkedinProfile");
-		expect(linkedin.slice(1, 3).sort()).toEqual(["scrapeLinkedinComments", "scrapeLinkedinPosts"]);
-		expect(linkedin.slice(3)).toEqual([
+		expect(linkedin.slice(0, 2)).toEqual(["scrapeLinkedinProfile", "scrapeLinkedinPosts"]);
+		expect(linkedin.slice(2)).toEqual([
 			"parseAndSaveLinkedin",
 			"judgeLinkedin",
 			"saveAnalysis",
@@ -1498,7 +1497,7 @@ describe("the application workflow's billing", () => {
 
 		const analysis = heldFor(charges, "analysis");
 		expect(analysis).toEqual([
-			expect.objectContaining({ stage: "analysis", amount: -800, status: "pending" }),
+			expect.objectContaining({ stage: "analysis", amount: -2_000, status: "pending" }),
 		]);
 		expect(charges.settled).toEqual(analysis.map(({ id }) => id));
 		expect(charges.cancelled).toEqual([]);

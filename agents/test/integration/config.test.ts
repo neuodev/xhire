@@ -8,7 +8,7 @@ vi.mock("node:fs", async (importOriginal) => {
 });
 
 /** config.ts imported anew, so it reads agents/.env and parses its settings again. */
-async function freshConfig() {
+async function importFreshConfig() {
 	vi.resetModules();
 	const module = await import("@/config");
 	return module.config;
@@ -16,13 +16,13 @@ async function freshConfig() {
 
 describe("on a developer's machine", () => {
 	it("reads every setting a call needs from agents/.env", async () => {
-		const config = await freshConfig();
+		const config = await importFreshConfig();
 		expect(config.livekit().url).toMatch(/^wss?:\/\//);
 		expect(config.containers().url).toMatch(/^https?:\/\//);
 		expect(config.temporal().url).toMatch(/^https?:\/\//);
 		expect(config.database().kind).toBe("local");
 		expect(config.r2().endpoint).toMatch(/^https?:\/\//);
-		for (const key of [config.anthropic(), config.eleven()]) expect(key.apiKey).not.toBe("");
+		for (const group of [config.anthropic(), config.eleven()]) expect(group.key).not.toBe("");
 	});
 });
 
@@ -35,7 +35,7 @@ describe("on the VPS, with no agents/.env", () => {
 		vi.stubEnv("D1_DATABASE_ID", "a1b2c3");
 		vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "account");
 		vi.stubEnv("CLOUDFLARE_API_TOKEN", "token");
-		const config = await freshConfig();
+		const config = await importFreshConfig();
 		expect(load).not.toHaveBeenCalled();
 		expect(config.livekit().url).toBe("wss://livekit.xhire.ai");
 		expect(config.database()).toEqual({ kind: "remote", databaseId: "a1b2c3" });
@@ -45,6 +45,6 @@ describe("on the VPS, with no agents/.env", () => {
 
 it("refuses a setting that is not what it should be", async () => {
 	vi.stubEnv("TEMPORAL_HTTP_URL", "localhost:7233");
-	const config = await freshConfig();
+	const config = await importFreshConfig();
 	expect(() => config.temporal()).toThrow();
 });

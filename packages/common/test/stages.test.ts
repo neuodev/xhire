@@ -6,14 +6,14 @@ describe("PRICE_BY_STAGE", () => {
 	it("prices every stage per candidate, in whole piastres", () => {
 		const units = STAGES.map((stage) => PRICE_BY_STAGE[stage].units);
 
-		expect(units).toEqual([800, 6_000, 1_200, 22_000]);
+		expect(units).toEqual([2_000, 6_000, 3_500, 22_000]);
 	});
 });
 
 describe("stagePriceList", () => {
 	it("lists every stage's price in pounds, in order", () => {
 		expect(stagePriceList()).toBe(
-			"analysis 8 EGP, screening 60 EGP, assessment 12 EGP, technical 220 EGP",
+			"analysis 20 EGP, screening 60 EGP, assessment 35 EGP, technical 220 EGP",
 		);
 	});
 });

@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+/*
+ * rtl: and ltr: follow the nearest dir, as :dir() does. Tailwind's own also match anything inside
+ * an element of that dir ([dir="rtl"] *), so inside <html dir="rtl"> a block set to dir="ltr" (the
+ * pricing simulator, code) still took rtl: and flipped its chevrons the wrong way.
+ */
+@custom-variant rtl (&:where(:dir(rtl)));
+@custom-variant ltr (&:where(:dir(ltr)));
+
 :root {
 	color-scheme: light dark;
 }

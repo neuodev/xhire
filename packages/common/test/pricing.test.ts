@@ -35,6 +35,35 @@ describe("pricesFor", () => {
 		expect(pricesFor("claude-haiku-5-5", { tokens: over })).toMatchObject(SECOND);
 	});
 
+	it("moves to Luna's higher prices only over 272,000 prompt tokens", () => {
+		const at = { ...tokens, inputTokens: 272_000 };
+		const over = { ...tokens, inputTokens: 272_001 };
+		expect(pricesFor("gpt-6-luna", { tokens: at })).toMatchObject(FIRST);
+		expect(pricesFor("gpt-6-luna", { tokens: over })).toMatchObject({
+			input: 0.2,
+			output: 0.75,
+			cacheWrite: 0.25,
+			cacheRead: 0.02,
+		});
+		expect(MODELS["gpt-6-luna"].provider).toBe("openai");
+	});
+
+	it("bills a Workers AI model's cache writes as input, and its cache reads as input without a cache", () => {
+		expect(pricesFor("@cf/moonshotai/kimi-k2.6")).toMatchObject({
+			input: 0.95,
+			cacheWrite: 0.95,
+			cacheRead: 0.16,
+			output: 4,
+		});
+		expect(pricesFor("@cf/google/gemma-4-26b-a4b-it")).toMatchObject({
+			input: 0.1,
+			cacheWrite: 0.1,
+			cacheRead: 0.1,
+			output: 0.3,
+		});
+		expect(MODELS["@cf/google/gemma-4-26b-a4b-it"].provider).toBe("cloudflare");
+	});
+
 	it("counts cache reads and writes in the prompt, but not the output", () => {
 		const cached = { ...tokens, inputTokens: 1, cacheWriteTokens: 50_000, cacheReadTokens: 50_000 };
 		const written = { ...tokens, inputTokens: 1_000, outputTokens: 200_000 };
@@ -58,7 +87,7 @@ describe("pricesFor", () => {
 	});
 
 	it("charges Gemini's speech-to-text by the minute, though it bills in tokens", () => {
-		const prices = pricesFor("google/gemini-3.5-transcribe-live");
+		const prices = pricesFor("google/gemini-3.5-transcribe-live", { at: Date.UTC(2026, 10, 2) });
 		expect(prices.audio).toBeCloseTo(0.005 + 0.004, 12);
 		expect(prices.input).toBe(0);
 		expect(MODELS["google/gemini-3.5-transcribe-live"].pricing.tokens).toEqual({
@@ -80,6 +109,16 @@ describe("pricesFor", () => {
 
 		expect(pricesFor(model, { at: lastMoment })).toMatchObject({ input: 0.5, output: before });
 		expect(pricesFor(model, { at: firstMoment })).toMatchObject({ input: 1, output: after });
+	});
+
+	it("doubles Gemini's speech-to-text on 2027-01-01, UTC, by the minute and by the token", () => {
+		const model = "google/gemini-3.5-transcribe-live";
+		const lastMoment = Date.UTC(2027, 0, 1) - 1;
+		const firstMoment = Date.UTC(2027, 0, 1);
+
+		expect(pricesFor(model, { at: lastMoment }).audio).toBeCloseTo(0.005 + 0.004, 12);
+		expect(pricesFor(model, { at: firstMoment }).audio).toBeCloseTo(0.01 + 0.008, 12);
+		expect(MODELS[model].next.pricing.tokens).toEqual({ input: 7, output: 42 });
 	});
 
 	it("estimates at the last price announced", () => {
@@ -138,7 +177,7 @@ describe("costOf", () => {
 		const used = { ...none, audioMs: 90_000 };
 
 		// 90,000 / 60,000 × ($0.005 + $0.004) = $0.0135
-		const prices = pricesFor("google/gemini-3.5-transcribe-live");
+		const prices = pricesFor("google/gemini-3.5-transcribe-live", { at: Date.UTC(2026, 10, 2) });
 		expect(costOf(used, prices, "direct")).toBeCloseTo(0.0135, 9);
 	});
 

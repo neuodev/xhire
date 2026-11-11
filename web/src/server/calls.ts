@@ -3,7 +3,7 @@
 import {
 	type ApplicationId,
 	ApplicationIdSchema,
-	DEFAULT_VOICE,
+	DEFAULT_SETUP,
 	type InterviewKind,
 	type Locale,
 	newTransactionId,
@@ -34,13 +34,13 @@ const CALL_LOCALE: Locale = "ar";
 
 /**
  * What the call talks through. These are public endpoints and the choice comes from the browser,
- * so only development may make one: outside it, whatever is sent, a call runs on DEFAULT_VOICE, and
+ * so only development may make one: outside it, whatever is sent, a call runs on DEFAULT_SETUP, and
  * nobody can pick a costlier model for theirs.
  *   development, { kind: "live" }  → { kind: "live" }
  *   production,  { kind: "live" }  → the default
  */
-function voiceOf(voice: unknown): VoiceSetup {
-	if (!isDev()) return DEFAULT_VOICE.setup;
+function chooseVoiceSetup(voice: unknown): VoiceSetup {
+	if (!isDev()) return DEFAULT_SETUP;
 	return VoiceSetupSchema.parse(voice);
 }
 
@@ -48,7 +48,7 @@ function voiceOf(voice: unknown): VoiceSetup {
  * The candidate as the agent hears of them: their first name from Clerk, a hint at the gender
  * Arabic addresses them in, or null when their account has none.
  */
-async function candidateOf(userId: UserId): Promise<{ name: string | null }> {
+async function readCandidate(userId: UserId): Promise<{ name: string | null }> {
 	const identity = await readIdentity(userId);
 	return { name: identity.firstName };
 }
@@ -64,7 +64,7 @@ export type JoinAnswer = Connection | "filled";
  * interviewStanding): the page offers the call only then, and this checks again, as the
  * invitation may run out with the page open. Each connect is marked, and holds the invitation open
  * for the call (joinInterview); joining again after a dropped call holds the same interview. `voice`
- * is development's choice (voiceOf).
+ * is development's choice (chooseVoiceSetup).
  */
 export async function connectScreening(
 	applicationId: ApplicationId,
@@ -78,14 +78,14 @@ export async function connectScreening(
 		applicationId: ApplicationIdSchema.parse(applicationId),
 		interviewId: interview.id,
 		locale: CALL_LOCALE,
-		voice: voiceOf(voice),
-		candidate: await candidateOf(userId),
+		voice: chooseVoiceSetup(voice),
+		candidate: await readCandidate(userId),
 	});
 }
 
 /**
  * The technical interview the candidate was invited to, while it is open, as connectScreening:
- * its room is its id, as the screening interview's is. `voice` is development's choice (voiceOf).
+ * its room is its id, as the screening interview's is. `voice` is development's choice (chooseVoiceSetup).
  */
 export async function connectTechnical(
 	applicationId: ApplicationId,
@@ -99,8 +99,8 @@ export async function connectTechnical(
 		applicationId: ApplicationIdSchema.parse(applicationId),
 		interviewId: interview.id,
 		locale: CALL_LOCALE,
-		voice: voiceOf(voice),
-		candidate: await candidateOf(userId),
+		voice: chooseVoiceSetup(voice),
+		candidate: await readCandidate(userId),
 	});
 }
 

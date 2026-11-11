@@ -147,7 +147,7 @@ function StageControl({
 
 /**
  * The most the job can spend: every stage's count times its price.
- *   150 × 8 + 45 × 60 + 20 × 12 + 10 × 220 = 6,340 EGP
+ *   150 × 20 + 45 × 60 + 20 × 35 + 10 × 220 = 8,600 EGP
  */
 function Total({ counts }: { counts: Counts }) {
 	const t = useTranslations("budget");

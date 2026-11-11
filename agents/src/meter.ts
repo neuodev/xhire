@@ -12,8 +12,9 @@ import { z } from "zod";
  *   Anthropic  input 35,  output 400
  *
  * So a copy of the response is read here to its end, whether or not anyone still listens to the
- * other copy, and what it says is reported once. Gemini's text-to-speech is metered here too
- * (meterSpeech), as LiveKit's Google plugin reports no tokens at all.
+ * other copy, and what it says is reported once. OpenAI's LLM is metered the same way (meterOpenAi),
+ * and Gemini's text-to-speech here too (meterSpeech), as LiveKit's Google plugin reports no tokens
+ * at all.
  */
 
 /** A count Anthropic may leave out, or send as null, when there is none of it. */
@@ -56,7 +57,7 @@ function readReportedCount(count: number | null | undefined): number {
  *   data: {"type":"message_delta", usage: 400 out}      → 35 in, 400 out
  *   event: message_delta                                → as they were
  */
-function addLineTokens(tokens: Tokens | null, line: string): Tokens | null {
+function addClaudeLineTokens(tokens: Tokens | null, line: string): Tokens | null {
 	if (!line.startsWith("data: ")) return tokens;
 	const json = safe(() => JSON.parse(line.slice("data: ".length)));
 	if (json.errored()) return tokens;
@@ -76,14 +77,92 @@ function addLineTokens(tokens: Tokens | null, line: string): Tokens | null {
 }
 
 /**
+ * The usage OpenAI sends in the last chunk of a streamed chat completion, as LiveKit's plugin asks
+ * for it (`stream_options.include_usage`). Not strict, as above; every other chunk has none.
+ *   prompt_tokens       the whole prompt, what was read from and written to the cache included
+ *   cached_tokens       of those, read from the cache
+ *   cache_write_tokens  of those, written to it
+ */
+const OpenAiUsageSchema = z.object({
+	usage: z.object({
+		prompt_tokens: z.number().nonnegative(),
+		completion_tokens: z.number().nonnegative(),
+		prompt_tokens_details: z
+			.object({ cached_tokens: CountSchema, cache_write_tokens: CountSchema })
+			.nullish(),
+	}),
+});
+
+/**
+ * One usage chunk of an OpenAI-shaped response, the prompt split by how each part is billed, so the
+ * input is what was neither read from nor written to the cache. A count larger than the prompt, which
+ * should never come, leaves no input rather than less than none:
+ *   {prompt 20,000 (cached 18,000, written 1,500), completion 200} → 500 in, 18,000 read, 1,500 written, 200 out
+ */
+function readChunkTokens(usage: z.infer<typeof OpenAiUsageSchema>["usage"]): Tokens {
+	const read = readReportedCount(usage.prompt_tokens_details?.cached_tokens);
+	const written = readReportedCount(usage.prompt_tokens_details?.cache_write_tokens);
+	return {
+		inputTokens: Math.max(0, usage.prompt_tokens - read - written),
+		outputTokens: usage.completion_tokens,
+		cacheWriteTokens: written,
+		cacheReadTokens: read,
+	};
+}
+
+/** Whether two counts of tokens are the same, every kind of token alike. */
+function isSameTokens(one: Tokens, other: Tokens): boolean {
+	return (
+		one.inputTokens === other.inputTokens &&
+		one.outputTokens === other.outputTokens &&
+		one.cacheWriteTokens === other.cacheWriteTokens &&
+		one.cacheReadTokens === other.cacheReadTokens
+	);
+}
+
+/**
+ * The tokens after one line of an OpenAI-shaped response. OpenAI sends one usage chunk, at the end,
+ * with every count; Workers AI sends one with each chunk, of that chunk alone (the prompt on the
+ * first), then at the end one with every count again. So the chunks add up, and one that only says
+ * the total so far is the end's, not more: a stream cut off midway still counts what it sent.
+ *
+ *   OpenAI      chunks with no usage, then {prompt 20,000, completion 200}       → 20,000 in, 200 out
+ *   Workers AI  {19, 0}, {0, 1} × 5, then the total {19, 5}                      → 19 in, 5 out
+ *   Workers AI  cut off after {19, 0}, {0, 1}, {0, 1}                            → 19 in, 2 out
+ *   data: {"choices": [...], "usage": null}                                      → as they were
+ */
+function addOpenAiLineTokens(tokens: Tokens | null, line: string): Tokens | null {
+	if (!line.startsWith("data: ")) return tokens;
+	const json = safe(() => JSON.parse(line.slice("data: ".length)));
+	if (json.errored()) return tokens;
+	const chunk = OpenAiUsageSchema.safeParse(json.unwrap());
+	if (!chunk.success) return tokens;
+	const counted = readChunkTokens(chunk.data.usage);
+	if (tokens === null) return counted;
+	if (isSameTokens(counted, tokens)) return tokens;
+	return {
+		inputTokens: tokens.inputTokens + counted.inputTokens,
+		outputTokens: tokens.outputTokens + counted.outputTokens,
+		cacheWriteTokens: tokens.cacheWriteTokens + counted.cacheWriteTokens,
+		cacheReadTokens: tokens.cacheReadTokens + counted.cacheReadTokens,
+	};
+}
+
+/**
  * Reads the response to its end and reports its tokens, however far it got when it ended: a
  * connection that breaks midway has still billed what it sent. A response with no usage, such as an
- * error's, reports nothing.
+ * error's, reports nothing. `addLine` reads one line of the provider's stream (addClaudeLineTokens,
+ * addOpenAiLineTokens).
  */
-async function readUsage(
-	body: ReadableStream<Uint8Array>,
-	report: (tokens: Tokens) => void,
-): Promise<void> {
+async function readUsage({
+	body,
+	addLine,
+	report,
+}: {
+	body: ReadableStream<Uint8Array>;
+	addLine: (tokens: Tokens | null, line: string) => Tokens | null;
+	report: (tokens: Tokens) => void;
+}): Promise<void> {
 	const seen: { tokens: Tokens | null } = { tokens: null };
 	let partial = "";
 	await safe(async () => {
@@ -91,19 +170,40 @@ async function readUsage(
 			/** Every whole line so far; what follows the last newline waits for the rest of its line. */
 			const buffered = `${partial}${text}`;
 			const end = buffered.lastIndexOf("\n") + 1;
-			seen.tokens = buffered.slice(0, end).split("\n").reduce(addLineTokens, seen.tokens);
+			seen.tokens = buffered.slice(0, end).split("\n").reduce(addLine, seen.tokens);
 			partial = buffered.slice(end);
 		}
 	});
 	if (seen.tokens !== null) report(seen.tokens);
 }
 
-/** The response as it came, a copy of it read for what the request used (`report`). */
-export function meterClaude(response: Response, report: (tokens: Tokens) => void): Response {
+/** The response as it came, a copy of it read for what the request used, by `addLine`. */
+function meterResponse({
+	response,
+	addLine,
+	report,
+}: {
+	response: Response;
+	addLine: (tokens: Tokens | null, line: string) => Tokens | null;
+	report: (tokens: Tokens) => void;
+}): Response {
 	if (response.body === null) return response;
 	const [listened, metered] = response.body.tee();
-	void readUsage(metered, report);
+	void readUsage({ body: metered, addLine, report });
 	return new Response(listened, response);
+}
+
+/** Claude's response as it came, a copy of it read for what the request used (`report`). */
+export function meterClaude(response: Response, report: (tokens: Tokens) => void): Response {
+	return meterResponse({ response, addLine: addClaudeLineTokens, report });
+}
+
+/**
+ * OpenAI's streamed chat completion as it came, a copy of it read for what the request used
+ * (`report`). Its usage comes only in the last chunk, so a stream cut off before it reports nothing.
+ */
+export function meterOpenAi(response: Response, report: (tokens: Tokens) => void): Response {
+	return meterResponse({ response, addLine: addOpenAiLineTokens, report });
 }
 
 /**

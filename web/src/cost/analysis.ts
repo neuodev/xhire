@@ -1,250 +1,164 @@
 /**
- * Stage 1: analysis. We read a candidate's CV, LinkedIn and, for tech roles, GitHub, and
- * score them against the job. Nothing here needs Arabic: every candidate writes in
- * English.
+ * Stage 1: analysis. We read a candidate's LinkedIn, CV and GitHub, which every candidate gives,
+ * and score them against the job, as the engine does (engine/src/workflows/application/analysis.ts).
+ * Every judgement is a live Clef request, and the score itself is our own arithmetic
+ * (engine/src/scoring/analysis.ts), so free. Then Claude writes each source's summary for the
+ * recruiter (summary.ts), an estimate until it runs on real applications.
  *
  * How it runs, per candidate:
- *   1. Clean up the CV and the LinkedIn profile into plain text: no PDF, no layout, no
- *      boilerplate. Our own code, so free apart from engine time.
- *   Steps 2–4 run only for candidates to tech roles, the only ones with a GitHub to read.
- *   2. Clef picks the repositories worth reading: it sees a one-paragraph summary of each
- *      public repository and answers "is this relevant to the job?" for each. We keep the
- *      top `maxReposReviewed`.
- *   3. For each kept repository, Clef picks the files worth reading: it sees the file tree
- *      and answers "is this file relevant?" for each. We keep the top `filesReadPerRepo`.
- *   4. For each kept repository, one Claude call reads those files and writes a digest:
- *      what it does, how well it is built, what it says about the candidate. Nobody waits
- *      on it, so it goes through the Batch API at half price. This is the only place we
- *      use Claude.
- *   5. Clef reads the CV, LinkedIn and any digests against the job and answers the rubric's
- *      questions (scores, yes/no knockouts).
+ *   1. LinkedIn, through HarvestAPI's Apify actors: the profile, then its last 5 posts of the
+ *      last year; comments are skipped for now (engine/src/activities/linkedin). Then one Clef request
+ *      reads them with the CV and the profile photo: timeline, titles, activity, each
+ *      recommendation.
+ *   2. CV: one Clef request reads it against the job, 6 questions (engine/src/activities/cv).
+ *   3. GitHub (engine/src/activities/github). Its API is free.
+ *      - Clef picks the repositories worth reading: one question per repository, up to 64; it
+ *        keeps at most 5.
+ *      - Clef sorts their pull requests by kind: one question per pull request, up to 20.
+ *      - For each kept repository, our code picks its files (README, manifests, the largest
+ *        sources and tests: no model), and one Clef request judges it, up to 7 questions.
+ *   4. A summary of each source read, from the text Clef read and what it found: the GitHub's
+ *      from the text it picked the repositories from, its code left out.
  *
- * Every number below is an assumption: edit it here, and the simulator at
- * /dev/pricing recomputes. Token counts are in tokens (~0.75 English words each).
+ * Every size below is measured from a real application's requests (e05283d7, 2026-11-10: its
+ * `model_usage` rows), the input tokens of each Clef request as Clef counted them. Edit them
+ * here, and the simulator at /dev/pricing recomputes.
  */
 
-import { container, decide, fee, llm, type Stage } from "@/cost/calc";
-import { techShare } from "@/cost/market";
-import { type ClaudeModel, type ClefModel, github, linkedin } from "@/cost/rates";
+import { buildClefItem, buildFeeItem, type Stage } from "@/cost/calc";
+import { apify, type ClefModel, type SummaryModel } from "@/cost/rates";
+import { costSummary } from "@/cost/summary";
+
+/** The Clef model every request here runs on. Swap in "clef-flash" for a cheaper one. */
+const model: ClefModel = "clef";
+
+/** What a question adds to a Clef request, with its options or scale. */
+const TOKENS_PER_QUESTION = 60;
 
 /**
- * Which model does what. Swap in "claude-haiku-5-5" for a cheaper reviewer, or
- * "clef-flash" for cheaper Clef steps.
+ * What HarvestAPI's actors read of a profile: its last 5 posts at most, and no comments, which the
+ * engine skips for now (engine/src/linkedin/criteria.ts, MAX_POSTS).
  */
-const models: { selection: ClefModel; repoReview: ClaudeModel; scoring: ClefModel } = {
-	selection: "clef",
-	repoReview: "claude-sonnet-5-5",
-	scoring: "clef",
-};
-
-/** The job: its description and what we look for. */
-const job = {
-	descriptionTokens: 1_500,
+const linkedinReads = {
+	posts: 5,
 };
 
 /**
- * The candidate's material after our cleanup. Every candidate gives us a CV and a
- * LinkedIn; candidates to tech roles also give us a GitHub.
+ * Each Clef request, the questions it asks and the state it reads (in tokens), sized so the two add
+ * up to what the measured request read:
+ *   LinkedIn  13,982 tokens: the job, profile, posts, comments, CV and photo, ~15 questions;
+ *             measured before comments were skipped and posts cut to 5, so it errs high
+ *   CV         2,318 tokens: the job and the CV, 6 questions
+ *   pick      26,199 tokens: each repository's summary and README opening, a question each
+ *   pulls     13,109 tokens: each pull request's title and body, a question each
+ *   repo       9,478 tokens: one repository's README, tree, manifests, commits, sources and
+ *              tests (47,388 for 5), 7 questions
  */
-const material = {
-	/** Pages in a typical CV. */
-	cvPages: 2,
-	/** Tokens per CV page as plain text: ~450 words. */
-	tokensPerCvPage: 600,
-	/** A LinkedIn profile as plain text: headline, experience, education, skills. */
-	linkedinProfileTokens: 1_200,
+const requests = {
+	linkedin: { state: 13_080, questions: 15 },
+	cv: { state: 1_958, questions: 6 },
+	pick: { state: 23_799, questions: 40 },
+	pulls: { state: 11_909, questions: 20 },
+	repository: { state: 9_058, questions: 7 },
 };
 
-/** A tech candidate's GitHub. */
-const repos = {
-	/**
-	 * Public repositories they own, forks left out. Clef asks one question per repository,
-	 * so at most 64.
-	 */
-	listed: 20,
-	/**
-	 * One repository's summary: name, description, languages, stars, last push, the opening
-	 * lines of its README.
-	 */
-	summaryTokens: 150,
-	/**
-	 * The most repositories we read. Assumes every candidate has this many worth reading,
-	 * so the estimate is the most analysis can cost.
-	 */
-	maxReposReviewed: 5,
-};
-
-/** One kept repository. */
-const repo = {
-	/** Its full README. */
-	readmeTokens: 800,
-	/** Its last 30 commit messages and dates. */
-	commitsTokens: 500,
-	/**
-	 * Source files in its tree, after leaving out lockfiles, generated code and binaries.
-	 * Clef asks one question per file, so at most 64.
-	 */
-	filesInTree: 50,
-	/** One file path in the tree. */
-	tokensPerPath: 15,
-	/** Files Claude reads. */
-	filesReadPerRepo: 8,
-	/** One file: ~75 lines of code, long files cut. */
-	tokensPerFile: 1_000,
-};
-
-/** Clef's questions. */
-const questions = {
-	/** "Is <repository> relevant to this job?" with its summary already in the state. */
-	tokensPerRepoQuestion: 30,
-	/** "Does <path> show the candidate's own skill for this job?" */
-	tokensPerFileQuestion: 30,
-	/** Rubric questions: a score per criterion plus yes/no knockouts. At most 64. */
-	rubric: 12,
-	/**
-	 * One rubric question with its scale, e.g. "Years of backend experience, 1 to 5, where
-	 * 1 is …".
-	 */
-	tokensPerRubricQuestion: 60,
-};
-
-/** The Claude call per repository. */
-const repoReview = {
-	/**
-	 * How to read a repository and the digest's format. Identical for every repository
-	 * and candidate of a job, so cached, together with the job.
-	 */
-	instructionsTokens: 2_000,
-	/**
-	 * Calls that share one cache write. The Batch API only caches on a best-effort basis,
-	 * so this stays modest.
-	 */
-	callsPerCacheWrite: 10,
-	/** The digest, which Clef reads in step 5. */
-	digestTokens: 600,
-	/** The thinking before it writes the digest. */
-	thinkingTokens: 1_000,
-};
-
-/** Share of calls we send twice: malformed output, timeouts, provider errors. */
-const retryOverhead = 0.1;
-
-/**
- * The engine's container time per candidate: clean up, call Clef, submit the batch, then
- * collect the digests later. It sleeps while the batch runs.
- */
-const engine = {
-	seconds: 40,
-	busyShare: 0.5,
-};
+/** The most repositories Clef keeps to read, as it did for the measured application. */
+const reposRead = 5;
 
 // ---------------------------------------------------------------------------------------
 // Derived values: nothing to tune below this line, only the parameters above combined.
 
-/** Candidates to tech roles: the share of jobs that are tech, from market.ts. */
-const withGithub = techShare;
-const reposReviewed = Math.min(repos.maxReposReviewed, repos.listed);
-const cvTokens = material.cvPages * material.tokensPerCvPage;
-const treeTokens = repo.filesInTree * repo.tokensPerPath;
-
-/** Step 2 reads every repository's summary; step 3 reads one repository's tree. */
-const repoSelectionState = job.descriptionTokens + repos.listed * repos.summaryTokens;
-/** Step 3 reads one repository's tree. */
-const fileSelectionState =
-	job.descriptionTokens + repos.summaryTokens + repo.readmeTokens + treeTokens;
-/** Step 4 reads everything about one repository, plus the files Clef picked. */
-const repoReviewInput =
-	repos.summaryTokens +
-	repo.readmeTokens +
-	repo.commitsTokens +
-	treeTokens +
-	repo.filesReadPerRepo * repo.tokensPerFile;
 /**
- * Step 5 reads the whole candidate: on average, a tech candidate's digests weighed by how
- * many candidates are tech.
+ * What the GitHub's findings are: each kept repository's answers and each pull request's kind.
+ *   5 × 7 + 20 = 55
  */
-const scoringState =
-	job.descriptionTokens +
-	cvTokens +
-	material.linkedinProfileTokens +
-	withGithub * reposReviewed * repoReview.digestTokens;
+const githubFindings = reposRead * requests.repository.questions + requests.pulls.questions;
 
 /**
- * For a tech candidate: list the repositories, open each README, then per kept
- * repository: tree, commits, files.
+ * Builds the analysis stage, as the simulator at /dev/pricing prices it, per candidate, its
+ * summaries written by `summarizer`.
  */
-const githubRequests = 1 + repos.listed + reposReviewed * (2 + repo.filesReadPerRepo);
-
-/** The analysis stage, as the simulator at /dev/pricing prices it, per candidate. */
-export const analysis: Stage = {
-	name: "Analysis",
-	items: [
-		fee({
-			name: "LinkedIn profile",
-			why: "Buy the public profile from a data provider.",
-			usdPerUse: linkedin.usdPerProfile,
-			unit: "profile",
-			usesPerCandidate: 1,
-		}),
-		fee({
-			name: "GitHub API",
-			why: "List repositories, read READMEs, trees, commits and files.",
-			usdPerUse: github.usdPerRequest,
-			unit: "request",
-			usesPerCandidate: withGithub * githubRequests,
-		}),
-		decide({
-			name: "Clef: pick repos",
-			why: "Pick the repositories most relevant to the job.",
-			model: models.selection,
-			stateTokens: repoSelectionState,
-			questions: repos.listed,
-			tokensPerQuestion: questions.tokensPerRepoQuestion,
-			retryOverhead,
-			requestsPerCandidate: withGithub,
-		}),
-		decide({
-			name: "Clef: pick files",
-			why: "Pick the files worth reading in each kept repository.",
-			model: models.selection,
-			stateTokens: fileSelectionState,
-			questions: repo.filesInTree,
-			tokensPerQuestion: questions.tokensPerFileQuestion,
-			retryOverhead,
-			requestsPerCandidate: withGithub * reposReviewed,
-		}),
-		llm({
-			name: "Repo digest",
-			why: "Read a kept repository's picked files and write a digest of it.",
-			model: models.repoReview,
-			cachedPrefixTokens: repoReview.instructionsTokens + job.descriptionTokens,
-			candidatesPerCacheWrite: repoReview.callsPerCacheWrite,
-			inputTokens: repoReviewInput,
-			outputTokens: repoReview.digestTokens,
-			thinkingTokens: repoReview.thinkingTokens,
-			batch: true,
-			retryOverhead,
-			callsPerCandidate: withGithub * reposReviewed,
-		}),
-		decide({
-			name: "Clef scoring",
-			why: "Score the CV, LinkedIn and any repo digests against the job's rubric.",
-			model: models.scoring,
-			stateTokens: scoringState,
-			questions: questions.rubric,
-			tokensPerQuestion: questions.tokensPerRubricQuestion,
-			retryOverhead,
-			requestsPerCandidate: 1,
-		}),
-		container({
-			name: "Engine",
-			why: "Clean up the CV and profile, and run the analysis workflow.",
-			instance: "basic",
-			seconds: engine.seconds,
-			busyShare: engine.busyShare,
-		}),
-	],
-	pricing: {
-		roundUpTo: 1,
-	},
-};
+export function buildAnalysisStage({ summarizer }: { summarizer: SummaryModel }): Stage {
+	return {
+		name: "Analysis",
+		items: [
+			buildFeeItem({
+				name: "LinkedIn profile",
+				why: "Read the public profile through HarvestAPI's Apify actor.",
+				vendor: "apify",
+				price: apify.usd.profile,
+				unit: "profile",
+				uses: 1,
+			}),
+			buildFeeItem({
+				name: "LinkedIn posts",
+				why: "Read the last year's posts, 5 at most.",
+				vendor: "apify",
+				price: apify.usd.item,
+				unit: "item",
+				uses: linkedinReads.posts,
+			}),
+			buildClefItem({
+				name: "Clef: LinkedIn",
+				why: "Judge the profile, posts and photo against the CV and the job.",
+				model,
+				tokens: { state: requests.linkedin.state, question: TOKENS_PER_QUESTION },
+				questions: requests.linkedin.questions,
+				requests: 1,
+			}),
+			buildClefItem({
+				name: "Clef: CV",
+				why: "Judge the CV against the job.",
+				model,
+				tokens: { state: requests.cv.state, question: TOKENS_PER_QUESTION },
+				questions: requests.cv.questions,
+				requests: 1,
+			}),
+			buildClefItem({
+				name: "Clef: pick repos",
+				why: "Pick the repositories most worth reading, at most 5.",
+				model,
+				tokens: { state: requests.pick.state, question: TOKENS_PER_QUESTION },
+				questions: requests.pick.questions,
+				requests: 1,
+			}),
+			buildClefItem({
+				name: "Clef: pull requests",
+				why: "Sort the candidate's pull requests by kind.",
+				model,
+				tokens: { state: requests.pulls.state, question: TOKENS_PER_QUESTION },
+				questions: requests.pulls.questions,
+				requests: 1,
+			}),
+			buildClefItem({
+				name: "Clef: each repo",
+				why: "Judge a kept repository: complexity, commits, docs, structure, tests, errors, security.",
+				model,
+				tokens: { state: requests.repository.state, question: TOKENS_PER_QUESTION },
+				questions: requests.repository.questions,
+				requests: reposRead,
+			}),
+			costSummary({
+				subject: "LinkedIn",
+				model: summarizer,
+				sources: requests.linkedin.state,
+				findings: requests.linkedin.questions,
+			}),
+			costSummary({
+				subject: "CV",
+				model: summarizer,
+				sources: requests.cv.state,
+				findings: requests.cv.questions,
+			}),
+			costSummary({
+				subject: "GitHub",
+				model: summarizer,
+				sources: requests.pick.state,
+				findings: githubFindings,
+			}),
+		],
+		pricing: {
+			step: 1,
+		},
+	};
+}

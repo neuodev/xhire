@@ -1,43 +1,63 @@
-import { Section } from "@/components/common/section";
-import { egp, whole } from "@/components/dev/pricing/format";
-import { Bar } from "@/components/dev/pricing/parts";
+import { Cell, HeadCell, Row, RowHead, Table } from "@/components/common/table";
+import { formatEgp, formatShare, formatWhole } from "@/components/dev/pricing/format";
+import { Bar, Titled } from "@/components/dev/pricing/parts";
 import type { Outcome } from "@/cost/simulate";
 import { hours } from "@/cost/units";
 
 /**
- * What the company's own people would cost for the same job (cost/savings.ts lists the
- * work), what it pays us instead, and the bar of how much of the saving we take.
+ * What the company's own people would cost for the same job (cost/savings.ts lists the work),
+ * what it pays us instead, and what it keeps, in the shared table (common/table.tsx); then the
+ * bar of how much of the saving we take.
+ *
+ *   their time 15,454 EGP, our price 6,200 EGP → net saving 9,254 EGP, the bar 40% full
  */
 export function Savings({ outcome }: { outcome: Outcome }) {
-	const { job, savings, netSaved } = outcome;
 	const lines = [
-		{ label: "Recruiter hours", value: whole(hours.of(savings.recruiterHours).toNumber()) },
-		{ label: "Senior hours", value: whole(hours.of(savings.seniorHours).toNumber()) },
-		{ label: "Their time costs", value: egp(savings.saved) },
-		{ label: "Our price", value: egp(job.revenue) },
-		{ label: "Net saving", value: egp(netSaved) },
+		{
+			label: "Recruiter hours",
+			value: formatWhole(hours.of(outcome.savings.hours.recruiter).toNumber()),
+		},
+		{
+			label: "Senior hours",
+			value: formatWhole(hours.of(outcome.savings.hours.senior).toNumber()),
+		},
+		{ label: "Their time costs", value: formatEgp(outcome.savings.saved) },
+		{ label: "Our price", value: formatEgp(outcome.job.revenue) },
 	];
 
 	return (
-		<Section title="What the company saves">
-			<dl className="grid gap-x-6 gap-y-2 text-body-md tabular-nums sm:grid-cols-2">
+		<Titled title="What the company saves">
+			<Table
+				head={
+					<>
+						<HeadCell>One job</HeadCell>
+						<HeadCell end>Amount</HeadCell>
+					</>
+				}
+			>
 				{lines.map((line) => (
 					<Line key={line.label} label={line.label} value={line.value} />
 				))}
-			</dl>
-			<Bar part={job.revenue} whole={savings.saved} />
-			<p className="text-body-sm text-mute">
-				Dark: our price. The rest: what the company keeps of what it saves.
+				<Row tone="total">
+					<RowHead>Net saving</RowHead>
+					<Cell align="end">{formatEgp(outcome.net)}</Cell>
+				</Row>
+			</Table>
+			<Bar part={outcome.job.revenue} whole={outcome.savings.saved} />
+			<p className="text-meta text-mute">
+				Our price takes {formatShare(outcome.job.revenue, outcome.savings.saved)} of what the
+				company saves; it keeps the rest.
 			</p>
-		</Section>
+		</Titled>
 	);
 }
 
+/** One number of the saving: its label, then the number at the row's end. */
 function Line({ label, value }: { label: string; value: string }) {
 	return (
-		<div className="flex justify-between gap-4 border-b border-hairline-soft py-1">
-			<dt className="text-body">{label}</dt>
-			<dd className="text-ink">{value}</dd>
-		</div>
+		<Row>
+			<RowHead>{label}</RowHead>
+			<Cell align="end">{value}</Cell>
+		</Row>
 	);
 }

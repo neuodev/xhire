@@ -9,7 +9,6 @@ import { answeredRecommendations, readRecommendations } from "@/linkedin/questio
 import {
 	judgeLinkedin,
 	parseAndSaveLinkedin,
-	scrapeLinkedinComments,
 	scrapeLinkedinPosts,
 	scrapeLinkedinProfile,
 } from "@/workflows/application/activities";
@@ -26,7 +25,11 @@ import {
  *
  *   no LinkedIn given           → skipped: no-linkedin
  *   a profile we cannot read    → skipped: unreadable
- *   otherwise                   → posts and comments, read and kept, then Clef, the findings
+ *   otherwise                   → its last 5 posts, read and kept, then Clef, the findings
+ *
+ * Comments are not read for now, to spare their Apify items: the analysis goes on with none, as
+ * for a candidate who wrote none. Reading them still works (scrapeLinkedinComments), for when
+ * they are wanted again.
  */
 export async function analyzeLinkedin(
 	{ applicationId, brief, linkedinUsername, experienceYears }: Applicant,
@@ -37,17 +40,16 @@ export async function analyzeLinkedin(
 	const item = await scrapeLinkedinProfile(linkedinUsername);
 	if (item === null) return buildSkipped("unreadable");
 
-	const [postItems, commentItems] = await Promise.all([
-		scrapeLinkedinPosts(linkedinUsername),
-		scrapeLinkedinComments(linkedinUsername),
-	]);
+	const postItems = await scrapeLinkedinPosts(linkedinUsername);
 	const { profile, posts, comments } = await parseAndSaveLinkedin({
 		applicationId,
 		// The workflow's clock, which replays the same: when the actors had all answered.
 		fetchedAt: Date.now(),
 		profile: item,
 		posts: postItems,
-		comments: commentItems,
+		// Comments are skipped for now, to spare their Apify items; scrapeLinkedinComments still
+		// reads them, for when they are wanted again.
+		comments: [],
 	});
 	const judgement = await judgeLinkedin({
 		brief,

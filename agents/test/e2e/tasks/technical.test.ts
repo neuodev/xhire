@@ -12,7 +12,7 @@ import { jobOf, joined, made, toolOptions } from "@test/livekit";
 import {
 	type ApplicationId,
 	CODE_TOPIC,
-	DEFAULT_VOICE,
+	DEFAULT_SETUP,
 	HIGHLIGHT_TOPIC,
 	type Highlight,
 	type InterviewId,
@@ -72,7 +72,7 @@ async function joining(seeded: {
 		applicationId: seeded.applicationId,
 		interviewId: seeded.interviewId,
 		locale: "en",
-		voice: DEFAULT_VOICE.setup,
+		voice: DEFAULT_SETUP,
 		candidate: { name: "Galal" },
 	});
 }

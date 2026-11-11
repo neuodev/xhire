@@ -1,10 +1,9 @@
-import { fraction, Q, STAGES, type Stage } from "@xhire/common";
+import { Q, STAGES, type Stage } from "@xhire/common";
 import { type ModelUsage, ModelUsageSchema } from "@xhire/db/schemas";
-import { cx } from "class-variance-authority";
 import { useFormatter, useTranslations } from "next-intl";
-import type { ReactNode } from "react";
 import { z } from "zod";
 
+import { Cell, HeadCell, Row, RowHead, Table } from "@/components/common/table";
 import { currency } from "@/cost/rates";
 import { usd } from "@/cost/units";
 
@@ -13,13 +12,13 @@ import { usd } from "@/cost/units";
  * (dev/inspector.tsx): the rate, what each stage has cost so far, then every request, the total on
  * the last row. In dollars, as we are billed, and in pounds, as we pay.
  *
- *   1 USD = 55.65 EGP, with the card fee
+ *   1 USD = 54.00 EGP
  *   Stage                Requests   USD         EGP
- *   Candidate analysis   10         $0.012000   0.6678
+ *   Candidate analysis   10         $0.012000   0.6480
  *
  *   Stage                Task  Model  Used                   When         USD         EGP
- *   Candidate analysis   cv    clef   1,000 in · 200 out     Nov 9, 8:19  $0.000240   0.0134
- *   Total                                                                 $0.012000   0.6678
+ *   Candidate analysis   cv    clef   1,000 in · 200 out     Nov 9, 8:19  $0.000240   0.0130
+ *   Total                                                                 $0.012000   0.6480
  */
 
 /** A dollar amount, as the rows add up. */
@@ -28,10 +27,8 @@ type UsdQ = ReturnType<typeof usd>;
 /** Pounds to four decimals: a request can cost a hundredth of a piastre, which `egp` would round off. */
 const fineEgp = Q.unit("fine-egp", 4);
 
-/** What a dollar costs us: the exchange rate and the card's fee: 53 × 1.05 = 55.65 EGP. */
-const EGP_PER_USD = fineEgp(currency.usdToEgp).times(
-	fraction(1).plus(fraction(currency.cardFxFee)),
-);
+/** What a dollar costs us: the exchange rate (54 EGP), to four decimals as the amounts are. */
+const EGP_PER_USD = fineEgp(currency.rate.toNumber());
 
 /** Decimal places a dollar amount shows: a request can cost $0.000240. */
 const USD_PLACES = 6;
@@ -139,79 +136,17 @@ function Costs({ rows }: { rows: ModelUsage[] }) {
 	);
 }
 
-/** A cell: on one line, with the card's 0.5px divider (DESIGN.md §2) between it and the one before. */
-const CELL = "whitespace-nowrap border-card-ring border-s-[0.5px] first:border-s-0";
-
-/**
- * What a cell holds, built as Linear's: a box padded 5px above and below and 8px at its sides, then
- * the text in a paragraph, so the box is 5 + 24 + 5 = 34px tall and the paragraph 24px.
- */
-function CellText({ children }: { children: ReactNode }) {
-	return (
-		<div className="px-2 py-[5px]">
-			<p>{children}</p>
-		</div>
-	);
-}
-
-/** A row: the card's 0.5px divider over it. */
-const ROW = "border-card-ring border-t-[0.5px]";
-
-/** A row of values, all in the editor's body colour, as Linear's table is (DESIGN.md §8). */
-const BODY_ROW = cx(ROW, "text-body");
-
-/**
- * A table as Linear's editor draws one (DESIGN.md §8, measured): its text the editor's body, 15px at
- * 450 on a 24px line, so a row is 5 + 24 + 5 = 34px; a 0.5px frame with 8px corners, its header row in
- * the group fill (§2), 0.5px lines between its rows and columns. Scrolls sideways inside the frame
- * when its columns do not fit.
- */
-function Table({ head, children }: { head: ReactNode; children: ReactNode }) {
-	return (
-		<div className="overflow-x-auto rounded-[8px] border-[0.5px] border-card-ring">
-			<table className="w-full border-collapse text-editor">
-				<thead>
-					<tr className="bg-group text-body">{head}</tr>
-				</thead>
-				<tbody>{children}</tbody>
-			</table>
-		</div>
-	);
-}
-
-/** A column's heading, at the side its values sit. */
-function Heading({ end = false, children }: { end?: boolean; children: ReactNode }) {
-	return (
-		<th
-			scope="col"
-			data-end={end}
-			className={cx(CELL, "text-start font-normal data-[end=true]:text-end")}
-		>
-			<CellText>{children}</CellText>
-		</th>
-	);
-}
-
-/** A cell of numbers, lined up at its end. */
-function Amount({ children }: { children: ReactNode }) {
-	return (
-		<td className={cx(CELL, "text-end tabular-nums")}>
-			<CellText>{children}</CellText>
-		</td>
-	);
-}
-
-/** What each stage has cost so far. */
+/** What each stage has cost so far, in the shared table (common/table.tsx). */
 function StageTable({ rows }: { rows: ModelUsage[] }) {
 	const t = useTranslations("inspect.usage");
 	return (
 		<Table
 			head={
 				<>
-					<Heading>{t("stage")}</Heading>
-					<Heading end>{t("requests")}</Heading>
-					<Heading end>{t("usd")}</Heading>
-					<Heading end>{t("egp")}</Heading>
+					<HeadCell>{t("stage")}</HeadCell>
+					<HeadCell end>{t("requests")}</HeadCell>
+					<HeadCell end>{t("usd")}</HeadCell>
+					<HeadCell end>{t("egp")}</HeadCell>
 				</>
 			}
 		>
@@ -226,14 +161,12 @@ function StageTable({ rows }: { rows: ModelUsage[] }) {
 function StageRow({ each }: { each: StageCost }) {
 	const t = useTranslations("inspect");
 	return (
-		<tr className={BODY_ROW}>
-			<td className={CELL}>
-				<CellText>{t(`sections.${each.stage}`)}</CellText>
-			</td>
-			<Amount>{showCount(each.requests)}</Amount>
-			<Amount>{showUsd(each.cost)}</Amount>
-			<Amount>{showEgp(each.cost)}</Amount>
-		</tr>
+		<Row>
+			<Cell>{t(`sections.${each.stage}`)}</Cell>
+			<Cell align="end">{showCount(each.requests)}</Cell>
+			<Cell align="end">{showUsd(each.cost)}</Cell>
+			<Cell align="end">{showEgp(each.cost)}</Cell>
+		</Row>
 	);
 }
 
@@ -245,26 +178,24 @@ function RequestTable({ rows }: { rows: ModelUsage[] }) {
 		<Table
 			head={
 				<>
-					<Heading>{t("stage")}</Heading>
-					<Heading>{t("task")}</Heading>
-					<Heading>{t("model")}</Heading>
-					<Heading>{t("used")}</Heading>
-					<Heading>{t("when")}</Heading>
-					<Heading end>{t("usd")}</Heading>
-					<Heading end>{t("egp")}</Heading>
+					<HeadCell>{t("stage")}</HeadCell>
+					<HeadCell>{t("task")}</HeadCell>
+					<HeadCell>{t("model")}</HeadCell>
+					<HeadCell>{t("used")}</HeadCell>
+					<HeadCell>{t("when")}</HeadCell>
+					<HeadCell end>{t("usd")}</HeadCell>
+					<HeadCell end>{t("egp")}</HeadCell>
 				</>
 			}
 		>
 			{rows.map((row) => (
 				<RequestRow key={row.id} row={row} />
 			))}
-			<tr className={cx(ROW, "font-medium text-ink")}>
-				<th scope="row" colSpan={5} className={cx(CELL, "text-start font-medium")}>
-					<CellText>{t("total")}</CellText>
-				</th>
-				<Amount>{showUsd(total)}</Amount>
-				<Amount>{showEgp(total)}</Amount>
-			</tr>
+			<Row tone="total">
+				<RowHead span={5}>{t("total")}</RowHead>
+				<Cell align="end">{showUsd(total)}</Cell>
+				<Cell align="end">{showEgp(total)}</Cell>
+			</Row>
 		</Table>
 	);
 }
@@ -281,32 +212,22 @@ function RequestRow({ row }: { row: ModelUsage }) {
 		numberingSystem: "latn",
 	});
 	return (
-		<tr className={BODY_ROW}>
-			<td className={CELL}>
-				<CellText>
-					<StageName stage={readStage(row)} />
-				</CellText>
-			</td>
-			<td className={CELL}>
-				<CellText>{row.task}</CellText>
-			</td>
-			<td className={CELL}>
-				<CellText>
-					{row.model}
-					<Batched mode={row.mode} />
-				</CellText>
-			</td>
-			<td className={cx(CELL, "tabular-nums")}>
-				<CellText>
-					<Used row={row} />
-				</CellText>
-			</td>
-			<td className={cx(CELL, "tabular-nums")}>
-				<CellText>{when}</CellText>
-			</td>
-			<Amount>{showUsd(cost)}</Amount>
-			<Amount>{showEgp(cost)}</Amount>
-		</tr>
+		<Row>
+			<Cell>
+				<StageName stage={readStage(row)} />
+			</Cell>
+			<Cell>{row.task}</Cell>
+			<Cell>
+				{row.model}
+				<Batched mode={row.mode} />
+			</Cell>
+			<Cell figures="tabular">
+				<Used row={row} />
+			</Cell>
+			<Cell figures="tabular">{when}</Cell>
+			<Cell align="end">{showUsd(cost)}</Cell>
+			<Cell align="end">{showEgp(cost)}</Cell>
+		</Row>
 	);
 }
 

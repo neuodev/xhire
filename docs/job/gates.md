@@ -64,7 +64,7 @@ budget still has a shape:
 ```
 default ratio    analysis 20 : screening 6 : assessment 3 : technical 1
 one technical interview, with every seat it takes to reach it:
-                 20 × 8 + 6 × 60 + 3 × 12 + 1 × 220 = 776 EGP
+                 20 × 20 + 6 × 60 + 3 × 35 + 1 × 220 = 1,085 EGP
 ```
 
 The number of technical interviews is as many as the credit affords, unless a cap implies fewer:
@@ -72,10 +72,10 @@ The number of technical interviews is as many as the credit affords, unless a ca
 ```
 funds = available credit + what this job has already spent or holds
 
-funds 5,000:  5,000 / 776 = 6 technical interviews → 120 / 36 / 18 / 6 seats = 4,656 EGP
-funds 2,000:  2,000 / 776 = 2 technical interviews → 40 / 12 / 6 / 2 seats = 1,552 EGP
+funds 5,000:  5,000 / 1,085 = 4 technical interviews → 80 / 24 / 12 / 4 seats = 4,340 EGP
+funds 2,500:  2,500 / 1,085 = 2 technical interviews → 40 / 12 / 6 / 2 seats = 2,170 EGP
 only assessment capped at 15:  15 / 3 = 5 technical interviews → 100 / 30 / 15 / 5, with the recruiter's 15 kept as it is
-only technical capped at 20, funds 20,000:  20 technical interviews → 400 / 120 / 60 / 20 seats = 15,520 EGP
+only technical capped at 20, funds 25,000:  20 technical interviews → 400 / 120 / 60 / 20 seats = 21,700 EGP
 ```
 
 Funds include what the job has spent, so its seats do not shrink as it spends its own money. Another job spending the
