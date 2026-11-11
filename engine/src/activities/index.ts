@@ -120,6 +120,12 @@ export {
 	readScreeningSummarySources,
 	storeScreeningSummaryPrompt,
 } from "@/activities/summary/screening";
+export {
+	askForTechnicalSummary,
+	collectTechnicalSummary,
+	readTechnicalSummarySources,
+	storeTechnicalSummaryPrompt,
+} from "@/activities/summary/technical";
 export { recordUsage } from "@/activities/usage";
 
 /**

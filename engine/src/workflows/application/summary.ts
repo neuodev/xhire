@@ -13,29 +13,34 @@ import { renderGithubSummaryMessage } from "@/summary/github";
 import { renderLinkedinSummaryMessage } from "@/summary/linkedin";
 import { renderScreeningSummaryMessage } from "@/summary/screening";
 import { SUMMARY_MODEL, type SummaryAnswer } from "@/summary/shared";
+import { renderTechnicalSummaryMessage } from "@/summary/technical";
 import {
 	askForAssessmentSummary,
 	askForCvSummary,
 	askForGithubSummary,
 	askForLinkedinSummary,
 	askForScreeningSummary,
+	askForTechnicalSummary,
 	collectAssessmentSummary,
 	collectCvSummary,
 	collectGithubSummary,
 	collectLinkedinSummary,
 	collectScreeningSummary,
+	collectTechnicalSummary,
 	loadApplication,
 	readAssessmentSummarySources,
 	readCvSummarySources,
 	readGithubSummarySources,
 	readLinkedinSummarySources,
 	readScreeningSummarySources,
+	readTechnicalSummarySources,
 	saveSummary,
 	storeAssessmentSummaryPrompt,
 	storeCvSummaryPrompt,
 	storeGithubSummaryPrompt,
 	storeLinkedinSummaryPrompt,
 	storeScreeningSummaryPrompt,
+	storeTechnicalSummaryPrompt,
 } from "@/workflows/application/activities";
 import { draftAnswer } from "@/workflows/application/drafting";
 import type { ApplicationState } from "@/workflows/application/state";
@@ -288,7 +293,52 @@ async function writeScreeningSummary(applicationId: ApplicationId): Promise<void
 	});
 }
 
-/** The summarizing sub-phase of the technical interview: writes no summary yet, and builds its video. */
+/** The summarizing sub-phase of the technical interview: writes its summary, then builds its video. */
 export async function summarizeTechnical(state: ApplicationState): Promise<void> {
+	const applicationId = state.applicationId;
+	const written = await safe(writeTechnicalSummary(applicationId));
+	if (written.errored())
+		log.error("Could not write a summary", { applicationId, error: written.error() });
 	state.record("interview-summarized", {});
+}
+
+/**
+ * Writes the technical interview's summary, both halves in one, in the CV's three steps
+ * (`writeCvSummary`). Nothing is saved when Clef read neither half, or no answer kept every rule.
+ */
+async function writeTechnicalSummary(applicationId: ApplicationId): Promise<void> {
+	/** Step 1: what Haiku reads, kept before it is sent. */
+	const sources = await readTechnicalSummarySources(applicationId);
+	if (sources === null) return;
+	const message = renderTechnicalSummaryMessage(sources);
+	const technicalSummaryFiles = storage.applications.interviews.technical.prompts.summary;
+	const promptKey = technicalSummaryFiles.prompt(applicationId);
+	const schemaKey = technicalSummaryFiles.schema(applicationId);
+	await storeTechnicalSummaryPrompt({ promptKey, schemaKey, message });
+
+	/** Step 2: the answer, or null once no attempt kept every rule. */
+	const applicant = await loadApplication(applicationId);
+	const answer = await draftAnswer<SummaryAnswer>({
+		applicant,
+		prompt: promptKey,
+		usage: { model: SUMMARY_MODEL, phase: "interview", task: "technical-summary" },
+		ask: ({ number: attempt, feedback }) =>
+			askForTechnicalSummary({
+				applicationId,
+				message,
+				feedback,
+				requestKey: technicalSummaryFiles.attempt(applicationId, attempt),
+			}),
+		collect: collectTechnicalSummary,
+	});
+	if (answer === null) return;
+
+	/** Step 3: saved on the workflow's clock, which replays the same. */
+	await saveSummary({
+		applicationId,
+		subject: "technical",
+		answer,
+		answerKey: technicalSummaryFiles.answer(applicationId),
+		createdAt: Date.now(),
+	});
 }

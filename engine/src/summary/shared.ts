@@ -106,6 +106,12 @@ export const languageRules = section({
 	`,
 });
 
+/** A minute, in ms. */
+const MINUTE_MS = 60_000;
+
+/** A time in ms, as whole minutes: 540,000 → 9; 570,000 → 9.5 → 10. */
+export const minutes = render.custom((ms: number) => String(Math.round(ms / MINUTE_MS)));
+
 /** Probabilities are shown as whole percents. */
 const PERCENT = 100;
 

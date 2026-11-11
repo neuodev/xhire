@@ -17,6 +17,7 @@ import {
 	languageRules,
 	listFindings,
 	messageRules,
+	minutes,
 	summaryRules,
 } from "@/summary/shared";
 
@@ -50,9 +51,6 @@ export const ScreeningSummarySchema = buildSummarySchema({
 	),
 });
 
-/** A minute, in ms. */
-const MINUTE_MS = 60_000;
-
 /** The message's template: the prompt Clef read, the measures, then what Clef found. */
 const messageTemplate = prompt(
 	section({
@@ -76,8 +74,7 @@ const messageTemplate = prompt(
 			reason: render.string(),
 			mustDone: render.number(),
 			mustTotal: render.number(),
-			/** Whole minutes: 540,000 ms → 9; 570,000 → 9.5 → 10. */
-			talked: render.custom((talkedMs: number) => String(Math.round(talkedMs / MINUTE_MS))),
+			talked: minutes,
 			callsRead: render.number(),
 			callsLost: render.number(),
 		},

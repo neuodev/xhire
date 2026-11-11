@@ -55,6 +55,11 @@ export function screeningSummary(checks: Checks = {}) {
 	return buildSummary({ whole: HOLDS, substantive: HOLDS, ...checks });
 }
 
+/** Haiku's summary of the technical interview, keeping every rule unless `checks` says otherwise. */
+export function technicalSummary(checks: Checks = {}) {
+	return buildSummary({ whole: HOLDS, substantive: HOLDS, unguessed: HOLDS, ...checks });
+}
+
 /** What the stand-in API bills for each answer. */
 const USAGE = {
 	input_tokens: 9_000,

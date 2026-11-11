@@ -20,6 +20,7 @@ import {
 	MAX_SOLUTION_NOTES_LENGTH,
 	type NewInterview,
 	START_GRACE_MS,
+	type TechnicalReport,
 } from "@/schemas/interviews";
 
 /** The model under test. */
@@ -1223,6 +1224,32 @@ describe("Interviews' evaluation", () => {
 		expect(await interviews.screeningReport(applied.applicationId)).toEqual(
 			evaluationOf(interview).report,
 		);
+	});
+
+	it("reads the technical interview's report by its application, and nothing before it", async () => {
+		const applied = await application();
+		const screening = invitation(applied.applicationId);
+		const technical: NewInterview = { ...invitation(applied.applicationId), kind: "technical" };
+		await interviews.invite(screening);
+		await interviews.invite(technical);
+		expect(await interviews.technicalReport(applied.applicationId)).toBeNull();
+
+		await interviews.saveEvaluation(evaluationOf(screening));
+		expect(await interviews.technicalReport(applied.applicationId)).toBeNull();
+
+		const report: TechnicalReport = {
+			skipped: null,
+			summary: { ...SUMMARY, handover: true, approaches: ["naive"] },
+			answers: { understanding: { accurate: 0.75, partial: 0.25 } },
+			prompts: { review: "applications/…/evaluation/review/prompt.txt", coding: null },
+		};
+		await interviews.saveEvaluation({
+			interviewId: technical.id,
+			version: 1,
+			report,
+			createdAt: 1,
+		});
+		expect(await interviews.technicalReport(applied.applicationId)).toEqual(report);
 	});
 
 	it("goes with its interview", async () => {

@@ -252,6 +252,7 @@ export const {
 	storeGithubSummaryPrompt,
 	storeAssessmentSummaryPrompt,
 	storeScreeningSummaryPrompt,
+	storeTechnicalSummaryPrompt,
 	saveSummary,
 } = proxyActivities<typeof activities>(DATABASE);
 
@@ -280,6 +281,7 @@ export const {
 	askForGithubSummary,
 	askForAssessmentSummary,
 	askForScreeningSummary,
+	askForTechnicalSummary,
 } = proxyActivities<typeof activities>(PLANNING);
 
 /** Collecting a batched plan or summary: the retries are the poll. */
@@ -291,6 +293,7 @@ export const {
 	collectGithubSummary,
 	collectAssessmentSummary,
 	collectScreeningSummary,
+	collectTechnicalSummary,
 } = proxyActivities<typeof activities>(BATCH);
 
 /** Reading GitHub. */
@@ -308,6 +311,7 @@ export const {
 	readGithubSummarySources,
 	readAssessmentSummarySources,
 	readScreeningSummarySources,
+	readTechnicalSummarySources,
 	readScreeningEvidence,
 } = proxyActivities<typeof activities>(READING);
 
