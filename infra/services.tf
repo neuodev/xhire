@@ -13,7 +13,7 @@ locals {
 
   # Our Temporal image (temporal/), in Cloudflare's registry, at the version temporal/package.json
   # gives: pushed with `pnpm temporal image:push` before it is applied here.
-  temporal = "registry.cloudflare.com/71ff617ac9880739917258ea4cde751b/temporal:${jsondecode(file("${path.module}/../temporal/package.json")).version}"
+  temporal = "registry.cloudflare.com/${local.account}/temporal:${jsondecode(file("${path.module}/../temporal/package.json")).version}"
 
   # The .env compose reads vps/compose.yaml's ${…} from, each value in single quotes, which
   # compose takes as written:
@@ -26,6 +26,7 @@ locals {
     LIVEKIT_API_KEY         = var.services.livekit.key
     LIVEKIT_API_SECRET      = var.services.livekit.secret
     WORKER_CONTROLLER_TOKEN = var.services.wake
+    R2_ENDPOINT             = local.r2
     R2_ACCESS_KEY_ID        = var.r2.key
     R2_SECRET_ACCESS_KEY    = var.r2.secret
   } : "${name}='${value}'\n"])
@@ -103,18 +104,22 @@ resource "terraform_data" "services" {
     destination = "${local.home}/temporal/jwks.json"
   }
 
-  # Pulls the images (ours with the registry's short-lived credential, forgotten right after) and
-  # brings every service to what compose.yaml says. nginx cannot start without its certificate,
-  # so the first delivery gets it before nginx runs, with certbot answering Let's Encrypt on port
-  # 80 itself; every later one asks again through nginx, which only does something when the hosts
-  # changed, and reloads nginx to serve the result.
+  # Pulls the images (ours with the registry's short-lived credential, forgotten right after), and
+  # builds ours (backup). When Postgres is already running, backs it up to R2 first, and stops
+  # the delivery if that fails: Temporal's schema migrations only go forward. Then brings every
+  # service to what compose.yaml says. nginx cannot start without its certificate, so the first
+  # delivery gets it before nginx runs, with certbot answering Let's Encrypt on port 80 itself;
+  # every later one asks again through nginx, which only does something when the hosts changed,
+  # and reloads nginx to serve the result.
   provisioner "remote-exec" {
     inline = [
       "chmod 600 ${local.home}/.env",
       "cd ${local.home}",
       "echo '${var.registry.password}' | docker login registry.cloudflare.com --username '${var.registry.username}' --password-stdin",
-      "docker compose pull --quiet",
+      "docker compose pull --quiet --ignore-buildable",
       "docker logout registry.cloudflare.com",
+      "docker compose build --quiet",
+      "if docker compose ps --services --status running | grep -qx postgres; then docker compose run --rm backup once; fi",
       "[ -f ${local.certificate} ] || ${local.certbot} --publish 80:80 certbot ${local.certonly} --standalone",
       "docker compose up --detach --remove-orphans",
       "${local.certbot} certbot ${local.certonly} --webroot -w /var/www/certbot",

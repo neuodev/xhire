@@ -170,6 +170,10 @@ describe("storage", () => {
 		expect(storage.terraform.state).toBe("terraform/vps.tfstate");
 	});
 
+	it("keeps the VPS's Postgres backups under backups, where infra/vps/backup/backup.sh writes them", () => {
+		expect(storage.backups.postgres).toBe("backups/postgres");
+	});
+
 	it("keeps the blog's images in a folder per post", () => {
 		expect(storage.blog.folder).toBe("blog");
 		expect(storage.blog.image("3f9a", "8c2e.png")).toBe("blog/3f9a/8c2e.png");

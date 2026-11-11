@@ -59,4 +59,10 @@ locals {
 
   # Our domain, whose zone is on Cloudflare: the VPS's hosts are under it (dns.tf).
   domain = "xhire.net"
+
+  # Our Cloudflare account, and R2's S3 API on it, which Temporal archives to and the backups go
+  # to (services.tf gives the droplet R2_ENDPOINT). The one place both are written, but for the
+  # backend above, which Terraform reads before any local.
+  account = "71ff617ac9880739917258ea4cde751b"
+  r2      = "https://${local.account}.r2.cloudflarestorage.com"
 }

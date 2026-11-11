@@ -37,6 +37,28 @@ services:
       timeout: 3s
       retries: 20
 
+  # Backs both databases up into R2 every night, keeping every backup of the last 30 days
+  # (backup/backup.sh).
+  # services.tf also runs it once before every delivery, so a migration never runs without a
+  # backup taken just before it. rclone reaches R2 as its `r2` remote, set from the environment.
+  backup:
+    build: ./backup
+    image: xhire-backup
+    restart: unless-stopped
+    command: ["nightly"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      - PGPASSWORD=${POSTGRES_PASSWORD}
+      - RCLONE_CONFIG_R2_TYPE=s3
+      - RCLONE_CONFIG_R2_PROVIDER=Cloudflare
+      - RCLONE_CONFIG_R2_ENDPOINT=${R2_ENDPOINT}
+      - RCLONE_CONFIG_R2_ACCESS_KEY_ID=${R2_ACCESS_KEY_ID}
+      - RCLONE_CONFIG_R2_SECRET_ACCESS_KEY=${R2_SECRET_ACCESS_KEY}
+      # The bucket exists, and the token reaches only its objects: no asking to make it.
+      - RCLONE_CONFIG_R2_NO_CHECK_BUCKET=true
+
   # Brings Temporal's schema up to the server's version before it starts, every time: it sets up
   # the version tables once, then applies the migrations the databases do not have yet. A schema
   # already up to date is left as it is.
@@ -81,7 +103,7 @@ services:
       - AWS_REGION=auto
       - AWS_ACCESS_KEY_ID=${R2_ACCESS_KEY_ID}
       - AWS_SECRET_ACCESS_KEY=${R2_SECRET_ACCESS_KEY}
-      - ARCHIVE_S3_ENDPOINT=https://71ff617ac9880739917258ea4cde751b.r2.cloudflarestorage.com
+      - ARCHIVE_S3_ENDPOINT=${R2_ENDPOINT}
     configs:
       - source: temporal_config
         target: /etc/temporal/config/config_template.yaml

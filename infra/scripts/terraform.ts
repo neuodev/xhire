@@ -92,9 +92,11 @@ const RegistryCredentialSchema = z.strictObject({
 /** A credential to pull from Cloudflare's registry. */
 type RegistryCredential = z.infer<typeof RegistryCredentialSchema>;
 
-/** Cloudflare's registry, where our Temporal image is, and the account it is on. */
+/**
+ * Cloudflare's registry, where our Temporal image is. Its account is the Cloudflare token's one
+ * account, which wrangler finds from the token; main.tf names it for the rest.
+ */
 const REGISTRY = "registry.cloudflare.com";
-const ACCOUNT = "71ff617ac9880739917258ea4cde751b";
 
 /**
  * How long a registry credential lasts, in minutes: long enough to read a plan and apply it, short
@@ -301,7 +303,7 @@ function mintRegistryCredential(token: string): RegistryCredential {
 		{
 			encoding: "utf8",
 			stdio: ["ignore", "pipe", "inherit"],
-			env: { ...process.env, CLOUDFLARE_API_TOKEN: token, CLOUDFLARE_ACCOUNT_ID: ACCOUNT },
+			env: { ...process.env, CLOUDFLARE_API_TOKEN: token },
 		},
 	);
 	if (result.status !== 0) throw new Error(`wrangler gave no credential for ${REGISTRY}`);

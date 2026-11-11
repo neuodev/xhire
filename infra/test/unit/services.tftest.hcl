@@ -17,6 +17,7 @@ run "writes_each_secret_to_the_env_in_single_quotes" {
       "LIVEKIT_API_SECRET='livekit-secret'\n",
       "POSTGRES_PASSWORD='postgres-password'\n",
       "R2_ACCESS_KEY_ID='r2-key'\n",
+      "R2_ENDPOINT='https://${local.account}.r2.cloudflarestorage.com'\n",
       "R2_SECRET_ACCESS_KEY='r2-secret'\n",
       "REDIS_PASSWORD='redis-password'\n",
       "TEMPORAL_IMAGE='${local.temporal}'\n",
@@ -39,8 +40,8 @@ run "pulls_our_temporal_image_from_cloudflares_registry" {
   command = plan
 
   assert {
-    condition     = startswith(local.temporal, "registry.cloudflare.com/71ff617ac9880739917258ea4cde751b/temporal:")
-    error_message = "Temporal's image must be ours, in Cloudflare's registry."
+    condition     = startswith(local.temporal, "registry.cloudflare.com/${local.account}/temporal:")
+    error_message = "Temporal's image must be ours, in Cloudflare's registry on our account."
   }
 }
 

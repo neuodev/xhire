@@ -19,10 +19,11 @@ locals {
       ["LABEL=${local.volume.label}", local.volume.mount, "ext4", "defaults,nofail,discard,noatime", "0", "2"],
     ]
 
-    # Docker with Compose, from Ubuntu's own packages, once the system is up to date.
+    # Docker with Compose, and buildx, which Compose builds our images (backup) with, from
+    # Ubuntu's own packages, once the system is up to date.
     package_update  = true
     package_upgrade = true
-    packages        = ["docker.io", "docker-compose-v2"]
+    packages        = ["docker.io", "docker-compose-v2", "docker-buildx"]
     runcmd          = [["systemctl", "enable", "--now", "docker"]]
   }
 

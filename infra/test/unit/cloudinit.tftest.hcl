@@ -48,11 +48,11 @@ run "mounts_the_volume_by_its_label" {
   }
 }
 
-run "installs_docker_with_compose" {
+run "installs_docker_with_compose_and_buildx" {
   command = plan
 
   assert {
-    condition     = yamldecode(local.cloudinit).packages == ["docker.io", "docker-compose-v2"]
-    error_message = "Docker and Compose must be installed from Ubuntu's packages."
+    condition     = yamldecode(local.cloudinit).packages == ["docker.io", "docker-compose-v2", "docker-buildx"]
+    error_message = "Docker, Compose and buildx must be installed from Ubuntu's packages."
   }
 }

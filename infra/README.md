@@ -40,8 +40,8 @@ A plan carries a registry credential that lasts an hour: apply within it, or pla
 Declared in /admin/vault for production, workspace `infra` (`scripts/terraform.ts`):
 
 - `DIGITALOCEAN_TOKEN` (secret): read and write on DigitalOcean.
-- `CLOUDFLARE_API_TOKEN` (secret): Zone Read and DNS Edit on xhire.net, and Containers, to pull
-  from Cloudflare's registry.
+- `CLOUDFLARE_API_TOKEN` (secret): Zone Read and DNS Edit on xhire.net, and Containers Edit, to
+  pull from Cloudflare's registry, on our account alone: wrangler finds the account from it.
 - `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (secrets): Object Read & Write on `xhire`, where the
   state is and Temporal archives.
 - `SSH_PUBLIC_KEYS` (variable): the public keys that may log in as root (`cat ~/.ssh/id_ed25519.pub`).
@@ -82,13 +82,34 @@ apply. A LiveKit restart drops the calls in progress: apply outside interview ho
 Temporal is our own build (`temporal/`), in Cloudflare's registry at `temporal/package.json`'s
 version. To update it, bump that version, then `pnpm temporal image:build` and `pnpm temporal
 image:push` before planning. Its schema follows on its own: `temporal-schema` applies Temporal's
-migrations to Postgres before the server starts. They only go forward, so back Postgres up first.
+migrations to Postgres before the server starts. They only go forward: the delivery backs Postgres
+up first (below), and stops if it cannot.
 
 A closed workflow stays in Postgres 90 days, its history and its visibility record alike, then is
 archived to R2 and deleted: the `default` namespace's retention, set in `compose.yaml`'s
 `temporal-namespace` (`--retention 90d`). Changing it is an edit there and an apply, for workflows
 that close after it. The archive URIs beside it are fixed for good: changing one means deleting
 the namespace and every workflow in it.
+
+## Backups
+
+The `backup` service (`vps/backup/`) dumps both databases to R2 every night, and every delivery
+takes one first when Postgres is running: `xhire/backups/postgres/<time>/temporal_history.dump`
+and `temporal_visibility.dump` (`storage.backups.postgres`). Every backup of the last 30 days is
+kept, however many; older ones are deleted once a new one is in, so a failed backup deletes nothing.
+
+To restore one, on the droplet (`ssh root@<ip>`, `cd /opt/xhire`), with Temporal stopped so nothing
+writes meanwhile:
+
+```sh
+docker compose stop temporal temporal-ui
+docker compose run --rm --entrypoint sh backup -c '
+  for db in temporal_history temporal_visibility; do
+    rclone cat "r2:xhire/backups/postgres/<time>/$db.dump" |
+      pg_restore --host=postgres --username=temporal --dbname="$db" --clean --if-exists
+  done'
+docker compose up --detach
+```
 
 ## The state
 
