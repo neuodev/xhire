@@ -20,54 +20,69 @@ import {
 	summaryRules,
 } from "@/summary/shared";
 
-/** The system prompt: the same for every candidate, so it is cached. */
+/** The assessment's own rules. */
+const assessmentRules = section({
+	title: "The assessment",
+	body: `
+		- Say first how far the submission meets the rubric's checks, then how it is built.
+		- Every submission is built with AI tools: never say or guess who or what wrote the code.
+	`,
+});
+
+/** What our code counted of the submission. */
+const submissionStats = section({
+	title: "What the analysis measured of the submission",
+	body: `
+		- Files: {filesRead} read, {filesUnread} left out for room.
+		- Commits: {commits} on its default branch, conventional commits: {conventional}.
+		- Pull requests: {mergedPullRequests} of {pullRequests} merged.
+		- Issues: {closedIssues} of {issues} closed.
+	`,
+	variables: {
+		filesRead: render.number(),
+		filesUnread: render.number(),
+		commits: render.number(),
+		conventional: render.string(),
+		mergedPullRequests: render.number(),
+		pullRequests: render.number(),
+		closedIssues: render.number(),
+		issues: render.number(),
+	},
+});
+
+/** What Clef found about the submission: each rubric check, then how it is built. */
+const submissionFindings = section({
+	title: "What the analysis found about the submission",
+	body: "{findings}",
+	variables: { findings: render.array(finding, "(nothing)") },
+});
+
+/**
+ * The system prompt, the same for every candidate, so it is cached:
+ *   # The message, # The assessment, # The summary, # Languages
+ */
 export const assessmentSummaryInstructions = prompt(
 	identity,
 	messageRules,
-	section({
-		title: "The assessment",
-		body: `
-			- Say first how far the submission meets the rubric's checks, then how it is built.
-			- Every submission is built with AI tools: never say or guess who or what wrote the code.
-		`,
-	}),
+	assessmentRules,
 	summaryRules,
 	languageRules,
 );
 
+/**
+ * The message:
+ *   # Job, # What the analysis measured of the submission,
+ *   # What the analysis found about the submission
+ */
+const assessmentSummaryMessage = prompt(jobSection, submissionStats, submissionFindings);
+
 /** The schema Haiku answers in: every summary's, and the assessment's own rules. */
 export const AssessmentSummarySchema = buildSummarySchema({
+	ordered: check(
+		"Does the summary say first how far the submission meets the rubric's checks, then how it is built?",
+	),
 	blameless: check("Does the summary say nothing of who or what wrote the code?"),
 });
-
-/** The message's template: the job, the counts, then what Clef found. */
-const messageTemplate = prompt(
-	jobSection,
-	section({
-		title: "What the analysis measured of the submission",
-		body: `
-			- Files: {filesRead} read, {filesUnread} left out for room.
-			- Commits: {commits} on its default branch, conventional commits: {conventional}.
-			- Pull requests: {mergedPullRequests} of {pullRequests} merged.
-			- Issues: {closedIssues} of {issues} closed.
-		`,
-		variables: {
-			filesRead: render.number(),
-			filesUnread: render.number(),
-			commits: render.number(),
-			conventional: render.string(),
-			mergedPullRequests: render.number(),
-			pullRequests: render.number(),
-			closedIssues: render.number(),
-			issues: render.number(),
-		},
-	}),
-	section({
-		title: "What the analysis found about the submission",
-		body: "{findings}",
-		variables: { findings: render.array(finding, "(nothing)") },
-	}),
-);
 
 /** What our code counted of a submission, as its report keeps it. */
 type SubmissionCounts = Pick<
@@ -101,7 +116,7 @@ export function renderAssessmentSummaryMessage(
 	job: JobBrief,
 	{ clefQuestions, clefAnswers, counts }: AssessmentSummarySources,
 ): string {
-	return messageTemplate.render({
+	return assessmentSummaryMessage.render({
 		...buildJobValues(job),
 		filesRead: counts.files.read,
 		filesUnread: counts.files.unread,

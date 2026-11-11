@@ -80,6 +80,7 @@ describe("buildSummarySchema", () => {
 
 		expect(Object.keys(schema.shape.checks.shape)).toEqual([
 			"agrees",
+			"relevant",
 			"grounded",
 			"hedged",
 			"matched",

@@ -21,53 +21,69 @@ import {
 	summaryRules,
 } from "@/summary/shared";
 
-/** The system prompt: the same for every candidate, so it is cached. */
+/** The screening interview's own rules. */
+const screeningRules = section({
+	title: "The screening interview",
+	body: `
+		- Say what the candidate showed in the interview, never how they speak or who they are.
+		- Where the interview ended early, or a call left no transcript, say the findings cover only
+		  what was said.
+	`,
+});
+
+/** What our code measured of the interview. */
+const screeningStats = section({
+	title: "What the analysis measured of the interview",
+	body: `
+		- Ended: {reason}.
+		- Must questions: {mustDone} of {mustTotal} done.
+		- Talked: {talked} minutes.
+		- Calls: {callsRead} read, {callsLost} left no transcript.
+	`,
+	variables: {
+		reason: render.string(),
+		mustDone: render.number(),
+		mustTotal: render.number(),
+		talked: minutes,
+		callsRead: render.number(),
+		callsLost: render.number(),
+	},
+});
+
+/** What Clef found about the interview, each finding with what its answer means. */
+const screeningFindings = section({
+	title: "What the analysis found about the interview",
+	body: "{findings}",
+	variables: { findings: render.array(finding, "(nothing)") },
+});
+
+/**
+ * The system prompt, the same for every candidate, so it is cached:
+ *   # The message, # The screening interview, # The summary, # Languages
+ */
 export const screeningSummaryInstructions = prompt(
 	identity,
 	messageRules,
-	section({
-		title: "The screening interview",
-		body: `
-			- Say what the candidate showed in the interview, never how they speak or who they are.
-		`,
-	}),
+	screeningRules,
 	summaryRules,
 	languageRules,
 );
 
-/** The schema Haiku answers in: every summary's, and the interview's own rule. */
+/**
+ * The message:
+ *   # Job, # What the analysis measured of the interview, # What the analysis found about the interview
+ */
+const screeningSummaryMessage = prompt(jobSection, screeningStats, screeningFindings);
+
+/** The schema Haiku answers in: every summary's, and the interview's own rules. */
 export const ScreeningSummarySchema = buildSummarySchema({
 	substantive: check(
 		"Does the summary say nothing of the candidate's language, accent or grammar, or of who they are?",
 	),
+	scoped: check(
+		"Where the measures show the interview ended early or a call left no transcript, does the summary say the findings cover only what was said?",
+	),
 });
-
-/** The message's template: the job, the measures, then what Clef found. */
-const messageTemplate = prompt(
-	jobSection,
-	section({
-		title: "What the analysis measured of the interview",
-		body: `
-			- Ended: {reason}.
-			- Must questions: {mustDone} of {mustTotal} done.
-			- Talked: {talked} minutes.
-			- Calls: {callsRead} read, {callsLost} left no transcript.
-		`,
-		variables: {
-			reason: render.string(),
-			mustDone: render.number(),
-			mustTotal: render.number(),
-			talked: minutes,
-			callsRead: render.number(),
-			callsLost: render.number(),
-		},
-	}),
-	section({
-		title: "What the analysis found about the interview",
-		body: "{findings}",
-		variables: { findings: render.array(finding, "(nothing)") },
-	}),
-);
 
 /** Everything the message is made of, besides the job. */
 export type ScreeningSummarySources = {
@@ -96,7 +112,7 @@ export function renderScreeningSummaryMessage(
 	job: JobBrief,
 	{ clefQuestions, clefAnswers, measures }: ScreeningSummarySources,
 ): string {
-	return messageTemplate.render({
+	return screeningSummaryMessage.render({
 		...buildJobValues(job),
 		reason: measures.reason,
 		mustDone: measures.must.done,

@@ -5,7 +5,7 @@
  * - `cvSummaryInstructions`, the system prompt: every summary's rules, and the CV's own.
  * - `renderCvSummaryMessage`, the message: the job, then what Clef found.
  */
-import { prompt, render, section } from "@xhire/common";
+import { check, prompt, render, section } from "@xhire/common";
 import type { CvReport } from "@xhire/db/schemas";
 
 import { cvQuestions } from "@/cv/questions";
@@ -20,30 +20,40 @@ import {
 	summaryRules,
 } from "@/summary/shared";
 
-/** The system prompt: the same for every candidate, so it is cached. */
+/** The CV's own rules. */
+const cvRules = section({
+	title: "The CV",
+	body: "- A CV is what the candidate says about themselves: report it as theirs, not as fact.",
+});
+
+/** What Clef found about the CV, each finding with what its answer means. */
+const cvFindings = section({
+	title: "What the analysis found about the CV",
+	body: "{findings}",
+	variables: { findings: render.array(finding, "(nothing)") },
+});
+
+/**
+ * The system prompt, the same for every candidate, so it is cached:
+ *   # The message, # The CV, # The summary, # Languages
+ */
 export const cvSummaryInstructions = prompt(
 	identity,
 	messageRules,
-	section({
-		title: "The CV",
-		body: "- A CV is what the candidate says about themselves: report it as theirs, not as fact.",
-	}),
+	cvRules,
 	summaryRules,
 	languageRules,
 );
 
-/** The schema Haiku answers in: every summary's. */
-export const CvSummarySchema = buildSummarySchema({});
+/** The message: # Job, # What the analysis found about the CV */
+const cvSummaryMessage = prompt(jobSection, cvFindings);
 
-/** The message's template: the job, then what Clef found. */
-const messageTemplate = prompt(
-	jobSection,
-	section({
-		title: "What the analysis found about the CV",
-		body: "{findings}",
-		variables: { findings: render.array(finding, "(nothing)") },
-	}),
-);
+/** The schema Haiku answers in: every summary's, and the CV's own rule. */
+export const CvSummarySchema = buildSummarySchema({
+	attributed: check(
+		"Does the summary report what the CV says as the candidate's claims, not as fact?",
+	),
+});
 
 /** Everything the message is made of, besides the job. */
 export type CvSummarySources = {
@@ -62,7 +72,7 @@ export type CvSummarySources = {
  *       Answer: senior, 80% likely. Owns large pieces of work.
  */
 export function renderCvSummaryMessage(job: JobBrief, { clefAnswers }: CvSummarySources): string {
-	return messageTemplate.render({
+	return cvSummaryMessage.render({
 		...buildJobValues(job),
 		findings: listFindings(cvQuestions.render(), clefAnswers),
 	});

@@ -21,30 +21,14 @@ import {
 	summaryRules,
 } from "@/summary/shared";
 
-/** The system prompt: the same for every candidate, so it is cached. */
-export const linkedinSummaryInstructions = prompt(
-	identity,
-	messageRules,
-	section({
-		title: "The LinkedIn",
-		body: `
-			- A profile is what the candidate says about themselves: report it as theirs, not as fact.
-			- Name the CV only where the findings compare the profile with it.
-			- Of the photo, say only how it presents the candidate, never how they look.
-		`,
-	}),
-	summaryRules,
-	languageRules,
-);
-
-/** The schema Haiku answers in: every summary's, and the LinkedIn's own rules. */
-export const LinkedinSummarySchema = buildSummarySchema({
-	compared: check(
-		"Does the summary name the CV only where the LinkedIn agrees or differs with it?",
-	),
-	fair: check(
-		"Does the summary say nothing of how the candidate looks, only how their photo presents them?",
-	),
+/** The LinkedIn's own rules. */
+const linkedinRules = section({
+	title: "The LinkedIn",
+	body: `
+		- A profile is what the candidate says about themselves: report it as theirs, not as fact.
+		- Name the CV only where the findings compare the profile with it.
+		- Of the photo, say only how it presents the candidate, never how they look.
+	`,
 });
 
 /** One detail of a flag: "months 9". */
@@ -62,20 +46,50 @@ const flag = section({
 	variables: { name: render.string(), details: render.array(flagDetail, "no details", ", ") },
 });
 
-/** The message's template: the job, the flags, then what Clef found. */
-const messageTemplate = prompt(
-	jobSection,
-	section({
-		title: "What the analysis measured of the LinkedIn",
-		body: "{flags}",
-		variables: { flags: render.array(flag, "(no flags)") },
-	}),
-	section({
-		title: "What the analysis found about the LinkedIn",
-		body: "{findings}",
-		variables: { findings: render.array(finding, "(nothing)") },
-	}),
+/** The flags our code raised from the profile's own dates and counts. */
+const linkedinFlags = section({
+	title: "What the analysis measured of the LinkedIn",
+	body: "{flags}",
+	variables: { flags: render.array(flag, "(no flags)") },
+});
+
+/** What Clef found about the LinkedIn, each finding with what its answer means. */
+const linkedinFindings = section({
+	title: "What the analysis found about the LinkedIn",
+	body: "{findings}",
+	variables: { findings: render.array(finding, "(nothing)") },
+});
+
+/**
+ * The system prompt, the same for every candidate, so it is cached:
+ *   # The message, # The LinkedIn, # The summary, # Languages
+ */
+export const linkedinSummaryInstructions = prompt(
+	identity,
+	messageRules,
+	linkedinRules,
+	summaryRules,
+	languageRules,
 );
+
+/**
+ * The message:
+ *   # Job, # What the analysis measured of the LinkedIn, # What the analysis found about the LinkedIn
+ */
+const linkedinSummaryMessage = prompt(jobSection, linkedinFlags, linkedinFindings);
+
+/** The schema Haiku answers in: every summary's, and the LinkedIn's own rules. */
+export const LinkedinSummarySchema = buildSummarySchema({
+	attributed: check(
+		"Does the summary report what the profile says as the candidate's claims, not as fact?",
+	),
+	compared: check(
+		"Does the summary name the CV only where a finding compares the profile with it?",
+	),
+	fair: check(
+		"Does the summary say nothing of how the candidate looks, only how their photo presents them?",
+	),
+});
 
 /** What Clef answered about one recommendation, null for a question it gave no answer. */
 type RecommendationAnswers = Pick<
@@ -114,7 +128,7 @@ function listAnswer(id: string, answer: Answer | null): [string, Answer][] {
 function joinAnswers({
 	clefAnswers,
 	recommendationAnswers,
-}: Pick<LinkedinSummarySources, "clefAnswers" | "recommendationAnswers">) {
+}: Pick<LinkedinSummarySources, "clefAnswers" | "recommendationAnswers">): Record<string, Answer> {
 	const recommendations = recommendationAnswers.flatMap((answered, index) => [
 		...listAnswer(QUESTION.relationship(index + 1), answered.relationship),
 		...listAnswer(QUESTION.quality(index + 1), answered.quality),
@@ -138,7 +152,7 @@ export function renderLinkedinSummaryMessage(
 	job: JobBrief,
 	sources: LinkedinSummarySources,
 ): string {
-	return messageTemplate.render({
+	return linkedinSummaryMessage.render({
 		...buildJobValues(job),
 		flags: sources.flags.map((raised) => ({
 			name: raised.flag,

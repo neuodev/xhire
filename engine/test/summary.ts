@@ -24,6 +24,7 @@ function buildSummary(checks: Checks) {
 		summary: { en: "Backend engineer at two fintechs.", ar: "the same, in Arabic" },
 		checks: {
 			agrees: HOLDS,
+			relevant: HOLDS,
 			grounded: HOLDS,
 			hedged: HOLDS,
 			matched: HOLDS,
@@ -34,12 +35,12 @@ function buildSummary(checks: Checks) {
 
 /** Haiku's summary of the CV, keeping every rule unless `checks` says otherwise. */
 export function cvSummary(checks: Checks = {}) {
-	return buildSummary(checks);
+	return buildSummary({ attributed: HOLDS, ...checks });
 }
 
 /** Haiku's summary of the LinkedIn, keeping every rule unless `checks` says otherwise. */
 export function linkedinSummary(checks: Checks = {}) {
-	return buildSummary({ compared: HOLDS, fair: HOLDS, ...checks });
+	return buildSummary({ attributed: HOLDS, compared: HOLDS, fair: HOLDS, ...checks });
 }
 
 /** Haiku's summary of the GitHub, keeping every rule unless `checks` says otherwise. */
@@ -49,17 +50,17 @@ export function githubSummary(checks: Checks = {}) {
 
 /** Haiku's summary of the assessment, keeping every rule unless `checks` says otherwise. */
 export function assessmentSummary(checks: Checks = {}) {
-	return buildSummary({ blameless: HOLDS, ...checks });
+	return buildSummary({ ordered: HOLDS, blameless: HOLDS, ...checks });
 }
 
 /** Haiku's summary of the screening interview, keeping every rule unless `checks` says otherwise. */
 export function screeningSummary(checks: Checks = {}) {
-	return buildSummary({ substantive: HOLDS, ...checks });
+	return buildSummary({ substantive: HOLDS, scoped: HOLDS, ...checks });
 }
 
 /** Haiku's summary of the technical interview, keeping every rule unless `checks` says otherwise. */
 export function technicalSummary(checks: Checks = {}) {
-	return buildSummary({ substantive: HOLDS, unguessed: HOLDS, ...checks });
+	return buildSummary({ substantive: HOLDS, unguessed: HOLDS, scoped: HOLDS, ...checks });
 }
 
 /** What the stand-in API bills for each answer. */
