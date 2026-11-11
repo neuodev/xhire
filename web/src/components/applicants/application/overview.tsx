@@ -1,12 +1,16 @@
 /**
  * An application's overview: each stage on a timeline, with where the applicant stands in it (on
- * hover), its date and key facts, its name opening its tab; then every flag, each opening where it
- * was found.
+ * hover), its date and key facts, its name opening its tab, then its summary in full (Candidate
+ * analysis's one per source, under the source's name, which opens its view); then every flag, each
+ * opening where it was found.
  *
  *   ✓ Candidate analysis  24 Oct
  *   │ 1 flag, Weekly on GitHub
+ *   │ CV
+ *   │ Backend engineer at two fintech companies. Led the payments rewrite.
  *   ○ Assessment  27 Oct
  *     Rate limiter, 6 of 8 checks
+ *     A clean token bucket on Redis, thin on tests.
  *
  *   ▲ Gap   No role listed, Apr 2021 to Jan 2022, 9 months        LinkedIn
  */
@@ -14,9 +18,16 @@
 import { clock, STAGES, type Stage } from "@xhire/common";
 import type { StageStates } from "@xhire/db/schemas";
 import { useFormatter, useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 
 import type { Fact, Flag, Found, Overview, Step } from "@/applications/overview";
-import { type ApplicationIds, addressHref } from "@/components/applicants/application/address";
+import {
+	ANALYSIS_VIEWS,
+	type AnalysisView,
+	type ApplicationIds,
+	addressHref,
+} from "@/components/applicants/application/address";
+import { Summary } from "@/components/applicants/application/answers";
 import { FlagGroup, FlagText, flagKey } from "@/components/applicants/application/flags";
 import { AddressLink } from "@/components/applicants/application/open";
 import { useStanding } from "@/components/applicants/application/panel";
@@ -26,15 +37,28 @@ import { RowDate, rowVariants } from "@/components/common/list";
 import { StatusIcon, statusOf } from "@/components/common/status";
 import { StepsSkeleton, TimelineStep } from "@/components/common/timeline";
 
-/** The timeline of the application's stages, then its flags. */
+/**
+ * Each stage's summary, as its tab shows it: Candidate analysis's one per source; null until it is
+ * written.
+ */
+export type StageSummaries = {
+	analysis: Record<AnalysisView, string | null>;
+	screening: string | null;
+	assessment: string | null;
+	technical: string | null;
+};
+
+/** The timeline of the application's stages, each with its summary, then its flags. */
 export function ApplicationOverview({
 	ids,
 	overview,
 	states,
+	summaries,
 }: {
 	ids: ApplicationIds;
 	overview: Overview;
 	states: StageStates;
+	summaries: StageSummaries;
 }) {
 	const t = useTranslations("applicants.application");
 	return (
@@ -47,7 +71,9 @@ export function ApplicationOverview({
 						step={overview.steps[stage]}
 						state={states[stage]}
 						href={addressHref(ids, stage, null)}
-					/>
+					>
+						<StageSummary stage={stage} summaries={summaries} ids={ids} />
+					</StageStep>
 				))}
 			</ol>
 			<Flags ids={ids} flags={overview.flags} />
@@ -61,17 +87,20 @@ export function ApplicationOverviewSkeleton() {
 	return <StepsSkeleton names={STAGES.map((stage) => t(stage))} />;
 }
 
-/** A stage: its mark, its name opening its tab, its date, and its key facts. */
+/** A stage: its mark, its name opening its tab, its date, its key facts, then its summary. */
 function StageStep({
 	stage,
 	step,
 	state,
 	href,
+	children,
 }: {
 	stage: Stage;
 	step: Step;
 	state: StageStates[Stage];
 	href: string;
+	/** Its summary; hidden while it has none. */
+	children: ReactNode;
 }) {
 	const t = useTranslations("billing.stages");
 	const standing = useStanding(state);
@@ -96,7 +125,55 @@ function StageStep({
 				<Day at={step.at} />
 			</h3>
 			<p className="text-body-sm text-body">{line}</p>
+			<div className="mt-1 flex flex-col gap-3 empty:hidden">{children}</div>
 		</TimelineStep>
+	);
+}
+
+/** A stage's summary: Candidate analysis's one per source, any other stage's as it is. */
+function StageSummary({
+	stage,
+	summaries,
+	ids,
+}: {
+	stage: Stage;
+	summaries: StageSummaries;
+	ids: ApplicationIds;
+}) {
+	if (stage !== "analysis") return <Summary text={summaries[stage]} size="md" />;
+	return ANALYSIS_VIEWS.map((view) => (
+		<SourceSummary
+			key={view}
+			view={view}
+			text={summaries.analysis[view]}
+			href={addressHref(ids, "analysis", view)}
+		/>
+	));
+}
+
+/** A source's summary under its name, which opens its view; nothing until it is written. */
+function SourceSummary({
+	view,
+	text,
+	href,
+}: {
+	view: AnalysisView;
+	text: string | null;
+	href: string;
+}) {
+	const t = useTranslations("applicants.application.views");
+	if (text === null) return null;
+	return (
+		<div className="flex flex-col gap-1">
+			<AddressLink
+				href={href}
+				data-track="application-summary"
+				className="w-fit text-body-sm text-mute decoration-faint underline-offset-3 hover:text-ink hover:underline"
+			>
+				{t(view)}
+			</AddressLink>
+			<Summary text={text} size="md" />
+		</div>
 	);
 }
 

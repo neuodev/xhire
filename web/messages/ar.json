@@ -718,6 +718,7 @@
 				}
 			},
 			"assessment": {
+				"summary": "الملخص",
 				"checks": "المعايير",
 				"built": "طريقة التنفيذ",
 				"repository": "الـ Repository",

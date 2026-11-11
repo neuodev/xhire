@@ -149,23 +149,29 @@ function CodeView({
 	);
 }
 
-/**
- * The rail, the summary first: each card decides itself whether it has anything to show, the
- * summary's hiding while it is empty.
- */
+/** The rail, the summary first: each card decides itself whether it has anything to show. */
 function Rail({ record }: { record: AssessmentRecord }) {
 	const t = useTranslations("applicants.fields");
 	return (
 		<Properties label={t("label")}>
-			<PropertyCard>
-				<Summary text={record.summary} />
-			</PropertyCard>
+			<SummaryCard text={record.summary} />
 			<DatesCard submission={record.submission} />
 			<ChecksCard record={record} />
 			<BuiltCard report={record.report} />
 			<RepositoryCard record={record} />
 			<SecretsCard report={record.report} />
 		</Properties>
+	);
+}
+
+/** What the assessment found, under its title; nothing until it is written. */
+function SummaryCard({ text }: { text: string | null }) {
+	const t = useTranslations(COPY);
+	if (text === null) return null;
+	return (
+		<PropertyCard title={t("summary")}>
+			<Summary text={text} size="md" />
+		</PropertyCard>
 	);
 }
 

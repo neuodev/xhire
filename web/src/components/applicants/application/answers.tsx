@@ -1,5 +1,5 @@
 import { type Option, rankOptions } from "@xhire/common";
-import { cx } from "class-variance-authority";
+import { cva, cx, type VariantProps } from "class-variance-authority";
 import { ScanSearch } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
@@ -28,13 +28,23 @@ type AnswersById = Readonly<Record<string, Answer>>;
 const ROWS = ["one", "two", "three", "four", "five", "six"];
 
 /**
+ * A summary's type:
+ *   lg  leads its stage's tab, at reading size
+ *   md  quieter, beside what leads: under a stage's facts, or in a card
+ */
+const summary = cva("", {
+	variants: { size: { lg: "text-body-lg text-ink", md: "text-body-md text-body" } },
+	defaultVariants: { size: "lg" },
+});
+
+/**
  * What a stage found in a paragraph, set in its own language's direction, so English lines keep an
  * even left edge on an Arabic page; nothing until it is written.
  */
-export function Summary({ text }: { text: string | null }) {
+export function Summary({ text, size }: { text: string | null } & VariantProps<typeof summary>) {
 	if (text === null) return null;
 	return (
-		<p dir="auto" className="text-body-lg text-ink">
+		<p dir="auto" className={summary({ size })}>
 			{text}
 		</p>
 	);

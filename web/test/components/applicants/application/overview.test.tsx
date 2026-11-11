@@ -7,6 +7,7 @@ import type { Flag, Overview, Step } from "@/applications/overview";
 import {
 	ApplicationOverview,
 	ApplicationOverviewSkeleton,
+	type StageSummaries,
 } from "@/components/applicants/application/overview";
 
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
@@ -42,9 +43,19 @@ function overview(steps: Partial<Overview["steps"]>, flags: readonly Flag[] = []
 	};
 }
 
+/** No summary written yet. */
+const UNWRITTEN: StageSummaries = {
+	analysis: { cv: null, linkedin: null, github: null },
+	screening: null,
+	assessment: null,
+	technical: null,
+};
+
 /** The overview, as markup. */
-function render(value: Overview): string {
-	return renderInEnglish(<ApplicationOverview ids={IDS} overview={value} states={STATES} />);
+function render(value: Overview, summaries: StageSummaries = UNWRITTEN): string {
+	return renderInEnglish(
+		<ApplicationOverview ids={IDS} overview={value} states={STATES} summaries={summaries} />,
+	);
 }
 
 describe("ApplicationOverview", () => {
@@ -87,6 +98,19 @@ describe("ApplicationOverview", () => {
 		const html = render(overview({}));
 		expect(html).toContain(">Analysed</p>");
 		expect(html).toContain(">No activity</p>");
+	});
+
+	it("shows each stage's summary, a source's under its name opening its view", () => {
+		const html = render(overview({}), {
+			...UNWRITTEN,
+			analysis: { cv: null, linkedin: "Employers agree.", github: null },
+			assessment: "Clean token bucket, thin on tests.",
+		});
+		expect(html).toContain("?tab=analysis&amp;view=linkedin");
+		expect(html).toContain(">LinkedIn</a>");
+		expect(html).toContain("Employers agree.");
+		expect(html).toContain("Clean token bucket, thin on tests.");
+		expect(html).not.toContain("view=cv");
 	});
 
 	it("shows no flags section without any", () => {
