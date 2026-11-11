@@ -72,6 +72,8 @@ export type StepPayloads = {
 	};
 	/** The interview's evaluation is done, or could not be, and this is where it rests. */
 	"interview-evaluated": { rest: InterviewRest };
+	/** The interview's summary is written, or given up on. */
+	"interview-summarized": Nothing;
 	/** A look found they never reached a question in time: its charge is to cancel. */
 	"interview-lapsed": Nothing;
 	/** The charge of an interview they never reached a question in is cancelled. */
@@ -371,11 +373,13 @@ export const ON_SIGNAL: SignalTransitions = {
  *   started, covered  → evaluating, covered
  * Closing one they never reached a question in leaves it dormant:
  *   cancelling        → dormant
- * The evaluation says where it rests (determineInterviewRest in @xhire/db), once its video is built:
- *   evaluating, covered, rest evaluated → rendering, covered, rest evaluated
- *   invited, rest evaluated             → does not fit
- * Its video comes after, as only a call that was held has one:
- *   rendering, covered, rest evaluated  → evaluated, covered
+ * The evaluation says where it rests (determineInterviewRest in @xhire/db), once its summary is written
+ * and its video built:
+ *   evaluating, covered, rest evaluated  → summarizing, covered, rest evaluated
+ *   invited, rest evaluated              → does not fit
+ *   summarizing, covered, rest evaluated → rendering, covered, rest evaluated
+ * Its video comes last, as only a call that was held has one:
+ *   rendering, covered, rest evaluated   → evaluated, covered
  * A look found the interview not over, so the next is set; the one after, at once, if something said to
  * look while this one was under way:
  *   invited, not started, lookAt day 2  → invited, not due
@@ -473,10 +477,21 @@ export const ON_STEP: StepTransitions = {
 		from: "evaluating",
 		change: ({ stage, interview, payload }) => {
 			stage.interview = {
-				status: "rendering",
+				status: "summarizing",
 				id: interview.id,
 				reason: interview.reason,
 				rest: payload.rest,
+			};
+		},
+	}),
+	"interview-summarized": buildInterviewRow({
+		from: "summarizing",
+		change: ({ stage, interview }) => {
+			stage.interview = {
+				status: "rendering",
+				id: interview.id,
+				reason: interview.reason,
+				rest: interview.rest,
 			};
 		},
 	}),

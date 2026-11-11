@@ -44,6 +44,7 @@ describe("readStanding", () => {
 		[{ status: "invited", ...LIVE }, "invited"],
 		[{ status: "started", ...LIVE }, "started"],
 		[{ status: "evaluating", id, reason: "covered", since: 1 }, "completed"],
+		[{ status: "summarizing", id, reason: "covered", rest: "evaluated" }, "completed"],
 		[{ status: "rendering", id, reason: "covered", rest: "evaluated" }, "completed"],
 		[{ status: "evaluated", id, reason: "covered" }, "completed"],
 		[{ status: "abandoned", id, reason: "candidate-left" }, "completed"],

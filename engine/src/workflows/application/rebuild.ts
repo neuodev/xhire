@@ -99,7 +99,8 @@ function rebuildOpenInterview({
  * An interview from its row and its stage's charge still pending, screening or technical. The row is
  * written before the evaluation and the charge, so a row over with the charge still pending is one
  * interrupted on its way out, or one Clef failed for good on, which is asked again here. With none, the
- * report says where it rests, once its video is built, which one with none yet is first:
+ * report says where it rests, once its video is built, which one with none yet is first. Its summary
+ * is not rebuilt: a run that stopped while writing it rests without one.
  *
  *   completed, pending                         → evaluating: asking Clef again
  *   completed, none, no video, evaluated, covered → rendering, then evaluated

@@ -352,12 +352,21 @@ describe("ApplicationState's interview", () => {
 	});
 
 	it.each(["evaluated", "abandoned", "completed"] as const)(
-		"renders, then rests at %s once the evaluation says so, keeping why it ended and no charge",
+		"summarizes, renders, then rests at %s once the evaluation says so, keeping why it ended and no charge",
 		(rest) => {
 			const state = buildInvitedState();
 			state.record("interview-ended", { reason: "out-of-time", endedAt: ENDED_AT });
 
 			state.record("interview-evaluated", { rest });
+			expect(state.interview).toEqual({
+				status: "summarizing",
+				id: interviewId,
+				reason: "out-of-time",
+				rest,
+			});
+			expect(state.determinePhase()).toEqual({ name: "screening", sub: "summarizing" });
+
+			state.record("interview-summarized", {});
 			expect(state.interview).toEqual({
 				status: "rendering",
 				id: interviewId,
@@ -389,12 +398,26 @@ describe("ApplicationState's interview", () => {
 		rested.record("interview-ended", { reason: "covered", endedAt: ENDED_AT });
 		rested.record("interview-evaluated", { rest: "abandoned" });
 		rested.record("interview-evaluated", { rest: "evaluated" });
-		expect(rested.interview).toMatchObject({ status: "rendering", rest: "abandoned" });
+		expect(rested.interview).toMatchObject({ status: "summarizing", rest: "abandoned" });
+	});
+
+	it("is summarized only while summarizing", () => {
+		const state = buildInvitedState();
+		state.record("interview-ended", { reason: "covered", endedAt: ENDED_AT });
+		const before = state.toObject();
+
+		state.record("interview-summarized", {});
+		expect(state.toObject()).toEqual(before);
+
+		const analysis = buildStateInAnalysis();
+		analysis.record("interview-summarized", {});
+		expect(analysis.interview).toBeNull();
 	});
 
 	it("is rendered only while rendering", () => {
 		const state = buildInvitedState();
 		state.record("interview-ended", { reason: "covered", endedAt: ENDED_AT });
+		state.record("interview-evaluated", { rest: "evaluated" });
 		const before = state.toObject();
 
 		state.record("interview-rendered", {});
@@ -467,6 +490,7 @@ function buildAssessingState(): ApplicationState {
 	const state = buildInvitedState();
 	state.record("interview-ended", { reason: "covered", endedAt: ENDED_AT });
 	state.record("interview-evaluated", { rest: "evaluated" });
+	state.record("interview-summarized", {});
 	state.record("interview-rendered", {});
 	state.apply("advance", FROM_SCREENED);
 	state.record("assessment-invited", { assignedAt: ASSIGNED_AT });
@@ -499,6 +523,7 @@ describe("ApplicationState's assessment", () => {
 			const state = buildInvitedState();
 			state.record("interview-ended", { reason: "covered", endedAt: ENDED_AT });
 			state.record("interview-evaluated", { rest });
+			state.record("interview-summarized", {});
 			state.record("interview-rendered", {});
 
 			expect(state.apply("advance", { from: { name: "screening", sub: rest } })).toBe(true);
@@ -528,6 +553,7 @@ describe("ApplicationState's assessment", () => {
 		expect(state.interview?.status).toBe("evaluating");
 
 		state.record("interview-evaluated", { rest: "abandoned" });
+		state.record("interview-summarized", {});
 		state.record("interview-rendered", {});
 		expect(state.apply("advance", FROM_SCREENED)).toBe(false);
 		expect(state.interview?.status).toBe("abandoned");
@@ -733,6 +759,7 @@ describe("ApplicationState's technical interview", () => {
 
 		state.record("interview-ended", { reason: "candidate-left", endedAt: ENDED_AT });
 		state.record("interview-evaluated", { rest: "abandoned" });
+		state.record("interview-summarized", {});
 		state.record("interview-rendered", {});
 
 		expect(state.stage).toEqual({
@@ -761,6 +788,15 @@ describe("ApplicationState's technical interview", () => {
 		expect(state.interview?.status).toBe("evaluating");
 
 		state.record("interview-evaluated", { rest: "evaluated" });
+		expect(state.interview).toEqual({
+			status: "summarizing",
+			id: TECHNICAL_ID,
+			reason: "covered",
+			rest: "evaluated",
+		});
+		expect(state.determinePhase()).toEqual({ name: "technical", sub: "summarizing" });
+
+		state.record("interview-summarized", {});
 		expect(state.interview).toEqual({
 			status: "rendering",
 			id: TECHNICAL_ID,

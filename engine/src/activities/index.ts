@@ -114,6 +114,12 @@ export {
 	readLinkedinSummarySources,
 	storeLinkedinSummaryPrompt,
 } from "@/activities/summary/linkedin";
+export {
+	askForScreeningSummary,
+	collectScreeningSummary,
+	readScreeningSummarySources,
+	storeScreeningSummaryPrompt,
+} from "@/activities/summary/screening";
 export { recordUsage } from "@/activities/usage";
 
 /**
