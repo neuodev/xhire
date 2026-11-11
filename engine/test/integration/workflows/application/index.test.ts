@@ -88,6 +88,7 @@ import {
 import { renderCvSummaryMessage } from "@/summary/cv";
 import { type GithubSummarySources, renderGithubSummaryMessage } from "@/summary/github";
 import { type LinkedinSummarySources, renderLinkedinSummaryMessage } from "@/summary/linkedin";
+import { renderScreeningSummaryMessage, type ScreeningSummarySources } from "@/summary/screening";
 import type { SummaryAnswer } from "@/summary/shared";
 import { GIVE_UP_EVALUATING_MS } from "@/workflows/application/interview";
 import { isSamePhase } from "@/workflows/application/phase";
@@ -828,6 +829,12 @@ function stub(overrides: Partial<Activities> = {}) {
 		},
 		askForGithubSummary: async () => ({ kind: "answered", checked: SUMMARY_KEPT }),
 		collectGithubSummary: async () => SUMMARY_KEPT,
+		readScreeningSummarySources: async () => null,
+		storeScreeningSummaryPrompt: async (stored) => {
+			summaries.prompts.push(stored);
+		},
+		askForScreeningSummary: async () => ({ kind: "answered", checked: SUMMARY_KEPT }),
+		collectScreeningSummary: async () => SUMMARY_KEPT,
 		readAssessmentSummarySources: async () => null,
 		storeAssessmentSummaryPrompt: async (stored) => {
 			summaries.prompts.push(stored);
@@ -1597,6 +1604,19 @@ const ASSESSMENT_SUMMARY_SOURCES: AssessmentSummarySources = {
 		commits: { total: 2, conventional: { level: "too-few", commits: 2, conventional: 2 } },
 		pullRequests: { total: 1, merged: 1 },
 		issues: { total: 1, closed: 0 },
+	},
+};
+
+/** What the stubbed readScreeningSummarySources reads, for the message it renders. */
+const SCREENING_SUMMARY_SOURCES: ScreeningSummarySources = {
+	clefPrompt: "# Transcript\n\n## Call 1\n\nI led the rewrite.",
+	clefQuestions: {},
+	clefAnswers: {},
+	measures: {
+		reason: "covered",
+		must: { done: 1, total: 2 },
+		talkedMs: 540_000,
+		transcripts: { read: 1, lost: 0 },
 	},
 };
 
@@ -3016,7 +3036,11 @@ describe("a run terminated, then started again", () => {
 			expect(await idle(handle)).toBe(true);
 		});
 
-		expect(sortSideBySide(calls)).toEqual([...EVALUATION_CALLS, ...VIDEO_CALLS]);
+		expect(sortSideBySide(calls)).toEqual([
+			...EVALUATION_CALLS,
+			"readScreeningSummarySources",
+			...VIDEO_CALLS,
+		]);
 		expect(interviews.ended).toMatchObject([{ id: INTERVIEW_ID, reason: "out-of-time" }]);
 		expect(charges.settled).toEqual([CHARGE_ID]);
 	});
@@ -3075,7 +3099,11 @@ describe("a run terminated, then started again", () => {
 		});
 
 		expect(stubbed.calls.at(0)).toBe("readInterview");
-		expect(sortSideBySide(stubbed.calls.slice(1))).toEqual([...EVALUATION_CALLS, ...VIDEO_CALLS]);
+		expect(sortSideBySide(stubbed.calls.slice(1))).toEqual([
+			...EVALUATION_CALLS,
+			"readScreeningSummarySources",
+			...VIDEO_CALLS,
+		]);
 		expect(stubbed.interviews.ended).toMatchObject([{ id: INTERVIEW_ID, reason: "covered" }]);
 		expect(stubbed.charges.settled).toEqual([CHARGE_ID]);
 		expect(stubbed.charges.cancelled).toEqual([]);
@@ -4259,7 +4287,67 @@ describe("the screening interview's evaluation", () => {
 			expect(await idle(handle)).toBe(true);
 		});
 
-		expect(sortSideBySide(stubbed.calls)).toEqual([...EVALUATION_CALLS, ...VIDEO_CALLS]);
+		expect(sortSideBySide(stubbed.calls)).toEqual([
+			...EVALUATION_CALLS,
+			"readScreeningSummarySources",
+			...VIDEO_CALLS,
+		]);
+	});
+
+	it("writes the interview's summary once it is evaluated, before its video", async () => {
+		const stubbed = stub({ readScreeningSummarySources: async () => SCREENING_SUMMARY_SOURCES });
+		const screeningSummaryFiles = storage.applications.interviews.screening.prompts.summary;
+
+		await runFrom(buildEndedPending("covered"), stubbed.activities, RESUME, async (handle) => {
+			expect(await idle(handle)).toBe(true);
+			const applicationId = applicationOf(handle);
+
+			expect(stubbed.summaries.prompts).toEqual([
+				{
+					promptKey: screeningSummaryFiles.prompt(applicationId),
+					schemaKey: screeningSummaryFiles.schema(applicationId),
+					message: renderScreeningSummaryMessage(SCREENING_SUMMARY_SOURCES),
+				},
+			]);
+			expect(stubbed.summaries.saved).toEqual([
+				expect.objectContaining({
+					subject: "screening",
+					answerKey: screeningSummaryFiles.answer(applicationId),
+				}),
+			]);
+		});
+
+		expect(stubbed.calls.indexOf("settleCharge")).toBeLessThan(
+			stubbed.calls.indexOf("readScreeningSummarySources"),
+		);
+		expect(stubbed.calls.indexOf("saveSummary")).toBeLessThan(stubbed.calls.indexOf("renderAudio"));
+		expect(stubbed.usage).toContainEqual(
+			expect.objectContaining({ phase: "interview", task: "screening-summary" }),
+		);
+		expect(stubbed.reports.map((report) => report.phase)).toEqual([
+			{ name: "screening", sub: "evaluated" },
+		]);
+	});
+
+	it("logs a summary that fails, and builds the video all the same", async () => {
+		const stubbed = stub({
+			readScreeningSummarySources: async () => {
+				throw ApplicationFailure.nonRetryable("D1 is down", "DatabaseDown");
+			},
+		});
+
+		await runFrom(buildEndedPending("covered"), stubbed.activities, RESUME, async (handle) => {
+			expect(await idle(handle)).toBe(true);
+		});
+
+		expect(stubbed.summaries.saved).toEqual([]);
+		expect(stubbed.calls).toContain("saveVideo");
+		expect(logged).toContainEqual(
+			expect.objectContaining({ level: "ERROR", message: "Could not write a summary" }),
+		);
+		expect(stubbed.reports.map((report) => report.phase)).toEqual([
+			{ name: "screening", sub: "evaluated" },
+		]);
 	});
 
 	it("cancels last, after the report", async () => {
@@ -4279,6 +4367,7 @@ describe("the screening interview's evaluation", () => {
 			"readScreeningEvidence",
 			"saveInterviewEvaluation",
 			"cancelCharge",
+			"readScreeningSummarySources",
 			...VIDEO_CALLS,
 		]);
 	});

@@ -31,6 +31,7 @@ const InterviewWorkSchema = z.enum([
 	"inviting",
 	"probing",
 	"evaluating",
+	"summarizing",
 	"rendering",
 	"cancelling",
 ]);
@@ -102,7 +103,8 @@ export type ApplicationIdlePhase = z.infer<typeof ApplicationIdlePhaseSchema>;
  *               started     idle  the first question began, and it is not over
  *               probing     work  reading D1 and LiveKit, and deciding what comes next
  *               evaluating  work  it ended; asking Clef, saving the report, and settling the charge
- *               rendering   work  over, its charge resolved; building its final video
+ *               summarizing work  over, its charge resolved; writing its summary for the recruiter
+ *               rendering   work  summarized; building its final video
  *               cancelling  work  they never reached a question in time; cancelling the charge
  *               evaluated   idle  over, with a report; the job moves them on from screening
  *               abandoned   idle  cut short, with a report; only a person moves them on

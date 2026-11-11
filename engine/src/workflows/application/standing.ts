@@ -26,13 +26,17 @@ const STATE_BY_ANALYSIS: Record<AnalysisStatus, ApplicantState> = {
 	flagged: "flagged",
 };
 
-/** The state each interview status shows as: evaluating and rendering are over for the candidate. */
+/**
+ * The state each interview status shows as: evaluating, summarizing and rendering are over for the
+ * candidate.
+ */
 const STATE_BY_INTERVIEW: Record<InterviewRunState["status"], ApplicantState> = {
 	inviting: "inviting",
 	uninvited: "uninvited",
 	invited: "invited",
 	started: "started",
 	evaluating: "completed",
+	summarizing: "completed",
 	rendering: "completed",
 	evaluated: "completed",
 	abandoned: "completed",

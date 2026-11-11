@@ -42,6 +42,8 @@ import {
 	InterviewWithProgressSchema,
 	type NewInterview,
 	QuestionCodeSchema,
+	type ScreeningReport,
+	ScreeningReportSchema,
 	START_GRACE_MS,
 } from "@/schemas/interviews";
 
@@ -619,6 +621,19 @@ export class Interviews {
 			.executeTakeFirst();
 		if (row === undefined) return null;
 		return EvaluationRowSchema.decode(row);
+	}
+
+	/** What evaluating the application's screening interview found; null before it was evaluated. */
+	async screeningReport(applicationId: ApplicationId): Promise<ScreeningReport | null> {
+		const row = await db
+			.selectFrom("interviewEvaluations")
+			.innerJoin("interviews", "interviews.id", "interviewEvaluations.interviewId")
+			.select("interviewEvaluations.report")
+			.where("interviews.applicationId", "=", ApplicationIdSchema.parse(applicationId))
+			.where("interviews.kind", "=", "screening")
+			.executeTakeFirst();
+		if (row === undefined) return null;
+		return ScreeningReportSchema.parse(JSON.parse(row.report));
 	}
 
 	/**

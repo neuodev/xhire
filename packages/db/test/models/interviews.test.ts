@@ -1208,6 +1208,23 @@ describe("Interviews' evaluation", () => {
 		expect(await interviews.readEvaluation(interview.id)).toEqual(evaluation);
 	});
 
+	it("reads the screening interview's report by its application, and nothing before it", async () => {
+		const applied = await application();
+		const interview = invitation(applied.applicationId);
+		const technical: NewInterview = { ...invitation(applied.applicationId), kind: "technical" };
+		await interviews.invite(interview);
+		await interviews.invite(technical);
+		expect(await interviews.screeningReport(applied.applicationId)).toBeNull();
+
+		await interviews.saveEvaluation(evaluationOf(technical));
+		expect(await interviews.screeningReport(applied.applicationId)).toBeNull();
+
+		await interviews.saveEvaluation(evaluationOf(interview));
+		expect(await interviews.screeningReport(applied.applicationId)).toEqual(
+			evaluationOf(interview).report,
+		);
+	});
+
 	it("goes with its interview", async () => {
 		const applied = await application();
 		const interview = invitation(applied.applicationId);

@@ -30,7 +30,12 @@ import {
 	ApplicationRunStateSchema,
 	ApplicationState,
 } from "@/workflows/application/state";
-import { summarizeAnalysis, summarizeAssessment } from "@/workflows/application/summary";
+import {
+	summarizeAnalysis,
+	summarizeAssessment,
+	summarizeScreening,
+	summarizeTechnical,
+} from "@/workflows/application/summary";
 import { evaluateTechnical, inviteToTechnical } from "@/workflows/application/technical";
 import { renderInterviewVideo } from "@/workflows/application/video";
 
@@ -49,8 +54,8 @@ import { renderInterviewVideo } from "@/workflows/application/video";
  *   written for the recruiter (summary.ts). The candidate then waits for
  *   the job to advance them, when they are invited to the screening interview while the budget
  *   allows: its plan written, its charge held until the probe finds it over (interview.ts, probe.ts),
- *   when it is evaluated and the charge resolved, then its final video built from its recordings
- *   (video.ts). Moved on, an assigned assessment invites the candidate and reminds them until they submit,
+ *   when it is evaluated and the charge resolved, its summary written (summary.ts), then its final
+ *   video built from its recordings (video.ts). Moved on, an assigned assessment invites the candidate and reminds them until they submit,
  *   when its charge is held and their repository archived, then evaluated and its summary written, or
  *   go dormant (assessment.ts, summary.ts). Once it is evaluated, moving them on holds the technical interview's charge,
  *   packs their repository's HEAD, writes its plan and invites them (technical.ts).
@@ -191,6 +196,7 @@ const WORK: {
 		inviting: inviteToScreening,
 		probing: probeInterview,
 		evaluating: evaluateScreening,
+		summarizing: summarizeScreening,
 		rendering: renderInterviewVideo,
 		cancelling: cancelInterviewCharge,
 	},
@@ -207,6 +213,7 @@ const WORK: {
 		inviting: inviteToTechnical,
 		probing: probeInterview,
 		evaluating: evaluateTechnical,
+		summarizing: summarizeTechnical,
 		rendering: renderInterviewVideo,
 		cancelling: cancelInterviewCharge,
 	},

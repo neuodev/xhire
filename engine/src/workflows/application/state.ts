@@ -83,7 +83,8 @@ const INTERVIEW_RESTS = [
  *   started     the first question began, as the last look found; looked at as `invited` is
  *   evaluating  it ended (reason) at `since`; the end is to record, it is to evaluate, and the charge to
  *               resolve
- *   rendering   evaluated, the charge resolved; its final video is to build, then it rests at `rest`
+ *   summarizing evaluated, the charge resolved; its summary is to write, then its video to build
+ *   rendering   summarized; its final video is to build, then it rests at `rest`
  *   cancelling  they never reached a question in time; any charge the join held is to cancel
  *   evaluated   a report, and it ended as it should: the job moves them on from screening
  *   abandoned   a report, and it was cut short: only a person moves them on
@@ -102,6 +103,12 @@ const InterviewRunStateSchema = z.discriminatedUnion("status", [
 		since: z.number().int(),
 	}),
 	z.strictObject({ status: z.literal("cancelling"), id: InterviewIdSchema }),
+	z.strictObject({
+		status: z.literal("summarizing"),
+		id: InterviewIdSchema,
+		reason: z.enum(INTERVIEW_END_REASONS),
+		rest: z.enum(INTERVIEW_RESTS),
+	}),
 	z.strictObject({
 		status: z.literal("rendering"),
 		id: InterviewIdSchema,
@@ -291,7 +298,8 @@ function determineInterviewSub<I extends InterviewRunState>(interview: I): "prob
  *   state.recordPhaseReported({ name: "screening", sub: "invited" });  // the job knows
  *   state.apply("interview-changed", { interviewId: id });  // probing
  *   state.record("interview-ended", { reason: "covered", endedAt });  // evaluating
- *   state.record("interview-evaluated", { rest: "evaluated" });  // rendering
+ *   state.record("interview-evaluated", { rest: "evaluated" });  // summarizing
+ *   state.record("interview-summarized", {});  // rendering
  *   state.record("interview-rendered", {});  // evaluated
  *   state.apply("advance", { from: { name: "screening", sub: "evaluated" } });  // assessment, inviting
  *   continueAsNew({ applicationId, state: state.toObject() });

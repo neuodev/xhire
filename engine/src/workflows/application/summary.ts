@@ -11,26 +11,31 @@ import { renderAssessmentSummaryMessage } from "@/summary/assessment";
 import { renderCvSummaryMessage } from "@/summary/cv";
 import { renderGithubSummaryMessage } from "@/summary/github";
 import { renderLinkedinSummaryMessage } from "@/summary/linkedin";
+import { renderScreeningSummaryMessage } from "@/summary/screening";
 import { SUMMARY_MODEL, type SummaryAnswer } from "@/summary/shared";
 import {
 	askForAssessmentSummary,
 	askForCvSummary,
 	askForGithubSummary,
 	askForLinkedinSummary,
+	askForScreeningSummary,
 	collectAssessmentSummary,
 	collectCvSummary,
 	collectGithubSummary,
 	collectLinkedinSummary,
+	collectScreeningSummary,
 	loadApplication,
 	readAssessmentSummarySources,
 	readCvSummarySources,
 	readGithubSummarySources,
 	readLinkedinSummarySources,
+	readScreeningSummarySources,
 	saveSummary,
 	storeAssessmentSummaryPrompt,
 	storeCvSummaryPrompt,
 	storeGithubSummaryPrompt,
 	storeLinkedinSummaryPrompt,
+	storeScreeningSummaryPrompt,
 } from "@/workflows/application/activities";
 import { draftAnswer } from "@/workflows/application/drafting";
 import type { ApplicationState } from "@/workflows/application/state";
@@ -231,4 +236,59 @@ async function writeAssessmentSummary(applicationId: ApplicationId): Promise<voi
 		answerKey: assessmentSummaryFiles.answer(applicationId),
 		createdAt: Date.now(),
 	});
+}
+
+/** The summarizing sub-phase of the screening interview: writes its summary, then builds its video. */
+export async function summarizeScreening(state: ApplicationState): Promise<void> {
+	const applicationId = state.applicationId;
+	const written = await safe(writeScreeningSummary(applicationId));
+	if (written.errored())
+		log.error("Could not write a summary", { applicationId, error: written.error() });
+	state.record("interview-summarized", {});
+}
+
+/**
+ * Writes the screening interview's summary, in the CV's three steps (`writeCvSummary`). Nothing is
+ * saved when Clef read no interview, or no answer kept every rule.
+ */
+async function writeScreeningSummary(applicationId: ApplicationId): Promise<void> {
+	/** Step 1: what Haiku reads, kept before it is sent. */
+	const sources = await readScreeningSummarySources(applicationId);
+	if (sources === null) return;
+	const message = renderScreeningSummaryMessage(sources);
+	const screeningSummaryFiles = storage.applications.interviews.screening.prompts.summary;
+	const promptKey = screeningSummaryFiles.prompt(applicationId);
+	const schemaKey = screeningSummaryFiles.schema(applicationId);
+	await storeScreeningSummaryPrompt({ promptKey, schemaKey, message });
+
+	/** Step 2: the answer, or null once no attempt kept every rule. */
+	const applicant = await loadApplication(applicationId);
+	const answer = await draftAnswer<SummaryAnswer>({
+		applicant,
+		prompt: promptKey,
+		usage: { model: SUMMARY_MODEL, phase: "interview", task: "screening-summary" },
+		ask: ({ number: attempt, feedback }) =>
+			askForScreeningSummary({
+				applicationId,
+				message,
+				feedback,
+				requestKey: screeningSummaryFiles.attempt(applicationId, attempt),
+			}),
+		collect: collectScreeningSummary,
+	});
+	if (answer === null) return;
+
+	/** Step 3: saved on the workflow's clock, which replays the same. */
+	await saveSummary({
+		applicationId,
+		subject: "screening",
+		answer,
+		answerKey: screeningSummaryFiles.answer(applicationId),
+		createdAt: Date.now(),
+	});
+}
+
+/** The summarizing sub-phase of the technical interview: writes no summary yet, and builds its video. */
+export async function summarizeTechnical(state: ApplicationState): Promise<void> {
+	state.record("interview-summarized", {});
 }

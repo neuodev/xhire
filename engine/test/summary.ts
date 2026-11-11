@@ -50,6 +50,11 @@ export function assessmentSummary(checks: Checks = {}) {
 	return buildSummary({ blameless: HOLDS, discreet: HOLDS, ...checks });
 }
 
+/** Haiku's summary of the screening interview, keeping every rule unless `checks` says otherwise. */
+export function screeningSummary(checks: Checks = {}) {
+	return buildSummary({ whole: HOLDS, substantive: HOLDS, ...checks });
+}
+
 /** What the stand-in API bills for each answer. */
 const USAGE = {
 	input_tokens: 9_000,

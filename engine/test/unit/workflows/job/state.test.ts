@@ -63,6 +63,7 @@ describe("JobRunStateSchema", () => {
 		expect(read({ name: "analysis", sub: "reading" })).toBe(true);
 		expect(read({ name: "analysis", sub: "unread" })).toBe(true);
 		expect(read({ name: "screening", sub: "evaluating" })).toBe(true);
+		expect(read({ name: "screening", sub: "summarizing" })).toBe(true);
 		expect(read({ name: "screening", sub: "rendering" })).toBe(true);
 		expect(read({ name: "screening", sub: "abandoned" })).toBe(true);
 		expect(read({ name: "technical", sub: "evaluating" })).toBe(true);
