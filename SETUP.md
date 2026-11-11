@@ -66,9 +66,10 @@ Every setting comes from one of three places:
 | `STREAM_SECRET`      | web's                      | `engine/.env`                           |
 | `WAHA_API_KEY`       | `.env`                     |                                         |
 
-`TEMPORAL_API_KEY` is signed by a key pair `./start.sh` makes in `.temporal/`; the local Temporal
-server checks it against the public half (`.temporal/jwks.json`). Deleting `.temporal/` and
-running `./start.sh` again makes a new pair and key.
+`TEMPORAL_API_KEY` is signed by a key pair `./start.sh` makes in `.temporal/dev/`; the local
+Temporal server checks it against the public half (`.temporal/dev/jwks.json`). Deleting
+`.temporal/dev/` and running `./start.sh` again makes a new pair and key. Production's pair is
+beside it, in `.temporal/prod/` (`temporal-token --prod`).
 
 `LIVEKIT_NODE_IP` and `WAHA_VARIANT` (root `.env`) and `D1_FILE` (`engine/.env`, `agents/.env`)
 are looked up on every run, as they change with the network, the machine's architecture and the
@@ -142,4 +143,4 @@ Worker ends up with exactly those; `VAULT_KEY` is the only secret it keeps of it
 - **A setting is still empty after a pull**: the vault has no value for it in that workspace,
   nor for every workspace; or the example does not declare it, so it is never asked for.
 - **Temporal rejects the engine's key**: the engine or web holds an old one. `./start.sh` copies
-  the root `.env`'s again; if `.temporal/` was deleted, it signs a new one first.
+  the root `.env`'s again; if `.temporal/dev/` was deleted, it signs a new one first.

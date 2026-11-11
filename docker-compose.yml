@@ -369,7 +369,7 @@ configs:
   # Public half of the signing key, created by the first run of
   # `pnpm -s --filter @xhire/scripts temporal-token`.
   temporal_jwks:
-    file: ./.temporal/jwks.json
+    file: ./.temporal/dev/jwks.json
 
   # Startup fails if the file at dynamicConfigClient.filepath above is missing.
   # Upstream key reference: https://docs.temporal.io/references/dynamic-configuration

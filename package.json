@@ -20,6 +20,7 @@
 		"containers": "turbo run --filter=@xhire/containers",
 		"r2dev": "turbo run --filter=@xhire/r2dev",
 		"temporal": "turbo run --filter=@xhire/temporal",
+		"infra": "turbo run --filter=@xhire/infra",
 		"scripts": "turbo run --filter=@xhire/scripts",
 		"common": "turbo run --filter=@xhire/common",
 		"api": "turbo run --filter=@xhire/api",

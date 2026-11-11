@@ -16,8 +16,10 @@
 	// `wrangler secret put`. Everything but WORKER_CONTROLLER_TOKEN is passed on to the engine.
 	// APP_URL and STREAM_URL are both web's Worker: the agent links jobs on it, and publishes to
 	// its live stream, with the STREAM_SECRET web has.
-	// TEMPORAL_ADDRESS must be a TLS endpoint in front of the VPS's plaintext :7233: the
-	// engine connects with TLS unless TEMPORAL_TLS is "false", which only the local stack sets.
+	// TEMPORAL_ADDRESS, TEMPORAL_HTTP_URL, LIVEKIT_URL and REDIS_ADDRESS are the VPS's hosts
+	// (infra/), each behind nginx's TLS: TEMPORAL_ADDRESS must be TLS in front of Temporal's
+	// plaintext :7233, as the engine connects with TLS unless TEMPORAL_TLS is "false", which only
+	// the local stack sets.
 	// The account is the one holding the xhire.net zone; the database and the bucket are web's
 	// `xhire`. The engine reaches the database over Cloudflare's REST API (the token needs
 	// Workers AI Read and D1 Edit), and the bucket over R2's S3 API, with Egress's R2_S3_ENDPOINT
@@ -31,14 +33,14 @@
 	// & Write on `xhire`, for its S3 API). REDIS_ADDRESS is the VPS's Redis behind TLS, host:port.
 	// The engine gets LiveKit's too, to read the interviews' rooms and recordings.
 	"vars": {
-		"TEMPORAL_ADDRESS": "temporal.example.com:443",
-		"TEMPORAL_HTTP_URL": "https://temporal.example.com",
+		"TEMPORAL_ADDRESS": "temporal.xhire.net:443",
+		"TEMPORAL_HTTP_URL": "https://temporal.xhire.net",
 		"CLOUDFLARE_ACCOUNT_ID": "71ff617ac9880739917258ea4cde751b",
 		"D1_DATABASE_ID": "2d45adc9-2496-4b3f-b501-8a7b380b3a5d",
 		"R2_BUCKET": "xhire",
 		"R2_S3_ENDPOINT": "https://71ff617ac9880739917258ea4cde751b.r2.cloudflarestorage.com",
-		"LIVEKIT_URL": "wss://livekit.example.com",
-		"REDIS_ADDRESS": "redis.example.com:6380",
+		"LIVEKIT_URL": "wss://livekit.xhire.net",
+		"REDIS_ADDRESS": "redis.xhire.net:6380",
 		"REDIS_TLS": "true",
 		"APP_URL": "https://xhire.net",
 		"STREAM_URL": "https://xhire.net"

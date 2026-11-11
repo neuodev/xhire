@@ -1,10 +1,13 @@
 {
 	"name": "@xhire/temporal",
+	"version": "1.32.0-1",
 	"private": true,
 	"scripts": {
 		"build": "go build -o temporal .",
 		"clean": "rm -rf temporal .turbo",
 		"typecheck": "go vet ./...",
-		"test": "go test ./..."
+		"test": "go test ./...",
+		"image:build": "docker build --platform linux/amd64 -t registry.cloudflare.com/$CLOUDFLARE_ACCOUNT_ID/temporal:$npm_package_version .",
+		"image:push": "pnpm --dir ../containers exec wrangler containers push registry.cloudflare.com/$CLOUDFLARE_ACCOUNT_ID/temporal:$npm_package_version"
 	}
 }

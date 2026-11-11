@@ -68,6 +68,21 @@
 				"VAULT_URL"
 			]
 		},
+		"plan": {
+			"dependsOn": ["build", "typecheck", "test"],
+			"cache": false,
+			"passThroughEnv": ["VAULT_TOKEN", "VAULT_URL"]
+		},
+		"apply": {
+			"dependsOn": ["build"],
+			"cache": false,
+			"passThroughEnv": ["VAULT_TOKEN", "VAULT_URL"]
+		},
+		"output": {
+			"dependsOn": ["build"],
+			"cache": false,
+			"passThroughEnv": ["VAULT_TOKEN", "VAULT_URL"]
+		},
 		"cf-typegen": {
 			"cache": false
 		},

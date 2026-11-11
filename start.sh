@@ -132,13 +132,13 @@ pnpm scripts build
 pnpm -s --filter @xhire/scripts vault
 
 # The local Temporal server's API key, this machine's own: signed with the key pair temporal-token
-# makes in .temporal/ on its first run, whose public half (jwks.json) docker-compose.yml gives the
-# server. Without jwks.json no key can be checked, so a new pair signs a new key. The engine, web
-# and the interviewer (which tells the application's workflow the interview ended) call the
+# makes in .temporal/dev/ on its first run, whose public half (jwks.json) docker-compose.yml gives
+# the server. Without jwks.json no key can be checked, so a new pair signs a new key. The engine,
+# web and the interviewer (which tells the application's workflow the interview ended) call the
 # server with the same key.
-if [[ -z "$(get_env .env TEMPORAL_API_KEY)" || ! -f .temporal/jwks.json ]]; then
+if [[ -z "$(get_env .env TEMPORAL_API_KEY)" || ! -f .temporal/dev/jwks.json ]]; then
 	echo "Signing this machine's Temporal API key..."
-	if [[ ! -f .temporal/jwks.json ]]; then rm -f .temporal/private.pem; fi
+	if [[ ! -f .temporal/dev/jwks.json ]]; then rm -f .temporal/dev/private.pem; fi
 	set_env .env TEMPORAL_API_KEY "$(pnpm -s --filter @xhire/scripts temporal-token)"
 fi
 copy_env .env engine/.env TEMPORAL_API_KEY

@@ -166,6 +166,14 @@ describe("storage", () => {
 		expect(storage.temporal.payload("4c1d")).toBe("temporal/payloads/4c1d");
 	});
 
+	it("keeps the VPS's Terraform state under terraform, where infra/main.tf's backend reads it", () => {
+		expect(storage.terraform.state).toBe("terraform/vps.tfstate");
+	});
+
+	it("keeps the VPS's Postgres backups under backups, where infra/vps/backup/backup.sh writes them", () => {
+		expect(storage.backups.postgres).toBe("backups/postgres");
+	});
+
 	it("keeps the blog's images in a folder per post", () => {
 		expect(storage.blog.folder).toBe("blog");
 		expect(storage.blog.image("3f9a", "8c2e.png")).toBe("blog/3f9a/8c2e.png");

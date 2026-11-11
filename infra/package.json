@@ -1,0 +1,24 @@
+{
+	"name": "@xhire/infra",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"build": "tsc",
+		"clean": "rm -rf dist .terraform .turbo",
+		"typecheck": "tsc --noEmit && terraform fmt -check -recursive && terraform init -backend=false -input=false > /dev/null && terraform validate",
+		"test": "terraform init -backend=false -input=false > /dev/null && terraform test -test-directory=test/unit",
+		"plan": "node dist/terraform.js plan",
+		"apply": "node dist/terraform.js apply",
+		"output": "node dist/terraform.js output"
+	},
+	"dependencies": {
+		"@xhire/common": "workspace:*",
+		"@xhire/db": "workspace:*",
+		"zod": "4.6.5"
+	},
+	"devDependencies": {
+		"@types/node": "24.19.0",
+		"typescript": "7.0.2",
+		"wrangler": "4.144.0"
+	}
+}

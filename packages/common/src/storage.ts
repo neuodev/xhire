@@ -395,6 +395,25 @@ export const storage = {
 		payload: (id: string) => join("temporal", "payloads", id),
 	},
 
+	/**
+	 * Terraform's state, in the private bucket: the VPS's (infra/) at terraform/vps.tfstate.
+	 * infra/main.tf's backend names this key too, as HCL cannot read it from here, so the two
+	 * change together.
+	 */
+	terraform: {
+		state: join("terraform", "vps.tfstate"),
+	},
+
+	/**
+	 * The VPS's backups, in the private bucket: Postgres's two databases each night and before each
+	 * delivery, one folder per backup, every one of the last 30 days kept:
+	 * backups/postgres/2026-11-12T03-00-00Z/temporal_history.dump. infra/vps/backup/backup.sh
+	 * names this folder too, as a shell script cannot read it from here, so the two change together.
+	 */
+	backups: {
+		postgres: join("backups", "postgres"),
+	},
+
 	/** The blog's images, in the public bucket, a folder per post. */
 	blog: {
 		folder: "blog",

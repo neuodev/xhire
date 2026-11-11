@@ -1,0 +1,37 @@
+# Temporal's dynamic config on the VPS: the local stack's (docker-compose.yml's
+# temporal_dynamicconfig) without what only helps when experimenting locally. The server reads it
+# again every minute. Keys: https://docs.temporal.io/references/dynamic-configuration
+
+# Worker versioning (v3): the engine's workers register with a deployment name and build ID.
+frontend.workerVersioningDataAPIs:
+  - value: true
+frontend.workerVersioningWorkflowAPIs:
+  - value: true
+frontend.workerVersioningRuleAPIs:
+  - value: true
+system.enableDeploymentVersions:
+  - value: true
+
+# Pausing a workflow, and unpausing it, from the UI.
+frontend.WorkflowPauseEnabled:
+  - value: true
+
+# The Worker Controller, which starts the engine's containers on Cloudflare: the reason the
+# server is our own build. Off by default upstream.
+workercontroller.enabled:
+  - value: true
+
+# Only providers listed here may be named in a WCI spec; cloudflare-container is our fork's.
+workercontroller.compute_providers.enabled:
+  - value:
+      - cloudflare-container
+
+workercontroller.scaling_algorithms.enabled:
+  - value:
+      - no-sync
+      - rate-based
+
+# The credential presented to the containers Worker's wake endpoint (compose's
+# temporal_credential): {"type":"bearer","value":"<WORKER_CONTROLLER_TOKEN>"}.
+workercontroller.compute_providers.cloudflare.credential_path:
+  - value: /etc/temporal/credential.json
