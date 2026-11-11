@@ -1,5 +1,5 @@
-# variables.tf: SSH settings that would lock everyone out, or are not addresses, are refused
-# before anything is planned.
+# variables.tf: no SSH keys, which would lock everyone out, and services' secrets that are empty
+# or would break the .env's quoting, are refused before anything is planned.
 
 mock_provider "digitalocean" {}
 
@@ -7,44 +7,81 @@ mock_provider "cloudflare" {
   source = "./test/mocks"
 }
 
-variables {
-  tokens = { digitalocean = "dop_v1_test", cloudflare = "cf_test" }
-}
-
 run "refuses_no_keys" {
   command = plan
 
   variables {
-    ssh = { keys = [], sources = ["203.0.113.7/32"] }
+    ssh = { keys = [] }
   }
 
   expect_failures = [var.ssh]
 }
 
-run "refuses_no_sources" {
+run "refuses_a_secret_with_a_single_quote" {
   command = plan
 
   variables {
-    ssh = { keys = ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGq alice@laptop"], sources = [] }
+    services = {
+      postgres = "it's-a-password"
+      redis    = "redis-password"
+      livekit  = { key = "APIk3y", secret = "livekit-secret" }
+      jwks     = "eyJrZXlzIjpbXX0="
+      wake     = "wake-token"
+    }
   }
 
-  expect_failures = [var.ssh]
+  expect_failures = [var.services]
 }
 
-run "refuses_an_address_without_its_prefix_length" {
+run "refuses_an_empty_secret" {
   command = plan
 
   variables {
-    ssh = { keys = ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGq alice@laptop"], sources = ["203.0.113.7"] }
+    services = {
+      postgres = "postgres-password"
+      redis    = ""
+      livekit  = { key = "APIk3y", secret = "livekit-secret" }
+      jwks     = "eyJrZXlzIjpbXX0="
+      wake     = "wake-token"
+    }
   }
 
-  expect_failures = [var.ssh]
+  expect_failures = [var.services]
 }
 
-run "takes_keys_and_addresses" {
+run "refuses_a_jwks_not_in_base64" {
   command = plan
 
   variables {
-    ssh = { keys = ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGq alice@laptop"], sources = ["203.0.113.7/32", "2001:db8::/32"] }
+    services = {
+      postgres = "postgres-password"
+      redis    = "redis-password"
+      livekit  = { key = "APIk3y", secret = "livekit-secret" }
+      jwks     = "{\"keys\":[]}"
+      wake     = "wake-token"
+    }
   }
+
+  expect_failures = [var.services]
+}
+
+run "refuses_base64_that_is_no_jwks" {
+  command = plan
+
+  variables {
+    services = {
+      postgres = "postgres-password"
+      redis    = "redis-password"
+      livekit  = { key = "APIk3y", secret = "livekit-secret" }
+      # {}, base64-encoded: JSON, but with no keys.
+      jwks = "e30="
+      wake = "wake-token"
+    }
+  }
+
+  expect_failures = [var.services]
+}
+
+run "takes_keys_and_secrets" {
+  command = plan
 }

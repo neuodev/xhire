@@ -6,22 +6,14 @@ mock_provider "cloudflare" {
   source = "./test/mocks"
 }
 
-variables {
-  tokens = { digitalocean = "dop_v1_test", cloudflare = "cf_test" }
-  ssh = {
-    keys    = ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGq alice@laptop"]
-    sources = ["203.0.113.7/32"]
-  }
-}
-
-run "names_livekit_temporal_and_redis_under_xhire_net" {
+run "names_livekit_turn_temporal_and_redis_under_xhire_net" {
   command = plan
 
   assert {
     condition = toset([for record in cloudflare_dns_record.vps : record.name]) == toset([
-      "livekit.xhire.net", "temporal.xhire.net", "redis.xhire.net",
+      "livekit.xhire.net", "turn.xhire.net", "temporal.xhire.net", "redis.xhire.net",
     ])
-    error_message = "There must be a record for livekit, temporal and redis under xhire.net, and no other."
+    error_message = "There must be a record for livekit, turn, temporal and redis under xhire.net, and no other."
   }
 
   assert {

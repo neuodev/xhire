@@ -7,14 +7,6 @@ mock_provider "cloudflare" {
   source = "./test/mocks"
 }
 
-variables {
-  tokens = { digitalocean = "dop_v1_test", cloudflare = "cf_test" }
-  ssh = {
-    keys    = ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGq alice@laptop"]
-    sources = ["203.0.113.7/32"]
-  }
-}
-
 run "runs_in_frankfurt_on_2_vcpu_and_4_gb" {
   command = plan
 

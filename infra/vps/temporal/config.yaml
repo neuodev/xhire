@@ -1,0 +1,147 @@
+# enable-template
+# Temporal's server on the VPS, every role in one process, its state in Postgres. A template the
+# server renders on start, reading its secrets from the environment compose gives it.
+#
+# Forked from the local stack's (docker-compose.yml's temporal_config, itself from upstream's
+# config_template_embedded.yaml at v1.32.0), with Postgres in place of SQLite. Re-apply the same
+# differences when bumping the server version:
+#   - `archival:` and `namespaceDefaults:` use s3store, into R2's xhire bucket.
+#   - `global.authorization` turns on the JWT authorizer and claim mapper.
+#   - `services` adds internal-frontend and pins every role but frontend to the loopback.
+#
+# RETENTION is not set here: it belongs to the namespace. A closed workflow stays 90 days (3
+# months) in both stores below, its history and its visibility record, then is archived to R2 and
+# deleted from Postgres. compose.yaml's temporal-namespace sets it (`--retention 90d`), and can
+# change it later without touching the namespace; only the archive URIs are fixed for good.
+
+log:
+    stdout: true
+    level: info
+
+persistence:
+    # How many shards Temporal splits workflow histories into: the most it can work on at once.
+    # Fixed for good once the database is made, so it is set for growth, not for today: 64 is 16
+    # times the local stack's 4, at a cost Postgres and the droplet carry easily.
+    numHistoryShards: 64
+    defaultStore: default
+    visibilityStore: visibility
+    datastores:
+        default:
+            sql:
+                pluginName: "postgres12"
+                databaseName: "temporal_history"
+                connectAddr: "postgres:5432"
+                connectProtocol: "tcp"
+                user: "temporal"
+                password: {{ env "POSTGRES_PASSWORD" | quote }}
+                # Connections to Postgres, of its 100: the history, matching and frontend roles
+                # share them.
+                maxConns: 20
+                maxIdleConns: 20
+                maxConnLifetime: "1h"
+        visibility:
+            sql:
+                pluginName: "postgres12"
+                databaseName: "temporal_visibility"
+                connectAddr: "postgres:5432"
+                connectProtocol: "tcp"
+                user: "temporal"
+                password: {{ env "POSTGRES_PASSWORD" | quote }}
+                maxConns: 10
+                maxIdleConns: 10
+                maxConnLifetime: "1h"
+
+global:
+    membership:
+        maxJoinDuration: 30s
+        broadcastAddress: {{ env "TEMPORAL_BROADCAST_ADDRESS" | quote }}
+    pprof:
+        port: 0
+    # Callers present `Authorization: Bearer <jwt>`, signed by the key in jwks.json. Permissions
+    # read `<namespace>:<role>`, with `temporal-system` meaning every namespace plus cluster APIs.
+    authorization:
+        jwtKeyProvider:
+            keySourceURIs:
+                - "file:///etc/temporal/config/jwks.json"
+            refreshInterval: 1m
+        permissionsClaimName: permissions
+        authorizer: default
+        claimMapper: default
+
+services:
+    frontend:
+        rpc:
+            grpcPort: 7233
+            membershipPort: 6933
+            bindOnIP: {{ env "BIND_ON_IP" | quote }}
+            httpPort: 7243
+    # Same API as frontend, but every caller is treated as the server itself, so no token is
+    # checked: Temporal's own worker, the UI and the namespace setup use it, on the loopback.
+    internal-frontend:
+        rpc:
+            grpcPort: 7236
+            membershipPort: 6936
+            bindOnIP: "127.0.0.1"
+            httpPort: 7246
+    matching:
+        rpc:
+            grpcPort: 7235
+            membershipPort: 6935
+            bindOnIP: "127.0.0.1"
+    history:
+        rpc:
+            grpcPort: 7234
+            membershipPort: 6934
+            bindOnIP: "127.0.0.1"
+    worker:
+        rpc:
+            grpcPort: 7239
+            membershipPort: 6939
+            bindOnIP: "127.0.0.1"
+
+clusterMetadata:
+    enableGlobalNamespace: false
+    failoverVersionIncrement: 10
+    masterClusterName: "active"
+    currentClusterName: "active"
+    clusterInformation:
+        active:
+            enabled: true
+            initialFailoverVersion: 1
+            rpcName: "frontend"
+            rpcAddress: "127.0.0.1:7233"
+            httpAddress: "127.0.0.1:7243"
+
+dcRedirectionPolicy:
+    policy: "noop"
+
+archival:
+    history:
+        state: "enabled"
+        enableRead: true
+        provider:
+            s3store:
+                region: {{ env "AWS_REGION" | quote }}
+                endpoint: {{ env "ARCHIVE_S3_ENDPOINT" | quote }}
+                s3ForcePathStyle: true
+    visibility:
+        state: "enabled"
+        enableRead: true
+        provider:
+            s3store:
+                region: {{ env "AWS_REGION" | quote }}
+                endpoint: {{ env "ARCHIVE_S3_ENDPOINT" | quote }}
+                s3ForcePathStyle: true
+
+namespaceDefaults:
+    archival:
+        history:
+            state: "enabled"
+            URI: "s3://xhire/temporal/archive/history"
+        visibility:
+            state: "enabled"
+            URI: "s3://xhire/temporal/archive/visibility"
+
+dynamicConfigClient:
+    filepath: "/etc/temporal/config/dynamicconfig/docker.yaml"
+    pollInterval: "60s"

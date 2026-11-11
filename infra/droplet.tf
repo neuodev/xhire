@@ -17,7 +17,7 @@ locals {
   # Ubuntu 24.04 LTS, supported until 2029; its packages carry Docker and Compose.
   image = "ubuntu-24-04-x64"
 
-  # The data volume: its size, in GiB (Temporal's PostgreSQL, with 30 days of history kept, stays far
+  # The data volume: its size, in GiB (Temporal's PostgreSQL, with 90 days of history kept, stays far
   # below it; growing it happens in place), its filesystem's label, and where it is mounted.
   volume = {
     size  = 10

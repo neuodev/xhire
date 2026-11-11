@@ -1,24 +1,29 @@
 # infra
 
-The VPS, in Terraform: one DigitalOcean droplet in Frankfurt (`fra1`) that runs Redis, Temporal and
-LiveKit, the volume that keeps its data, its firewall, and `livekit`, `temporal` and `redis` under
-xhire.net pointing at it. Our agent and Egress run in Cloudflare's containers, not here.
+The VPS, in Terraform: one DigitalOcean droplet in Frankfurt (`fra1`) that runs Postgres, Temporal,
+Redis and LiveKit behind nginx, the volume that keeps their data, its firewall, and `livekit`,
+`turn`, `temporal` and `redis` under xhire.net pointing at it. Our agent and Egress run in Cloudflare's
+containers, not here.
 
-| File                   | What it holds                                                           |
-| ---------------------- | ----------------------------------------------------------------------- |
-| `scripts/terraform.ts` | Runs Terraform with the vault's settings                                |
-| `main.tf`              | Terraform and provider versions, the state in R2, the region and domain |
-| `variables.tf`         | What it is given from the vault: the API tokens, SSH keys and addresses |
-| `droplet.tf`           | The droplet (2 vCPU, 4 GB) and its data volume (10 GiB)                 |
-| `cloudinit.tf`         | The droplet's first boot: SSH keys, the volume mounted, Docker          |
-| `firewall.tf`          | SSH from our addresses; the services' ports to everyone                 |
-| `dns.tf`               | The hosts under xhire.net, not proxied                                  |
-| `outputs.tf`           | The droplet's address and hosts                                         |
+| File                   | What it holds                                                            |
+| ---------------------- | ------------------------------------------------------------------------ |
+| `scripts/terraform.ts` | Runs Terraform with the vault's settings and a registry credential       |
+| `main.tf`              | Terraform and provider versions, the state in R2, the region and domain  |
+| `variables.tf`         | What it is given: API tokens, SSH keys and addresses, services' secrets  |
+| `droplet.tf`           | The droplet (2 vCPU, 4 GB) and its data volume (10 GiB)                  |
+| `cloudinit.tf`         | The droplet's first boot: SSH keys, the volume mounted, Docker           |
+| `firewall.tf`          | SSH from our addresses; the services' ports to everyone                  |
+| `dns.tf`               | The hosts under xhire.net, not proxied                                   |
+| `keys.tf`              | The SSH keys, kept in step with the vault, in place                      |
+| `services.tf`          | `vps/` and its secrets delivered over SSH, then `docker compose up`      |
+| `vps/`                 | What the droplet runs: compose, nginx, Temporal's and Postgres's config |
+| `outputs.tf`           | The droplet's address and hosts                                          |
 
 ## Running it
 
 Every setting comes from our vault, production's, for the `infra` workspace: nothing is typed in or
-kept in a file. `VAULT_TOKEN` must pull production (the shell's, else the root `.env`'s).
+kept in a file. `VAULT_TOKEN` must pull production (the shell's, else the root `.env`'s), and your
+SSH agent must hold one of `SSH_PUBLIC_KEYS`' keys: Terraform delivers the services over SSH.
 
 ```sh
 pnpm infra plan     # checks and tests infra/, then plans, and saves the plan
@@ -28,18 +33,62 @@ pnpm infra output   # the droplet's address and hosts
 
 A change is confirmed by applying the plan you read, not by answering a prompt: turbo does not
 pass one on. Terraform's own arguments go after `--`: `pnpm infra plan -- -target=digitalocean_firewall.vps`.
+A plan carries a registry credential that lasts an hour: apply within it, or plan again.
 
 ## The vault's settings
 
 Declared in /admin/vault for production, workspace `infra` (`scripts/terraform.ts`):
 
 - `DIGITALOCEAN_TOKEN` (secret): read and write on DigitalOcean.
-- `CLOUDFLARE_API_TOKEN` (secret): Zone Read and DNS Edit on xhire.net.
+- `CLOUDFLARE_API_TOKEN` (secret): Zone Read and DNS Edit on xhire.net, and Containers, to pull
+  from Cloudflare's registry.
 - `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (secrets): Object Read & Write on `xhire`, where the
-  state is.
-- `SSH_PUBLIC_KEYS` (variable): the public keys that may log in as root, one per line.
-- `SSH_SOURCES` (variable): the addresses that may reach SSH, with their prefix length, one per
-  line: `203.0.113.7/32`.
+  state is and Temporal archives.
+- `SSH_PUBLIC_KEYS` (variable): the public keys that may log in as root (`cat ~/.ssh/id_ed25519.pub`).
+  Separate keys with commas: `ssh-ed25519 AAAA… alice,ssh-ed25519 BBBB… bob`. SSH is open to every
+  address, as our addresses change; only these keys get in, as no password works.
+- `POSTGRES_PASSWORD`, `REDIS_PASSWORD` (secrets): Temporal's database user's, and Redis's, which
+  Egress and the engine present too.
+- `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` (secrets): the pair web, the agent and Egress sign with.
+- `TEMPORAL_JWKS` (variable): the public half of the key that signs production's
+  `TEMPORAL_API_KEY`: its JWKS file, base64-encoded (`base64 -i jwks.json`). The delivery decodes
+  it into `temporal/jwks.json` on the droplet, which Temporal checks every token with.
+- `WORKER_CONTROLLER_TOKEN` (secret): what the Worker Controller presents to the containers Worker.
+
+None may hold a single quote: the droplet's `.env` quotes each value in them.
+
+## The services
+
+`vps/compose.yaml` says what runs, each image pinned. nginx faces the internet
+(`vps/nginx/nginx.conf`): `wss://livekit.xhire.net`, `turns:turn.xhire.net:443`,
+`temporal.xhire.net:443` (gRPC and HTTP) and `redis.xhire.net:6380`; LiveKit's media goes straight
+to it. The rest listens on the loopback. The Temporal UI is one of them:
+`ssh -L 8080:127.0.0.1:8080 root@<ip>`, then http://localhost:8080.
+
+TLS is one Let's Encrypt certificate for the four hosts, kept on the volume. Cloudflare's free
+certificates only cover what its proxy carries, HTTP, and these hosts are not proxied. The first
+delivery gets it with certbot on port 80 before nginx starts; the `certbot` service renews it
+twice a day through nginx, which reloads every 6 hours to serve the renewed one.
+
+A candidate whose network blocks LiveKit's media ports still connects through LiveKit's TURN
+server, which LiveKit offers clients on its own: over UDP on 3478, or over TLS on 443, where nginx
+picks TURN out by its host name, ends TLS and hands it to LiveKit.
+
+Any change to `vps/` or to a secret delivers again on the next apply: `vps/` copied to
+`/opt/xhire`, the `.env` beside it, then `docker compose up`, which recreates only the services
+whose configuration changed. To update a service, change its tag in `compose.yaml`, then plan and
+apply. A LiveKit restart drops the calls in progress: apply outside interview hours.
+
+Temporal is our own build (`temporal/`), in Cloudflare's registry at `temporal/package.json`'s
+version. To update it, bump that version, then `pnpm temporal image:build` and `pnpm temporal
+image:push` before planning. Its schema follows on its own: `temporal-schema` applies Temporal's
+migrations to Postgres before the server starts. They only go forward, so back Postgres up first.
+
+A closed workflow stays in Postgres 90 days, its history and its visibility record alike, then is
+archived to R2 and deleted: the `default` namespace's retention, set in `compose.yaml`'s
+`temporal-namespace` (`--retention 90d`). Changing it is an edit there and an apply, for workflows
+that close after it. The archive URIs beside it are fixed for good: changing one means deleting
+the namespace and every workflow in it.
 
 ## The state
 
@@ -54,20 +103,22 @@ A rebuilt droplet drops every call in progress, so it is made once:
 - Its first boot only lets our keys in, mounts the volume at `/mnt/data` and installs Docker. A
   later change to `cloudinit.tf`, or to the image, is ignored rather than rebuilding it.
 - The services, their configuration, and SSH keys added to the vault later reach it in place, over
-  SSH (to come, with the services).
+  SSH (`services.tf`, `keys.tf`).
 - A change Terraform can only make by rebuilding it (a new region, a new name) shows as `must be
   replaced` in the plan: read the plan before applying it.
 - Resizing the droplet or the volume happens in place: the droplet powers off for a minute, the
   volume does not.
 
-The data (Temporal's PostgreSQL) lives on the volume, not the droplet's disk, so it outlives the
-droplet, and `prevent_destroy` makes Terraform refuse any plan that would delete the volume. To
-remove it on purpose, take that line out in its own reviewed change first. DigitalOcean's droplet
-backups do not cover volumes, so they are off: the droplet holds nothing Terraform cannot make again.
+The data (Postgres, and the Let's Encrypt certificate) lives on the volume, not the droplet's disk, so it
+outlives the droplet, and `prevent_destroy` makes Terraform refuse any plan that would delete the
+volume. To remove it on purpose, take that line out in its own reviewed change first.
+DigitalOcean's droplet backups do not cover volumes, so they are off: the droplet holds nothing
+Terraform cannot make again.
 
 ## Tests
 
-`pnpm infra test` plans against mocked providers (`test/unit/`, one file per `.tf` file;
-`test/mocks/` for what Cloudflare answers), so it reaches neither DigitalOcean nor Cloudflare.
-`pnpm infra typecheck` checks the formatting and validates the configuration. Terraform has no
-coverage report, so this workspace has none, as `temporal`'s Go tests have none.
+`pnpm infra test` plans against mocked providers (`test/unit/`, one file per `.tf` file, with
+`terraform.tfvars` for the variables; `test/mocks/` for what Cloudflare answers), so it reaches
+neither DigitalOcean nor Cloudflare. `pnpm infra typecheck` checks the formatting and validates the
+configuration. Terraform has no coverage report, so this workspace has none, as `temporal`'s Go
+tests have none.

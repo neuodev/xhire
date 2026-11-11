@@ -1,0 +1,241 @@
+# What the VPS runs: Postgres, Temporal (its schema, its namespace, its UI), Redis, LiveKit, and
+# nginx in front of them for TLS, with certbot's Let's Encrypt certificate. Terraform
+# (services.tf) copies this folder to /opt/xhire with an .env of its secrets, then runs
+# `docker compose up`.
+#
+# Only nginx and LiveKit face the internet, on the host's network:
+#   https://livekit.xhire.net  → LiveKit's signalling, 127.0.0.1:7880 (media: 7881/tcp, 50000-60000/udp)
+#   turns:turn.xhire.net:443   → LiveKit's TURN over TLS, 127.0.0.1:5349 (TURN/STUN over UDP: 3478)
+#   https://temporal.xhire.net → Temporal's gRPC (127.0.0.1:7233) and HTTP API (127.0.0.1:7243)
+#   redis.xhire.net:6380       → Redis over TLS, 127.0.0.1:6379
+# Everything else listens on the loopback or on compose's own network. The Temporal UI is at
+# 127.0.0.1:8080: reach it over SSH, `ssh -L 8080:127.0.0.1:8080 root@<droplet>`.
+#
+# Every image is pinned: an update is a change to its tag here, applied like any other.
+# The data lives on the volume, at /mnt/data: Postgres's, and the Let's Encrypt certificate.
+
+name: xhire
+
+services:
+  # Temporal's databases, both made by postgres/init.sql on first start: temporal_history (its
+  # state) and temporal_visibility (its index of workflows). POSTGRES_DB names Postgres's own `postgres`, which
+  # always exists, so the image makes none itself (it would make one named after the user).
+  # Reached only on compose's network, as postgres:5432.
+  postgres:
+    image: postgres:17.11-alpine
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=temporal
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=postgres
+    volumes:
+      - /mnt/data/postgres:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "temporal", "-d", "temporal_history"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Brings Temporal's schema up to the server's version before it starts, every time: it sets up
+  # the version tables once, then applies the migrations the databases do not have yet. A schema
+  # already up to date is left as it is.
+  temporal-schema:
+    image: temporalio/admin-tools:1.32.0
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      - SQL_PLUGIN=postgres12
+      - SQL_HOST=postgres
+      - SQL_PORT=5432
+      - SQL_USER=temporal
+      - SQL_PASSWORD=${POSTGRES_PASSWORD}
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        set -e
+        temporal-sql-tool --db temporal_history setup-schema -v 0.0
+        temporal-sql-tool --db temporal_history update-schema -d /etc/temporal/schema/postgresql/v12/temporal/versioned
+        temporal-sql-tool --db temporal_visibility setup-schema -v 0.0
+        temporal-sql-tool --db temporal_visibility update-schema -d /etc/temporal/schema/postgresql/v12/visibility/versioned
+
+  # Our Temporal server (temporal/, with the cloudflare-container Worker Controller), from
+  # Cloudflare's registry, every role in one process. Its gRPC and HTTP APIs are on the loopback
+  # for nginx; the UI shares its network, on 8080. Closed workflows are archived to R2.
+  temporal:
+    image: ${TEMPORAL_IMAGE}
+    restart: unless-stopped
+    depends_on:
+      temporal-schema:
+        condition: service_completed_successfully
+    environment:
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      # Frontend only; config.yaml pins every other role to the loopback.
+      - BIND_ON_IP=0.0.0.0
+      - TEMPORAL_BROADCAST_ADDRESS=127.0.0.1
+      - TEMPORAL_SERVICES=frontend,internal-frontend,history,matching,worker
+      - TEMPORAL_SERVER_CONFIG_FILE_PATH=/etc/temporal/config/config_template.yaml
+      # R2, which the s3store archival provider reaches through the AWS SDK.
+      - AWS_REGION=auto
+      - AWS_ACCESS_KEY_ID=${R2_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${R2_SECRET_ACCESS_KEY}
+      - ARCHIVE_S3_ENDPOINT=https://71ff617ac9880739917258ea4cde751b.r2.cloudflarestorage.com
+    configs:
+      - source: temporal_config
+        target: /etc/temporal/config/config_template.yaml
+        mode: 0444
+      - source: temporal_dynamicconfig
+        target: /etc/temporal/config/dynamicconfig/docker.yaml
+        mode: 0444
+      - source: temporal_jwks
+        target: /etc/temporal/config/jwks.json
+        mode: 0444
+      - source: temporal_credential
+        target: /etc/temporal/credential.json
+        mode: 0444
+    ports:
+      - "127.0.0.1:7233:7233"
+      - "127.0.0.1:7243:7243"
+      - "127.0.0.1:8080:8080"
+
+  # Creates the `default` namespace once, then re-applies its settings on every start. It talks
+  # to the internal frontend on the loopback, which needs no token.
+  #
+  # RETENTION, 90 days (3 months): how long a closed workflow stays in Postgres, its history
+  # (temporal_history) and its visibility record (temporal_visibility) alike. 90 days after a
+  # workflow closes, Temporal archives both to R2 and deletes them from Postgres; an open workflow
+  # is never deleted. This is the one place it is set: changing it is an edit here and an apply,
+  # re-applied by `namespace update` without touching the namespace. A change counts for workflows
+  # that close after it; one already closed keeps the deletion time set when it closed. The
+  # archive in R2 is not deleted by Temporal.
+  #
+  # The archive URIs are the opposite: fixed once the namespace exists. Changing one means
+  # deleting the namespace, and with it every workflow in it.
+  temporal-namespace:
+    image: temporalio/admin-tools:1.32.0
+    restart: "no"
+    network_mode: "service:temporal"
+    depends_on:
+      temporal:
+        condition: service_healthy
+    environment:
+      - TEMPORAL_ADDRESS=127.0.0.1:7236
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        if ! temporal operator namespace describe -n default >/dev/null 2>&1; then
+          action=create
+        else
+          action=update
+        fi
+        temporal operator namespace $$action -n default \
+          --retention 90d \
+          --history-archival-state enabled \
+          --history-uri s3://xhire/temporal/archive/history \
+          --visibility-archival-state enabled \
+          --visibility-uri s3://xhire/temporal/archive/visibility
+
+  # Temporal's UI, on the loopback only (it has no login): reach it over an SSH tunnel.
+  temporal-ui:
+    image: temporalio/ui:2.54.1
+    restart: unless-stopped
+    network_mode: "service:temporal"
+    depends_on:
+      temporal:
+        condition: service_healthy
+    environment:
+      - TEMPORAL_ADDRESS=127.0.0.1:7236
+
+  # The bus between LiveKit and Egress, and the engine's cache of Temporal's payloads; nothing in
+  # it outlives a restart, so it keeps nothing on disk. On the loopback, behind nginx's TLS.
+  redis:
+    image: redis:8.8.3-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:6379:6379"
+
+  # LiveKit, on the host's network: its media ports must be the droplet's own.
+  livekit:
+    image: livekit/livekit-server:v1.13.7
+    restart: unless-stopped
+    network_mode: host
+    command: ["--config", "/etc/livekit.yaml"]
+    depends_on:
+      - redis
+    configs:
+      - source: livekit_config
+        target: /etc/livekit.yaml
+        mode: 0444
+
+  # TLS for everything above (nginx/nginx.conf), on the host's network. It reloads every 6 hours,
+  # so a certificate certbot renewed (30 days before the old one expires) is soon in use.
+  nginx:
+    image: nginx:1.30.6-alpine
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - sh
+      - -c
+      - while :; do sleep 6h; nginx -s reload; done & exec nginx -g 'daemon off;'
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - /mnt/data/letsencrypt:/etc/letsencrypt:ro
+      - challenges:/var/www/certbot:ro
+
+  # Renews the hosts' certificate when it nears expiry, checking twice a day, through the
+  # challenges nginx serves on port 80. The first certificate, and any change to its hosts, comes
+  # from services.tf. Kept on the volume, so a new droplet does not ask Let's Encrypt again.
+  certbot:
+    image: certbot/certbot:v5.10.0
+    restart: unless-stopped
+    entrypoint:
+      - sh
+      - -c
+      - trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot --quiet; sleep 12h & wait $${!}; done
+    volumes:
+      - /mnt/data/letsencrypt:/etc/letsencrypt
+      - challenges:/var/www/certbot
+
+volumes:
+  # Let's Encrypt's challenges, which certbot writes and nginx serves.
+  challenges:
+
+configs:
+  temporal_config:
+    file: ./temporal/config.yaml
+  temporal_dynamicconfig:
+    file: ./temporal/dynamicconfig.yaml
+  # The public half of the key that signs Temporal's API keys (TEMPORAL_API_KEY): written beside
+  # this file by services.tf, decoded from the vault's base64, so it is not in vps/.
+  temporal_jwks:
+    file: ./temporal/jwks.json
+  # What the Worker Controller presents to the containers Worker's wake endpoint.
+  temporal_credential:
+    content: |
+      {"type":"bearer","value":"${WORKER_CONTROLLER_TOKEN}"}
+  # TURN (and STUN) for candidates whose network blocks the media ports: over UDP on 3478, and
+  # over TLS as turns:turn.xhire.net:443, which nginx ends and hands to tls_port (external_tls).
+  livekit_config:
+    content: |
+      port: 7880
+      rtc:
+          tcp_port: 7881
+          port_range_start: 50000
+          port_range_end: 60000
+          use_external_ip: true
+      turn:
+          enabled: true
+          domain: turn.xhire.net
+          tls_port: 5349
+          udp_port: 3478
+          external_tls: true
+      redis:
+          address: 127.0.0.1:6379
+          password: ${REDIS_PASSWORD}
+      keys:
+          ${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}
+      logging:
+          level: info

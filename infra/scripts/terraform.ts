@@ -15,8 +15,10 @@
  *      with VAULT_TOKEN, the shell's or else the root .env's (a token pulling production, alone or
  *      with local), and checks them before Terraform sees any: every one there, not empty, and
  *      filed as the kind it must be.
- *   2. Runs `terraform init`, which reaches the state in R2 with the bucket's credentials.
- *   3. Runs the command asked for, the variables in its environment (TF_VAR_*), so none is ever
+ *   2. Asks Cloudflare, through wrangler and the vault's Cloudflare token, for a credential to pull
+ *      our Temporal image from its registry, good for REGISTRY_MINUTES.
+ *   3. Runs `terraform init`, which reaches the state in R2 with the bucket's credentials.
+ *   4. Runs the command asked for, the variables in its environment (TF_VAR_*), so none is ever
  *      written to a file or shown on a command line.
  *
  * It prints which settings it pulled, never their values.
@@ -32,13 +34,20 @@ import { z } from "zod";
 
 /**
  * Each setting Terraform takes from the vault, by its name there, with the kind it must be filed
- * as: the tokens and keys secret, so the vault never shows them; the SSH lists plain variables.
- *   DIGITALOCEAN_TOKEN    read and write on DigitalOcean
- *   CLOUDFLARE_API_TOKEN  Zone Read and DNS Edit on xhire.net
- *   R2_ACCESS_KEY_ID,     an R2 API token with Object Read & Write on `xhire`, where the state is
- *   R2_SECRET_ACCESS_KEY
- *   SSH_PUBLIC_KEYS       the public keys that may log in as root, one per line
- *   SSH_SOURCES           the addresses (CIDR) that may reach SSH, one per line
+ * as: the tokens, keys and passwords secret, so the vault never shows them; the rest variables.
+ *   DIGITALOCEAN_TOKEN       read and write on DigitalOcean
+ *   CLOUDFLARE_API_TOKEN     Zone Read and DNS Edit on xhire.net, and Containers to pull from the
+ *                            registry
+ *   R2_ACCESS_KEY_ID,        an R2 API token with Object Read & Write on `xhire`: the state, and
+ *   R2_SECRET_ACCESS_KEY     Temporal's archive
+ *   SSH_PUBLIC_KEYS          the public keys that may log in as root, separated by commas
+ *   POSTGRES_PASSWORD        Temporal's database user's
+ *   REDIS_PASSWORD           Redis's, which Egress and the engine present too
+ *   LIVEKIT_API_KEY,         what web, the agent and Egress sign LiveKit's tokens with
+ *   LIVEKIT_API_SECRET
+ *   TEMPORAL_JWKS            the public half of the key that signs TEMPORAL_API_KEY: its JWKS
+ *                            file, base64-encoded (`base64 -i jwks.json`)
+ *   WORKER_CONTROLLER_TOKEN  what the Worker Controller presents to the containers Worker
  */
 const SETTINGS: Record<string, VaultKind> = {
 	DIGITALOCEAN_TOKEN: "secret",
@@ -46,7 +55,12 @@ const SETTINGS: Record<string, VaultKind> = {
 	R2_ACCESS_KEY_ID: "secret",
 	R2_SECRET_ACCESS_KEY: "secret",
 	SSH_PUBLIC_KEYS: "variable",
-	SSH_SOURCES: "variable",
+	POSTGRES_PASSWORD: "secret",
+	REDIS_PASSWORD: "secret",
+	LIVEKIT_API_KEY: "secret",
+	LIVEKIT_API_SECRET: "secret",
+	TEMPORAL_JWKS: "variable",
+	WORKER_CONTROLLER_TOKEN: "secret",
 };
 
 /** The settings once checked: every one there, none empty, nothing else. */
@@ -56,8 +70,37 @@ const SettingsSchema = z.strictObject({
 	R2_ACCESS_KEY_ID: z.string().min(1),
 	R2_SECRET_ACCESS_KEY: z.string().min(1),
 	SSH_PUBLIC_KEYS: z.string().min(1),
-	SSH_SOURCES: z.string().min(1),
+	POSTGRES_PASSWORD: z.string().min(1),
+	REDIS_PASSWORD: z.string().min(1),
+	LIVEKIT_API_KEY: z.string().min(1),
+	LIVEKIT_API_SECRET: z.string().min(1),
+	TEMPORAL_JWKS: z.string().min(1),
+	WORKER_CONTROLLER_TOKEN: z.string().min(1),
 });
+
+/**
+ * Cloudflare's registry credential, as `wrangler containers registries credentials --json` gives
+ * it: { account_id: "71ff…", registry_host: "registry.cloudflare.com", username: "v1", password: "…" }.
+ */
+const RegistryCredentialSchema = z.strictObject({
+	account_id: z.string().min(1),
+	registry_host: z.string().min(1),
+	username: z.string().min(1),
+	password: z.string().min(1),
+});
+
+/** A credential to pull from Cloudflare's registry. */
+type RegistryCredential = z.infer<typeof RegistryCredentialSchema>;
+
+/** Cloudflare's registry, where our Temporal image is, and the account it is on. */
+const REGISTRY = "registry.cloudflare.com";
+const ACCOUNT = "71ff617ac9880739917258ea4cde751b";
+
+/**
+ * How long a registry credential lasts, in minutes: long enough to read a plan and apply it, short
+ * enough that one left behind is soon worthless.
+ */
+const REGISTRY_MINUTES = 60;
 
 /** The settings Terraform takes, checked. */
 type Settings = z.infer<typeof SettingsSchema>;
@@ -93,8 +136,17 @@ type TerraformEnv = {
 	AWS_SECRET_ACCESS_KEY: string;
 	/** variables.tf's `tokens`, as JSON: `{"digitalocean":"dop_v1_…","cloudflare":"…"}`. */
 	TF_VAR_tokens: string;
-	/** variables.tf's `ssh`, as JSON: `{"keys":["ssh-ed25519 AAAA alice"],"sources":["203.0.113.7/32"]}`. */
+	/** variables.tf's `ssh`, as JSON: `{"keys":["ssh-ed25519 AAAA alice"]}`. */
 	TF_VAR_ssh: string;
+	/**
+	 * variables.tf's `services`, as JSON:
+	 * `{"postgres":"…","redis":"…","livekit":{"key":"…","secret":"…"},"jwks":"eyJrZXlzIjpb…","wake":"…"}`.
+	 */
+	TF_VAR_services: string;
+	/** variables.tf's `r2`, as JSON: `{"key":"…","secret":"…"}`. */
+	TF_VAR_r2: string;
+	/** variables.tf's `registry`, as JSON: `{"username":"v1","password":"…"}`. */
+	TF_VAR_registry: string;
 };
 
 /**
@@ -119,13 +171,15 @@ const planned = existsSync(path.join(INFRA, PLAN));
 if (command === "apply" && !planned)
 	fail("no saved plan: run `pnpm infra plan` first, and read it");
 
-/** The settings, checked before Terraform runs. */
+/** The settings, checked, and a registry credential, before Terraform runs. */
 const source = findVault();
 const settings = checkSettings(await pullSettings(source));
 console.log(`pulled ${Object.keys(SETTINGS).join(", ")} from ${source.url}`);
+const registry = safe(() => mintRegistryCredential(settings.CLOUDFLARE_API_TOKEN));
+if (registry.errored()) fail(registry.error().message);
 
 /** Terraform, run in this workspace: init, then the command; a plan applied is deleted. */
-const env = buildTerraformEnv(settings);
+const env = buildTerraformEnv(settings, registry.unwrap());
 const initialised = safe(() => runTerraform(["init", "-input=false"], env));
 if (initialised.errored()) fail(initialised.error().message);
 const ran = safe(() => runTerraform(run(args), env));
@@ -196,8 +250,8 @@ function readRefusal(body: unknown): string {
 /**
  * The settings, once every one SETTINGS names is there, not empty, and filed as its kind; stops
  * naming every problem at once.
- *   SSH_SOURCES missing, DIGITALOCEAN_TOKEN a variable →
- *   "SSH_SOURCES is not in the vault's production settings for infra
+ *   SSH_PUBLIC_KEYS missing, DIGITALOCEAN_TOKEN a variable →
+ *   "SSH_PUBLIC_KEYS is not in the vault's production settings for infra
  *    DIGITALOCEAN_TOKEN must be a secret in the vault, not a variable"
  */
 function checkSettings({ values, kinds }: VaultPull): Settings {
@@ -228,12 +282,39 @@ function findProblems({
 }
 
 /**
- * Terraform's environment: the state bucket's credentials, as the S3 backend reads AWS's, then
- * variables.tf's variables as JSON. The SSH settings are lists, one item per line in the vault:
- *   SSH_PUBLIC_KEYS "ssh-ed25519 AAAA alice\nssh-ed25519 BBBB bob", SSH_SOURCES "203.0.113.7/32"
- *   → TF_VAR_ssh '{"keys":["ssh-ed25519 AAAA alice","ssh-ed25519 BBBB bob"],"sources":["203.0.113.7/32"]}'
+ * A credential to pull from Cloudflare's registry, good for REGISTRY_MINUTES, from wrangler with
+ * the Cloudflare token; throws when wrangler fails or answers something else.
  */
-function buildTerraformEnv(settings: Settings): TerraformEnv {
+function mintRegistryCredential(token: string): RegistryCredential {
+	const wrangler = path.join(INFRA, "node_modules", ".bin", "wrangler");
+	const result = spawnSync(
+		wrangler,
+		[
+			"containers",
+			"registries",
+			"credentials",
+			REGISTRY,
+			"--pull",
+			`--expiration-minutes=${REGISTRY_MINUTES}`,
+			"--json",
+		],
+		{
+			encoding: "utf8",
+			stdio: ["ignore", "pipe", "inherit"],
+			env: { ...process.env, CLOUDFLARE_API_TOKEN: token, CLOUDFLARE_ACCOUNT_ID: ACCOUNT },
+		},
+	);
+	if (result.status !== 0) throw new Error(`wrangler gave no credential for ${REGISTRY}`);
+	return RegistryCredentialSchema.parse(JSON.parse(result.stdout));
+}
+
+/**
+ * Terraform's environment: the state bucket's credentials, as the S3 backend reads AWS's, then
+ * variables.tf's variables as JSON. The SSH keys are a list, separated by commas in the vault:
+ *   SSH_PUBLIC_KEYS "ssh-ed25519 AAAA alice,ssh-ed25519 BBBB bob"
+ *   → TF_VAR_ssh '{"keys":["ssh-ed25519 AAAA alice","ssh-ed25519 BBBB bob"]}'
+ */
+function buildTerraformEnv(settings: Settings, registry: RegistryCredential): TerraformEnv {
 	return {
 		AWS_ACCESS_KEY_ID: settings.R2_ACCESS_KEY_ID,
 		AWS_SECRET_ACCESS_KEY: settings.R2_SECRET_ACCESS_KEY,
@@ -242,21 +323,36 @@ function buildTerraformEnv(settings: Settings): TerraformEnv {
 			cloudflare: settings.CLOUDFLARE_API_TOKEN,
 		}),
 		TF_VAR_ssh: JSON.stringify({
-			keys: splitLines(settings.SSH_PUBLIC_KEYS),
-			sources: splitLines(settings.SSH_SOURCES),
+			keys: splitCommas(settings.SSH_PUBLIC_KEYS),
+		}),
+		TF_VAR_services: JSON.stringify({
+			postgres: settings.POSTGRES_PASSWORD,
+			redis: settings.REDIS_PASSWORD,
+			livekit: { key: settings.LIVEKIT_API_KEY, secret: settings.LIVEKIT_API_SECRET },
+			jwks: settings.TEMPORAL_JWKS,
+			wake: settings.WORKER_CONTROLLER_TOKEN,
+		}),
+		TF_VAR_r2: JSON.stringify({
+			key: settings.R2_ACCESS_KEY_ID,
+			secret: settings.R2_SECRET_ACCESS_KEY,
+		}),
+		TF_VAR_registry: JSON.stringify({
+			username: registry.username,
+			password: registry.password,
 		}),
 	};
 }
 
 /**
- * A setting's lines, without blank ones or the spaces around each:
- *   "203.0.113.7/32\r\n\n  198.51.100.0/24 " → ["203.0.113.7/32", "198.51.100.0/24"]
+ * A list kept in one setting, its items separated by commas, without empty ones or the spaces
+ * around each:
+ *   "ssh-ed25519 AAAA alice, ssh-ed25519 BBBB bob," → ["ssh-ed25519 AAAA alice", "ssh-ed25519 BBBB bob"]
  */
-function splitLines(text: string): string[] {
+function splitCommas(text: string): string[] {
 	return text
-		.split(/\r?\n/u)
-		.map((line) => line.trim())
-		.filter((line) => line !== "");
+		.split(",")
+		.map((item) => item.trim())
+		.filter((item) => item !== "");
 }
 
 /** Runs Terraform in this workspace with the environment, its output shown; throws when it fails. */

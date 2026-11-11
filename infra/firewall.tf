@@ -1,28 +1,30 @@
-# What may reach the droplet, and from where. Everything else is dropped before it gets there.
+# What may reach the droplet. Everything else is dropped before it gets there.
 #
-# SSH only from our own addresses (var.ssh.sources). The rest is open to everyone, as candidates,
-# Cloudflare's containers and Let's Encrypt come from addresses we cannot list; each service
-# behind it checks its own credentials over TLS.
+# Each port is open to everyone, as candidates, Cloudflare's containers, Let's Encrypt and our own
+# changing addresses cannot be listed; each service behind it checks its own credentials: SSH our
+# keys (no password works), the rest over TLS.
 
 locals {
   # Any address, IPv4 and IPv6.
   everywhere = ["0.0.0.0/0", "::/0"]
 
-  # SSH's port.
-  ssh = "22"
-
-  # What the droplet serves to everyone, each a port or a range:
+  # What the droplet serves, each a port or a range:
+  #   ssh      22/tcp       SSH, for SSH_PUBLIC_KEYS' keys only
   #   http     80/tcp       Let's Encrypt's HTTP challenge, for the TLS certificates
-  #   https    443/tcp      wss://livekit.xhire.net, and Temporal's gRPC and HTTP APIs
+  #   https    443/tcp      wss://livekit.xhire.net, Temporal's gRPC and HTTP APIs, and TURN over
+  #                         TLS (turns:turn.xhire.net:443)
   #   redis    6380/tcp     Redis over TLS, for Egress and the engine
   #   ice      7881/tcp     LiveKit's media over TCP, when a network blocks UDP
+  #   turn     3478/udp     LiveKit's TURN and STUN over UDP
   #   media    50000-60000  LiveKit's media over UDP, one port per stream
   #            /udp
   open = {
+    ssh   = { protocol = "tcp", ports = "22" }
     http  = { protocol = "tcp", ports = "80" }
     https = { protocol = "tcp", ports = "443" }
     redis = { protocol = "tcp", ports = "6380" }
     ice   = { protocol = "tcp", ports = "7881" }
+    turn  = { protocol = "udp", ports = "3478" }
     media = { protocol = "udp", ports = "50000-60000" }
   }
 }
@@ -30,12 +32,6 @@ locals {
 resource "digitalocean_firewall" "vps" {
   name        = "xhire"
   droplet_ids = [digitalocean_droplet.vps.id]
-
-  inbound_rule {
-    protocol         = "tcp"
-    port_range       = local.ssh
-    source_addresses = var.ssh.sources
-  }
 
   dynamic "inbound_rule" {
     for_each = local.open

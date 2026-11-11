@@ -8,10 +8,8 @@ mock_provider "cloudflare" {
 }
 
 variables {
-  tokens = { digitalocean = "dop_v1_test", cloudflare = "cf_test" }
   ssh = {
-    keys    = ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGq alice@laptop", "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBo bob@laptop"]
-    sources = ["203.0.113.7/32"]
+    keys = ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGq alice@laptop", "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBo bob@laptop"]
   }
 }
 

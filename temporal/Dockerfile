@@ -1,9 +1,12 @@
-# A single-container Temporal server for local development, built from this module so it
-# carries our fork of auto-scaled-workers (the cloudflare-container compute provider).
+# A single-container Temporal server, built from this module so it carries our fork of
+# auto-scaled-workers (the cloudflare-container compute provider): the local stack's, and the
+# VPS's (infra/vps/compose.yaml).
 #
-# Unlike engine/Dockerfile, nothing forces linux/amd64 here: this image is built by hand
-# and runs on the machine that built it, so TARGETARCH is left to Docker and an arm64 Mac
-# gets a native build with no QEMU in the way.
+# Nothing forces an architecture here. Locally, TARGETARCH is left to Docker, so an arm64 Mac
+# gets a native build with no QEMU in the way. For the VPS, `pnpm temporal image:build` asks
+# for linux/amd64, and Go cross-compiles it from the build platform, still without QEMU; then
+# `pnpm temporal image:push` puts it in Cloudflare's registry, tagged with package.json's
+# version, which infra/ reads.
 
 FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
 
