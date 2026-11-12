@@ -2,7 +2,7 @@ import { newUserId } from "@test/fixtures";
 import { newVaultEntryId, newVaultTokenId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
-import { vaultKey } from "@/cipher";
+import { unseal, vaultKey } from "@/cipher";
 import { db } from "@/db";
 import { ACCESS_PAGE_SIZE, LOG_RETENTION_DAYS, Vault } from "@/models/vault";
 import type {
@@ -102,6 +102,13 @@ async function pull({
 }) {
 	const { secret } = await token(env);
 	return vault.pull({ token: secret, env, workspace, names, key, origin: origin() });
+}
+
+/** The entry's value, revealed as a fresh admin; throws when there is no such entry. */
+async function revealed(id: VaultEntry["id"]): Promise<string> {
+	const value = await vault.reveal({ id, key, userId: newUserId(), origin: origin() });
+	if (value === null) throw new Error("the entry should be there");
+	return value;
 }
 
 /** The values a pull gave; throws when it was refused. */
@@ -398,7 +405,186 @@ describe("Vault.update", () => {
 		const entry = await add();
 		await expect(
 			vault.update({ change: { id: entry.id }, key, userId: newUserId(), origin: origin() }),
-		).rejects.toThrow("A change sets a value, a note, workspaces, or some of them");
+		).rejects.toThrow("A change sets a name, a value, a note, workspaces, or some of them");
+	});
+
+	it("renames a secret, keeping its value, sealed under its new name", async () => {
+		const entry = await add({
+			env: "production",
+			kind: "secret",
+			value: "dop_v1_abcdef0123456789",
+		});
+		const renamed = newName();
+		const userId = newUserId();
+		const from = origin();
+		const updated = await vault.update({
+			change: { id: entry.id, name: renamed },
+			key,
+			userId,
+			origin: from,
+		});
+		expect(updated).toMatchObject({ name: renamed, kind: "secret", value: null, hint: "6789" });
+		expect(await revealed(entry.id)).toBe("dop_v1_abcdef0123456789");
+		const sealed = await db
+			.selectFrom("vaultEntries")
+			.select("sealed")
+			.where("id", "=", entry.id)
+			.executeTakeFirstOrThrow();
+		await expect(
+			unseal({ key, slot: { env: "production", name: entry.name }, sealed: sealed.sealed }),
+		).rejects.toThrow();
+		expect(await logOf(from)).toMatchObject([{ action: "update", userId, name: renamed }]);
+	});
+
+	it("renames and gives a new value at once, sealing the new value under the new name", async () => {
+		const entry = await add({ kind: "secret", value: "old-secret-value-1234" });
+		const renamed = newName();
+		await vault.update({
+			change: { id: entry.id, name: renamed, value: "new-secret-value-5678" },
+			key,
+			userId: newUserId(),
+			origin: origin(),
+		});
+		expect(await revealed(entry.id)).toBe("new-secret-value-5678");
+	});
+
+	it("writes the new name over the entry's past log rows in its environment only", async () => {
+		const name = newName();
+		const entry = await add({ env: "production", name });
+		const other = await add({ env: "staging", name });
+		await vault.reveal({ id: entry.id, key, userId: newUserId(), origin: origin() });
+		const renamed = newName();
+		await vault.update({
+			change: { id: entry.id, name: renamed },
+			key,
+			userId: newUserId(),
+			origin: origin(),
+		});
+		const rows = await db
+			.selectFrom("vaultAccess")
+			.select(["env", "name", "action"])
+			.where("name", "in", [name, renamed])
+			.execute();
+		expect(rows.filter((row) => row.env === "production")).toEqual(
+			expect.arrayContaining([
+				{ env: "production", name: renamed, action: "create" },
+				{ env: "production", name: renamed, action: "reveal" },
+				{ env: "production", name: renamed, action: "update" },
+			]),
+		);
+		expect(rows.filter((row) => row.env === "production" && row.name === name)).toEqual([]);
+		expect(rows.filter((row) => row.env === "staging")).toEqual([
+			{ env: "staging", name: other.name, action: "create" },
+		]);
+	});
+
+	it("keeps the sealed value and the log as they are when the name given is the one it has", async () => {
+		const entry = await add({ kind: "secret", value: "kept-secret-value-1234" });
+		const before = await db
+			.selectFrom("vaultEntries")
+			.select("sealed")
+			.where("id", "=", entry.id)
+			.executeTakeFirstOrThrow();
+		const from = origin();
+		await vault.update({
+			change: { id: entry.id, name: entry.name, note: "Same name" },
+			key,
+			userId: newUserId(),
+			origin: from,
+		});
+		const after = await db
+			.selectFrom("vaultEntries")
+			.select("sealed")
+			.where("id", "=", entry.id)
+			.executeTakeFirstOrThrow();
+		expect(after.sealed).toBe(before.sealed);
+		expect(await logOf(from)).toMatchObject([{ action: "update", name: entry.name }]);
+	});
+
+	it("refuses, and logs nothing for, a name another entry for every workspace has", async () => {
+		const taken = await add();
+		const entry = await add();
+		const from = origin();
+		const updated = await vault.update({
+			change: { id: entry.id, name: taken.name },
+			key,
+			userId: newUserId(),
+			origin: from,
+		});
+		expect(updated).toBe("taken");
+		expect(await logOf(from)).toEqual([]);
+	});
+
+	it("refuses a name another entry has for one of the entry's own workspaces", async () => {
+		const web = await workspace();
+		const taken = await add({ workspaces: [web] });
+		const entry = await add({ workspaces: [web] });
+		const updated = await vault.update({
+			change: { id: entry.id, name: taken.name },
+			key,
+			userId: newUserId(),
+			origin: origin(),
+		});
+		expect(updated).toBe("taken");
+	});
+
+	it("takes a name another entry has for other workspaces", async () => {
+		const [web, agents] = [await workspace(), await workspace()];
+		const taken = await add({ workspaces: [web] });
+		const entry = await add({ workspaces: [agents] });
+		const updated = await vault.update({
+			change: { id: entry.id, name: taken.name },
+			key,
+			userId: newUserId(),
+			origin: origin(),
+		});
+		expect(updated).toMatchObject({ name: taken.name, workspaces: [agents] });
+	});
+
+	it("refuses a name an env file could not hold", async () => {
+		const entry = await add();
+		await expect(
+			vault.update({
+				change: { id: entry.id, name: "app-url" },
+				key,
+				userId: newUserId(),
+				origin: origin(),
+			}),
+		).rejects.toThrow();
+	});
+});
+
+describe("Vault.reveal", () => {
+	it("gives a secret's value, as the admin, and logs it before", async () => {
+		const entry = await add({
+			env: "production",
+			kind: "secret",
+			value: "dop_v1_abcdef0123456789",
+		});
+		const userId = newUserId();
+		const from = origin();
+		const value = await vault.reveal({ id: entry.id, key, userId, origin: from });
+		expect(value).toBe("dop_v1_abcdef0123456789");
+		expect(await logOf(from)).toMatchObject([
+			{ action: "reveal", userId, tokenId: null, env: "production", name: entry.name },
+		]);
+	});
+
+	it("gives a variable's value too", async () => {
+		const entry = await add({ value: "temporal" });
+		expect(await revealed(entry.id)).toBe("temporal");
+	});
+
+	it("gives null, and logs nothing, when there is no such entry", async () => {
+		const from = origin();
+		const value = await vault.reveal({
+			id: newVaultEntryId(),
+			key,
+			userId: newUserId(),
+			origin: from,
+		});
+		expect(value).toBeNull();
+		expect(await logOf(from)).toEqual([]);
 	});
 });
 

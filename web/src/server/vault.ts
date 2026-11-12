@@ -36,7 +36,8 @@ import { originOf } from "@/vault/origin";
  * Management's actions on the vault (/admin/vault). Every export of a "use server" file is a
  * public endpoint the browser can call, so each re-checks the caller is in management and parses
  * what it is sent; the vault logs each one under them, with the request's origin. A secret's
- * value never comes back from here; only a new token does, once, to the member who made it.
+ * value comes back from here only when a member reveals it (revealEntry), logged first; a new
+ * token, once, to the member who made it.
  */
 
 const EnvSchema = z.enum(VAULT_ENVS);
@@ -67,9 +68,10 @@ export async function addEntry({
 }
 
 /**
- * Changes an entry's note and workspaces, and its value when a new one is given: true once saved,
- * "missing" when it was removed meanwhile, "taken" when one of its new workspaces already has a
- * value for its name.
+ * Changes an entry's name, note and workspaces, and its value when a new one is given: true once
+ * saved, "missing" when it was removed meanwhile, "taken" when, under its new name or in its new
+ * workspaces, one of them already has a value for that name. A new name is written over the
+ * entry's past rows in the log too (models/vault.ts).
  */
 export async function changeEntry({
 	id,
@@ -80,9 +82,9 @@ export async function changeEntry({
 }): Promise<true | "missing" | "taken"> {
 	const userId = await requireManagement();
 	const key = await requireKey();
-	const { value, workspaces, note } = ChangeSchema.parse(form);
+	const { name, value, workspaces, note } = ChangeSchema.parse(form);
 	const entry = await models.vault.update({
-		change: { id, ...newValue(value), workspaces, note: orNull(note) },
+		change: { id, name, ...newValue(value), workspaces, note: orNull(note) },
 		key,
 		userId,
 		origin: originOf(await headers()),
@@ -192,6 +194,22 @@ async function importOne({
 function idOf(place: { id: VaultEntryId } | "free" | "taken"): VaultEntryId | null {
 	if (typeof place === "string") return null;
 	return place.id;
+}
+
+/**
+ * An entry's value, a secret's too, for the member of management who asked to see it: logged as
+ * their reveal, with the request's origin, before it is read; null when it was removed meanwhile.
+ *   revealEntry({ id: "3f2a…" }) → "dop_v1_…d242"
+ */
+export async function revealEntry({ id }: { id: string }): Promise<string | null> {
+	const userId = await requireManagement();
+	const key = await requireKey();
+	return models.vault.reveal({
+		id: VaultEntryIdSchema.parse(id),
+		key,
+		userId,
+		origin: originOf(await headers()),
+	});
 }
 
 /** Removes an entry; removing one already gone changes nothing. */

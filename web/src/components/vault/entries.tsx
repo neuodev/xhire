@@ -32,6 +32,7 @@ import { EditEntry } from "@/components/vault/edit";
 import { KIND_ICONS } from "@/components/vault/kinds";
 import { nameOf } from "@/components/vault/people";
 import { RemoveEntry } from "@/components/vault/remove";
+import { type Reveal, RevealButton, useReveal } from "@/components/vault/reveal";
 import type { People } from "@/vault/read";
 
 /**
@@ -40,7 +41,7 @@ import type { People } from "@/vault/read";
  * the environment holds and in what order is in the navbar (EntriesSummary).
  *
  *   (Production) (Staging) (Local)                                [LIVEKIT_URL      ]
- *   ⚿  ANTHROPIC_API_KEY  engine  ••••a1b2 · The team key                   ⧉ ✎ 🗑  (A)  20 Oct
+ *   ⚿  ANTHROPIC_API_KEY  engine  ••••a1b2 · The team key                 👁 ⧉ ✎ 🗑  (A)  20 Oct
  *   ◇  APP_URL  https://xhire.net · Web's public address                            (S)  24 Oct
  *
  * The search runs here, over the settings the page already has, so it costs no request and logs
@@ -185,7 +186,12 @@ function Rows({
 	return (
 		<ListRows>
 			{shown.map((entry) => (
-				<EntryRow key={entry.id} entry={entry} workspaces={workspaces} people={people} />
+				<EntryRow
+					key={`${entry.id}-${entry.updatedAt}`}
+					entry={entry}
+					workspaces={workspaces}
+					people={people}
+				/>
 			))}
 		</ListRows>
 	);
@@ -193,8 +199,10 @@ function Rows({
 
 /**
  * A setting as one dense line, as xsocial lists its leads: its kind; its name and the workspaces
- * it is for, then its value and note in grey, running on until cut; on hover, the ways to copy a
- * variable's value, edit it and remove it; who changed it last; and the day they did.
+ * it is for, then its value and note in grey, running on until cut; on hover, the ways to reveal
+ * a secret's value, copy a value shown, edit it and remove it; who changed it last; and the day
+ * they did. Its key carries when it was last changed (Rows), so a value revealed before an edit
+ * is hidden again rather than shown stale.
  */
 function EntryRow({
 	entry,
@@ -205,15 +213,17 @@ function EntryRow({
 	workspaces: VaultWorkspace[];
 	people: People;
 }) {
+	const reveal = useReveal(entry);
 	return (
 		<li className={rowVariants()}>
 			<KindIcon kind={entry.kind} />
 			<RowText name={<Name entry={entry} />}>
-				<Value entry={entry} />
+				<Value entry={entry} reveal={reveal} />
 				<Note note={entry.note} />
 			</RowText>
 			<RowActions>
-				<Copy entry={entry} />
+				<RevealButton entry={entry} reveal={reveal} />
+				<Copy entry={entry} revealed={reveal.value} />
 				<EditEntry entry={entry} workspaces={workspaces} />
 				<RemoveEntry entry={entry} />
 			</RowActions>
@@ -240,10 +250,30 @@ function Name({ entry }: { entry: VaultEntry }) {
 	);
 }
 
-/** The way to copy a variable's value, among the row's actions; none for a secret or an empty one. */
-function Copy({ entry }: { entry: VaultEntry }) {
-	if (entry.value === null || entry.value === "") return null;
-	return <CopyValue name={entry.name} value={entry.value} />;
+/**
+ * The way to copy the value the row shows, among its actions: a variable's, or a secret's once
+ * revealed; none for a secret still hidden, or an empty value.
+ */
+function Copy({ entry, revealed }: { entry: VaultEntry; revealed: string | null }) {
+	const value = shownValue({ entry, revealed });
+	if (value === null || value === "") return null;
+	return <CopyValue name={entry.name} value={value} />;
+}
+
+/**
+ * The value the row shows: a secret's once revealed, else a variable's; null for a secret still
+ * hidden.
+ *   variable "temporal" → "temporal";  secret, revealed "dop_v1_…" → "dop_v1_…";  secret → null
+ */
+function shownValue({
+	entry,
+	revealed,
+}: {
+	entry: VaultEntry;
+	revealed: string | null;
+}): string | null {
+	if (revealed !== null) return revealed;
+	return entry.value;
 }
 
 /** Secret or variable, as its icon: named in a tooltip, and for screen readers. */
@@ -293,13 +323,16 @@ function Note({ note }: { note: string | null }) {
 }
 
 /**
- * A variable's value, in mono, or that it is empty; a secret's last characters (••••a1b2), or,
- * when it is too short to give any away (an empty one too), that it is hidden.
+ * The value the row shows (shownValue), in mono, or that it is empty; that revealing a secret
+ * failed; else a secret's last characters (••••a1b2), or, when it is too short to give any away
+ * (an empty one too), that it is hidden.
  */
-function Value({ entry }: { entry: VaultEntry }) {
+function Value({ entry, reveal }: { entry: VaultEntry; reveal: Reveal }) {
 	const t = useTranslations("admin.vault");
-	if (entry.value === "") return t("emptyValue");
-	if (entry.value !== null) return <Mono text={entry.value} />;
+	const value = shownValue({ entry, revealed: reveal.value });
+	if (value === "") return t("emptyValue");
+	if (value !== null) return <Mono text={value} />;
+	if (reveal.failed) return <span className="text-error">{t("revealFailed")}</span>;
 	if (entry.hint !== null) return <Mono text={`••••${entry.hint}`} />;
 	return t("hidden");
 }

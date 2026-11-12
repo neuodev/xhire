@@ -28,6 +28,7 @@ import {
 	NewVaultTokenSchema,
 	VAULT_ENVS,
 	type VaultAccess,
+	VaultAccessRowSchema,
 	VaultAccessSchema,
 	type VaultAction,
 	type VaultChange,
@@ -54,9 +55,10 @@ import {
 
 /**
  * Our vault (vault_entries, vault_workspaces, vault_entry_workspaces, vault_tokens,
- * vault_token_envs, vault_access; see migrations/0027_vault.sql, 0028_vault_workspaces.sql and
- * 0037_vault_token_envs.sql): each environment's settings, encrypted under the key the caller gives
- * (cipher.ts, from VAULT_KEY), each for some of the workspaces our admins declare or for every one,
+ * vault_token_envs, vault_access; see migrations/0027_vault.sql, 0028_vault_workspaces.sql,
+ * 0037_vault_token_envs.sql and 0068_vault_reveal.sql): each environment's settings, encrypted
+ * under the key the caller gives (cipher.ts, from VAULT_KEY), each for some of the workspaces our
+ * admins declare or for every one,
  * the tokens that pull them, each from one environment or several, and the log of every access.
  *
  * A workspace never has two values for one name: an environment holds a name once for every
@@ -113,6 +115,29 @@ export class Vault {
 	}
 
 	/**
+	 * The entry's value, as the admin reads it on /admin/vault, a secret's too: logged as their
+	 * reveal before it is opened, so no value is read unlogged; null, logging nothing, when there is
+	 * no such entry.
+	 *   DIGITALOCEAN_TOKEN "dop_v1_…d242" → reveal({ id, … }) → "dop_v1_…d242", logged as a reveal
+	 */
+	async reveal({
+		id,
+		key,
+		userId,
+		origin,
+	}: {
+		id: VaultEntryId;
+		key: CryptoKey;
+		userId: UserId;
+		origin: VaultOrigin;
+	}): Promise<string | null> {
+		const found = await byId(VaultEntryIdSchema.parse(id)).selectAll().executeTakeFirst();
+		if (found === undefined) return null;
+		await logged([record({ action: "reveal", userId, env: found.env, name: found.name, origin })]);
+		return unseal({ key, slot: found, sealed: found.sealed });
+	}
+
+	/**
 	 * Adds the entry, as the admin, and gives it; "taken" when one of its workspaces already has a
 	 * value for its name in its environment (or, for every workspace, when one is for every
 	 * workspace already). Its workspaces must be declared.
@@ -155,9 +180,15 @@ export class Vault {
 	}
 
 	/**
-	 * Changes the entry's value, its note, its workspaces, or some of them, as the admin, and gives
-	 * it; "missing" when there is no such entry, "taken" when one of its new workspaces already has
-	 * a value for its name. Its kind stays as it is.
+	 * Changes the entry's name, value, note, workspaces, or some of them, as the admin, and gives
+	 * it; "missing" when there is no such entry, "taken" when, under its new name or in its new
+	 * workspaces, one of them already has a value for that name. Its kind stays as it is.
+	 *
+	 * A new name moves the value with it, sealed again under the new name, as a value is bound to
+	 * its slot (cipher.ts), and is written over the log's past rows for the old name in the
+	 * environment, so the entry's history reads under the name it has now.
+	 *   DO_TOKEN in production, renamed DIGITALOCEAN_TOKEN → its value kept, and every logged
+	 *   access to production's DO_TOKEN now names DIGITALOCEAN_TOKEN
 	 */
 	async update({
 		change,
@@ -170,18 +201,34 @@ export class Vault {
 		userId: UserId;
 		origin: VaultOrigin;
 	}): Promise<VaultEntry | "missing" | "taken"> {
-		const { id, value, note, workspaces } = VaultChangeSchema.parse(change);
+		const parsed = VaultChangeSchema.parse(change);
+		const { id, value, note, workspaces } = parsed;
 		const found = await byId(id).selectAll().executeTakeFirst();
 		if (found === undefined) return "missing";
-		const { env, name } = found;
-		if (workspaces !== undefined && (await clashes({ env, name, workspaces, except: id })))
-			return "taken";
+		const env = found.env;
+
+		/** The name it has after the change: the new one, else the one it has. */
+		const name = nameAfter({ entry: found, name: parsed.name });
+
+		const taken = await clashesAfter({ entry: found, name, workspaces });
+		if (taken) return "taken";
+
+		/** The columns that change: who changed it and when, then each field the change sets. */
 		const fields: Updateable<Tables["vaultEntries"]> = { updatedBy: userId, updatedAt: Date.now() };
-		if (value !== undefined) fields.sealed = await seal({ key, slot: { env, name }, value });
+		if (name !== found.name) fields.name = name;
+		const sealed = await resealed({ key, entry: found, name, value });
+		if (sealed !== null) fields.sealed = sealed;
 		if (note !== undefined) fields.note = note;
 		if (workspaces !== undefined) fields.scoped = scopedOf(workspaces);
+
+		/**
+		 * The log is written only while the entry is there: one removed since it was read changes
+		 * nothing, so nothing is logged or renamed for it.
+		 */
+		const there = exists(byId(id).select("id"));
 		await logged([
-			record({ action: "update", userId, env, name, origin, when: exists(byId(id).select("id")) }),
+			...renamedInLog({ env, from: found.name, to: name, when: there }),
+			record({ action: "update", userId, env, name, origin, when: there }),
 			db.updateTable("vaultEntries").set(fields).where("id", "=", id),
 			...movedTo({ id, workspaces }),
 		]);
@@ -606,12 +653,13 @@ const ACCESS_COLUMNS = [
 ] as const;
 
 /**
- * The statement that logs the access. With `when`, it is an INSERT … SELECT that inserts only
- * when the condition holds, so a batch logs a change only if it is made:
+ * The statement that logs the access, its row held to the log's rules (VaultAccessRowSchema): a
+ * pull by an admin, say, throws before anything is written. With `when`, it is an INSERT … SELECT
+ * that inserts only when the condition holds, so a batch logs a change only if it is made:
  *   record({ action: "delete", …, when: exists(entry) })  → logged only if the entry was there
  */
 function record({ action, userId, tokenId, env, name, workspace, origin, when }: Logged) {
-	const row: Selectable<Tables["vaultAccess"]> = {
+	const row: Selectable<Tables["vaultAccess"]> = VaultAccessRowSchema.parse({
 		id: newVaultAccessId(),
 		action,
 		userId: userOf(userId),
@@ -621,7 +669,7 @@ function record({ action, userId, tokenId, env, name, workspace, origin, when }:
 		workspace: orNull(workspace),
 		...VaultOriginSchema.parse(origin),
 		createdAt: Date.now(),
-	};
+	});
 	if (when === undefined) return db.insertInto("vaultAccess").values(row);
 	return db
 		.insertInto("vaultAccess")
@@ -755,6 +803,106 @@ function movedTo({ id, workspaces }: { id: VaultEntryId; workspaces: string[] | 
 		...workspaces.map((workspace) =>
 			db.insertInto("vaultEntryWorkspaces").values({ entryId: id, workspace }),
 		),
+	];
+}
+
+/** An entry's row, as a change reads it before making it. */
+type EntryRow = Selectable<Tables["vaultEntries"]>;
+
+/**
+ * The name an entry has after a change: the one it sets, else the one it has.
+ *   DO_TOKEN, renamed DIGITALOCEAN_TOKEN → DIGITALOCEAN_TOKEN;  DO_TOKEN, no name → DO_TOKEN
+ */
+function nameAfter({ entry, name }: { entry: EntryRow; name: string | undefined }): string {
+	if (name === undefined) return entry.name;
+	return name;
+}
+
+/**
+ * Whether the entry, under its name and in its workspaces after a change, would give one of them
+ * a second value for that name (clashes()). Only a new name or new workspaces can; a change of
+ * neither is never checked.
+ *   DO_TOKEN for infra, renamed LIVEKIT_URL while LIVEKIT_URL is for every workspace → false
+ *   DO_TOKEN for infra, renamed LIVEKIT_URL while LIVEKIT_URL is for infra           → true
+ */
+async function clashesAfter({
+	entry,
+	name,
+	workspaces,
+}: {
+	entry: EntryRow;
+	name: string;
+	workspaces: string[] | undefined;
+}): Promise<boolean> {
+	if (name === entry.name && workspaces === undefined) return false;
+	const kept = await workspacesAfter({ entry, workspaces });
+	return clashes({ env: entry.env, name, workspaces: kept, except: entry.id });
+}
+
+/** The workspaces an entry is for after a change: the ones it sets, else the ones it has. */
+async function workspacesAfter({
+	entry,
+	workspaces,
+}: {
+	entry: EntryRow;
+	workspaces: string[] | undefined;
+}): Promise<string[]> {
+	if (workspaces !== undefined) return workspaces;
+	return workspacesOf(await workspacesIn(entry.env), entry.id);
+}
+
+/**
+ * The entry's value as a change seals it: the new value under its name after the change; with no
+ * new value but a new name, the value it has, opened under the old name and sealed under the new;
+ * null when neither changes, keeping the sealed value as it is.
+ *   value "sk-new"                    → "sk-new" sealed as production/DO_TOKEN
+ *   DO_TOKEN renamed DIGITALOCEAN_TOKEN → its value sealed again as production/DIGITALOCEAN_TOKEN
+ *   a note alone                      → null
+ */
+async function resealed({
+	key,
+	entry,
+	name,
+	value,
+}: {
+	key: CryptoKey;
+	entry: EntryRow;
+	name: string;
+	value: string | undefined;
+}): Promise<string | null> {
+	const slot = { env: entry.env, name };
+	if (value !== undefined) return seal({ key, slot, value });
+	if (name === entry.name) return null;
+	const kept = await unseal({ key, slot: entry, sealed: entry.sealed });
+	return seal({ key, slot, value: kept });
+}
+
+/**
+ * The statement writing a new name over the log's rows for the old one in the environment, while
+ * `when` holds; none when the name stays. Every entry of that name there shares those rows, so a
+ * name some workspaces hold apart moves its others' history with it.
+ *   production's DO_TOKEN renamed DIGITALOCEAN_TOKEN → its views, reveals, pulls and changes there
+ *   now name DIGITALOCEAN_TOKEN; staging's DO_TOKEN keeps its own
+ */
+function renamedInLog({
+	env,
+	from,
+	to,
+	when,
+}: {
+	env: VaultEnv;
+	from: string;
+	to: string;
+	when: Expression<SqlBool>;
+}) {
+	if (from === to) return [];
+	return [
+		db
+			.updateTable("vaultAccess")
+			.set({ name: to })
+			.where("env", "=", env)
+			.where("name", "=", from)
+			.where(when),
 	];
 }
 

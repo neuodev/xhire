@@ -7,9 +7,9 @@ import {
 import { z } from "zod";
 
 /**
- * Our vault (migrations/0027_vault.sql, 0028_vault_workspaces.sql, 0037_vault_token_envs.sql): the
- * settings each environment runs with, the tokens that pull them (each from one environment or
- * several), and the log of every access to either.
+ * Our vault (migrations/0027_vault.sql, 0028_vault_workspaces.sql, 0037_vault_token_envs.sql,
+ * 0068_vault_reveal.sql): the settings each environment runs with, the tokens that pull them (each
+ * from one environment or several), and the log of every access to either.
  */
 
 /** The environments the vault keeps settings for. */
@@ -49,9 +49,12 @@ export type VaultKind = (typeof VAULT_KINDS)[number];
 /**
  * What an access did:
  *   view          an admin listed an environment's entries (variables' values, secrets' names)
+ *   reveal        an admin read one secret's value on /admin/vault
  *   pull          a token read one entry's value, as ./start.sh and a release do
  *   create        an admin added an entry
- *   update        an admin changed an entry's value or note
+ *   update        an admin changed an entry's name, value, note or workspaces; a new name is
+ *                 written over the entry's past rows too, so its history reads under the name it
+ *                 has now
  *   generate      an admin had a fresh random value made for an entry (no longer offered; kept for
  *                 the rows that record it)
  *   delete        an admin removed an entry
@@ -64,6 +67,7 @@ export type VaultKind = (typeof VAULT_KINDS)[number];
  */
 export const VAULT_ACTIONS = [
 	"view",
+	"reveal",
 	"pull",
 	"create",
 	"update",
@@ -159,21 +163,28 @@ export const NewVaultEntrySchema = z.strictObject({
 export type NewVaultEntry = z.input<typeof NewVaultEntrySchema>;
 
 /**
- * A change to an entry, by its id: a new value, a new note (null to clear it), new workspaces, or
- * any of them; what is left out is kept. Its kind stays: a secret turned variable would show its
- * value.
+ * A change to an entry, by its id: a new name, a new value, a new note (null to clear it), new
+ * workspaces, or any of them; what is left out is kept. Its kind stays: a secret turned variable
+ * would show its value.
+ *   { id, name: "DO_TOKEN" }                  → renamed, all else kept
+ *   { id, value: "sk-new", note: null }       → new value, note cleared
+ *   { id }                                    → invalid: it changes nothing
  */
 export const VaultChangeSchema = z
 	.strictObject({
 		id: VaultEntryIdSchema,
+		name: VaultNameSchema.optional(),
 		value: VaultValueSchema.optional(),
 		note: NoteSchema.nullable().optional(),
 		workspaces: VaultEntryWorkspacesSchema.optional(),
 	})
 	.refine(
 		(change) =>
-			change.value !== undefined || change.note !== undefined || change.workspaces !== undefined,
-		{ message: "A change sets a value, a note, workspaces, or some of them" },
+			change.name !== undefined ||
+			change.value !== undefined ||
+			change.note !== undefined ||
+			change.workspaces !== undefined,
+		{ message: "A change sets a name, a value, a note, workspaces, or some of them" },
 	);
 
 export type VaultChange = z.input<typeof VaultChangeSchema>;
@@ -254,6 +265,36 @@ export const VaultAccessSchema = z.strictObject({
 });
 
 export type VaultAccess = z.infer<typeof VaultAccessSchema>;
+
+/** The actions a token does; an admin does every other one. */
+const TOKEN_ACTIONS: readonly VaultAction[] = ["pull", "deny"];
+
+/** The actions that name the token they did or were done to. */
+const ACTIONS_WITH_TOKEN: readonly VaultAction[] = ["pull", "create-token", "revoke-token"];
+
+/** The actions that name the workspace they were done to. */
+const ACTIONS_WITH_WORKSPACE: readonly VaultAction[] = ["create-workspace", "delete-workspace"];
+
+/**
+ * An access as it is written to the log: what VaultAccessSchema reads, held to the rules the table
+ * kept as CHECKs before 0068_vault_reveal.sql moved them here.
+ *   a pull or a denial is a token's, so names no admin; every other action is an admin's
+ *     { action: "reveal", userId: "user_2Z…" } → valid;  { action: "pull", userId: "user_2Z…" } → invalid
+ *   a pull, a token made or a token revoked names its token
+ *     { action: "create-token", tokenId: null } → invalid
+ *   a workspace added or removed names it
+ *     { action: "delete-workspace", workspace: null } → invalid
+ */
+export const VaultAccessRowSchema = VaultAccessSchema.refine(
+	(row) => TOKEN_ACTIONS.includes(row.action) === (row.userId === null),
+	{ message: "A pull or a denial is a token's; every other action an admin's" },
+)
+	.refine((row) => !ACTIONS_WITH_TOKEN.includes(row.action) || row.tokenId !== null, {
+		message: "A pull, or a token made or revoked, names its token",
+	})
+	.refine((row) => !ACTIONS_WITH_WORKSPACE.includes(row.action) || row.workspace !== null, {
+		message: "A workspace added or removed is named",
+	});
 
 /**
  * What a token's pull gives: the environment it pulled, the workspace it asked for (null for
