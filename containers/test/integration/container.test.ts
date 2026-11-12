@@ -4,7 +4,7 @@
  * container runtime in workerd's tests.
  */
 import { env, exports } from "cloudflare:workers";
-import { containerOf, runtime } from "@test/container";
+import { readContainerByName, runtime } from "@test/container";
 import { buildRequest } from "@test/request";
 import { describe, expect, it, vi } from "vitest";
 
@@ -38,27 +38,27 @@ describe("an engine worker asked for", () => {
 	it("starts with the engine's secrets, Redis's password among them, on either deployment", async () => {
 		await invoke("engine-main");
 		await invoke("engine-media");
-		expect(containerOf(env.ENGINE_MAIN_V1, FIRST_INSTANCE).starts).toEqual([
+		expect(readContainerByName(env.ENGINE_MAIN_V1, FIRST_INSTANCE).starts).toEqual([
 			{ envVars: ENGINE_ENV },
 		]);
-		const media = containerOf(env.ENGINE_MEDIA_V1, FIRST_INSTANCE);
+		const media = readContainerByName(env.ENGINE_MEDIA_V1, FIRST_INSTANCE);
 		expect(media.starts).toEqual([{ envVars: ENGINE_ENV }]);
 	});
 
 	it("is not started again while it runs, or once healthy", async () => {
 		await invoke("engine-main");
 		await invoke("engine-main");
-		containerOf(env.ENGINE_MAIN_V1, FIRST_INSTANCE).status = "healthy";
+		readContainerByName(env.ENGINE_MAIN_V1, FIRST_INSTANCE).status = "healthy";
 		const again = await invoke("engine-main");
 		expect(again.status).toBe(202);
-		expect(containerOf(env.ENGINE_MAIN_V1, FIRST_INSTANCE).starts).toHaveLength(1);
+		expect(readContainerByName(env.ENGINE_MAIN_V1, FIRST_INSTANCE).starts).toHaveLength(1);
 	});
 
 	it("is started anew once it stopped", async () => {
 		await invoke("engine-main");
-		containerOf(env.ENGINE_MAIN_V1, FIRST_INSTANCE).status = "stopped";
+		readContainerByName(env.ENGINE_MAIN_V1, FIRST_INSTANCE).status = "stopped";
 		await invoke("engine-main");
-		expect(containerOf(env.ENGINE_MAIN_V1, FIRST_INSTANCE).starts).toHaveLength(2);
+		expect(readContainerByName(env.ENGINE_MAIN_V1, FIRST_INSTANCE).starts).toHaveLength(2);
 	});
 
 	it("fails the request when it would not start, its error logged", async () => {

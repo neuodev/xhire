@@ -4,8 +4,8 @@
  * runtime in workerd's tests.
  */
 import { env } from "cloudflare:workers";
-import { containerOf, runtime } from "@test/container";
-import { room } from "@test/ids";
+import { readContainerByName, runtime } from "@test/container";
+import { newRoomId } from "@test/ids";
 import { buildRequest } from "@test/request";
 import { describe, expect, it, vi } from "vitest";
 
@@ -53,12 +53,12 @@ describe("POST /egress", () => {
 	});
 
 	it("answers 204 once the room's Egress is up", async () => {
-		const id = room();
+		const id = newRoomId();
 		const body = JSON.stringify({ room: id });
 		const request = buildRequest({ path: "/egress", token: env.EGRESS_TOKEN, body });
 		const response = await worker.fetch(request, env);
 		expect(response.status).toBe(204);
-		expect(containerOf(env.EGRESS, id).status).toBe("healthy");
+		expect(readContainerByName(env.EGRESS, id).status).toBe("healthy");
 	});
 });
 
@@ -94,19 +94,19 @@ describe("the compute provider's request", () => {
 		const request = buildRequest({ path: "/", token: env.WORKER_CONTROLLER_TOKEN, body });
 		const response = await worker.fetch(request, env);
 		expect(response.status).toBe(204);
-		expect(containerOf(env.ENGINE_MAIN_V1, FIRST_INSTANCE).starts).toEqual([]);
+		expect(readContainerByName(env.ENGINE_MAIN_V1, FIRST_INSTANCE).starts).toEqual([]);
 	});
 
 	it("answers 202 once it has started a worker of the build's deployment", async () => {
 		const token = env.WORKER_CONTROLLER_TOKEN;
 		const engine = await worker.fetch(buildRequest({ path: "/", token, body: INVOKE_BODY }), env);
 		expect(engine.status).toBe(202);
-		expect(containerOf(env.ENGINE_MAIN_V1, FIRST_INSTANCE).status).toBe("running");
+		expect(readContainerByName(env.ENGINE_MAIN_V1, FIRST_INSTANCE).status).toBe("running");
 
 		const body = JSON.stringify({ ...INVOKE, deployment: "engine-media" });
 		const media = await worker.fetch(buildRequest({ path: "/", token, body }), env);
 		expect(media.status).toBe(202);
-		expect(containerOf(env.ENGINE_MEDIA_V1, FIRST_INSTANCE).status).toBe("running");
+		expect(readContainerByName(env.ENGINE_MEDIA_V1, FIRST_INSTANCE).status).toBe("running");
 	});
 
 	it("fails when the worker's container would not start", async () => {

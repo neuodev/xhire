@@ -6,12 +6,12 @@
 import { runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { answerAgent, answerNeverRegistered, answerRegisteringLate } from "@test/agent";
-import { answerNothing, containerOf, runtime } from "@test/container";
-import { container } from "@test/ids";
+import { answerNothing, readContainerByName, runtime } from "@test/container";
+import { buildContainerId } from "@test/ids";
 import { describe, expect, it, vi } from "vitest";
 
 /** The container every test wakes: voice-agent-0. */
-const NAME = container(0);
+const NAME = buildContainerId(0);
 
 /** The agent's health check, which says whether it registered with LiveKit. */
 const HEALTH_URL = "http://agent:8081/";
@@ -46,7 +46,7 @@ describe("wake", () => {
 	it("starts the agent under its container's name, returning once it is registered", async () => {
 		runtime.answer = answerAgent(0);
 		await runInDurableObject(stubAgent(), (agent) => agent.wake(NAME));
-		const woken = containerOf(env.VOICE_AGENTS, NAME);
+		const woken = readContainerByName(env.VOICE_AGENTS, NAME);
 		expect(woken.starts).toEqual([{ envVars: AGENT_ENV }]);
 		expect(woken.requests).toEqual([HEALTH_URL]);
 	});
@@ -54,7 +54,7 @@ describe("wake", () => {
 	it("asks again a second later while the agent is not registered yet", async () => {
 		runtime.answer = answerRegisteringLate();
 		await runInDurableObject(stubAgent(), (agent) => agent.wake(NAME));
-		expect(containerOf(env.VOICE_AGENTS, NAME).requests).toEqual([HEALTH_URL, HEALTH_URL]);
+		expect(readContainerByName(env.VOICE_AGENTS, NAME).requests).toEqual([HEALTH_URL, HEALTH_URL]);
 	});
 
 	it("throws once the agent has not registered in a minute", async () => {
@@ -71,18 +71,18 @@ describe("retire", () => {
 	it("leaves an agent running a call to finish it", async () => {
 		runtime.answer = answerAgent(1);
 		await runInDurableObject(stubAgent(), (agent) => agent.retire());
-		expect(containerOf(env.VOICE_AGENTS, NAME).requests).toEqual([WORKER_URL]);
-		expect(containerOf(env.VOICE_AGENTS, NAME).stops).toBe(0);
+		expect(readContainerByName(env.VOICE_AGENTS, NAME).requests).toEqual([WORKER_URL]);
+		expect(readContainerByName(env.VOICE_AGENTS, NAME).stops).toBe(0);
 	});
 
 	it("stops an agent running no call, or not answering", async () => {
 		runtime.answer = answerAgent(0);
 		await runInDurableObject(stubAgent(), (agent) => agent.retire());
-		expect(containerOf(env.VOICE_AGENTS, NAME).stops).toBe(1);
+		expect(readContainerByName(env.VOICE_AGENTS, NAME).stops).toBe(1);
 
 		runtime.answer = answerNothing;
 		await runInDurableObject(stubAgent(), (agent) => agent.retire());
-		expect(containerOf(env.VOICE_AGENTS, NAME).stops).toBe(2);
+		expect(readContainerByName(env.VOICE_AGENTS, NAME).stops).toBe(2);
 	});
 });
 
@@ -90,19 +90,19 @@ describe("onActivityExpired", () => {
 	it("waits for the next check while the agent runs a call", async () => {
 		runtime.answer = answerAgent(2);
 		await runInDurableObject(stubAgent(), (agent) => agent.onActivityExpired());
-		expect(containerOf(env.VOICE_AGENTS, NAME).renewals).toBe(1);
-		expect(containerOf(env.VOICE_AGENTS, NAME).stops).toBe(0);
+		expect(readContainerByName(env.VOICE_AGENTS, NAME).renewals).toBe(1);
+		expect(readContainerByName(env.VOICE_AGENTS, NAME).stops).toBe(0);
 	});
 
 	it("stops an agent running no call, or not answering", async () => {
 		runtime.answer = answerAgent(0);
 		await runInDurableObject(stubAgent(), (agent) => agent.onActivityExpired());
-		expect(containerOf(env.VOICE_AGENTS, NAME).stops).toBe(1);
+		expect(readContainerByName(env.VOICE_AGENTS, NAME).stops).toBe(1);
 
 		runtime.answer = answerNothing;
 		await runInDurableObject(stubAgent(), (agent) => agent.onActivityExpired());
-		expect(containerOf(env.VOICE_AGENTS, NAME).stops).toBe(2);
-		expect(containerOf(env.VOICE_AGENTS, NAME).renewals).toBe(0);
+		expect(readContainerByName(env.VOICE_AGENTS, NAME).stops).toBe(2);
+		expect(readContainerByName(env.VOICE_AGENTS, NAME).renewals).toBe(0);
 	});
 });
 

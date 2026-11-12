@@ -16,7 +16,7 @@ const WORKER_PATH = "/worker";
 const UrlSchema = z.url().transform((url) => new URL(url).pathname);
 
 /** Whether `url` asks for the agent's jobs: http://agent:8081/worker → true; …/ → false. */
-function asksForJobs(url: string): boolean {
+function isJobsRequest(url: string): boolean {
 	return UrlSchema.parse(url) === WORKER_PATH;
 }
 
@@ -34,7 +34,7 @@ function answerJobs(jobs: number): Response {
  */
 export function answerAgent(jobs: number): (url: string) => Promise<Response> {
 	return async (url) => {
-		if (asksForJobs(url)) return answerJobs(jobs);
+		if (isJobsRequest(url)) return answerJobs(jobs);
 		return new Response(null, { status: 200 });
 	};
 }

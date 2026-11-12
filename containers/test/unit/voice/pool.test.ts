@@ -7,8 +7,8 @@
 import { runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { answerAgent } from "@test/agent";
-import { containerOf, runtime } from "@test/container";
-import { container, room } from "@test/ids";
+import { readContainerByName, runtime } from "@test/container";
+import { buildContainerId, newRoomId } from "@test/ids";
 import { fakeLiveKit, refuseLiveKit } from "@test/livekit";
 import { CALLS_PER_CONTAINER, type LiveKitRoomId, LiveKitRoomIdSchema } from "@xhire/common";
 import { flatMap, keys, map, times } from "remeda";
@@ -42,7 +42,7 @@ const LIST_ROOMS_URL = "http://localhost:7880/twirp/livekit.RoomService/ListRoom
 
 /** One new room seated on the container numbered `index`, taken at `taken`. */
 function seatOne({ index, taken }: { index: number; taken: number }): [LiveKitRoomId, Seat] {
-	return [room(), { container: container(index), taken }];
+	return [newRoomId(), { container: buildContainerId(index), taken }];
 }
 
 /**
@@ -77,7 +77,7 @@ function seatEveryContainer(): SeatByRoom {
 }
 
 /** The one room `seatByRoom` holds, which a test seated alone. */
-function onlyRoom(seatByRoom: SeatByRoom): LiveKitRoomId {
+function readOnlyRoom(seatByRoom: SeatByRoom): LiveKitRoomId {
 	const [only] = map(keys(seatByRoom), (id) => LiveKitRoomIdSchema.parse(id));
 	if (only === undefined) throw new Error("expected one seated room");
 	return only;
@@ -106,9 +106,9 @@ describe("CONTAINERS", () => {
 describe("countRooms", () => {
 	it("counts the rooms a container holds, and none for one it does not", () => {
 		const seatByRoom = seat({ count: { 0: 2, 1: 1 } });
-		expect(countRooms(seatByRoom, container(0))).toBe(2);
-		expect(countRooms(seatByRoom, container(1))).toBe(1);
-		expect(countRooms(seatByRoom, container(5))).toBe(0);
+		expect(countRooms(seatByRoom, buildContainerId(0))).toBe(2);
+		expect(countRooms(seatByRoom, buildContainerId(1))).toBe(1);
+		expect(countRooms(seatByRoom, buildContainerId(5))).toBe(0);
 	});
 });
 
@@ -175,14 +175,14 @@ describe("VoiceAgentPool.assignVoiceAgent", () => {
 	it("seats a new room on the first container, wakes it, and sweeps in a minute", async () => {
 		const now = freezeNow();
 		runtime.answer = answerAgent(0);
-		const id = room();
+		const id = newRoomId();
 		await runInDurableObject(stubPool(), async (pool, state) => {
 			expect(await pool.assignVoiceAgent(id)).toBe("voice-agent-0");
 			const seated = { [id]: { container: "voice-agent-0", taken: now } };
 			expect(await state.storage.get(SEATS_KEY)).toEqual(seated);
 			expect(await state.storage.getAlarm()).toBe(now + SWEEP_MS);
 		});
-		const woken = containerOf(env.VOICE_AGENTS, container(0));
+		const woken = readContainerByName(env.VOICE_AGENTS, buildContainerId(0));
 		expect(woken.status).toBe("healthy");
 		expect(woken.starts.at(0)?.envVars?.VOICE_AGENT_CONTAINER).toBe("voice-agent-0");
 	});
@@ -192,8 +192,8 @@ describe("VoiceAgentPool.assignVoiceAgent", () => {
 		runtime.answer = answerAgent(0);
 		await runInDurableObject(stubPool(), async (pool, state) => {
 			await state.storage.setAlarm(now + SWEEP_MS / 2);
-			expect(await pool.assignVoiceAgent(room())).toBe("voice-agent-0");
-			expect(await pool.assignVoiceAgent(room())).toBe("voice-agent-0");
+			expect(await pool.assignVoiceAgent(newRoomId())).toBe("voice-agent-0");
+			expect(await pool.assignVoiceAgent(newRoomId())).toBe("voice-agent-0");
 			expect(await state.storage.getAlarm()).toBe(now + SWEEP_MS / 2);
 		});
 	});
@@ -202,25 +202,27 @@ describe("VoiceAgentPool.assignVoiceAgent", () => {
 		const now = freezeNow();
 		runtime.answer = answerAgent(0);
 		const seatByRoom = seat({ count: { 1: 1 }, minutesAgo: 10, now });
-		const id = onlyRoom(seatByRoom);
+		const id = readOnlyRoom(seatByRoom);
 		await runInDurableObject(stubPool(), async (pool, state) => {
 			await state.storage.put(SEATS_KEY, seatByRoom);
 			expect(await pool.assignVoiceAgent(id)).toBe("voice-agent-1");
 			const seated = { [id]: { container: "voice-agent-1", taken: now } };
 			expect(await state.storage.get(SEATS_KEY)).toEqual(seated);
 		});
-		expect(containerOf(env.VOICE_AGENTS, container(1)).status).toBe("healthy");
+		expect(readContainerByName(env.VOICE_AGENTS, buildContainerId(1)).status).toBe("healthy");
 	});
 
 	it("throws when every container is full, seating and waking nothing", async () => {
 		const full = seatEveryContainer();
 		await runInDurableObject(stubPool(), async (pool, state) => {
 			await state.storage.put(SEATS_KEY, full);
-			await expect(pool.assignVoiceAgent(room())).rejects.toThrow("Every agent container is full");
+			await expect(pool.assignVoiceAgent(newRoomId())).rejects.toThrow(
+				"Every agent container is full",
+			);
 			expect(await state.storage.get(SEATS_KEY)).toEqual(full);
 			expect(await state.storage.getAlarm()).toBeNull();
 		});
-		expect(containerOf(env.VOICE_AGENTS, container(0)).starts).toEqual([]);
+		expect(readContainerByName(env.VOICE_AGENTS, buildContainerId(0)).starts).toEqual([]);
 	});
 });
 
@@ -246,7 +248,7 @@ describe("VoiceAgentPool.alarm", () => {
 			expect(await state.storage.getAlarm()).toBe(now + SWEEP_MS);
 		});
 		expect(log).toHaveBeenCalledWith("could not list the agents' rooms", expect.any(Error));
-		expect(containerOf(env.VOICE_AGENTS, container(0)).stops).toBe(0);
+		expect(readContainerByName(env.VOICE_AGENTS, buildContainerId(0)).stops).toBe(0);
 	});
 
 	it("frees the seats of ended calls, retires the containers left idle, and sweeps again", async () => {
@@ -255,16 +257,19 @@ describe("VoiceAgentPool.alarm", () => {
 		const live = seat({ count: { 0: 1 }, minutesAgo: 30, now });
 		const ended = seat({ count: { 1: 1 }, minutesAgo: 20, now });
 		const lobby = seat({ count: { 2: 1 }, minutesAgo: 3, now });
-		const requests = fakeLiveKit([onlyRoom(live)]);
+		const requests = fakeLiveKit([readOnlyRoom(live)]);
 		await runInDurableObject(stubPool(), async (pool, state) => {
 			await state.storage.put(SEATS_KEY, { ...live, ...ended, ...lobby });
 			await pool.alarm();
 			expect(await state.storage.get(SEATS_KEY)).toEqual({ ...live, ...lobby });
 			expect(await state.storage.getAlarm()).toBe(now + SWEEP_MS);
 		});
-		const rooms = [onlyRoom(live), onlyRoom(ended), onlyRoom(lobby)];
+		const rooms = [readOnlyRoom(live), readOnlyRoom(ended), readOnlyRoom(lobby)];
 		expect(requests).toEqual([{ url: LIST_ROOMS_URL, names: rooms }]);
-		const stops = times(3, (index) => containerOf(env.VOICE_AGENTS, container(index)).stops);
+		const stops = times(
+			3,
+			(index) => readContainerByName(env.VOICE_AGENTS, buildContainerId(index)).stops,
+		);
 		expect(stops).toEqual([0, 1, 0]);
 	});
 
@@ -280,6 +285,6 @@ describe("VoiceAgentPool.alarm", () => {
 			expect(await state.storage.get(SEATS_KEY)).toEqual({});
 			expect(await state.storage.getAlarm()).toBeNull();
 		});
-		expect(containerOf(env.VOICE_AGENTS, container(0)).stops).toBe(1);
+		expect(readContainerByName(env.VOICE_AGENTS, buildContainerId(0)).stops).toBe(1);
 	});
 });

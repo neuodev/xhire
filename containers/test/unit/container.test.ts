@@ -4,7 +4,7 @@
  */
 import { runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { containerOf, runtime } from "@test/container";
+import { readContainerByName, runtime } from "@test/container";
 import { describe, expect, it, vi } from "vitest";
 
 /** The name every test's engine container goes by. */
@@ -29,7 +29,7 @@ const ENGINE_ENV = {
 describe("startEngine", () => {
 	it("starts the engine with its secrets, Redis's password among them", async () => {
 		await runInDurableObject(env.ENGINE_MAIN_V1.getByName(NAME), (engine) => engine.startEngine());
-		const container = containerOf(env.ENGINE_MAIN_V1, NAME);
+		const container = readContainerByName(env.ENGINE_MAIN_V1, NAME);
 		expect(container.starts).toEqual([{ envVars: ENGINE_ENV }]);
 		expect(container.status).toBe("running");
 	});
@@ -37,18 +37,20 @@ describe("startEngine", () => {
 	it("starts the engine-media worker the same way, from its own class", async () => {
 		const stub = env.ENGINE_MEDIA_V1.getByName(NAME);
 		await runInDurableObject(stub, (engine) => engine.startEngine());
-		expect(containerOf(env.ENGINE_MEDIA_V1, NAME).starts).toEqual([{ envVars: ENGINE_ENV }]);
+		expect(readContainerByName(env.ENGINE_MEDIA_V1, NAME).starts).toEqual([
+			{ envVars: ENGINE_ENV },
+		]);
 	});
 
 	it("starts nothing in a container already running or healthy", async () => {
 		const stub = env.ENGINE_MAIN_V1.getByName(NAME);
 		await runInDurableObject(stub, (engine) => engine.startEngine());
 		await runInDurableObject(stub, (engine) => engine.startEngine());
-		expect(containerOf(env.ENGINE_MAIN_V1, NAME).starts).toHaveLength(1);
+		expect(readContainerByName(env.ENGINE_MAIN_V1, NAME).starts).toHaveLength(1);
 
-		containerOf(env.ENGINE_MAIN_V1, NAME).status = "healthy";
+		readContainerByName(env.ENGINE_MAIN_V1, NAME).status = "healthy";
 		await runInDurableObject(stub, (engine) => engine.startEngine());
-		expect(containerOf(env.ENGINE_MAIN_V1, NAME).starts).toHaveLength(1);
+		expect(readContainerByName(env.ENGINE_MAIN_V1, NAME).starts).toHaveLength(1);
 	});
 
 	it("passes on a start that failed, once logged", async () => {

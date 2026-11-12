@@ -6,9 +6,9 @@
  */
 import { runDurableObjectAlarm } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
-import { answerNothing, containerOf, runtime } from "@test/container";
+import { answerNothing, readContainerByName, runtime } from "@test/container";
 import { answerHealth } from "@test/egress";
-import { room } from "@test/ids";
+import { newRoomId } from "@test/ids";
 import { buildRequest } from "@test/request";
 import { describe, expect, it, vi } from "vitest";
 
@@ -17,7 +17,7 @@ const HEALTH_URL = "http://egress:8080/";
 
 /** Wakes the Egress of a new room, as our agent does before recording it: returns the room. */
 async function wakeEgress(): Promise<string> {
-	const id = room();
+	const id = newRoomId();
 	const body = JSON.stringify({ room: id });
 	const request = buildRequest({ path: "/egress", token: env.EGRESS_TOKEN, body });
 	const response = await exports.default.fetch(request);
@@ -27,7 +27,7 @@ async function wakeEgress(): Promise<string> {
 
 /** The settings the Egress woken for `id` was started with, as Egress reads them. */
 function readConfig(id: string) {
-	const config = containerOf(env.EGRESS, id).starts.at(0)?.envVars?.EGRESS_CONFIG_BODY;
+	const config = readContainerByName(env.EGRESS, id).starts.at(0)?.envVars?.EGRESS_CONFIG_BODY;
 	if (config === undefined) throw new Error(`the Egress of ${id} was not started`);
 	return JSON.parse(config);
 }
@@ -73,7 +73,7 @@ describe("an Egress's idle check", () => {
 		const id = await wakeEgress();
 		runtime.answer = answerHealth(2);
 		expect(await runDurableObjectAlarm(env.EGRESS.getByName(id))).toBe(true);
-		const egress = containerOf(env.EGRESS, id);
+		const egress = readContainerByName(env.EGRESS, id);
 		expect(egress.requests).toEqual([HEALTH_URL]);
 		expect(egress.renewals).toBe(1);
 		expect(egress.status).toBe("healthy");
@@ -83,14 +83,14 @@ describe("an Egress's idle check", () => {
 		const id = await wakeEgress();
 		runtime.answer = answerHealth(0);
 		await runDurableObjectAlarm(env.EGRESS.getByName(id));
-		expect(containerOf(env.EGRESS, id).status).toBe("stopped");
+		expect(readContainerByName(env.EGRESS, id).status).toBe("stopped");
 	});
 
 	it("stops it when its health check does not answer", async () => {
 		const id = await wakeEgress();
 		runtime.answer = answerNothing;
 		await runDurableObjectAlarm(env.EGRESS.getByName(id));
-		expect(containerOf(env.EGRESS, id).status).toBe("stopped");
-		expect(containerOf(env.EGRESS, id).renewals).toBe(0);
+		expect(readContainerByName(env.EGRESS, id).status).toBe("stopped");
+		expect(readContainerByName(env.EGRESS, id).renewals).toBe(0);
 	});
 });

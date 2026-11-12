@@ -6,14 +6,14 @@
 import { exports } from "cloudflare:workers";
 import { answerAgent } from "@test/agent";
 import { runtime } from "@test/container";
-import { room } from "@test/ids";
+import { newRoomId } from "@test/ids";
 import { buildRequest } from "@test/request";
 import { VOICE_AGENT_ASSIGN_PATH } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 describe("VoiceAgentSeats.fetch", () => {
 	it("answers 404 to anything but POST to the assign path", async () => {
-		const body = JSON.stringify({ room: room() });
+		const body = JSON.stringify({ room: newRoomId() });
 		const requests = [
 			buildRequest({ path: VOICE_AGENT_ASSIGN_PATH, method: "GET" }),
 			buildRequest({ path: "/voice-agents/release", body }),
@@ -36,7 +36,7 @@ describe("VoiceAgentSeats.fetch", () => {
 
 	it("answers 200 with the container seated, once its agent is registered", async () => {
 		runtime.answer = answerAgent(0);
-		const body = JSON.stringify({ room: room() });
+		const body = JSON.stringify({ room: newRoomId() });
 		const request = buildRequest({ path: VOICE_AGENT_ASSIGN_PATH, body });
 		const response = await exports.VoiceAgentSeats.fetch(request);
 		expect(response.status).toBe(200);

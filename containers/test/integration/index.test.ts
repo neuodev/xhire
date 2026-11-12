@@ -5,8 +5,8 @@
  * workerd's tests.
  */
 import { env, exports } from "cloudflare:workers";
-import { containerOf } from "@test/container";
-import { room } from "@test/ids";
+import { readContainerByName } from "@test/container";
+import { newRoomId } from "@test/ids";
 import { buildRequest } from "@test/request";
 import { describe, expect, it } from "vitest";
 
@@ -44,7 +44,7 @@ describe("the Worker's route", () => {
 
 describe("our agent waking an interview's Egress", () => {
 	it("is refused 403 with the Worker Controller's token, or none", async () => {
-		const body = JSON.stringify({ room: room() });
+		const body = JSON.stringify({ room: newRoomId() });
 		const requests = [
 			buildRequest({ path: "/egress", token: env.WORKER_CONTROLLER_TOKEN, body }),
 			buildRequest({ path: "/egress", body }),
@@ -64,12 +64,12 @@ describe("our agent waking an interview's Egress", () => {
 	});
 
 	it("gets 204 once the room's Egress is up, the same container for the same room", async () => {
-		const id = room();
+		const id = newRoomId();
 		const first = await send(wakeEgress(JSON.stringify({ room: id })));
 		const again = await send(wakeEgress(JSON.stringify({ room: id })));
 		expect([first.status, again.status]).toEqual([204, 204]);
-		expect(containerOf(env.EGRESS, id).status).toBe("healthy");
-		expect(containerOf(env.EGRESS, id).starts).toHaveLength(1);
+		expect(readContainerByName(env.EGRESS, id).status).toBe("healthy");
+		expect(readContainerByName(env.EGRESS, id).starts).toHaveLength(1);
 	});
 });
 
@@ -112,8 +112,8 @@ describe("the Worker Controller asking for an engine worker", () => {
 		}));
 		const responses = await Promise.all(checks.map((body) => send(invoke(JSON.stringify(body)))));
 		expect(responses.map((response) => response.status)).toEqual([204, 204]);
-		expect(containerOf(env.ENGINE_MAIN_V1, FIRST_INSTANCE).starts).toEqual([]);
-		expect(containerOf(env.ENGINE_MEDIA_V1, FIRST_INSTANCE).starts).toEqual([]);
+		expect(readContainerByName(env.ENGINE_MAIN_V1, FIRST_INSTANCE).starts).toEqual([]);
+		expect(readContainerByName(env.ENGINE_MEDIA_V1, FIRST_INSTANCE).starts).toEqual([]);
 	});
 
 	it("gets 202 once a worker of the deployment's build is starting", async () => {
@@ -121,7 +121,7 @@ describe("the Worker Controller asking for an engine worker", () => {
 		const engine = await send(invoke(JSON.stringify(INVOKE)));
 		const render = await send(invoke(JSON.stringify(media)));
 		expect([engine.status, render.status]).toEqual([202, 202]);
-		expect(containerOf(env.ENGINE_MAIN_V1, FIRST_INSTANCE).status).toBe("running");
-		expect(containerOf(env.ENGINE_MEDIA_V1, FIRST_INSTANCE).status).toBe("running");
+		expect(readContainerByName(env.ENGINE_MAIN_V1, FIRST_INSTANCE).status).toBe("running");
+		expect(readContainerByName(env.ENGINE_MEDIA_V1, FIRST_INSTANCE).status).toBe("running");
 	});
 });

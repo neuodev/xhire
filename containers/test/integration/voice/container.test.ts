@@ -7,18 +7,18 @@
 import { runDurableObjectAlarm } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { answerAgent, answerNeverRegistered, answerRegisteringLate } from "@test/agent";
-import { answerNothing, containerOf, runtime } from "@test/container";
-import { container, room } from "@test/ids";
+import { answerNothing, readContainerByName, runtime } from "@test/container";
+import { buildContainerId, newRoomId } from "@test/ids";
 import { buildRequest } from "@test/request";
 import { VOICE_AGENT_ASSIGN_PATH } from "@xhire/common";
 import { describe, expect, it, vi } from "vitest";
 
 /** The first container the pool seats a call on. */
-const FIRST = container(0);
+const FIRST = buildContainerId(0);
 
 /** Web asking for a voice agent for a new call: the entrypoint's answer. */
 function assignAgent(): Promise<Response> {
-	const body = JSON.stringify({ room: room() });
+	const body = JSON.stringify({ room: newRoomId() });
 	return exports.VoiceAgentSeats.fetch(buildRequest({ path: VOICE_AGENT_ASSIGN_PATH, body }));
 }
 
@@ -26,7 +26,7 @@ describe("a voice agent woken for a call", () => {
 	it("starts under its container's name, with the agent's secrets", async () => {
 		runtime.answer = answerAgent(0);
 		expect((await assignAgent()).status).toBe(200);
-		const envVars = containerOf(env.VOICE_AGENTS, FIRST).starts.at(0)?.envVars;
+		const envVars = readContainerByName(env.VOICE_AGENTS, FIRST).starts.at(0)?.envVars;
 		expect(envVars).toMatchObject({
 			VOICE_AGENT_CONTAINER: FIRST,
 			LIVEKIT_API_KEY: env.LIVEKIT_API_KEY,
@@ -40,7 +40,7 @@ describe("a voice agent woken for a call", () => {
 		runtime.answer = answerRegisteringLate();
 		const response = await assignAgent();
 		expect(await response.json()).toEqual({ container: FIRST });
-		expect(containerOf(env.VOICE_AGENTS, FIRST).requests).toHaveLength(2);
+		expect(readContainerByName(env.VOICE_AGENTS, FIRST).requests).toHaveLength(2);
 	});
 
 	it("fails the call's request when its agent never registers", async () => {
@@ -64,20 +64,20 @@ describe("a voice agent's own idle check", () => {
 		await assignAgent();
 		runtime.answer = answerAgent(1);
 		expect(await runDurableObjectAlarm(env.VOICE_AGENTS.getByName(FIRST))).toBe(true);
-		expect(containerOf(env.VOICE_AGENTS, FIRST).renewals).toBe(1);
-		expect(containerOf(env.VOICE_AGENTS, FIRST).status).toBe("healthy");
+		expect(readContainerByName(env.VOICE_AGENTS, FIRST).renewals).toBe(1);
+		expect(readContainerByName(env.VOICE_AGENTS, FIRST).status).toBe("healthy");
 	});
 
 	it("stops it once its agent runs no call, or does not answer", async () => {
 		runtime.answer = answerAgent(0);
 		await assignAgent();
 		await runDurableObjectAlarm(env.VOICE_AGENTS.getByName(FIRST));
-		expect(containerOf(env.VOICE_AGENTS, FIRST).status).toBe("stopped");
+		expect(readContainerByName(env.VOICE_AGENTS, FIRST).status).toBe("stopped");
 
 		runtime.answer = answerAgent(0);
 		await assignAgent();
 		runtime.answer = answerNothing;
 		await runDurableObjectAlarm(env.VOICE_AGENTS.getByName(FIRST));
-		expect(containerOf(env.VOICE_AGENTS, FIRST).stops).toBe(2);
+		expect(readContainerByName(env.VOICE_AGENTS, FIRST).stops).toBe(2);
 	});
 });

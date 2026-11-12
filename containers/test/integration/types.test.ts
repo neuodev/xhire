@@ -6,7 +6,7 @@
  */
 import { env, exports } from "cloudflare:workers";
 import { containerById } from "@test/container";
-import { room } from "@test/ids";
+import { newRoomId } from "@test/ids";
 import { buildRequest } from "@test/request";
 import { times } from "remeda";
 import { describe, expect, it } from "vitest";
@@ -24,20 +24,20 @@ function invoke(body: Record<string, unknown>): Promise<Response> {
 }
 
 /** The Durable Object ids of every engine-main-v1 worker in a pool of `size`: instance-0 … */
-function poolIds(size: number): string[] {
+function listPoolIds(size: number): string[] {
 	return times(size, (index) => env.ENGINE_MAIN_V1.idFromName(`instance-${index}`).toString());
 }
 
 describe("the compute provider's body", () => {
 	it("starts a worker from a pool of one when it gives no pool size", async () => {
 		expect((await invoke(INVOKE)).status).toBe(202);
-		expect([...containerById.keys()]).toEqual(poolIds(1));
+		expect([...containerById.keys()]).toEqual(listPoolIds(1));
 	});
 
 	it("starts a worker from the pool it asks for, up to 64", async () => {
 		expect((await invoke({ ...INVOKE, pool_size: MAX_POOL_SIZE })).status).toBe(202);
 		const [started] = [...containerById.keys()];
-		expect(poolIds(MAX_POOL_SIZE)).toContain(started);
+		expect(listPoolIds(MAX_POOL_SIZE)).toContain(started);
 	});
 
 	it("is refused 400 for a pool past 64, naming the field", async () => {
@@ -49,7 +49,7 @@ describe("the compute provider's body", () => {
 
 describe("our agent's body", () => {
 	it("is refused 400 for any field but the room", async () => {
-		const body = JSON.stringify({ room: room(), track: "camera" });
+		const body = JSON.stringify({ room: newRoomId(), track: "camera" });
 		const request = buildRequest({ path: "/egress", token: env.EGRESS_TOKEN, body });
 		const response = await exports.default.fetch(request);
 		expect(response.status).toBe(400);

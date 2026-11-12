@@ -80,9 +80,9 @@ function buildContainer(): FakeContainer {
 
 /**
  * The fake container behind the Durable Object `id`, made stopped the first time it is asked for:
- *   readContainer(env.EGRESS.idFromName("9c1e…").toString()) → { status: "healthy", … }
+ *   readContainerById(env.EGRESS.idFromName("9c1e…").toString()) → { status: "healthy", … }
  */
-export function readContainer(id: string): FakeContainer {
+export function readContainerById(id: string): FakeContainer {
 	const known = containerById.get(id);
 	if (known !== undefined) return known;
 	const made = buildContainer();
@@ -91,14 +91,15 @@ export function readContainer(id: string): FakeContainer {
 }
 
 /**
- * The fake container of the Durable Object named `name` in `namespace`:
- *   containerOf(env.EGRESS, "9c1e…") → the Egress woken for room 9c1e…
+ * The fake container of the Durable Object named `name` in `namespace`, made stopped the first time
+ * it is asked for, as readContainerById:
+ *   readContainerByName(env.EGRESS, "9c1e…") → the Egress woken for room 9c1e…
  */
-export function containerOf<T extends Rpc.DurableObjectBranded | undefined>(
+export function readContainerByName<T extends Rpc.DurableObjectBranded | undefined>(
 	namespace: DurableObjectNamespace<T>,
 	name: string,
 ): FakeContainer {
-	return readContainer(namespace.idFromName(name).toString());
+	return readContainerById(namespace.idFromName(name).toString());
 }
 
 /** The fake `Container`: see this file's overview. */
@@ -111,7 +112,7 @@ export class Container<Env = unknown> extends DurableObject<Env> {
 
 	/** This Durable Object's fake container. */
 	private get container(): FakeContainer {
-		return readContainer(this.ctx.id.toString());
+		return readContainerById(this.ctx.id.toString());
 	}
 
 	/** The container's state: { status: "running", lastChange: 1793972169000 }. */

@@ -5,9 +5,9 @@
  */
 import { runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { answerNothing, containerOf, runtime } from "@test/container";
+import { answerNothing, readContainerByName, runtime } from "@test/container";
 import { answerHealth, buildHealth } from "@test/egress";
-import { room } from "@test/ids";
+import { newRoomId } from "@test/ids";
 import { describe, expect, it, vi } from "vitest";
 
 import { activeRecordings, egressConfig } from "@/egress";
@@ -72,49 +72,49 @@ describe("activeRecordings", () => {
 
 describe("EgressContainer", () => {
 	it("wakes Egress with its settings, once, returning once its health port is up", async () => {
-		const name = room();
+		const name = newRoomId();
 		const stub = env.EGRESS.getByName(name);
 		await runInDurableObject(stub, (egress) => egress.wake());
 		await runInDurableObject(stub, (egress) => egress.wake());
-		const container = containerOf(env.EGRESS, name);
+		const container = readContainerByName(env.EGRESS, name);
 		expect(container.starts).toEqual([{ envVars: { EGRESS_CONFIG_BODY: egressConfig(env) } }]);
 		expect(container.status).toBe("healthy");
 	});
 
 	it("waits for the next check while Egress records", async () => {
-		const name = room();
+		const name = newRoomId();
 		runtime.answer = answerHealth(1);
 		await runInDurableObject(env.EGRESS.getByName(name), (egress) => egress.onActivityExpired());
-		const container = containerOf(env.EGRESS, name);
+		const container = readContainerByName(env.EGRESS, name);
 		expect(container.requests).toEqual(["http://egress:8080/"]);
 		expect(container.renewals).toBe(1);
 		expect(container.stops).toBe(0);
 	});
 
 	it("stops once Egress records nothing", async () => {
-		const name = room();
+		const name = newRoomId();
 		runtime.answer = answerHealth(0);
 		await runInDurableObject(env.EGRESS.getByName(name), (egress) => egress.onActivityExpired());
-		expect(containerOf(env.EGRESS, name).stops).toBe(1);
-		expect(containerOf(env.EGRESS, name).renewals).toBe(0);
+		expect(readContainerByName(env.EGRESS, name).stops).toBe(1);
+		expect(readContainerByName(env.EGRESS, name).renewals).toBe(0);
 	});
 
 	it("stops an Egress whose health check does not answer, or answers what it cannot read", async () => {
-		const silent = room();
+		const silent = newRoomId();
 		runtime.answer = answerNothing;
 		await runInDurableObject(env.EGRESS.getByName(silent), (egress) => egress.onActivityExpired());
-		expect(containerOf(env.EGRESS, silent).stops).toBe(1);
+		expect(readContainerByName(env.EGRESS, silent).stops).toBe(1);
 
-		const garbled = room();
+		const garbled = newRoomId();
 		runtime.answer = async () => new Response("starting");
 		await runInDurableObject(env.EGRESS.getByName(garbled), (egress) => egress.onActivityExpired());
-		expect(containerOf(env.EGRESS, garbled).stops).toBe(1);
+		expect(readContainerByName(env.EGRESS, garbled).stops).toBe(1);
 	});
 
 	it("logs an error and returns it", async () => {
 		const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
 		const failure = new Error("exited with code 1");
-		const returned = await runInDurableObject(env.EGRESS.getByName(room()), (egress) =>
+		const returned = await runInDurableObject(env.EGRESS.getByName(newRoomId()), (egress) =>
 			egress.onError(failure),
 		);
 		expect(returned).toBe(failure);

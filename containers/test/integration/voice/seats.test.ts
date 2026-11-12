@@ -6,8 +6,8 @@
  */
 import { env, exports } from "cloudflare:workers";
 import { answerAgent } from "@test/agent";
-import { containerById, containerOf, runtime } from "@test/container";
-import { container, room } from "@test/ids";
+import { containerById, readContainerByName, runtime } from "@test/container";
+import { buildContainerId, newRoomId } from "@test/ids";
 import { buildRequest } from "@test/request";
 import { VOICE_AGENT_ASSIGN_PATH, VoiceAgentAnswerSchema } from "@xhire/common";
 import { describe, expect, it } from "vitest";
@@ -19,7 +19,7 @@ function assignAgent(body: string): Promise<Response> {
 
 describe("web asking for a call's voice agent", () => {
 	it("gets 404 for another method or path, waking nothing", async () => {
-		const body = JSON.stringify({ room: room() });
+		const body = JSON.stringify({ room: newRoomId() });
 		const responses = await Promise.all([
 			exports.VoiceAgentSeats.fetch(
 				buildRequest({ path: VOICE_AGENT_ASSIGN_PATH, method: "PUT", body }),
@@ -42,12 +42,12 @@ describe("web asking for a call's voice agent", () => {
 
 	it("gets 200 with the container its call is seated on, the same each time it asks", async () => {
 		runtime.answer = answerAgent(0);
-		const body = JSON.stringify({ room: room() });
+		const body = JSON.stringify({ room: newRoomId() });
 		const first = await assignAgent(body);
 		const again = await assignAgent(body);
 		const answers = await Promise.all([first.json(), again.json()]);
 		const seated = answers.map((answer) => VoiceAgentAnswerSchema.parse(answer).container);
 		expect(seated).toEqual(["voice-agent-0", "voice-agent-0"]);
-		expect(containerOf(env.VOICE_AGENTS, container(0)).status).toBe("healthy");
+		expect(readContainerByName(env.VOICE_AGENTS, buildContainerId(0)).status).toBe("healthy");
 	});
 });
