@@ -15,7 +15,7 @@ const playground = new Playground();
 function newCall(): NewPlaygroundCall {
 	return {
 		id: PlaygroundCallIdSchema.parse(crypto.randomUUID()),
-		createdBy: asUserId("user_2Z"),
+		createdBy: asUserId("9e3b5d71-2a4c-4e6f-b8d0-1c3e5f7a9b2d"),
 		locale: "en",
 		voice: DEFAULT_SETUP,
 		container: VoiceAgentContainerIdSchema.parse("voice-agent-0"),

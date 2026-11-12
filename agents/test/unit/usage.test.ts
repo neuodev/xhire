@@ -8,8 +8,9 @@ import {
 	newApplicationId,
 	newInterviewId,
 	newJobId,
+	newOrgId,
+	newUserId,
 	type OrgId,
-	OrgIdSchema,
 	PlaygroundCallIdSchema,
 	pricesFor,
 	type VoiceModels,
@@ -40,7 +41,7 @@ const ELEVEN_MODELS = {
 
 /** An organisation, job and application to charge, not in the database. */
 const CHARGED: Charged = {
-	orgId: OrgIdSchema.parse("org_test"),
+	orgId: newOrgId(),
 	jobId: asJobId("6b1f0c1e-2a4d-4c7e-9a3b-5d8e7f6a1b2c"),
 	applicationId: ApplicationIdSchema.parse("0b6f3d2a-1c4e-4f7a-8b9c-2d3e4f5a6b7c"),
 };
@@ -378,7 +379,7 @@ describe("buildCallUsage", () => {
 		const error = vi.spyOn(log(), "error");
 		const { ctx, later } = job({ name: "screening-interview-3", people: [] });
 		// A job that is not there: the row's foreign key refuses it, each attempt.
-		const orgId: OrgId = OrgIdSchema.parse("org_nowhere");
+		const orgId: OrgId = newOrgId();
 		const usage = buildCallUsage({
 			ctx,
 			charged: { ...CHARGED, orgId },
@@ -472,7 +473,7 @@ function addJob({ id, orgId }: { id: string; orgId: string }): void {
 		.prepare(
 			"INSERT INTO jobs (id, org_id, code, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
 		)
-		.run(id, orgId, id.slice(0, CODE_LENGTH), "user_test", AT, AT);
+		.run(id, orgId, id.slice(0, CODE_LENGTH), newUserId(), AT, AT);
 	sqlite.close();
 }
 

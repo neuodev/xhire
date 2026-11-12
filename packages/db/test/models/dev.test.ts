@@ -1,4 +1,3 @@
-import { newUserId } from "@test/fixtures";
 import { type Applied, application } from "@test/seed";
 import {
 	type ApplicationId,
@@ -10,6 +9,7 @@ import {
 	newSectionId,
 	newTransactionId,
 	newUsageId,
+	newUserId,
 	PRICE_BY_STAGE,
 	points,
 	storage,

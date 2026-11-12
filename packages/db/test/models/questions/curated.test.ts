@@ -1,7 +1,7 @@
-import { newOrgId, newQuestion, newWord } from "@test/fixtures";
+import { newQuestion, newWord } from "@test/fixtures";
 import { companyCopy, draftAsking, publishedAsking } from "@test/questions";
 import { ourQuestion } from "@test/seed";
-import { newQuestionId } from "@xhire/common";
+import { newOrgId, newQuestionId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { Questions } from "@/models/questions";

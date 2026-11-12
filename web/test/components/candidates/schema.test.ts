@@ -1,4 +1,4 @@
-import { asUserId, newLocationId, newSkillId } from "@xhire/common";
+import { newLocationId, newSkillId, newUserId } from "@xhire/common";
 import type { Candidate } from "@xhire/db/schemas";
 import { describe, expect, it } from "vitest";
 
@@ -20,7 +20,7 @@ describe("findOnboardingStep", () => {
 		iconUrl: null,
 	} as const;
 	const saved: Candidate = {
-		userId: asUserId("user_2Zgalal"),
+		userId: newUserId(),
 		phone: "+201001234567",
 		locationId: newLocationId(),
 		github: "ahmed-ali",

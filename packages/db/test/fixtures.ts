@@ -1,22 +1,7 @@
-import { newAssessmentId, type OrgId, OrgIdSchema, type UserId, UserIdSchema } from "@xhire/common";
+import { newAssessmentId } from "@xhire/common";
 
 import type { NewCuratedAssessment } from "@/schemas/assessments";
 import type { NewQuestion } from "@/schemas/questions";
-
-const BASE62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
-
-/**
- * Clerk's shape: a prefix and 27 base62 characters, e.g. `org_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXa`.
- * Fresh for every call, so every test works in its own organization.
- */
-function clerkId(prefix: string): string {
-	const bytes = crypto.getRandomValues(new Uint8Array(27));
-	return prefix + Array.from(bytes, (byte) => BASE62.charAt(byte % BASE62.length)).join("");
-}
-
-export function newOrgId(): OrgId {
-	return OrgIdSchema.parse(clerkId("org_"));
-}
 
 /** A SHA-256 in hex, as an uploaded file's: a different file every call. */
 export function newSha256(): string {
@@ -27,10 +12,6 @@ export function newSha256(): string {
 /** A word no other test uses, so a search for it finds only the calling test's rows. */
 export function newWord(): string {
 	return `zq${crypto.randomUUID().slice(0, 8)}`;
-}
-
-export function newUserId(): UserId {
-	return UserIdSchema.parse(clerkId("user_"));
 }
 
 /** Two Sum with its solution, to index under a source id no other test uses, with `changes`. */

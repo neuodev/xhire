@@ -13,6 +13,8 @@ import {
 	type InterviewId,
 	newApplicationId,
 	newInterviewId,
+	newOrgId,
+	newUserId,
 } from "@xhire/common";
 
 /** The schema D1 runs, as numbered SQL files. */
@@ -59,14 +61,14 @@ function token(): string {
 
 /**
  * A new candidate's application to a new draft job of a new organisation, written into the
- * SQLite `file`: org_3f2a…, a job coded 3f2a9c1, a candidate in Maadi with one CV.
+ * SQLite `file`: a job coded 3f2a9c1, a candidate in Maadi with one CV.
  */
 export function seededApplication(file: string): Seeded {
 	const seeded: Seeded = {
-		orgId: `org_${token()}`,
+		orgId: newOrgId(),
 		jobId: randomUUID(),
 		applicationId: newApplicationId(),
-		userId: `user_${token()}`,
+		userId: newUserId(),
 		cvId: randomUUID(),
 	};
 	const now = Date.now();

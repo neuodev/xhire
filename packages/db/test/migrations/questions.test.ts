@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
-import { newOrgId } from "@test/fixtures";
 import { companyCopy, draftAsking } from "@test/questions";
 import { ourQuestion } from "@test/seed";
+import { newOrgId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { Jobs } from "@/models/jobs";

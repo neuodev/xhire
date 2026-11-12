@@ -17,8 +17,8 @@ const sessionId = asSessionId("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90");
 /** A recruiter's session, in Arabic. */
 const args = {
 	sessionId,
-	orgId: "org_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXa",
-	userId: "user_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXa",
+	orgId: "5d2a9c41-6e3b-4f8a-b1c7-9e0f2d4a6b8c",
+	userId: "8a4e1f03-2b6c-4d9e-a5f7-1c3b5d7e9f0a",
 	locale: "ar",
 };
 

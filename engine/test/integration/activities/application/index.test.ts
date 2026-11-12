@@ -9,8 +9,8 @@ import {
 	newApplicationId,
 	newInterviewId,
 	newTransactionId,
+	newUserId,
 	points,
-	UserIdSchema,
 } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -27,7 +27,7 @@ describe("loadApplication", () => {
 
 		expect(await loadApplication(applicationId)).toEqual({
 			applicationId,
-			orgId: expect.stringMatching(/^org_/),
+			orgId: expect.any(String),
 			jobId: expect.any(String),
 			brief: {
 				role: "Senior Backend Engineer",
@@ -38,7 +38,7 @@ describe("loadApplication", () => {
 			linkedinUsername: "galal-ahmed",
 			githubUsername: "galal",
 			experienceYears: 5,
-			cvKey: expect.stringMatching(/^cvs\/user_\w+\/cv\.pdf$/),
+			cvKey: expect.stringMatching(/^cvs\/[0-9a-f-]{36}\/cv\.pdf$/),
 		});
 	});
 
@@ -168,7 +168,7 @@ describe("readApplicationDbState", () => {
 		const { orgId } = await loadApplication(applicationId);
 		await models.transactions.grant({
 			orgId,
-			actorId: UserIdSchema.parse("user_2Zadmin"),
+			actorId: newUserId(),
 			amount: CREDIT,
 			note: "Pilot",
 		});

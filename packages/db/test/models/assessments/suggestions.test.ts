@@ -1,5 +1,5 @@
-import { newCuratedAssessment, newOrgId, newUserId, newWord } from "@test/fixtures";
-import { type AssessmentId, newSkillId, type OrgId } from "@xhire/common";
+import { newCuratedAssessment, newWord } from "@test/fixtures";
+import { type AssessmentId, newOrgId, newSkillId, newUserId, type OrgId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { Assessments } from "@/models/assessments";

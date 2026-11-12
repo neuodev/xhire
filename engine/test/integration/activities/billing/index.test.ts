@@ -5,8 +5,8 @@ import {
 	egp,
 	newApplicationId,
 	newTransactionId,
+	newUserId,
 	PRICE_BY_STAGE,
-	UserIdSchema,
 } from "@xhire/common";
 import { models, NO_CAPS } from "@xhire/db/node";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -19,7 +19,7 @@ beforeAll(() => {
 });
 
 /** The admin who gives the test organisations their credit. */
-const ADMIN = UserIdSchema.parse("user_2ZhireAdmin");
+const ADMIN = newUserId();
 
 /** The credit each test organisation is given: 100 EGP, 10,000 piastres. */
 const CREDIT = egp(100);

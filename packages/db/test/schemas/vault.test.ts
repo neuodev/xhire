@@ -1,5 +1,4 @@
-import { newUserId } from "@test/fixtures";
-import { newVaultAccessId, newVaultTokenId } from "@xhire/common";
+import { newUserId, newVaultAccessId, newVaultTokenId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { type VaultAccess, VaultAccessRowSchema, VaultChangeSchema } from "@/schemas/vault";

@@ -44,7 +44,7 @@ async function createdCall(): Promise<PlaygroundCallId> {
 	const id = newCallId();
 	await models.playground.create({
 		id,
-		createdBy: UserIdSchema.parse("user_galal"),
+		createdBy: UserIdSchema.parse("7c1e4a92-3d5b-4f6e-8a0c-2b9d1f3e5a7c"),
 		locale: "en",
 		voice: DEFAULT_SETUP,
 		container: null,

@@ -1,6 +1,5 @@
 import { curated, customCopy, draftUsing, edit, publishedUsing } from "@test/assessments";
-import { newOrgId, newUserId } from "@test/fixtures";
-import type { AssessmentId } from "@xhire/common";
+import { type AssessmentId, newOrgId, newUserId } from "@xhire/common";
 import { describe, expect, it, vi } from "vitest";
 import { ZodError } from "zod";
 

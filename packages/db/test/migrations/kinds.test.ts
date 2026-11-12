@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { curated, customCopy, draftUsing, publishedUsing } from "@test/assessments";
-import { newOrgId } from "@test/fixtures";
+import { newOrgId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { db } from "@/db";

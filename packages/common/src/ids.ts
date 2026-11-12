@@ -7,29 +7,11 @@ import { z } from "zod";
 declare const crypto: { randomUUID(): string };
 
 /**
- * Users and organizations live in Clerk; we only hold their IDs. Branding makes them
- * distinct types, so a UserId cannot be passed where an OrgId is expected, and the only way
- * to get one from a plain string is through these schemas, which check it once.
- *
- * Clerk's format: a prefix and a base62 body, 31–32 characters in total today. Clerk does
- * not document the length, so it is bounded rather than pinned.
+ * Everything lives in D1, each under a UUID. Branded, so a JobId cannot be passed where an
+ * ApplicationId is expected, and no plain string can be either.
  */
-export const OrgIdSchema = z
-	.string()
-	.regex(/^org_[0-9A-Za-z]{1,60}$/)
-	.brand("OrgId");
-export const UserIdSchema = z
-	.string()
-	.regex(/^user_[0-9A-Za-z]{1,59}$/)
-	.brand("UserId");
-
-export type OrgId = z.infer<typeof OrgIdSchema>;
-export type UserId = z.infer<typeof UserIdSchema>;
-
-/**
- * Everything else lives in D1, each under a UUID. Branded the same way, so a JobId cannot be passed
- * where an ApplicationId is expected, and no plain string can be either.
- */
+export const OrgIdSchema = z.uuid().brand("OrgId");
+export const UserIdSchema = z.uuid().brand("UserId");
 export const ApplicationIdSchema = z.uuid().brand("ApplicationId");
 export const JobIdSchema = z.uuid().brand("JobId");
 export const InterviewIdSchema = z.uuid().brand("InterviewId");
@@ -96,6 +78,8 @@ export const ClaudeBatchIdSchema = z
 	.regex(/^msgbatch_[0-9A-Za-z]{1,60}$/u)
 	.brand("ClaudeBatchId");
 
+export type OrgId = z.infer<typeof OrgIdSchema>;
+export type UserId = z.infer<typeof UserIdSchema>;
 export type ApplicationId = z.infer<typeof ApplicationIdSchema>;
 export type JobId = z.infer<typeof JobIdSchema>;
 export type InterviewId = z.infer<typeof InterviewIdSchema>;
@@ -126,6 +110,14 @@ export type ClaudeBatchId = z.infer<typeof ClaudeBatchIdSchema>;
  * New ids, each random, for anything but a Temporal workflow, which must replay the same and has its
  * own (engine/src/workflows/ids.ts).
  */
+export function newOrgId(): OrgId {
+	return asOrgId(crypto.randomUUID());
+}
+
+export function newUserId(): UserId {
+	return asUserId(crypto.randomUUID());
+}
+
 export function newApplicationId(): ApplicationId {
 	return asApplicationId(crypto.randomUUID());
 }

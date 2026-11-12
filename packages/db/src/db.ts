@@ -32,6 +32,7 @@ import { d1, MAX_PARAMETERS, prepare } from "@/dialect";
 import type { AgentBlockKind } from "@/schemas/agents";
 import type { Analysis } from "@/schemas/analyses";
 import type { Assessment, AssessmentKind, CuratedStatus } from "@/schemas/assessments";
+import type { EmailCodePurpose, UserType } from "@/schemas/auth";
 import type { Interview, InterviewQuestion, InterviewSession } from "@/schemas/interviews";
 import type { Job } from "@/schemas/jobs";
 import type { LinkedinEmploymentType } from "@/schemas/linkedin";
@@ -58,7 +59,7 @@ export type Tables = {
 		kind: Location["kind"];
 		/** The governorate a district lies in; null for any other kind. */
 		parentId: string | null;
-		/** The organization that added a custom place: "org_2Z8s…"; null for the seeded list. */
+		/** The organization that added a custom place: "7c1d…"; null for the seeded list. */
 		orgId: string | null;
 		/** Its name per language, as JSON text (LocationSchema): {"ar": …, "en": "Cairo"}. */
 		name: string;
@@ -103,9 +104,9 @@ export type Tables = {
 		url: string | null;
 		/** How well a curated one holds up as a take-home, from 1 to 5; null for a custom one. */
 		quality: number | null;
-		/** The organization owning a custom one: "org_2Z8s…"; null for a curated one. */
+		/** The organization owning a custom one: "7c1d…"; null for a curated one. */
 		orgId: string | null;
-		/** The recruiter who made a custom one: "user_2Z8s…"; null for a curated one. */
+		/** The recruiter who made a custom one: "3f9a…"; null for a curated one. */
 		createdBy: string | null;
 		/** The curated one a custom one was copied from; null otherwise, as for one from scratch. */
 		basedOn: string | null;
@@ -118,11 +119,11 @@ export type Tables = {
 	jobs: {
 		/** A UUID. */
 		id: string;
-		/** The organization hiring: "org_2Z8s…". */
+		/** The organization hiring: "7c1d…". */
 		orgId: string;
 		/** Its public link's code, xhire.net/<code>: seven base62 characters, "aB3dE9x", for life. */
 		code: string;
-		/** The recruiter who drafted it: "user_2Z8s…". */
+		/** The recruiter who drafted it: "3f9a…". */
 		createdBy: string;
 		/** "draft" until published, then "open", then "closed". */
 		status: Generated<Job["status"]>;
@@ -157,7 +158,7 @@ export type Tables = {
 		id: string;
 		/** "catalog" for our seeded catalogue, "custom" for an organization's own. */
 		kind: Skill["kind"];
-		/** The organization that added a custom skill: "org_2Z8s…"; null for the catalogue. */
+		/** The organization that added a custom skill: "7c1d…"; null for the catalogue. */
 		orgId: string | null;
 		/** Its name per language, as JSON text (SkillSchema): {"ar": null, "en": "React"}. */
 		name: string;
@@ -179,9 +180,9 @@ export type Tables = {
 		/** Its place in the job's list: 0 first. */
 		position: number;
 	};
-	/** Candidates' profiles, one per Clerk user, filled in at onboarding (0005_candidates.sql). */
+	/** Candidates' profiles, one per user, filled in at onboarding (0005_candidates.sql). */
 	candidates: {
-		/** Their Clerk user id: "user_2Z8s…". */
+		/** Their user id (users): "3f9a…". */
 		userId: string;
 		/** E.164: "+201001234567"; null only for those 0009 dropped, until they save it again. */
 		phone: string | null;
@@ -204,7 +205,7 @@ export type Tables = {
 	};
 	/** A candidate's catalogue skills, strongest first (0008_candidate_experience.sql). */
 	candidateSkills: {
-		/** The candidate (candidates): "user_2Z8s…". */
+		/** The candidate (candidates): "3f9a…". */
 		userId: string;
 		/** The skill (skills), from our catalogue only. */
 		skillId: string;
@@ -215,9 +216,9 @@ export type Tables = {
 	cvs: {
 		/** A UUID. */
 		id: string;
-		/** The candidate (candidates): "user_2Z8s…". */
+		/** The candidate (candidates): "3f9a…". */
 		userId: string;
-		/** The file's key in the CVS bucket: "cvs/user_2Z8s…/3f9a….pdf". */
+		/** The file's key in the CVS bucket: "cvs/3f9a…/0b6f….pdf". */
 		key: string;
 		/** The file's name as uploaded: "galal-ali-backend.pdf". */
 		name: string;
@@ -236,7 +237,7 @@ export type Tables = {
 		id: string;
 		/** The job (jobs). */
 		jobId: string;
-		/** The candidate (candidates): "user_2Z8s…". */
+		/** The candidate (candidates): "3f9a…". */
 		userId: string;
 		/** The CV as sent (cvs), kept here even once removed from their list. */
 		cvId: string;
@@ -427,7 +428,7 @@ export type Tables = {
 		 * again writes the same row.
 		 */
 		id: string;
-		/** The organization charged for it: "org_2Z8s…". */
+		/** The organization charged for it: "7c1d…". */
 		orgId: string;
 		/** The job it was spent on; null for none, or once the job is deleted. */
 		jobId: string | null;
@@ -577,9 +578,9 @@ export type Tables = {
 	agentSessions: {
 		/** A UUID; its workflow is agent-<id>. */
 		id: string;
-		/** The recruiter's organization: "org_2Z8s…". */
+		/** The recruiter's organization: "7c1d…". */
 		orgId: string;
-		/** The recruiter talking to the agent: "user_2Z8s…". */
+		/** The recruiter talking to the agent: "3f9a…". */
 		userId: string;
 		/** What the history lists it as; null until the agent names it after the first exchange. */
 		title: string | null;
@@ -706,9 +707,9 @@ export type Tables = {
 	questions: {
 		/** A UUID. */
 		id: string;
-		/** The organization that owns it: "org_2Z8s…"; null for one of ours, shared. */
+		/** The organization that owns it: "7c1d…"; null for one of ours, shared. */
 		orgId: string | null;
-		/** The recruiter who made a company's: "user_2Z8s…"; null for one of ours. */
+		/** The recruiter who made a company's: "3f9a…"; null for one of ours. */
 		createdBy: string | null;
 		/** The one of ours a company's was copied from, whose folder holds its images; null for ours. */
 		basedOn: string | null;
@@ -750,7 +751,7 @@ export type Tables = {
 	transactions: {
 		/** A UUID. */
 		id: string;
-		/** The organization whose credit moved: "org_2Z8s…". */
+		/** The organization whose credit moved: "7c1d…". */
 		orgId: string;
 		/** "purchase", "grant" or "charge". */
 		kind: Transaction["kind"];
@@ -764,7 +765,7 @@ export type Tables = {
 		gateway: string | null;
 		/** The payment's id at the gateway; null for other sources. */
 		gatewayReference: string | null;
-		/** The admin who gave a grant: "user_2Z8s…"; null for other sources. */
+		/** The admin who gave a grant: "3f9a…"; null for other sources. */
 		actorId: string | null;
 		/** Why the admin gave it; null for other sources. */
 		note: string | null;
@@ -795,7 +796,7 @@ export type Tables = {
 		sealed: string;
 		/** What it is for, or where it came from; null for none. */
 		note: string | null;
-		/** The admin who made it: "user_2Z8s…". */
+		/** The admin who made it: "3f9a…". */
 		createdBy: string;
 		/** When it was made, in milliseconds. */
 		createdAt: number;
@@ -808,7 +809,7 @@ export type Tables = {
 	vaultWorkspaces: {
 		/** Lower kebab-case, from a letter: "web", "job-board". */
 		name: string;
-		/** The admin who declared it: "user_2Z8s…". */
+		/** The admin who declared it: "3f9a…". */
 		createdBy: string;
 		/** When it was declared, in milliseconds. */
 		createdAt: number;
@@ -830,7 +831,7 @@ export type Tables = {
 		hash: string;
 		/** The token's start, to tell it apart: "xv_3fA9kQ2z". */
 		hint: string;
-		/** The admin who made it: "user_2Z8s…". */
+		/** The admin who made it: "3f9a…". */
 		createdBy: string;
 		/** When it was made, in milliseconds. */
 		createdAt: number;
@@ -879,9 +880,9 @@ export type Tables = {
 		revisionId: string | null;
 		/** When it is public from, in milliseconds: 1767225600000 (Jan 1st, 2026); null unpublished. */
 		publishAt: number | null;
-		/** Its authors' user ids in byline order, as JSON text (AuthorIdsColumn): ["user_2a…"]. */
+		/** Its authors' user ids in byline order, as JSON text (AuthorIdsColumn): ["3f9a…"]. */
 		authors: Generated<string>;
-		/** The admin who started it: "user_2Z8s…". */
+		/** The admin who started it: "3f9a…". */
 		createdBy: string;
 		/** When it was started, in milliseconds. */
 		createdAt: number;
@@ -906,7 +907,7 @@ export type Tables = {
 		image: string | null;
 		/** The post itself, as MDX. */
 		body: string;
-		/** Who last saved it: "user_2Z8s…". */
+		/** Who last saved it: "3f9a…". */
 		updatedBy: string;
 		/** When it was last saved, in milliseconds. */
 		updatedAt: number;
@@ -917,9 +918,9 @@ export type Tables = {
 		id: string;
 		/** The post (posts). */
 		postId: string;
-		/** Its byline as published, as JSON text (AuthorsColumn): [{"id": "user_2a…", "name": "Galal"}]. */
+		/** Its byline as published, as JSON text (AuthorsColumn): [{"id": "3f9a…", "name": "Galal"}]. */
 		authors: Generated<string>;
-		/** The admin who published it: "user_2Z8s…". */
+		/** The admin who published it: "3f9a…". */
 		createdBy: string;
 		/** When it was published, in milliseconds. */
 		createdAt: number;
@@ -947,7 +948,7 @@ export type Tables = {
 		id: string;
 		/** What was done: "view", "pull", "create-token", "deny", …. */
 		action: VaultAction;
-		/** The admin who did it: "user_2Z8s…"; null for a pull or a denial, which a token did. */
+		/** The admin who did it: "3f9a…"; null for a pull or a denial, which a token did. */
 		userId: string | null;
 		/** The token that pulled, that a denial refused, or that an admin made or revoked. */
 		tokenId: string | null;
@@ -1000,6 +1001,78 @@ export type Tables = {
 		/** Their LinkedIn username, linkedin.com/in/<linkedin>: "galalmohamed". */
 		linkedin: string;
 		/** When they joined, in milliseconds. */
+		createdAt: number;
+	};
+	/** Everyone who signs in: candidates, recruiters and our staff (0070_auth.sql). */
+	users: {
+		/** A UUID. */
+		id: string;
+		/** Trimmed and lower case: "galal@xhire.net". */
+		email: string;
+		/** When a code proved the email theirs, in milliseconds; null until then. */
+		emailVerifiedAt: number | null;
+		/** "pbkdf2$100000$<salt>$<hash>"; null for one who signs in only with Google or LinkedIn. */
+		password: string | null;
+		/** Google's id for them, once linked: "1047…". */
+		googleId: string | null;
+		/** LinkedIn's id for them, once linked: "aB3x…". */
+		linkedinId: string | null;
+		/** "Galal"; null until they give it. */
+		firstName: string | null;
+		/** "Qassas"; null until they give it. */
+		lastName: string | null;
+		/** Their photo's key in the public bucket: "photos/3f9a…/Lr7W….webp". */
+		photo: string | null;
+		/** "candidate" or "recruiter", set by the sign-up page they used; "staff", set by hand. */
+		type: UserType;
+		/** 1 for a recruiter let in from the waitlist, else 0. */
+		earlyAccess: Generated<number>;
+		/** When they signed up, in milliseconds. */
+		createdAt: number;
+	};
+	/** One row per signed-in browser (0070_auth.sql). */
+	sessions: {
+		/** A UUID. */
+		id: string;
+		/** The session cookie's SHA-256, in hex: all that is kept of it. */
+		tokenHash: string;
+		/** The user (users). */
+		userId: string;
+		/** The organization they work in; null for a candidate. */
+		orgId: string | null;
+		/** The browser and system: "Chrome on macOS". */
+		device: string;
+		/** When they signed in, in milliseconds. */
+		createdAt: number;
+		/** When it was last used, in milliseconds. */
+		lastSeenAt: number;
+		/** When it stops working, in milliseconds. */
+		expiresAt: number;
+	};
+	/** The browsers a login code confirmed, per user (0070_auth.sql). */
+	devices: {
+		/** The user (users). */
+		userId: string;
+		/** The device cookie's SHA-256, in hex. */
+		tokenHash: string;
+		/** When it was confirmed, in milliseconds. */
+		createdAt: number;
+	};
+	/** The one-time codes we email, until used (0070_auth.sql). */
+	emailCodes: {
+		/** A UUID. */
+		id: string;
+		/** The user it was sent to (users). */
+		userId: string;
+		/** What it proves: "verify-email", "login" or "reset-password". */
+		purpose: EmailCodePurpose;
+		/** The code's SHA-256, in hex. */
+		hash: string;
+		/** The wrong guesses so far. */
+		attempts: Generated<number>;
+		/** When it stops working, in milliseconds. */
+		expiresAt: number;
+		/** When it was sent, in milliseconds. */
 		createdAt: number;
 	};
 };
@@ -1099,7 +1172,7 @@ export function matchRank(column: string, text: string) {
 
 /** What one query of a batch returned, and how many rows it changed. */
 export type BatchResult = {
-	/** The rows it returned, with camelCase keys: [{ id: "3f9a…", orgId: "org_2Z8s…" }]. */
+	/** The rows it returned, with camelCase keys: [{ id: "3f9a…", orgId: "7c1d…" }]. */
 	rows: UnknownRow[];
 	/** The rows it inserted, updated or deleted: 3 for three job skills written. */
 	changes: number;
@@ -1122,8 +1195,8 @@ export async function batch(queries: readonly Compilable[]): Promise<BatchResult
 
 	/**
 	 * Each result's rows renamed as Kysely's would be, next to its changes:
-	 * { results: [{ org_id: "org_2Z8s…" }], meta: { changes: 1 } }
-	 *   → { rows: [{ orgId: "org_2Z8s…" }], changes: 1 }
+	 * { results: [{ org_id: "7c1d…" }], meta: { changes: 1 } }
+	 *   → { rows: [{ orgId: "7c1d…" }], changes: 1 }
 	 */
 	return Promise.all(
 		results.map(async ({ results: rows, meta }) => {

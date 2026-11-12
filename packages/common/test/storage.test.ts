@@ -13,7 +13,7 @@ const SESSION = asSessionId("8e76c2f1-1a2b-4c3d-8e9f-0a1b2c3d4e5f");
 const CALL = PlaygroundCallIdSchema.parse("5d1c8e2a-7b3f-4a9e-b6c1-2e8f4a7d9b03");
 
 /** A candidate, and one of their CVs, in the paths below. */
-const USER = asUserId("user_2Z");
+const USER = asUserId("5d2a9c41-6e3b-4f8a-b1c7-9e0f2d4a6b8c");
 const CV = asCvId("3f9ac0d2-5b6e-4f7a-9c8d-1e2f3a4b5c6d");
 
 /** The application's folder, which holds everything below of its own. */
@@ -206,7 +206,7 @@ describe("storage", () => {
 	});
 
 	it("keeps CVs, the libraries and Temporal's payloads under their own folders", () => {
-		expect(storage.cvs.file(USER, CV)).toBe(`cvs/user_2Z/${CV}.pdf`);
+		expect(storage.cvs.file(USER, CV)).toBe(`cvs/${USER}/${CV}.pdf`);
 		expect(storage.questions.leetcode).toBe("questions/leetcode");
 		expect(storage.questions.archive).toBe("questions/leetcode.tar.gz");
 		expect(storage.questions.file("leetcode", "two-sum", "e16f.png")).toBe(

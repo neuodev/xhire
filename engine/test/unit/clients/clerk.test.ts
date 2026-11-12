@@ -8,8 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readContact, readOrganizationName, readPeople, searchPeople } from "@/clients/clerk";
 
-const GALAL = UserIdSchema.parse("user_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXa");
-const OMAR = UserIdSchema.parse("user_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXb");
+const GALAL = UserIdSchema.parse("5d2a9c41-6e3b-4f8a-b1c7-9e0f2d4a6b8c");
+const OMAR = UserIdSchema.parse("8a4e1f03-2b6c-4d9e-a5f7-1c3b5d7e9f0a");
 
 beforeEach(() => {
 	vi.stubEnv("CLERK_SECRET_KEY", "sk_test");
@@ -154,7 +154,7 @@ describe("readContact", () => {
 });
 
 describe("readOrganizationName", () => {
-	const XHIRE = OrgIdSchema.parse("org_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXc");
+	const XHIRE = OrgIdSchema.parse("3e2d1c0b-8a9f-4e7d-9c6b-5a4f3e2d1c0b");
 
 	it("reads the organisation's name", async () => {
 		const fetch = vi

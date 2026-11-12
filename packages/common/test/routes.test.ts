@@ -24,7 +24,7 @@ describe("parseRouteParams", () => {
 
 	it("gives null for a parameter that names no such thing", () => {
 		expect(parseRouteParams("cApplication", { id: "nope" })).toBeNull();
-		expect(parseRouteParams("adminCompany", { id: APPLICATION_ID })).toBeNull();
+		expect(parseRouteParams("adminCompany", { id: "org_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXa" })).toBeNull();
 	});
 
 	it("gives null for a parameter missing, or one the route does not have", () => {

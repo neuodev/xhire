@@ -1,8 +1,8 @@
 /** Assessments for the tests, and the jobs that use them. */
 
-import { newCuratedAssessment, newUserId } from "@test/fixtures";
+import { newCuratedAssessment } from "@test/fixtures";
 import { job } from "@test/seed";
-import type { AssessmentId, JobId, OrgId } from "@xhire/common";
+import { type AssessmentId, type JobId, newUserId, type OrgId } from "@xhire/common";
 import { Assessments } from "@/models/assessments";
 import { Jobs } from "@/models/jobs";
 import type { Assessment, AssessmentPatch, AssessmentReport } from "@/schemas/assessments";

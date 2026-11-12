@@ -1,5 +1,5 @@
 import { renderInEnglish } from "@test/intl";
-import { asOrgId, newUsageId } from "@xhire/common";
+import { newOrgId, newUsageId } from "@xhire/common";
 import type { ModelUsage } from "@xhire/db/schemas";
 import { describe, expect, it } from "vitest";
 
@@ -9,7 +9,7 @@ import { readStage, sumByStage, UsageCosts } from "@/components/dev/usage";
 function buildRow(changes: Partial<ModelUsage>): ModelUsage {
 	return {
 		id: newUsageId(),
-		orgId: asOrgId("org_1"),
+		orgId: newOrgId(),
 		jobId: null,
 		applicationId: null,
 		sessionId: null,

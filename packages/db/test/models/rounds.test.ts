@@ -1,6 +1,13 @@
-import { newUserId } from "@test/fixtures";
 import { type Applied, application } from "@test/seed";
-import { egp, fraction, newJobId, newTransactionId, points, type Stage } from "@xhire/common";
+import {
+	egp,
+	fraction,
+	newJobId,
+	newTransactionId,
+	newUserId,
+	points,
+	type Stage,
+} from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { Budgets } from "@/models/budgets";
