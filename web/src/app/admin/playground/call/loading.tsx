@@ -1,25 +1,19 @@
 import { useTranslations } from "next-intl";
 
-import { Skeleton } from "@/components/common/skeleton";
-
-/** Keys for the placeholder fields, which have no ids of their own. */
-const FIELDS = ["kind", "stt", "llm", "tts", "language"];
+import { type SectionSkeleton, SettingsSkeleton } from "@/components/settings";
 
 /**
- * The playground while it loads: its title and intro, then its fields and button in their shape,
- * as the form (or a call's steps, which take the same shape) will draw them.
+ * The test call's page in its shape while it loads, as a settings page: the voice's four rows
+ * (what it runs on, then a pipeline's three models), then the call's language. A call's steps take
+ * the same shape.
  */
+const SECTIONS: readonly SectionSkeleton[] = [
+	{ id: "voice", rows: ["kind", "stt", "llm", "tts"] },
+	{ id: "call", rows: ["language"] },
+];
+
+/** The test call's page while it loads. */
 export default function Loading() {
 	const t = useTranslations("admin.playground.call");
-	return (
-		<section className="mx-auto flex w-full max-w-md flex-col gap-6 px-6 py-10">
-			<span className="sr-only">{t("loading")}</span>
-			<Skeleton className="h-6 w-32" />
-			<Skeleton className="h-4 w-full" />
-			{FIELDS.map((field) => (
-				<Skeleton key={field} className="h-9 w-full" />
-			))}
-			<Skeleton className="h-9 w-40 rounded-pill" />
-		</section>
-	);
+	return <SettingsSkeleton title={t("title")} label={t("loading")} sections={SECTIONS} />;
 }

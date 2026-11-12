@@ -3,15 +3,22 @@
 /**
  * A playground test call's steps, as the page follows it after the call (?call=<id>): each part of
  * the system marks its step on the call's row (schemas/playground.ts), which the page reads again
- * every few seconds until the video is built or its render failed; then the video plays.
+ * every few seconds until the video is built or its render failed; then the video plays. Laid out
+ * as Linear's settings (settings.tsx), "New test call" at the navbar's end.
  *
- *   Test call · claude-haiku-5-5 · Arabic
- *   ✓ Container          voice-agent-0
- *   ✓ Assistant joined   after 12 s
- *   ✓ Call ended         after 184 s
- *   ◐ Saving the recording…
- *   ○ Video rendered
- *   (New test call)
+ *   Test call                                                    (New test call)
+ *   Test call
+ *   Call
+ *   ╭ Voice              google/gemini-3.5-transcribe-live • claude-haiku-5-5 • … ╮
+ *   ╰ Language                                                          Arabic ╯
+ *   Steps
+ *   ╭ ✓ Container                                          voice-agent-0 ╮
+ *   │ ✓ Assistant joined                                      after 12 s │
+ *   │ ✓ Call ended                                           after 184 s │
+ *   │ ◐ Saving the recording…                                            │
+ *   ╰ ○ Video rendered                                                   ╯
+ *   Video
+ *   ╭ ▶ ───────────────────────────────────────────────────────────────── ╮
  */
 
 import { type Duration, msOf, type PlaygroundCallId, route, safe } from "@xhire/common";
@@ -25,6 +32,7 @@ import { Shimmer } from "@/components/common/shimmer";
 import { StatusIcon } from "@/components/common/status";
 import { describeSetup } from "@/components/dev/setup";
 import { buildSteps, isSettled, type Step } from "@/components/playground/steps";
+import { SettingRow, Settings, SettingsCard, SettingsSection } from "@/components/settings";
 
 /** How often the page reads the call again while it waits on a step. */
 const POLL: Duration = "2s";
@@ -43,29 +51,36 @@ export function PlaygroundProgress({
 	const t = useTranslations("admin.playground.call");
 	const call = useFollowedCall(initial, read);
 	return (
-		<section className="mx-auto flex w-full max-w-xl flex-col gap-6 px-6 py-10">
-			<header className="flex flex-col gap-2">
-				<h1 className="text-title text-ink">{t("title")}</h1>
-				<p className="text-body-sm text-mute" dir="ltr">
-					{describeSetup(call.voice)}
-				</p>
-			</header>
-			<ol className="flex flex-col gap-3">
+		<Settings
+			title={t("title")}
+			actions={
+				<ButtonLink
+					href={route("adminPlaygroundCall")}
+					variant="secondary"
+					track="new-playground-call"
+				>
+					{t("again")}
+				</ButtonLink>
+			}
+		>
+			<Failure failure={call.failure} />
+			<SettingsSection title={t("call")}>
+				<SettingRow label={t("voice")}>
+					<span dir="ltr" className="min-w-0 truncate text-body-sm text-mute">
+						{describeSetup(call.voice)}
+					</span>
+				</SettingRow>
+				<SettingRow label={t("language")}>
+					<span className="text-body-sm text-mute">{t(`languages.${call.locale}`)}</span>
+				</SettingRow>
+			</SettingsSection>
+			<SettingsSection title={t("progress")}>
 				{buildSteps(call).map((step) => (
 					<StepItem key={step.name} step={step} call={call} />
 				))}
-			</ol>
-			<Failure failure={call.failure} />
+			</SettingsSection>
 			<Video call={call} />
-			<ButtonLink
-				href={route("adminPlaygroundCall")}
-				variant="secondary"
-				track="new-playground-call"
-				className="self-start"
-			>
-				{t("again")}
-			</ButtonLink>
-		</section>
+		</Settings>
 	);
 }
 
@@ -95,11 +110,14 @@ function useFollowedCall(
 	return call;
 }
 
-/** One step: its icon, its name (shimmering while under way), and what it took. */
+/**
+ * One step as a row of the card, at a settings row's height (settings.tsx): its icon and name
+ * (shimmering while under way) at the start, what it took at the end.
+ */
 function StepItem({ step, call }: { step: Step; call: PlaygroundCall }) {
 	const t = useTranslations("admin.playground.call.steps");
 	return (
-		<li className="flex items-center gap-3 text-body-md">
+		<li className="flex min-h-12 items-center gap-3 px-4 py-3 text-ui-label">
 			<StepIcon step={step} />
 			<StepName step={step} />
 			<span className="ms-auto text-body-sm text-mute">
@@ -142,23 +160,35 @@ function Failure({ failure }: { failure: string | null }) {
 	const t = useTranslations("admin.playground.call");
 	if (failure === null) return null;
 	return (
-		<p role="alert" className="text-body-sm text-error">
+		<p role="alert" className="text-body-md text-error">
 			{t("failure", { failure })}
 		</p>
 	);
 }
 
-/** The call's final video, once built, from its route (adminPlaygroundVideo); nothing before. */
+/**
+ * The call's final video, once built, from its route (adminPlaygroundVideo), filling a card of its
+ * own under its heading; nothing before.
+ */
 function Video({ call }: { call: PlaygroundCall }) {
 	const t = useTranslations("admin.playground.call");
 	if (call.video === null) return null;
 	return (
+		<SettingsCard title={t("recording")}>
+			<Player id={call.id} label={t("video")} />
+		</SettingsCard>
+	);
+}
+
+/** The video's player, edge to edge in its card, 16:9 until it loads. */
+function Player({ id, label }: { id: PlaygroundCallId; label: string }) {
+	return (
 		// biome-ignore lint/a11y/useMediaCaption: a test call's recording has no captions to give.
 		<video
 			controls
-			aria-label={t("video")}
-			src={route("adminPlaygroundVideo", { id: call.id })}
-			className="w-full rounded-lg border border-hairline bg-canvas-elevated"
+			aria-label={label}
+			src={route("adminPlaygroundVideo", { id })}
+			className="block aspect-video w-full bg-canvas"
 		/>
 	);
 }

@@ -391,10 +391,15 @@
 		"playground": {
 			"call": {
 				"title": "مكالمة تجريبية",
-				"intro": "تحدّث مع ال Agent بأي إعداد، ثم تابع المكالمة حتى الفيديو: الـ Container الذي يعمل عليه، وانضمام ال Agent، والتسجيل، وتجهيز الفيديو.",
+				"intro": "تحدّث مع ال Agent بأي إعداد، ثم تابع المكالمة حتى الفيديو.",
+				"voice": "الصوت",
+				"call": "المكالمة",
+				"progress": "الخطوات",
+				"recording": "الفيديو",
 				"language": "اللغة",
+				"languageHint": "اللغة التي يتحدث بها ال Agent من الترحيب حتى الختام.",
 				"languages": { "ar": "العربية", "en": "الإنجليزية" },
-				"start": "ابدأ مكالمة تجريبية",
+				"start": "ابدأ المكالمة",
 				"failed": "لم نتمكن من تجهيز ال Agent. حاول مرة أخرى.",
 				"loading": "جارٍ تحميل بيئة التجربة",
 				"failure": "فشل تجهيز الفيديو: {failure}",
@@ -1251,6 +1256,7 @@
 			"crumb": "المقابلة",
 			"title": "ال model المستخدم في المكالمة",
 			"kind": "تشتغل على",
+			"kindHint": "ثلاثة models، أو model واحد مباشر.",
 			"kinds": {
 				"pipeline": "Speech-to-text و LLM و Text-to-speech",
 				"realtime": "OpenAI Realtime ({model})",

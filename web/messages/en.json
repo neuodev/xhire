@@ -391,10 +391,15 @@
 		"playground": {
 			"call": {
 				"title": "Test call",
-				"intro": "Talk to the assistant on any setup, then follow the call to its video: the container it runs in, the assistant joining, the recording and the render.",
+				"intro": "Talk to the assistant on any setup, then follow the call to its video.",
+				"voice": "Voice",
+				"call": "Call",
+				"progress": "Steps",
+				"recording": "Video",
 				"language": "Language",
+				"languageHint": "The language the assistant speaks, from greeting to goodbye.",
 				"languages": { "ar": "Arabic", "en": "English" },
-				"start": "Start a test call",
+				"start": "Start call",
 				"failed": "We couldn't wake the assistant. Try again.",
 				"loading": "Loading the playground",
 				"failure": "The render failed: {failure}",
@@ -1251,6 +1256,7 @@
 			"crumb": "Interview",
 			"title": "The model the call uses",
 			"kind": "Runs on",
+			"kindHint": "Three models, or one live model.",
 			"kinds": {
 				"pipeline": "Speech-to-text, LLM and text-to-speech",
 				"realtime": "OpenAI Realtime ({model})",

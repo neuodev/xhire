@@ -74,7 +74,7 @@ export function VoiceCommand({
 				</>
 			}
 		>
-			<VoiceFields setup={draft} onChange={setDraft} />
+			<VoiceFields setup={draft} onChange={setDraft} layout="fields" />
 		</Modal>
 	);
 }

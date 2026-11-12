@@ -3,45 +3,53 @@ import type { VoiceSetup } from "@xhire/common";
 import { useState } from "react";
 
 import { buildStartingSetup, type SetupKind } from "@/components/dev/setup";
-import { VoiceFields } from "@/components/voice/fields";
+import { SettingsRows } from "@/components/settings";
+import { type FieldLayout, VoiceFields } from "@/components/voice/fields";
 
 /**
  * What a call talks through, as its fields: each kind with its own parts, starting on that kind's
- * first ones (buildStartingSetup). Picking a part, or another kind, changes them as it would in the
- * playground's form and development's dialog. Languages and themes come from the toolbar.
+ * first ones (buildStartingSetup), as a settings card's rows (the test call's page) or stacked
+ * fields (development's dialog). Picking a part, or another kind, changes them as it would there.
+ * Languages and themes come from the toolbar.
  */
 const meta = {
 	title: "Voice/Fields",
-	render: ({ kind }) => <Fields kind={kind} />,
-	args: { kind: "pipeline" },
+	render: ({ kind, layout }) => <Fields kind={kind} layout={layout} />,
+	args: { kind: "pipeline", layout: "rows" },
 	argTypes: {
 		kind: {
 			control: "select",
 			options: ["pipeline", "realtime", "live", "gemini", "gemini-thinking"],
 		},
+		layout: { control: "inline-radio", options: ["rows", "fields"] },
 	},
 	decorators: [
 		(Story) => (
-			<div className="mx-auto flex max-w-md flex-col gap-4 p-6">
+			<div className="mx-auto flex max-w-160 flex-col gap-4 p-8">
 				<Story />
 			</div>
 		),
 	],
-} satisfies Meta<{ kind: SetupKind }>;
+} satisfies Meta<{ kind: SetupKind; layout: FieldLayout }>;
 
 export default meta;
 
 /** A story of the fields. */
 type Story = StoryObj<typeof meta>;
 
-/** The fields, starting on `kind`'s first parts, each pick kept. */
-function Fields({ kind }: { kind: SetupKind }) {
+/** The fields, starting on `kind`'s first parts, each pick kept, laid out as `layout`. */
+function Fields({ kind, layout }: { kind: SetupKind; layout: FieldLayout }) {
 	const [setup, setSetup] = useState<VoiceSetup>(() => buildStartingSetup(kind));
-	return <VoiceFields setup={setup} onChange={setSetup} />;
+	const fields = <VoiceFields setup={setup} onChange={setSetup} layout={layout} />;
+	if (layout === "rows") return <SettingsRows>{fields}</SettingsRows>;
+	return fields;
 }
 
 /** Speech-to-text, an LLM and text-to-speech: the setup every candidate's call runs on. */
 export const Pipeline: Story = {};
+
+/** The same, stacked, as development's dialog shows them. */
+export const Stacked: Story = { args: { layout: "fields" } };
 
 /** OpenAI's Realtime model and its voice. */
 export const Realtime: Story = { args: { kind: "realtime" } };
