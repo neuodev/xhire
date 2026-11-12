@@ -47,6 +47,7 @@ it("notes the microphone and the camera as the candidate mutes each, never reply
 		interviewId: seeded.interviewId,
 		locale: "en",
 		voice: DEFAULT_SETUP,
+		container: null,
 		candidate: { name: "Galal" },
 	});
 

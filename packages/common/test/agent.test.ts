@@ -13,11 +13,14 @@ const candidate = { name: "Sara" };
 /** The call on what every call runs on by default. */
 const voice = DEFAULT_SETUP;
 
+/** The agent container the call is seated on. */
+const container = "voice-agent-0";
+
 describe("AgentMetadataSchema", () => {
 	it.each(["screening-interview", "technical-interview"] as const)(
 		"accepts a %s, with the interview it holds",
 		(task) => {
-			const call = { task, applicationId, interviewId, locale: "en", voice, candidate };
+			const call = { task, applicationId, interviewId, locale: "en", voice, container, candidate };
 			expect(AgentMetadataSchema.parse(call)).toEqual(call);
 
 			const { interviewId: _, ...uninvited } = call;
@@ -32,7 +35,21 @@ describe("AgentMetadataSchema", () => {
 			interviewId,
 			locale: "ar",
 			voice,
+			container,
 			candidate: { name: null },
+		};
+		expect(AgentMetadataSchema.parse(call)).toEqual(call);
+	});
+
+	it("accepts a call no container was woken for, as in development", () => {
+		const call = {
+			task: "screening-interview",
+			applicationId,
+			interviewId,
+			locale: "ar",
+			voice,
+			container: null,
+			candidate,
 		};
 		expect(AgentMetadataSchema.parse(call)).toEqual(call);
 	});
@@ -44,6 +61,7 @@ describe("AgentMetadataSchema", () => {
 			interviewId,
 			locale: "ar",
 			voice,
+			container,
 			candidate,
 		};
 		const { applicationId: _, ...anonymous } = call;
@@ -52,6 +70,7 @@ describe("AgentMetadataSchema", () => {
 		expect(AgentMetadataSchema.safeParse(anonymous).success).toBe(false);
 		expect(AgentMetadataSchema.safeParse({ ...call, applicationId: "1" }).success).toBe(false);
 		expect(AgentMetadataSchema.safeParse({ ...call, interviewId: "1" }).success).toBe(false);
+		expect(AgentMetadataSchema.safeParse({ ...call, container: "engine-v1" }).success).toBe(false);
 		expect(
 			AgentMetadataSchema.safeParse({ ...call, jobId: "4f9c2c1e-7b7a-4a51-9a3e-2d6f0b1c8e11" })
 				.success,
@@ -65,6 +84,7 @@ describe("AgentMetadataSchema", () => {
 			interviewId,
 			locale: "ar",
 			voice,
+			container,
 			candidate,
 		};
 		const { candidate: _, ...nameless } = call;

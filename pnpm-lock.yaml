@@ -261,6 +261,9 @@ importers:
       '@vitest/coverage-v8':
         specifier: 4.1.11
         version: 4.1.11(vitest@4.1.11)
+      remeda:
+        specifier: 2.59.0
+        version: 2.59.0
       tsc-alias:
         specifier: 1.9.5
         version: 1.9.5
@@ -282,6 +285,12 @@ importers:
       '@xhire/common':
         specifier: workspace:*
         version: link:../packages/common
+      livekit-server-sdk:
+        specifier: 2.19.1
+        version: 2.19.1
+      remeda:
+        specifier: 2.59.0
+        version: 2.59.0
       zod:
         specifier: 4.6.5
         version: 4.6.5
@@ -503,6 +512,9 @@ importers:
       ms:
         specifier: 3.0.0-canary.202508261828
         version: 3.0.0-canary.202508261828
+      remeda:
+        specifier: 2.59.0
+        version: 2.59.0
       zod:
         specifier: 4.6.5
         version: 4.6.5
@@ -7909,6 +7921,10 @@ packages:
 
   remark-stringify@11.0.0:
     resolution: {integrity: sha512-1OSmLd3awB/t8qdoEOMazZkNsfVTeY4fTsgzcQFdXNq8ToTN4ZGwrMnlda4K6smTFKD+GRV6O48i6Z4iKgPPpw==}
+
+  remeda@2.59.0:
+    resolution: {integrity: sha512-iDQVjRfBXmsSjU6MQILkPdRtLjUqmMLeOQP8T1/jzZSwkCeALDKIKUYpMR2DuOYlNs+DTR8GiXsl/r4+eDCObw==}
+    engines: {node: '>=18.0.0'}
 
   remotion@4.0.533:
     resolution: {integrity: sha512-M3XIFxeZ6tp+P5UMw2tb9wkMbjMrFN6BPgWFWSzeWAP1/aKWz331Wf4vGiOrz+NIq9xVX6G6dwRDQqDQbaxm2A==}
@@ -16609,6 +16625,8 @@ snapshots:
       '@types/mdast': 4.0.4
       mdast-util-to-markdown: 2.2.0
       unified: 11.0.5
+
+  remeda@2.59.0: {}
 
   remotion@4.0.533(react-dom@19.3.0(react@19.3.0))(react@19.3.0):
     dependencies:

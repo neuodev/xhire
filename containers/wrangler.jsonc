@@ -24,13 +24,17 @@
 	//   WORKER_CONTROLLER_TOKEN  what Temporal's Worker Controller presents
 	//   EGRESS_TOKEN             what our agent presents to POST /egress
 	//   TEMPORAL_API_KEY, CLOUDFLARE_API_TOKEN (Workers AI Read, Email Sending Edit, D1 Edit),
-	//   APIFY_TOKEN, GITHUB_TOKEN, ANTHROPIC_API_KEY, CLERK_SECRET_KEY, STREAM_SECRET
+	//   ANTHROPIC_API_KEY        the engine's and the agent's
+	//   APIFY_TOKEN, GITHUB_TOKEN, CLERK_SECRET_KEY, STREAM_SECRET
 	//                            the engine's alone
-	//   LIVEKIT_API_KEY, LIVEKIT_API_SECRET, REDIS_PASSWORD, R2_ACCESS_KEY_ID,
-	//   R2_SECRET_ACCESS_KEY     Egress's and the engine's: the R2 pair is an API token with Object
-	//                            Read & Write on `xhire`, for its S3 API
-	// Every one but the two tokens is passed on to the container that needs it (src/container.ts,
-	// src/egress.ts).
+	//   ELEVEN_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, VERTEX_API_KEY, AI_GATEWAY_TOKEN
+	//                            the agent's alone
+	//   LIVEKIT_API_KEY, LIVEKIT_API_SECRET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
+	//                            Egress's, the engine's and the agent's: the R2 pair is an API
+	//                            token with Object Read & Write on `xhire`, for its S3 API
+	//   REDIS_PASSWORD           Egress's and the engine's
+	// Every one but WORKER_CONTROLLER_TOKEN is passed on to the containers that need it
+	// (src/container.ts, src/egress.ts, src/voice/container.ts); the voice agent gets EGRESS_TOKEN too.
 
 	// One entry per live Worker Deployment Version. Cloudflare fixes the image per
 	// container class, so a new build ID means a new entry here plus a redeploy of
@@ -62,7 +66,7 @@
 		{
 			"name": "engine-v1",
 			"class_name": "EngineV1",
-			"image": "registry.cloudflare.com/<ACCOUNT_ID>/engine:v1",
+			"image": "registry.cloudflare.com/71ff617ac9880739917258ea4cde751b/engine:v1",
 			// "basic" (1 GiB): Node plus the Temporal SDK's native core does not fit
 			// reliably in "lite" (256 MiB). Raise it only when an activity measurably needs
 			// more.
@@ -76,7 +80,7 @@
 		{
 			"name": "engine-media-v1",
 			"class_name": "EngineMediaV1",
-			"image": "registry.cloudflare.com/<ACCOUNT_ID>/engine-media:v1",
+			"image": "registry.cloudflare.com/71ff617ac9880739917258ea4cde751b/engine-media:v1",
 			"instance_type": "standard-1",
 			"max_instances": 10
 		},
@@ -90,6 +94,20 @@
 			"class_name": "EgressContainer",
 			"image": "docker.io/livekit/egress:v1.15.0",
 			"instance_type": "standard-1",
+			"max_instances": 20
+		},
+		// Our LiveKit voice agent (agents/Dockerfile), not the engine's job-creation agent: up to
+		// CALLS_PER_CONTAINER (3) calls per container, which the pool seats on it (src/voice/pool.ts,
+		// src/voice/container.ts). Its image in Cloudflare's registry,
+		// tagged with agents/package.json's version: `pnpm agents image:build && pnpm agents
+		// image:push`, then this tag, then `wrangler deploy`. "standard-2" (1 vCPU, 6 GiB) for three
+		// calls' VAD and turn detector, each call in a process of its own: to measure. max_instances
+		// is the pool's MAX_CONTAINERS (src/voice/pool.ts): 20 containers of 3 calls, 60 calls at once.
+		{
+			"name": "voice-agents",
+			"class_name": "VoiceAgentContainer",
+			"image": "registry.cloudflare.com/71ff617ac9880739917258ea4cde751b/agents:1.0.0",
+			"instance_type": "standard-2",
 			"max_instances": 20
 		}
 	],
@@ -107,6 +125,14 @@
 			{
 				"name": "EGRESS",
 				"class_name": "EgressContainer"
+			},
+			{
+				"name": "VOICE_AGENTS",
+				"class_name": "VoiceAgentContainer"
+			},
+			{
+				"name": "VOICE_AGENT_POOL",
+				"class_name": "VoiceAgentPool"
 			}
 		]
 	},
@@ -123,6 +149,10 @@
 		{
 			"tag": "v3",
 			"new_sqlite_classes": ["EngineMediaV1"]
+		},
+		{
+			"tag": "v4",
+			"new_sqlite_classes": ["VoiceAgentContainer", "VoiceAgentPool"]
 		}
 	],
 
@@ -130,7 +160,9 @@
 		// The local stack (`pnpm containers dev`, which `pnpm dev` runs): Egress in local Docker
 		// containers, as production runs it. The engine runs on this machine without this Worker,
 		// and its image sits in Cloudflare's registry, which wrangler would pull on start, so its
-		// classes are bound with no container: nothing local invokes them. Containers and Durable Objects
+		// classes are bound with no container: nothing local invokes them. So is the voice agent's: it runs
+		// on this machine (`pnpm agents dev`), taking every call, and web seats none locally.
+		// Containers and Durable Objects
 		// are not inherited, so they are restated. There are no vars, here as above: every local
 		// secret comes from .dev.vars (.dev.vars.example, which ./start.sh copies and keeps filled
 		// in), and every address from @xhire/common's development hosts.
@@ -148,7 +180,9 @@
 				"bindings": [
 					{ "name": "ENGINE_V1", "class_name": "EngineV1" },
 					{ "name": "ENGINE_MEDIA_V1", "class_name": "EngineMediaV1" },
-					{ "name": "EGRESS", "class_name": "EgressContainer" }
+					{ "name": "EGRESS", "class_name": "EgressContainer" },
+					{ "name": "VOICE_AGENTS", "class_name": "VoiceAgentContainer" },
+					{ "name": "VOICE_AGENT_POOL", "class_name": "VoiceAgentPool" }
 				]
 			},
 			"vars": {}

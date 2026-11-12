@@ -1,6 +1,11 @@
 import { z } from "zod";
 
-import { type ApplicationId, ApplicationIdSchema, InterviewIdSchema } from "@/ids";
+import {
+	type ApplicationId,
+	ApplicationIdSchema,
+	InterviewIdSchema,
+	VoiceAgentContainerIdSchema,
+} from "@/ids";
 import { VoiceSetupSchema } from "@/voice";
 
 /**
@@ -8,6 +13,14 @@ import { VoiceSetupSchema } from "@/voice";
  * goal.
  */
 export const AGENT_NAME = "agent";
+
+/**
+ * How many calls one voice agent container holds at once (containers/src/voice/pool.ts seats them; the agent
+ * reports itself full at this many, agents/src/seat.ts). Each call runs in a process of its own,
+ * with its VAD and turn detector, so this is what one container's CPU and memory take: to measure.
+ *   3 calls → the 4th room seats on a new container
+ */
+export const CALLS_PER_CONTAINER = 3;
 
 /**
  * The topic the interviewer tells the candidate's call how the interview goes on
@@ -66,6 +79,12 @@ function callShape<const T extends string>(task: T) {
 		locale: z.enum(LOCALES),
 		/** What the call talks through: DEFAULT_SETUP, unless development's voice dialog picks another. */
 		voice: VoiceSetupSchema,
+		/**
+		 * The voice agent container the call is seated on (containers/src/voice/pool.ts), which alone
+		 * takes its job: "voice-agent-0". Null when no container was woken for it, in development,
+		 * where the agent runs on this machine and takes every call.
+		 */
+		container: VoiceAgentContainerIdSchema.nullable(),
 		/**
 		 * The candidate's first name, from their Clerk account, which the agent takes as a first
 		 * hint at the gender Arabic addresses them in; null when their account has none.

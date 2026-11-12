@@ -60,6 +60,7 @@ import { dropUnansweredCalls, wrapContextNote } from "@/context";
 import { trackSession } from "@/interview/session";
 import { meterClaude, meterOpenAi } from "@/meter";
 import { record } from "@/recording";
+import { answerCall, FULL_LOAD, readLoad } from "@/seat";
 import { endSilentCall } from "@/silence";
 import { buildGeminiSpeech } from "@/speech";
 import { type Plan, prepareTask } from "@/tasks";
@@ -670,9 +671,17 @@ export default defineAgent({
 });
 
 /**
+ * The port LiveKit's worker answers its health check on: `/` is 200 once it is registered with
+ * LiveKit, and `/worker` lists its active jobs. The agent's container waits on the first and stops
+ * on the second (containers/src/agent.ts), and agents/Dockerfile exposes it.
+ */
+const HEALTH_PORT = 8081;
+
+/**
  * The worker, on the environment's LiveKit server (@xhire/common, hosts) rather
  * than LIVEKIT_URL's: the CLI takes the server from its --url or LIVEKIT_URL when given, neither of
- * which we set, and from wsURL otherwise. Its key pair it still reads from the environment.
+ * which we set, and from wsURL otherwise. Its key pair it still reads from the environment. It takes
+ * only the calls seated on its container, and is full at CALLS_PER_CONTAINER of them (seat.ts).
  */
 cli.runApp(
 	new ServerOptions({
@@ -680,5 +689,9 @@ cli.runApp(
 		agentName: AGENT_NAME,
 		numIdleProcesses: IDLE_PROCESSES,
 		wsURL: hosts().livekit,
+		port: HEALTH_PORT,
+		requestFunc: answerCall,
+		loadFunc: readLoad,
+		loadThreshold: FULL_LOAD,
 	}),
 );

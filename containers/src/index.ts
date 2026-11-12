@@ -6,6 +6,9 @@ import { type Env, invokeRequestSchema, wakeEgressSchema } from "@/types";
 
 export { EngineContainer, EngineMediaV1, EngineV1 } from "@/container";
 export { EgressContainer } from "@/egress";
+export { VoiceAgentContainer } from "@/voice/container";
+export { VoiceAgentPool } from "@/voice/pool";
+export { VoiceAgentSeats } from "@/voice/seats";
 
 /** Our agent's route, to wake an interview's Egress; every other POST is the compute provider's. */
 const EGRESS_PATH = "/egress";

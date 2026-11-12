@@ -79,6 +79,7 @@ export async function connectScreening(
 		interviewId: interview.id,
 		locale: CALL_LOCALE,
 		voice: chooseVoiceSetup(voice),
+		container: null,
 		candidate: await readCandidate(userId),
 	});
 }
@@ -100,6 +101,7 @@ export async function connectTechnical(
 		interviewId: interview.id,
 		locale: CALL_LOCALE,
 		voice: chooseVoiceSetup(voice),
+		container: null,
 		candidate: await readCandidate(userId),
 	});
 }

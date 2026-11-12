@@ -3,6 +3,8 @@ import { z } from "zod";
 
 import type { EngineContainer } from "@/container";
 import type { EgressContainer } from "@/egress";
+import type { VoiceAgentContainer } from "@/voice/container";
+import type { VoiceAgentPool } from "@/voice/pool";
 
 /**
  * This Worker's secrets (set with `wrangler secret put`, locally .dev.vars) and its containers'
@@ -55,6 +57,25 @@ export interface Env {
 
 	/** One Egress container per interview, named by its LiveKit room. */
 	EGRESS: DurableObjectNamespace<EgressContainer>;
+
+	/**
+	 * Our voice agent's keys, passed on to its containers (voice/container.ts) beside LiveKit's, R2's, Temporal's,
+	 * Cloudflare's, Claude's and EGRESS_TOKEN above: ElevenLabs', OpenAI's, the Gemini API's,
+	 * Vertex AI's, and the AI Gateway's token for the open-weight LLMs on Workers AI.
+	 */
+	ELEVEN_API_KEY: string;
+	OPENAI_API_KEY: string;
+	GEMINI_API_KEY: string;
+	VERTEX_API_KEY: string;
+	AI_GATEWAY_TOKEN: string;
+
+	/**
+	 * The voice agent containers, voice-agent-0 to voice-agent-19, each holding up to
+	 * CALLS_PER_CONTAINER calls.
+	 */
+	VOICE_AGENTS: DurableObjectNamespace<VoiceAgentContainer>;
+	/** The one pool that seats calls on them, named "pool" (voice/pool.ts). */
+	VOICE_AGENT_POOL: DurableObjectNamespace<VoiceAgentPool>;
 }
 
 /**

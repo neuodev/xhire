@@ -73,6 +73,7 @@ async function joining(seeded: {
 		interviewId: seeded.interviewId,
 		locale: "en",
 		voice: DEFAULT_SETUP,
+		container: null,
 		candidate: { name: "Galal" },
 	});
 }

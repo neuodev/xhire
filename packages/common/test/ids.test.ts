@@ -18,6 +18,27 @@ describe("an organization's id", () => {
 	});
 });
 
+describe("a LiveKit room's id", () => {
+	it("takes a UUID, as an interview's id names its room", () => {
+		expect(ids.LiveKitRoomIdSchema.parse(UUID)).toBe(UUID);
+	});
+
+	it.each(["", "room-1"])("refuses %s", (value) => {
+		expect(ids.LiveKitRoomIdSchema.safeParse(value).success).toBe(false);
+	});
+});
+
+describe("a voice agent container's id", () => {
+	it("takes voice-agent-<n>", () => {
+		expect(ids.VoiceAgentContainerIdSchema.parse("voice-agent-0")).toBe("voice-agent-0");
+		expect(ids.VoiceAgentContainerIdSchema.parse("voice-agent-19")).toBe("voice-agent-19");
+	});
+
+	it.each(["voice-agent-", "agent-0", "engine-v1", "voice-agent-x"])("refuses %s", (value) => {
+		expect(ids.VoiceAgentContainerIdSchema.safeParse(value).success).toBe(false);
+	});
+});
+
 describe("a user's id", () => {
 	it("takes a Clerk user id", () => {
 		expect(ids.asUserId(USER)).toBe(USER);

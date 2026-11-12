@@ -66,6 +66,7 @@ function metadata(seeded: {
 		interviewId: seeded.interviewId,
 		locale: "ar",
 		voice: DEFAULT_SETUP,
+		container: null,
 		candidate: { name: "Galal" },
 	};
 }

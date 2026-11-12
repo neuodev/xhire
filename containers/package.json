@@ -12,6 +12,8 @@
 	"dependencies": {
 		"@cloudflare/containers": "0.3.7",
 		"@xhire/common": "workspace:*",
+		"livekit-server-sdk": "2.19.1",
+		"remeda": "2.59.0",
 		"zod": "4.6.5"
 	},
 	"devDependencies": {

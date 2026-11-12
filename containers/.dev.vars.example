@@ -5,8 +5,8 @@
 # any setting a .dev.vars from before lacks, and fills EGRESS_TOKEN with one made for this machine,
 # the same as agents/.env's, so the agent can wake Egress.
 #
-# The engine's secrets are not here: locally the engine runs on this machine (engine/.env), and
-# nothing starts its container.
+# The engine's and the agent's secrets are not here: locally both run on this machine
+# (engine/.env, agents/.env), and nothing starts their containers.
 EGRESS_TOKEN=
 
 # The local LiveKit server's dev key pair, from docker-compose.yml.

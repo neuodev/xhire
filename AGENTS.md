@@ -17,8 +17,8 @@ A pnpm + turbo monorepo, linted and formatted by Biome. Each workspace name is a
 - `agents`: our real-time LiveKit agents (`agents-js`), one folder each under `src/`: the
   job-creation agent first, the interviewer later. A Cloudflare container `containers` starts.
 - `containers`: Cloudflare Worker (`xhire-containers`) that starts our containers on demand: the
-  engine's when Temporal's Worker Controller asks for one, and an interview's LiveKit Egress when
-  our agent does, in local Docker during development.
+  engine's when Temporal's Worker Controller asks, an interview's LiveKit Egress when our agent
+  does (in local Docker during development), and our voice agent's, three calls each, when web seats one.
 - `r2dev`: the local stack's R2 over the S3 API, a Docker image that stores into web's local bucket files,
   so Egress's recordings and Temporal's archive land in the one `xhire` bucket web and the engine read.
 - `temporal`: Go build of the Temporal server, carrying our auto-scaled-workers fork (the
@@ -78,6 +78,9 @@ entry in the root `package.json` scripts.
 - Never write Arabic in code: sources, tests and comments are in English. Arabic copy lives in
   `web/messages/ar.json`.
 - Prefer declarative code to imperative code.
+- Logic over arrays and objects is written declaratively with [remeda](https://remedajs.com)'s utils
+  (`pipe`, `filter`, `pickBy`, `firstBy`, `times`…): never a loop, `reduce` or helper of our own that
+  one of them already is. `containers/src/pool.ts` shows the style.
 - No magic numbers. A number that means something (a threshold, a limit, a unit) is a named constant
   whose name or comment gives its unit: `if (gap > MAX_GAP_MONTHS)`, never `if (gap > 6)`. Plain
   arithmetic needs no name (`i + 1`, halving for a median).
