@@ -7,7 +7,7 @@
 		"clean": "rm -rf temporal .turbo",
 		"typecheck": "go vet ./...",
 		"test": "go test ./...",
-		"image:build": "docker build --platform linux/amd64 -t registry.cloudflare.com/71ff617ac9880739917258ea4cde751b/temporal:$npm_package_version .",
+		"image:build": "docker build --platform linux/amd64 --provenance=false -t registry.cloudflare.com/71ff617ac9880739917258ea4cde751b/temporal:$npm_package_version .",
 		"image:push": "pnpm --dir ../containers exec wrangler containers push registry.cloudflare.com/71ff617ac9880739917258ea4cde751b/temporal:$npm_package_version"
 	}
 }

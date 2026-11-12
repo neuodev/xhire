@@ -129,9 +129,12 @@ function listRegistryImages(): Repository[] {
 
 /**
  * Builds the image from the repository's root, for Cloudflare's platform, then pushes it:
- *   docker build --platform linux/amd64 -f engine/Dockerfile --target engine-media
- *     -t registry.cloudflare.com/71ff…/engine-media:v1 .
+ *   docker build --platform linux/amd64 --provenance=false -f engine/Dockerfile
+ *     --target engine-media -t registry.cloudflare.com/71ff…/engine-media:v1 .
  *   wrangler containers push registry.cloudflare.com/71ff…/engine-media:v1
+ *
+ * Without provenance: Docker's attestation would make the image an index pointing at it, which
+ * Cloudflare's registry refuses ("blob unknown to registry"); without, it is one plain manifest.
  */
 function buildAndPushImage(build: Build): void {
 	const reference = buildReference(build, CLOUDFLARE.account);
@@ -142,6 +145,7 @@ function buildAndPushImage(build: Build): void {
 			"build",
 			"--platform",
 			PLATFORM,
+			"--provenance=false",
 			"-f",
 			build.dockerfile,
 			"--target",
