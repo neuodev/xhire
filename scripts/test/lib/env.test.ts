@@ -1,6 +1,29 @@
-import { describe, expect, it } from "vitest";
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 
-import { readEnv, writeEnv } from "@/lib/env";
+import { readEnv, readSettings, writeEnv } from "@/lib/env";
+import { ROOT } from "@/lib/root";
+
+/**
+ * Whether scripts/.env is there is faked, so no test reads, or depends on, this machine's own: its
+ * other exports run as they are.
+ */
+vi.mock("node:fs", async (importOriginal) => ({
+	...(await importOriginal<typeof import("node:fs")>()),
+	existsSync: vi.fn(),
+}));
+
+/** What readSettings() parses in the tests below. */
+const TokenSchema = z.strictObject({ token: z.string().min(1) });
+
+/** What process.exit throws in place of exiting, so a test sees it was asked to. */
+class Exited extends Error {}
+
+afterEach(() => {
+	vi.restoreAllMocks();
+});
 
 describe("readEnv", () => {
 	it("reads each setting, skipping comments and blank lines", () => {
@@ -58,5 +81,38 @@ describe("writeEnv", () => {
 	it("keeps every = after the first in a value", () => {
 		const updates = new Map([["URL", "https://x.net/?a=b"]]);
 		expect(writeEnv("URL=\n", updates)).toBe("URL=https://x.net/?a=b\n");
+	});
+});
+
+describe("readSettings", () => {
+	it("loads scripts/.env when it is there, then gives what the schema parses", () => {
+		vi.mocked(existsSync).mockReturnValue(true);
+		const load = vi.spyOn(process, "loadEnvFile").mockImplementation(() => {});
+
+		expect(readSettings(TokenSchema, () => ({ token: "galal" }))).toEqual({ token: "galal" });
+		expect(load).toHaveBeenCalledWith(path.join(ROOT, "scripts/.env"));
+	});
+
+	it("loads nothing when there is no scripts/.env", () => {
+		vi.mocked(existsSync).mockReturnValue(false);
+		const load = vi.spyOn(process, "loadEnvFile").mockImplementation(() => {});
+
+		expect(readSettings(TokenSchema, () => ({ token: "galal" }))).toEqual({ token: "galal" });
+		expect(load).not.toHaveBeenCalled();
+	});
+
+	it("exits naming what is wrong, and where to fill it in", () => {
+		vi.mocked(existsSync).mockReturnValue(false);
+		const error = vi.spyOn(console, "error").mockImplementation(() => {});
+		const exit = vi.spyOn(process, "exit").mockImplementation(() => {
+			throw new Exited();
+		});
+
+		expect(() => readSettings(TokenSchema, () => ({ token: "" }))).toThrow(Exited);
+		expect(exit).toHaveBeenCalledWith(1);
+		expect(error).toHaveBeenCalledWith(expect.stringContaining("token"));
+		expect(error).toHaveBeenCalledWith(
+			expect.stringContaining("fill in scripts/.env (see .env.example)"),
+		);
 	});
 });
