@@ -1,0 +1,143 @@
+"use client";
+
+import { type AuthSessionId, msOf, safe } from "@xhire/common";
+import type { Session } from "@xhire/db/schemas";
+import { LogOut } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useLocale, useNow, useTranslations } from "next-intl";
+import { useState } from "react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/common/button";
+import { Tooltip } from "@/components/common/tooltip";
+import { SettingRow, SettingsSection } from "@/components/settings";
+
+/** A day: when a browser was last used is told to the day, as it is noted at most once a day. */
+const DAY_MS = msOf("1d");
+
+/** BrowserList's props. */
+type Props = {
+	/** The user's sessions, the most recently used first. */
+	sessions: Session[];
+	/** This browser's session. */
+	current: AuthSessionId;
+	/** Signs one out, this one included (auth/actions.ts). */
+	signOutOf(id: AuthSessionId): Promise<void>;
+	/** Signs out every one but this. */
+	signOutOthers(): Promise<void>;
+};
+
+/**
+ * The browsers the user is signed in on, as the settings' Sessions section: each its browser and
+ * system, this one marked, the others when last used; each with the way to sign it out, and,
+ * when there are others, a last row signing them all out.
+ *
+ *   Sessions
+ *   ╭──────────────────────────────────────────╮
+ *   │ Chrome on macOS                       ⎋  │
+ *   │ This browser                             │
+ *   │ Safari on iOS                         ⎋  │
+ *   │ Last used yesterday                      │
+ *   │ Other browsers                        ⎋  │
+ *   ╰──────────────────────────────────────────╯
+ */
+export function BrowserList({ sessions, current, signOutOf, signOutOthers }: Props) {
+	const t = useTranslations("settings.sessions");
+	return (
+		<SettingsSection title={t("title")}>
+			{sessions.map((session) => (
+				<Browser
+					key={session.id}
+					session={session}
+					current={session.id === current}
+					signOut={() => signOutOf(session.id)}
+				/>
+			))}
+			<Others show={sessions.length > 1} signOutOthers={signOutOthers} />
+		</SettingsSection>
+	);
+}
+
+/** One browser: its browser and system, then this one marked, or when another was last used. */
+function Browser({
+	session,
+	current,
+	signOut,
+}: {
+	session: Session;
+	current: boolean;
+	signOut(): Promise<void>;
+}) {
+	const t = useTranslations("settings.sessions");
+	const when = useDaysAgo(session.lastSeenAt);
+	return (
+		<SettingRow label={session.device} hint={current ? t("current") : t("used", { when })}>
+			<SignOut label={t("signOut")} track="sign-out-session" signOut={signOut} />
+		</SettingRow>
+	);
+}
+
+/** The row signing out every other browser; none while this is the only one. */
+function Others({ show, signOutOthers }: { show: boolean; signOutOthers(): Promise<void> }) {
+	const t = useTranslations("settings.sessions");
+	if (!show) return null;
+	return (
+		<SettingRow label={t("others")}>
+			<SignOut label={t("signOutOthers")} track="sign-out-other-sessions" signOut={signOutOthers} />
+		</SettingRow>
+	);
+}
+
+/**
+ * A row's sign-out, an icon with what it does in a tooltip. It waits while signing out, then
+ * shows the list as it is now; a failure is told in a toast, and the browser stays in the list.
+ */
+function SignOut({
+	label,
+	track,
+	signOut,
+}: {
+	label: string;
+	track: string;
+	signOut(): Promise<void>;
+}) {
+	const t = useTranslations("settings.sessions");
+	const router = useRouter();
+	const [busy, setBusy] = useState(false);
+
+	async function run() {
+		setBusy(true);
+		const done = await safe(signOut());
+		setBusy(false);
+		if (done.errored()) return toast.error(t("failed"));
+		router.refresh();
+	}
+
+	return (
+		<Tooltip content={label}>
+			<Button
+				variant="ghost"
+				size="icon"
+				track={track}
+				aria-label={label}
+				disabled={busy}
+				onClick={run}
+			>
+				<LogOut className="size-4 rtl:-scale-x-100" aria-hidden />
+			</Button>
+		</Tooltip>
+	);
+}
+
+/**
+ * How long ago a time was, to the day, in the page's language with Western digits (-u-nu-latn).
+ * A time just after this computer's clock, which runs a little behind the server's, is today.
+ *   3 hours ago → "today";  30 hours ago → "yesterday";  3 days ago → "3 days ago"
+ */
+function useDaysAgo(at: number): string {
+	const now = useNow();
+	const locale = useLocale();
+	const days = Math.max(0, Math.floor((now.getTime() - at) / DAY_MS));
+	const format = new Intl.RelativeTimeFormat(`${locale}-u-nu-latn`, { numeric: "auto" });
+	return format.format(-days, "day");
+}

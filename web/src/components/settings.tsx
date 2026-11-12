@@ -176,12 +176,15 @@ export type SectionSkeleton = { id: string; rows: readonly string[]; shape?: Sec
 /** How a section's rows look while they load. */
 type SectionShape = "settings" | "table" | "files";
 
-/** The settings' own shape while they load: one section of two rows (language, theme). */
-const SETTINGS_SECTIONS: readonly SectionSkeleton[] = [{ id: "interface", rows: ["one", "two"] }];
+/** The settings' own shape while they load: Interface's two rows (language, theme), then Sessions' one. */
+const SETTINGS_SECTIONS: readonly SectionSkeleton[] = [
+	{ id: "interface", rows: ["one", "two"] },
+	{ id: "sessions", rows: ["one"] },
+];
 
 /**
  * A settings page in its shape while it loads: the navbar and title as they will show, and its
- * sections of rows (`sections`, the settings' one by default); `label` says it loads, to screen
+ * sections of rows (`sections`, the settings' own by default); `label` says it loads, to screen
  * readers only.
  */
 export function SettingsSkeleton({

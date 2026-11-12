@@ -97,6 +97,22 @@ describe("Sessions.read", () => {
 	});
 });
 
+describe("Sessions.list", () => {
+	it("lists the user's live sessions, the most recently used first", async () => {
+		const [galal, omar] = await Promise.all([newUser(), newUser()]);
+		vi.useFakeTimers({ toFake: ["Date"] });
+		await sessions.start({ userId: galal, orgId: null, device: "Safari on iOS" });
+		vi.setSystemTime(Date.now() + msOf("31d"));
+		await sessions.start({ userId: galal, orgId: null, device: "Firefox on Windows" });
+		await sessions.start({ userId: omar, orgId: null, device: "Edge on Windows" });
+		vi.setSystemTime(Date.now() + msOf("1h"));
+		await sessions.start({ userId: galal, orgId: null, device: "Chrome on macOS" });
+
+		const devices = (await sessions.list(galal)).map((session) => session.device);
+		expect(devices).toEqual(["Chrome on macOS", "Firefox on Windows"]);
+	});
+});
+
 describe("Sessions.end", () => {
 	it("ends the session its token opens, and only that one", async () => {
 		const [ended, kept] = await Promise.all([newSession(), newSession()]);
@@ -104,5 +120,35 @@ describe("Sessions.end", () => {
 
 		expect(await sessions.read(ended)).toBeNull();
 		expect(await sessions.read(kept)).not.toBeNull();
+	});
+});
+
+describe("Sessions.endOne", () => {
+	it("ends one of the user's sessions, and never another user's", async () => {
+		const [galal, omar] = await Promise.all([newUser(), newUser()]);
+		const token = await sessions.start({ userId: galal, orgId: null, device: "Chrome on macOS" });
+		const session = await sessions.read(token);
+		if (session === null) throw new Error("The session did not start");
+
+		await sessions.endOne({ userId: omar, id: session.id });
+		expect(await sessions.read(token)).not.toBeNull();
+		await sessions.endOne({ userId: galal, id: session.id });
+		expect(await sessions.read(token)).toBeNull();
+	});
+});
+
+describe("Sessions.endOthers", () => {
+	it("ends every session of the user's but the one kept", async () => {
+		const userId = await newUser();
+		const [kept, ended] = await Promise.all([
+			sessions.start({ userId, orgId: null, device: "Chrome on macOS" }),
+			sessions.start({ userId, orgId: null, device: "Safari on iOS" }),
+		]);
+		const session = await sessions.read(kept);
+		if (session === null) throw new Error("The session did not start");
+
+		await sessions.endOthers({ userId, id: session.id });
+		expect(await sessions.read(kept)).not.toBeNull();
+		expect(await sessions.read(ended)).toBeNull();
 	});
 });
