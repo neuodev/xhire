@@ -1,5 +1,5 @@
 /**
- * The playground workflow's reads and writes of its call's row (playground_calls), each one small
+ * The call playground's workflow's reads and writes of its call's row (playground_calls), each one small
  * step on the main queue, safe to retry: a step is marked once, and the video and the failure are
  * written the same however often (@xhire/db, models/playground.ts). The admin's playground polls the
  * row to show each step as the engine reaches it.

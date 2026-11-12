@@ -1,6 +1,6 @@
 /**
- * The playground workflow on Temporal's time-skipping test server, reached as our voice agent reaches
- * it: signalWithStart on the call-ended signal. Its reads and writes of the call's row are the real
+ * The call playground's workflow on Temporal's time-skipping test server, reached as our voice
+ * agent reaches it: signalWithStart on the call-ended signal. Its reads and writes of the call's row are the real
  * activities, on a real database in memory, so each test reads the row as the playground does. What
  * reaches LiveKit and renders on ffmpeg stands in (the video activities run on real ffmpeg in
  * test/integration/activities/video), each call kept for the test to read.
@@ -16,10 +16,10 @@ import { newPlaygroundCallId, playgroundCall, TESTER } from "@test/playground";
 import { type PlaygroundCallId, storage } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import {
+	CALL_PLAYGROUND_SIGNAL,
+	CALL_PLAYGROUND_WORKFLOW,
+	callPlaygroundWorkflowId,
 	MEDIA_TASK_QUEUE,
-	PLAYGROUND_SIGNAL,
-	PLAYGROUND_WORKFLOW,
-	playgroundWorkflowId,
 } from "@xhire/workflows";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -191,11 +191,11 @@ async function runWorkers(activities: object, check: () => Promise<void>): Promi
 
 /** signalWithStart, as our voice agent sends it once the call closes, with this signal's input. */
 function endCall(callId: PlaygroundCallId, input: unknown = {}) {
-	return env.client.workflow.signalWithStart(PLAYGROUND_WORKFLOW, {
+	return env.client.workflow.signalWithStart(CALL_PLAYGROUND_WORKFLOW, {
 		taskQueue: TASK_QUEUE,
-		workflowId: playgroundWorkflowId(callId),
+		workflowId: callPlaygroundWorkflowId(callId),
 		args: [{ callId }],
-		signal: PLAYGROUND_SIGNAL,
+		signal: CALL_PLAYGROUND_SIGNAL,
 		signalArgs: [input],
 	});
 }
@@ -206,7 +206,7 @@ async function endCallAndWait(callId: PlaygroundCallId, input: unknown = {}): Pr
 	await handle.result();
 }
 
-describe("the playground workflow", () => {
+describe("the call playground's workflow", () => {
 	it("builds the call's video in its folder, with the tester's slate, and keeps each step", async () => {
 		const callId = await playgroundCall();
 		const folder = storage.playground.folder(callId);
@@ -214,15 +214,27 @@ describe("the playground workflow", () => {
 
 		await runWorkers(activities, () => endCallAndWait(callId));
 
-		expect(calls).toEqual([
+		/** The steps in order, but the segments, which render at once, so either may come first. */
+		const segments = calls.filter((call) => call.name === "renderSegment");
+		expect(calls.filter((call) => call.name !== "renderSegment")).toEqual([
 			{ name: "awaitRecordings", input: callId },
 			{ name: "planVideo", input: folder },
 			{ name: "storeUserSlate", input: { userId: TESTER, folder } },
-			{ name: "renderSegment", input: { folder, index: 0 } },
-			{ name: "renderSegment", input: { folder, index: 1 } },
 			{ name: "renderAudio", input: folder },
 			{ name: "composeVideo", input: folder },
 		]);
+		expect(segments).toHaveLength(2);
+		expect(segments).toEqual(
+			expect.arrayContaining([
+				{ name: "renderSegment", input: { folder, index: 0 } },
+				{ name: "renderSegment", input: { folder, index: 1 } },
+			]),
+		);
+		/** Both segments after the slate and before the sound. */
+		const firstSegment = calls.findIndex((call) => call.name === "renderSegment");
+		const lastSegment = calls.findLastIndex((call) => call.name === "renderSegment");
+		expect(firstSegment).toBeGreaterThan(calls.findIndex((call) => call.name === "storeUserSlate"));
+		expect(lastSegment).toBeLessThan(calls.findIndex((call) => call.name === "renderAudio"));
 		expect(await models.playground.byId(callId)).toMatchObject({
 			recordedAt: expect.any(Number),
 			video: `playground/calls/${callId}/final.mp4`,

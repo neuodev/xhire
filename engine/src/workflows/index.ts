@@ -20,7 +20,12 @@ import type * as activities from "@/activities";
 export { agent } from "@/workflows/agent";
 export { application } from "@/workflows/application";
 export { job } from "@/workflows/job";
-export { playground } from "@/workflows/playground";
+/**
+ * A workflow's type is the name its function is exported under, and enum values are kebab-case
+ * (AGENTS.md), so one named with more than one word is exported under its kebab-case name
+ * (@xhire/workflows: CALL_PLAYGROUND_WORKFLOW), which Temporal looks it up by.
+ */
+export { callPlayground as "call-playground" } from "@/workflows/playground";
 
 /**
  * Temporal refuses to schedule an activity with no timeout: a lost worker would otherwise

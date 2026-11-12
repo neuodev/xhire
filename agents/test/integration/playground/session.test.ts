@@ -117,6 +117,6 @@ it("logs what it could not keep or tell, and the job still ends", async () => {
 	);
 	expect(error).toHaveBeenCalledWith(
 		expect.objectContaining({ callId }),
-		"could not tell the playground workflow",
+		"could not tell the call playground's workflow",
 	);
 });

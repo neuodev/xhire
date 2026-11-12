@@ -124,7 +124,7 @@ describe("trackPlaygroundSession", () => {
 		expect(fetch).toHaveBeenCalledOnce();
 		const url = vi.mocked(fetch).mock.calls.at(0)?.at(0);
 		expect(String(url)).toMatch(
-			new RegExp(`/workflows/playground-${callId}/signal-with-start/call-ended$`),
+			new RegExp(`/workflows/call-playground-${callId}/signal-with-start/call-ended$`),
 		);
 	});
 
@@ -194,7 +194,7 @@ describe("announcePlaygroundEnd", () => {
 		expect(fetch).toHaveBeenCalledTimes(5);
 		expect(error).toHaveBeenCalledWith(
 			expect.objectContaining({ callId }),
-			"could not tell the playground workflow",
+			"could not tell the call playground's workflow",
 		);
 	});
 });

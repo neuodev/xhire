@@ -1,4 +1,4 @@
-/** The playground workflow's reads and writes of its call's row, on a real database in memory. */
+/** The call playground's workflow's reads and writes of its call's row, on a real database in memory. */
 import { memoryDb } from "@test/db";
 import { newPlaygroundCallId, playgroundCall, TESTER } from "@test/playground";
 import { models } from "@xhire/db/node";

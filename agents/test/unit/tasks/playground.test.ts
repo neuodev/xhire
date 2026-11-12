@@ -177,7 +177,7 @@ describe("once the session starts", () => {
 
 		expect(await models.playground.byId(callId)).toMatchObject({ endedAt: expect.any(Number) });
 		expect(String(vi.mocked(fetch).mock.calls.at(0)?.at(0))).toMatch(
-			new RegExp(`/workflows/playground-${callId}/signal-with-start/call-ended$`),
+			new RegExp(`/workflows/call-playground-${callId}/signal-with-start/call-ended$`),
 		);
 	});
 });

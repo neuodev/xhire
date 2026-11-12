@@ -1,7 +1,7 @@
 /**
- * The playground workflow: one run per admin's playground test call (@xhire/workflows,
+ * The call playground's workflow (call-playground): one run per admin's test call (@xhire/workflows,
  * playground.ts), which builds the call's final video with the interview's own render activities and
- * keeps each step on the call's row (playground_calls), which the playground polls. A finite state
+ * keeps each step on the call's row (playground_calls), which the call's steps poll. A finite state
  * machine (state.ts):
  *
  *   waiting ─call-ended→ recording ─awaitRecordings, markPlaygroundRecorded→ rendering
@@ -9,7 +9,7 @@
  *      savePlaygroundVideo→ built
  *   recording or rendering ─a step failed for good, failPlaygroundCall→ failed
  *
- * - Our voice agent reaches it only through signalWithStart on PLAYGROUND_SIGNAL, once the call
+ * - Our voice agent reaches it only through signalWithStart on CALL_PLAYGROUND_SIGNAL, once the call
  *   closes. A call joined again ends again: a second signal to the run is dropped (state.ts), and one
  *   that starts a new run after the first has ended finds the row settled, and the run ends there.
  * - The heavy steps run on the engine-media queue (activities.ts) and pass only keys, in the call's
@@ -18,7 +18,7 @@
 import { condition, log } from "@temporalio/workflow";
 import { type PlaygroundCallId, safe, storage, type UserId } from "@xhire/common";
 import type { PlaygroundCall } from "@xhire/db/schemas";
-import type { PlaygroundArgs } from "@xhire/workflows";
+import type { CallPlaygroundArgs } from "@xhire/workflows";
 
 import {
 	awaitRecordings,
@@ -46,10 +46,10 @@ const NO_SOUND = "The call recorded no sound";
 /**
  * Builds a playground call's video once the call ends, and keeps the outcome on its row: the video's
  * key, or why it failed. A run started with no end of the call within END_WAIT ends without one.
- *   signalWithStart("playground", { args: [{ callId: "5d1c…" }], signal: "call-ended" })
+ *   signalWithStart("call-playground", { args: [{ callId: "5d1c…" }], signal: "call-ended" })
  *   → row: recordedAt 1,790,000,200,000, then video "playground/calls/5d1c…/final.mp4"
  */
-export async function playground({ callId }: PlaygroundArgs): Promise<void> {
+export async function callPlayground({ callId }: CallPlaygroundArgs): Promise<void> {
 	const state = new PlaygroundState();
 	state.setHandler();
 

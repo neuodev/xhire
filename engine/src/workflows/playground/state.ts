@@ -1,7 +1,7 @@
 import { log, setHandler } from "@temporalio/workflow";
-import { PlaygroundEndedSchema } from "@xhire/workflows";
+import { CallPlaygroundEndedSchema } from "@xhire/workflows";
 
-import { playgroundSignal } from "@/workflows/playground/signal";
+import { callEndedSignal } from "@/workflows/playground/signal";
 
 /**
  * Where a playground call's run stands, each phase moved on from the one before it, never back:
@@ -15,7 +15,7 @@ import { playgroundSignal } from "@/workflows/playground/signal";
 export type PlaygroundPhase = "waiting" | "recording" | "rendering" | "built" | "failed";
 
 /**
- * What the playground workflow knows: the phase it is in. The call-ended signal moves it on from
+ * What the call playground's workflow knows: the phase it is in. The call-ended signal moves it on from
  * waiting, once (`receive`): a call joined again ends again, and its second signal changes nothing.
  * The workflow moves it on through the rest as each step is done.
  *
@@ -40,12 +40,12 @@ export class PlaygroundState {
 	}
 
 	/**
-	 * Takes the call-ended signal, from now on: each checked against PlaygroundEndedSchema and applied
-	 * (`receive`); one this build does not know, or one after the first, is logged and dropped.
+	 * Takes the call-ended signal, from now on: each checked against CallPlaygroundEndedSchema and
+	 * applied (`receive`); one this build does not know, or one after the first, is logged and dropped.
 	 */
 	setHandler(): void {
-		setHandler(playgroundSignal, (input) => {
-			const parsed = PlaygroundEndedSchema.safeParse(input);
+		setHandler(callEndedSignal, (input) => {
+			const parsed = CallPlaygroundEndedSchema.safeParse(input);
 			if (!parsed.success) {
 				log.warn("Rejected an input the workflow does not know", { input });
 				return;

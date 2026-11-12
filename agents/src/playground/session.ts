@@ -3,7 +3,8 @@
  * engine once it closed, so the playground shows which step of the system worked:
  *
  *   the session starts → joinedAt
- *   the session closes → endedAt, then the playground workflow told, which renders the call's video
+ *   the session closes → endedAt, then the call playground's workflow told, which renders the
+ *                        call's video
  *
  * Each step is marked once (models.playground), so a rejoin's second session keeps the first times.
  * A write that fails is logged and the call goes on: the test matters more than its record, and the
@@ -28,13 +29,13 @@ const END_RETRY: RetryPolicy = {
 };
 
 /**
- * Tells the call's playground workflow the call ended, starting it, so it renders the video. One that
- * never gets through leaves the call without a video, which the playground shows, and is logged.
+ * Tells the call playground's workflow the call ended, starting it, so it renders the video. One
+ * that never gets through leaves the call without a video, which its steps show, and is logged.
  */
 export async function announcePlaygroundEnd(callId: PlaygroundCallId): Promise<void> {
-	const ended = await safe(() => workflows().playground.end({ callId }), END_RETRY);
+	const ended = await safe(() => workflows().callPlayground.end({ callId }), END_RETRY);
 	if (ended.errored())
-		log().error({ err: ended.error(), callId }, "could not tell the playground workflow");
+		log().error({ err: ended.error(), callId }, "could not tell the call playground's workflow");
 }
 
 /** Marks the call joined now, logging a write that fails. */
