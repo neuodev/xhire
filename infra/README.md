@@ -35,6 +35,11 @@ A change is confirmed by applying the plan you read, not by answering a prompt: 
 pass one on. Terraform's own arguments go after `--`: `pnpm infra plan -- -target=digitalocean_firewall.vps`.
 A plan carries a registry credential that lasts an hour: apply within it, or plan again.
 
+An apply first asks LiveKit for its rooms, and stops while any is open, an interview or a
+playground call, keeping the plan: a delivery may restart LiveKit, which drops every call on it.
+Wait for them to end, then apply again. A LiveKit nothing answers at (before the first apply, or
+down) has no calls to drop, so the apply goes on; one that refuses or does not answer stops it.
+
 ## The vault's settings
 
 Declared in /admin/vault for production, workspace `infra` (`scripts/terraform.ts`):
@@ -49,7 +54,8 @@ Declared in /admin/vault for production, workspace `infra` (`scripts/terraform.t
   address, as our addresses change; only these keys get in, as no password works.
 - `POSTGRES_PASSWORD`, `REDIS_PASSWORD` (secrets): Temporal's database user's, and Redis's, which
   Egress and the engine present too.
-- `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` (secrets): the pair web, the agent and Egress sign with.
+- `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` (secrets): the pair web, the agent and Egress sign with,
+  and an apply lists LiveKit's rooms with.
 - `TEMPORAL_JWKS` (variable): the public half of the key that signs production's
   `TEMPORAL_API_KEY`: its JWKS file, base64-encoded (`base64 -i jwks.json`). The delivery decodes
   it into `temporal/jwks.json` on the droplet, which Temporal checks every token with.
@@ -77,7 +83,7 @@ picks TURN out by its host name, ends TLS and hands it to LiveKit.
 Any change to `vps/` or to a secret delivers again on the next apply: `vps/` copied to
 `/opt/xhire`, the `.env` beside it, then `docker compose up`, which recreates only the services
 whose configuration changed. To update a service, change its tag in `compose.yaml`, then plan and
-apply. A LiveKit restart drops the calls in progress: apply outside interview hours.
+apply. A LiveKit restart drops the calls in progress, so an apply waits until there are none (above).
 
 Temporal is our own build (`temporal/`), in Cloudflare's registry at `temporal/package.json`'s
 version. To update it, bump that version, then `pnpm temporal image:build` and `pnpm temporal

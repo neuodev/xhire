@@ -17,8 +17,11 @@
  *      filed as the kind it must be.
  *   2. Asks Cloudflare, through wrangler and the vault's Cloudflare token, for a credential to pull
  *      our Temporal image from its registry, good for REGISTRY_MINUTES.
- *   3. Runs `terraform init`, which reaches the state in R2 with the bucket's credentials.
- *   4. Runs the command asked for, the variables in its environment (TF_VAR_*), so none is ever
+ *   3. Before an apply, asks LiveKit for its rooms, and stops while any call is in progress: a
+ *      delivery may restart LiveKit, which drops every call on it. The saved plan is kept, to apply
+ *      once they end.
+ *   4. Runs `terraform init`, which reaches the state in R2 with the bucket's credentials.
+ *   5. Runs the command asked for, the variables in its environment (TF_VAR_*), so none is ever
  *      written to a file or shown on a command line.
  *
  * It prints which settings it pulled, never their values.
@@ -28,8 +31,9 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { parseEnv } from "node:util";
-import { route, safe } from "@xhire/common";
+import { HOSTS_BY_ENVIRONMENT, route, safe } from "@xhire/common";
 import { type VaultKind, type VaultPull, VaultPullSchema } from "@xhire/db/schemas";
+import { RoomServiceClient } from "livekit-server-sdk";
 import { z } from "zod";
 
 /**
@@ -43,8 +47,8 @@ import { z } from "zod";
  *   SSH_PUBLIC_KEYS          the public keys that may log in as root, separated by commas
  *   POSTGRES_PASSWORD        Temporal's database user's
  *   REDIS_PASSWORD           Redis's, which Egress and the engine present too
- *   LIVEKIT_API_KEY,         what web, the agent and Egress sign LiveKit's tokens with
- *   LIVEKIT_API_SECRET
+ *   LIVEKIT_API_KEY,         what web, the agent and Egress sign LiveKit's tokens with, and an
+ *   LIVEKIT_API_SECRET       apply lists LiveKit's rooms with
  *   TEMPORAL_JWKS            the public half of the key that signs TEMPORAL_API_KEY: its JWKS
  *                            file, base64-encoded (`base64 -i jwks.json`)
  *   WORKER_CONTROLLER_TOKEN  what the Worker Controller presents to the containers Worker
@@ -106,6 +110,30 @@ const REGISTRY_MINUTES = 60;
 
 /** The settings Terraform takes, checked. */
 type Settings = z.infer<typeof SettingsSchema>;
+
+/**
+ * Production's LiveKit, which an apply asks for its calls: wss://livekit.xhire.net, which the SDK
+ * reaches over https.
+ */
+const LIVEKIT = HOSTS_BY_ENVIRONMENT.production.livekit;
+
+/**
+ * How long LiveKit has to list its rooms, in seconds. One that does not answer in time stops the
+ * apply, as calls may be going on that it could not see.
+ */
+const LIVEKIT_TIMEOUT_SECONDS = 10;
+
+/**
+ * A request to LiveKit that nothing answered at its address, so no call can be going on there:
+ * its host has no DNS record yet (ENOTFOUND, before the first apply), or nothing listens on it
+ * (ECONNREFUSED, the droplet's nginx down). Loose, as Node's network errors carry more than this
+ * reads (errno, syscall, hostname):
+ *   TypeError("fetch failed", { cause: { code: "ENOTFOUND", hostname: "livekit.xhire.net" } }) → matches
+ *   TwirpError("unauthorized", 401), a timeout → does not
+ */
+const UnreachableSchema = z.looseObject({
+	cause: z.looseObject({ code: z.enum(["ENOTFOUND", "ECONNREFUSED"]) }),
+});
 
 /** What the vault answers a request it refuses. */
 const RefusalSchema = z.object({ error: z.string() });
@@ -173,10 +201,14 @@ const planned = existsSync(path.join(INFRA, PLAN));
 if (command === "apply" && !planned)
 	fail("no saved plan: run `pnpm infra plan` first, and read it");
 
-/** The settings, checked, and a registry credential, before Terraform runs. */
+/**
+ * The settings, checked; for an apply, no call in progress on LiveKit; then a registry
+ * credential, before Terraform runs.
+ */
 const source = findVault();
 const settings = checkSettings(await pullSettings(source));
 console.log(`pulled ${Object.keys(SETTINGS).join(", ")} from ${source.url}`);
+if (command === "apply") await ensureNoCalls(settings);
 const registry = safe(() => mintRegistryCredential(settings.CLOUDFLARE_API_TOKEN));
 if (registry.errored()) fail(registry.error().message);
 
@@ -280,6 +312,59 @@ function findProblems({
 		return [`${name} is not in the vault's ${PRODUCTION} settings for ${WORKSPACE}`];
 	if (value === "") return [`${name} is empty in the vault`];
 	if (found !== kind) return [`${name} must be a ${kind} in the vault, not a ${found}`];
+	return [];
+}
+
+/**
+ * Stops the apply while LiveKit holds any call: a delivery may restart it (a new image, a changed
+ * secret), which drops them all. Every room counts, an interview's or a playground call's, as a
+ * room is LiveKit's only trace of a call.
+ *   rooms screening-interview-9c1e…, playground-call-4b2a… → stops: "LiveKit has calls in
+ *     progress (screening-interview-9c1e…, playground-call-4b2a…) …"
+ *   no rooms → goes on
+ */
+async function ensureNoCalls(settings: Settings): Promise<void> {
+	const calls = await listCalls(settings);
+	if (calls.length > 0)
+		fail(
+			[
+				`LiveKit has calls in progress (${calls.join(", ")}), which an apply may drop.`,
+				"Wait until they end, then run `pnpm infra apply` again: the saved plan is kept, and",
+				`applies within ${REGISTRY_MINUTES} minutes of its making; plan again after that.`,
+			].join("\n"),
+		);
+	console.log(`no calls in progress on ${LIVEKIT}`);
+}
+
+/**
+ * The rooms LiveKit holds now, by name; none when nothing answers at its address
+ * (UnreachableSchema), as no call can be going on there. Stops when LiveKit refuses (a key it does
+ * not know) or does not answer in time, as calls may be going on that it could not list.
+ *   rooms screening-interview-9c1e…, playground-call-4b2a… → ["screening-interview-9c1e…", "playground-call-4b2a…"]
+ *   livekit.xhire.net with no DNS record yet → []
+ */
+async function listCalls(settings: Settings): Promise<string[]> {
+	const livekit = new RoomServiceClient(
+		LIVEKIT,
+		settings.LIVEKIT_API_KEY,
+		settings.LIVEKIT_API_SECRET,
+		{ requestTimeout: LIVEKIT_TIMEOUT_SECONDS, failover: false },
+	);
+	const rooms = await safe(livekit.listRooms());
+	if (rooms.errored()) return treatUnreachable(rooms.error());
+	return rooms.unwrap().map((room) => room.name);
+}
+
+/**
+ * No calls, when the error says nothing answered at LiveKit's address (UnreachableSchema);
+ * otherwise stops with it.
+ *   fetch failed, ENOTFOUND → [] and a note that LiveKit is not reachable
+ *   TwirpError 401          → stops: "could not ask LiveKit for its calls: …"
+ */
+function treatUnreachable(error: Error): string[] {
+	const unreachable = UnreachableSchema.safeParse(error);
+	if (!unreachable.success) fail(`could not ask LiveKit for its calls: ${error.message}`);
+	console.log(`nothing answers at ${LIVEKIT} (${unreachable.data.cause.code}): no calls to drop`);
 	return [];
 }
 

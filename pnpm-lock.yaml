@@ -471,6 +471,9 @@ importers:
       '@xhire/db':
         specifier: workspace:*
         version: link:../packages/db
+      livekit-server-sdk:
+        specifier: 2.19.1
+        version: 2.19.1
       zod:
         specifier: 4.6.5
         version: 4.6.5
