@@ -38,7 +38,7 @@ export async function runWorker({
 		namespace: TEMPORAL_NAMESPACE,
 		/**
 		 * What Temporal's history and pollers list show for this worker: the build, and the
-		 * container, whose hostname is new each time one starts. engine-v1@7f3c2a….
+		 * container, whose hostname is new each time one starts. engine-main-v1@7f3c2a….
 		 */
 		identity: `${deployment}-${BUILD_ID}@${hostname()}`,
 		dataConverter: { payloadCodecs: [payloads.codec] },

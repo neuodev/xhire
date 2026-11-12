@@ -41,10 +41,10 @@
 	// this Worker. Retire an entry once its pinned workflows have drained.
 	//
 	// Names are derived by this Worker from the invoke request, so they must match. The
-	// WCI's Worker Deployment names are therefore "engine" and "engine-media":
-	//   application -> <deployment>-<build>       e.g. engine-v1, engine-media-v1
-	//   class       -> PascalCase of the same     e.g. EngineV1, EngineMediaV1
-	//   binding     -> UPPER_SNAKE of the same    e.g. ENGINE_V1, ENGINE_MEDIA_V1
+	// WCI's Worker Deployment names are therefore "engine-main" and "engine-media":
+	//   application -> <deployment>-<build>       e.g. engine-main-v1, engine-media-v1
+	//   class       -> PascalCase of the same     e.g. EngineMainV1, EngineMediaV1
+	//   binding     -> UPPER_SNAKE of the same    e.g. ENGINE_MAIN_V1, ENGINE_MEDIA_V1
 	//
 	// Images are immutable registry references, never Dockerfile paths: wrangler
 	// rebuilds a Dockerfile from the working tree on every deploy, which would make
@@ -64,9 +64,9 @@
 	// workflows: reverting to a deleted image errors.
 	"containers": [
 		{
-			"name": "engine-v1",
-			"class_name": "EngineV1",
-			"image": "registry.cloudflare.com/71ff617ac9880739917258ea4cde751b/engine:v1",
+			"name": "engine-main-v1",
+			"class_name": "EngineMainV1",
+			"image": "registry.cloudflare.com/71ff617ac9880739917258ea4cde751b/engine-main:v1",
 			// "basic" (1 GiB): Node plus the Temporal SDK's native core does not fit
 			// reliably in "lite" (256 MiB). Raise it only when an activity measurably needs
 			// more.
@@ -115,8 +115,8 @@
 	"durable_objects": {
 		"bindings": [
 			{
-				"name": "ENGINE_V1",
-				"class_name": "EngineV1"
+				"name": "ENGINE_MAIN_V1",
+				"class_name": "EngineMainV1"
 			},
 			{
 				"name": "ENGINE_MEDIA_V1",
@@ -153,6 +153,12 @@
 		{
 			"tag": "v4",
 			"new_sqlite_classes": ["VoiceAgentContainer", "VoiceAgentPool"]
+		},
+		// The engine's main worker, named for its deployment, engine-main, beside engine-media.
+		// Migrations are history: v1 keeps the name it was created with.
+		{
+			"tag": "v5",
+			"renamed_classes": [{ "from": "EngineV1", "to": "EngineMainV1" }]
 		}
 	],
 
@@ -178,7 +184,7 @@
 			],
 			"durable_objects": {
 				"bindings": [
-					{ "name": "ENGINE_V1", "class_name": "EngineV1" },
+					{ "name": "ENGINE_MAIN_V1", "class_name": "EngineMainV1" },
 					{ "name": "ENGINE_MEDIA_V1", "class_name": "EngineMediaV1" },
 					{ "name": "EGRESS", "class_name": "EgressContainer" },
 					{ "name": "VOICE_AGENTS", "class_name": "VoiceAgentContainer" },

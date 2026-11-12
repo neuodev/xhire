@@ -7,8 +7,8 @@
 import { readFileSync } from "node:fs";
 import { z } from "zod";
 
-/** The Worker Deployment of the worker running the workflows (worker.ts). */
-export const DEPLOYMENT_NAME = "engine";
+/** The Worker Deployment of the main worker, running the workflows (worker.ts). */
+export const MAIN_DEPLOYMENT_NAME = "engine-main";
 
 /** The Worker Deployment of the engine-media worker, which renders video (media.ts). */
 export const MEDIA_DEPLOYMENT_NAME = "engine-media";
@@ -25,7 +25,7 @@ const BuildsSchema = z
 				date: z.iso.date(),
 				/** What it changes. */
 				desc: z.string().min(1),
-				/** Its ID, which names its container classes: v1 → EngineV1, EngineMediaV1. */
+				/** Its ID, which names its container classes: v1 → EngineMainV1, EngineMediaV1. */
 				buildId: z.string().min(1),
 			}),
 		),

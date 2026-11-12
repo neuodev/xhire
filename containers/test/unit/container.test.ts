@@ -28,8 +28,8 @@ const ENGINE_ENV = {
 
 describe("startEngine", () => {
 	it("starts the engine with its secrets, Redis's password among them", async () => {
-		await runInDurableObject(env.ENGINE_V1.getByName(NAME), (engine) => engine.startEngine());
-		const container = containerOf(env.ENGINE_V1, NAME);
+		await runInDurableObject(env.ENGINE_MAIN_V1.getByName(NAME), (engine) => engine.startEngine());
+		const container = containerOf(env.ENGINE_MAIN_V1, NAME);
 		expect(container.starts).toEqual([{ envVars: ENGINE_ENV }]);
 		expect(container.status).toBe("running");
 	});
@@ -41,21 +41,21 @@ describe("startEngine", () => {
 	});
 
 	it("starts nothing in a container already running or healthy", async () => {
-		const stub = env.ENGINE_V1.getByName(NAME);
+		const stub = env.ENGINE_MAIN_V1.getByName(NAME);
 		await runInDurableObject(stub, (engine) => engine.startEngine());
 		await runInDurableObject(stub, (engine) => engine.startEngine());
-		expect(containerOf(env.ENGINE_V1, NAME).starts).toHaveLength(1);
+		expect(containerOf(env.ENGINE_MAIN_V1, NAME).starts).toHaveLength(1);
 
-		containerOf(env.ENGINE_V1, NAME).status = "healthy";
+		containerOf(env.ENGINE_MAIN_V1, NAME).status = "healthy";
 		await runInDurableObject(stub, (engine) => engine.startEngine());
-		expect(containerOf(env.ENGINE_V1, NAME).starts).toHaveLength(1);
+		expect(containerOf(env.ENGINE_MAIN_V1, NAME).starts).toHaveLength(1);
 	});
 
 	it("passes on a start that failed, once logged", async () => {
 		const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
 		const failure = new Error("no capacity");
 		runtime.failure = failure;
-		await runInDurableObject(env.ENGINE_V1.getByName(NAME), async (engine) => {
+		await runInDurableObject(env.ENGINE_MAIN_V1.getByName(NAME), async (engine) => {
 			await expect(engine.startEngine()).rejects.toBe(failure);
 		});
 		expect(log).toHaveBeenCalledWith("container failed to start", failure);
@@ -66,7 +66,7 @@ describe("onError", () => {
 	it("logs the error and returns it", async () => {
 		const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
 		const failure = new Error("exited with code 1");
-		const returned = await runInDurableObject(env.ENGINE_V1.getByName(NAME), (engine) =>
+		const returned = await runInDurableObject(env.ENGINE_MAIN_V1.getByName(NAME), (engine) =>
 			engine.onError(failure),
 		);
 		expect(returned).toBe(failure);

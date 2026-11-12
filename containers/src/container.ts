@@ -64,9 +64,10 @@ export class EngineContainer extends Container<Env> {
 /**
  * One subclass per live Worker Deployment Version. Cloudflare binds an image to a
  * class name, so each build ID needs its own class, binding and migration entry in
- * wrangler.jsonc. Retire a class only once its Pinned workflows have drained.
+ * wrangler.jsonc. Retire a class only once its Pinned workflows have drained. The engine's main
+ * worker, running the workflows, from its image engine-main:v1.
  */
-export class EngineV1 extends EngineContainer {}
+export class EngineMainV1 extends EngineContainer {}
 
 /** The same build's engine-media worker, from its own image (engine-media:v1), with ffmpeg. */
 export class EngineMediaV1 extends EngineContainer {}

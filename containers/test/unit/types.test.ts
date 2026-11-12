@@ -21,12 +21,12 @@ describe("invokeRequestSchema", () => {
 	it("reads the provider's snake_case keys as camelCase, a pool of one and no validation by default", () => {
 		const parsed = invokeRequestSchema.parse({
 			namespace: "xhire",
-			deployment: "engine",
+			deployment: "engine-main",
 			build_id: "v1",
 		});
 		expect(parsed).toEqual({
 			namespace: "xhire",
-			deployment: "engine",
+			deployment: "engine-main",
 			buildId: "v1",
 			poolSize: 1,
 			validate: false,
@@ -46,7 +46,7 @@ describe("invokeRequestSchema", () => {
 	});
 
 	it("refuses a pool of none, one past the largest, or a fraction of one", () => {
-		const body = { namespace: "xhire", deployment: "engine", build_id: "v1" };
+		const body = { namespace: "xhire", deployment: "engine-main", build_id: "v1" };
 		const sizes = [0, MAX_POOL_SIZE + 1, 1.5];
 		const results = sizes.map((size) =>
 			invokeRequestSchema.safeParse({ ...body, pool_size: size }),
@@ -55,7 +55,7 @@ describe("invokeRequestSchema", () => {
 	});
 
 	it("refuses an empty namespace, deployment or build", () => {
-		const body = { namespace: "xhire", deployment: "engine", build_id: "v1" };
+		const body = { namespace: "xhire", deployment: "engine-main", build_id: "v1" };
 		const emptied = ["namespace", "deployment", "build_id"].map((key) => ({ ...body, [key]: "" }));
 		const results = emptied.map((invalid) => invokeRequestSchema.safeParse(invalid));
 		expect(results.map((result) => result.success)).toEqual([false, false, false]);

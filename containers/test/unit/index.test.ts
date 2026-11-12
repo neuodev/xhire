@@ -12,7 +12,7 @@ import { describe, expect, it, vi } from "vitest";
 import worker from "@/index";
 
 /** The compute provider's request for a worker of the engine's build v1. */
-const INVOKE = { namespace: "xhire", deployment: "engine", build_id: "v1" };
+const INVOKE = { namespace: "xhire", deployment: "engine-main", build_id: "v1" };
 
 /** That request's body, as the provider sends it. */
 const INVOKE_BODY = JSON.stringify(INVOKE);
@@ -75,18 +75,18 @@ describe("the compute provider's request", () => {
 		expect(unread.status).toBe(400);
 		expect(await unread.text()).toMatch(/^body: /u);
 
-		const partial = JSON.stringify({ namespace: "xhire", deployment: "engine" });
+		const partial = JSON.stringify({ namespace: "xhire", deployment: "engine-main" });
 		const refused = await worker.fetch(buildRequest({ path: "/", token, body: partial }), env);
 		expect(refused.status).toBe(400);
 		expect(await refused.text()).toMatch(/^build_id: /u);
 	});
 
 	it("answers 404 for a build with no container class", async () => {
-		const body = JSON.stringify({ namespace: "xhire", deployment: "engine", build_id: "v9" });
+		const body = JSON.stringify({ namespace: "xhire", deployment: "engine-main", build_id: "v9" });
 		const request = buildRequest({ path: "/", token: env.WORKER_CONTROLLER_TOKEN, body });
 		const response = await worker.fetch(request, env);
 		expect(response.status).toBe(404);
-		expect(await response.text()).toBe("no container class for engine:v9");
+		expect(await response.text()).toBe("no container class for engine-main:v9");
 	});
 
 	it("answers 204 to a validation, starting nothing", async () => {
@@ -94,14 +94,14 @@ describe("the compute provider's request", () => {
 		const request = buildRequest({ path: "/", token: env.WORKER_CONTROLLER_TOKEN, body });
 		const response = await worker.fetch(request, env);
 		expect(response.status).toBe(204);
-		expect(containerOf(env.ENGINE_V1, FIRST_INSTANCE).starts).toEqual([]);
+		expect(containerOf(env.ENGINE_MAIN_V1, FIRST_INSTANCE).starts).toEqual([]);
 	});
 
 	it("answers 202 once it has started a worker of the build's deployment", async () => {
 		const token = env.WORKER_CONTROLLER_TOKEN;
 		const engine = await worker.fetch(buildRequest({ path: "/", token, body: INVOKE_BODY }), env);
 		expect(engine.status).toBe(202);
-		expect(containerOf(env.ENGINE_V1, FIRST_INSTANCE).status).toBe("running");
+		expect(containerOf(env.ENGINE_MAIN_V1, FIRST_INSTANCE).status).toBe("running");
 
 		const body = JSON.stringify({ ...INVOKE, deployment: "engine-media" });
 		const media = await worker.fetch(buildRequest({ path: "/", token, body }), env);

@@ -1,5 +1,5 @@
 # The engine's two images that Cloudflare Containers runs, each a Temporal worker, one target
-# each: engine (src/worker.ts) and engine-media (src/media.ts), the engine's with ffmpeg, which
+# each: engine-main (src/worker.ts) and engine-media (src/media.ts), engine-main's with ffmpeg, which
 # only it needs. Built from the repository root, so the workspace packages they import
 # (@xhire/api, @xhire/common, @xhire/db, @xhire/email, @xhire/workflows) are in context:
 #   pnpm engine image:build
@@ -29,8 +29,8 @@ COPY --from=prune /app/out/full/ ./
 # (dist/bundle.js).
 RUN pnpm turbo run build --filter=@xhire/engine
 
-# The engine: production dependencies only, plus the compiled output.
-FROM node:24-slim AS engine
+# The engine's main worker: production dependencies only, plus the compiled output.
+FROM node:24-slim AS engine-main
 WORKDIR /app
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 NODE_ENV=production
 RUN corepack enable
@@ -55,10 +55,10 @@ WORKDIR /app/engine
 USER node
 CMD ["node", "dist/worker.js"]
 
-# The engine-media worker: the engine's image with ffmpeg, to build interviews' final videos
+# The engine-media worker: engine-main's image with ffmpeg, to build interviews' final videos
 # (engine/src/video/ffmpeg.ts), rsvg-convert to draw its SVG marks as PNGs, a font for the name it
 # draws, Latin or Arabic, and the marks themselves (engine/assets/video/).
-FROM engine AS engine-media
+FROM engine-main AS engine-media
 USER root
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg librsvg2-bin fonts-dejavu-core \

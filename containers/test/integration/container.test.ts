@@ -36,33 +36,35 @@ function invoke(deployment: string): Promise<Response> {
 
 describe("an engine worker asked for", () => {
 	it("starts with the engine's secrets, Redis's password among them, on either deployment", async () => {
-		await invoke("engine");
+		await invoke("engine-main");
 		await invoke("engine-media");
-		expect(containerOf(env.ENGINE_V1, FIRST_INSTANCE).starts).toEqual([{ envVars: ENGINE_ENV }]);
+		expect(containerOf(env.ENGINE_MAIN_V1, FIRST_INSTANCE).starts).toEqual([
+			{ envVars: ENGINE_ENV },
+		]);
 		const media = containerOf(env.ENGINE_MEDIA_V1, FIRST_INSTANCE);
 		expect(media.starts).toEqual([{ envVars: ENGINE_ENV }]);
 	});
 
 	it("is not started again while it runs, or once healthy", async () => {
-		await invoke("engine");
-		await invoke("engine");
-		containerOf(env.ENGINE_V1, FIRST_INSTANCE).status = "healthy";
-		const again = await invoke("engine");
+		await invoke("engine-main");
+		await invoke("engine-main");
+		containerOf(env.ENGINE_MAIN_V1, FIRST_INSTANCE).status = "healthy";
+		const again = await invoke("engine-main");
 		expect(again.status).toBe(202);
-		expect(containerOf(env.ENGINE_V1, FIRST_INSTANCE).starts).toHaveLength(1);
+		expect(containerOf(env.ENGINE_MAIN_V1, FIRST_INSTANCE).starts).toHaveLength(1);
 	});
 
 	it("is started anew once it stopped", async () => {
-		await invoke("engine");
-		containerOf(env.ENGINE_V1, FIRST_INSTANCE).status = "stopped";
-		await invoke("engine");
-		expect(containerOf(env.ENGINE_V1, FIRST_INSTANCE).starts).toHaveLength(2);
+		await invoke("engine-main");
+		containerOf(env.ENGINE_MAIN_V1, FIRST_INSTANCE).status = "stopped";
+		await invoke("engine-main");
+		expect(containerOf(env.ENGINE_MAIN_V1, FIRST_INSTANCE).starts).toHaveLength(2);
 	});
 
 	it("fails the request when it would not start, its error logged", async () => {
 		const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
 		runtime.failure = new Error("no capacity");
-		await expect(invoke("engine")).rejects.toThrow("no capacity");
+		await expect(invoke("engine-main")).rejects.toThrow("no capacity");
 		expect(log).toHaveBeenCalledWith("container failed to start", runtime.failure);
 	});
 });

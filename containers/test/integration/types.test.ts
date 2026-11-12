@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
 const MAX_POOL_SIZE = 64;
 
 /** The compute provider's request for a worker of the engine's build v1, without its options. */
-const INVOKE = { namespace: "xhire", deployment: "engine", build_id: "v1" };
+const INVOKE = { namespace: "xhire", deployment: "engine-main", build_id: "v1" };
 
 /** Sends the compute provider's request for `body`, with its token. */
 function invoke(body: Record<string, unknown>): Promise<Response> {
@@ -23,9 +23,9 @@ function invoke(body: Record<string, unknown>): Promise<Response> {
 	return exports.default.fetch(buildRequest({ path: "/", token, body: JSON.stringify(body) }));
 }
 
-/** The Durable Object ids of every engine-v1 worker in a pool of `size`: instance-0 … */
+/** The Durable Object ids of every engine-main-v1 worker in a pool of `size`: instance-0 … */
 function poolIds(size: number): string[] {
-	return times(size, (index) => env.ENGINE_V1.idFromName(`instance-${index}`).toString());
+	return times(size, (index) => env.ENGINE_MAIN_V1.idFromName(`instance-${index}`).toString());
 }
 
 describe("the compute provider's body", () => {

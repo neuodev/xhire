@@ -11,7 +11,7 @@ import { buildRequest } from "@test/request";
 import { describe, expect, it } from "vitest";
 
 /** The compute provider's request for a worker of the engine's build v1. */
-const INVOKE = { namespace: "xhire", deployment: "engine", build_id: "v1" };
+const INVOKE = { namespace: "xhire", deployment: "engine-main", build_id: "v1" };
 
 /** The Durable Object every compute request lands on with a pool of one (getRandom). */
 const FIRST_INSTANCE = "instance-0";
@@ -101,18 +101,18 @@ describe("the Worker Controller asking for an engine worker", () => {
 		];
 		const responses = await Promise.all(unknown.map((body) => send(invoke(JSON.stringify(body)))));
 		expect(responses.map((response) => response.status)).toEqual([404, 404]);
-		expect(await responses.at(1)?.text()).toBe("no container class for engine:v2");
+		expect(await responses.at(1)?.text()).toBe("no container class for engine-main:v2");
 	});
 
 	it("gets 204 to a validation of either deployment, which starts nothing", async () => {
-		const checks = ["engine", "engine-media"].map((deployment) => ({
+		const checks = ["engine-main", "engine-media"].map((deployment) => ({
 			...INVOKE,
 			deployment,
 			validate: true,
 		}));
 		const responses = await Promise.all(checks.map((body) => send(invoke(JSON.stringify(body)))));
 		expect(responses.map((response) => response.status)).toEqual([204, 204]);
-		expect(containerOf(env.ENGINE_V1, FIRST_INSTANCE).starts).toEqual([]);
+		expect(containerOf(env.ENGINE_MAIN_V1, FIRST_INSTANCE).starts).toEqual([]);
 		expect(containerOf(env.ENGINE_MEDIA_V1, FIRST_INSTANCE).starts).toEqual([]);
 	});
 
@@ -121,7 +121,7 @@ describe("the Worker Controller asking for an engine worker", () => {
 		const engine = await send(invoke(JSON.stringify(INVOKE)));
 		const render = await send(invoke(JSON.stringify(media)));
 		expect([engine.status, render.status]).toEqual([202, 202]);
-		expect(containerOf(env.ENGINE_V1, FIRST_INSTANCE).status).toBe("running");
+		expect(containerOf(env.ENGINE_MAIN_V1, FIRST_INSTANCE).status).toBe("running");
 		expect(containerOf(env.ENGINE_MEDIA_V1, FIRST_INSTANCE).status).toBe("running");
 	});
 });

@@ -34,10 +34,10 @@ export interface Env {
 
 	/**
 	 * One binding per live Worker Deployment Version, named UPPER_SNAKE of
-	 * <deployment>-<build>. Adding a version means adding it here, in wrangler.jsonc,
-	 * and in the containerBindings map.
+	 * <deployment>-<build>: engine-main and v1 → ENGINE_MAIN_V1. Adding a version means adding it
+	 * here, in wrangler.jsonc, and in the containerBindings map.
 	 */
-	ENGINE_V1: DurableObjectNamespace<EngineContainer>;
+	ENGINE_MAIN_V1: DurableObjectNamespace<EngineContainer>;
 	/** The engine-media worker's version of the same build. */
 	ENGINE_MEDIA_V1: DurableObjectNamespace<EngineContainer>;
 
