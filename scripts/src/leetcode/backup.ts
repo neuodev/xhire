@@ -13,45 +13,34 @@
  *
  * Usage: pnpm scripts leetcode:backup
  */
-
 import path from "node:path";
 import { DeleteObjectCommand } from "@aws-sdk/client-s3";
-import { batch } from "@xhire/common";
+import { filter, map } from "remeda";
 
-import { ARCHIVE, fetchedFiles, PREFIX, upload } from "@/leetcode/buckets";
+import { ARCHIVE, listFetched, PREFIX, uploadFetched } from "@/leetcode/buckets";
 import { FETCHED } from "@/leetcode/copy";
 import { uploadArchive } from "@/lib/archive";
-import { chooseBucket, each, list } from "@/lib/buckets";
-
-/** Files per progress line. */
-const FILES_PER_LINE = 200;
+import { chooseBucket, list, runInGroups, uploadAll } from "@/lib/buckets";
 
 /** The bucket the questions go into, and every scraped file. */
 const bucket = chooseBucket();
-const files = await fetchedFiles();
+const files = await listFetched();
 
-/**
- * Every file uploaded, a progress line per FILES_PER_LINE: 450 files print
- * "uploaded 200 of 450", "uploaded 400 of 450", then "uploaded 450 of 450".
- */
-for (const [index, chunk] of batch(files, FILES_PER_LINE).entries()) {
-	await each(chunk, (file) => upload(bucket, file));
-	console.log(
-		`uploaded ${Math.min((index + 1) * FILES_PER_LINE, files.length)} of ${files.length}`,
-	);
-}
+/** Every file uploaded, with a line of progress every so often. */
+await uploadAll({ files, upload: (file) => uploadFetched(bucket, file) });
 
 /**
  * The bucket's files of a scraped question that its folder no longer has, deleted: with
  * tmp/leetcode/raw/two-sum lacking old.png, questions/leetcode/two-sum/old.png goes, and
  * questions/leetcode/add-two-numbers/ stays when tmp/leetcode/raw has no add-two-numbers.
  */
-const scraped = new Set(files.map((file) => `${PREFIX}/${file}`));
-const slugs = new Set(files.map((file) => path.dirname(file)));
-const stale = (await list(bucket, `${PREFIX}/`)).filter(
-	(key) => !scraped.has(key) && slugs.has(path.dirname(path.relative(PREFIX, key))),
+const keys = new Set(map(files, (file) => `${PREFIX}/${file}`));
+const slugs = new Set(map(files, (file) => path.dirname(file)));
+const stale = filter(
+	await list(bucket, `${PREFIX}/`),
+	(key) => !keys.has(key) && slugs.has(path.dirname(path.relative(PREFIX, key))),
 );
-await each(stale, async (key) => {
+await runInGroups(stale, async (key) => {
 	await bucket.client.send(new DeleteObjectCommand({ Bucket: bucket.name, Key: key }));
 });
 console.log(`deleted ${stale.length} files no longer scraped`);

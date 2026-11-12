@@ -4,7 +4,7 @@ import { TASK_QUEUE, TEMPORAL_NAMESPACE } from "@/temporal";
 
 /**
  * Where Temporal's HTTP API is (https://temporal.xhire.net, or http://localhost:7243 locally),
- * and the JWT the server requires on every call (scripts/src/temporal-token.ts).
+ * and the JWT the server requires on every call (scripts/src/temporal/token.ts).
  */
 export type Connection = { url: string; apiKey: string };
 

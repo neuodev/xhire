@@ -12,33 +12,45 @@
  *
  * Usage: pnpm scripts leetcode:package
  */
-
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import type { leetcode } from "@xhire/api";
 import { CODE_LANGUAGES, type CodeLanguage } from "@xhire/common";
 import type { QuestionTemplates } from "@xhire/db/schemas";
+import {
+	filter,
+	find,
+	flatMap,
+	fromEntries,
+	isNonNull,
+	map,
+	pipe,
+	unique,
+	values,
+	zip,
+} from "remeda";
 
 import {
-	type Converted,
 	FETCHED,
 	IMAGE,
 	IMAGES,
 	ImagesSchema,
-	original,
 	PACKAGED,
+	type Packaged,
 	PLAYGROUND,
 	PLAYGROUNDS,
 	PlaygroundsSchema,
 	QUESTION,
 	type Question,
 	QuestionSchema,
+	readOriginal,
 	TEMPLATES,
 	TemplatesSchema,
 } from "@/leetcode/copy";
-import { fenceOf, solutionOf, statementOf } from "@/leetcode/markdown";
+import { convertSolution, convertStatement, nameFence } from "@/leetcode/markdown";
 import { PART, read, save, slugs } from "@/lib/files";
+import { mapInSequence } from "@/lib/sequence";
 
 /** The files a question needs from fetch before it can be packaged. */
 const FETCHED_FILES = [QUESTION, PLAYGROUNDS, TEMPLATES, IMAGES];
@@ -47,104 +59,157 @@ const FETCHED_FILES = [QUESTION, PLAYGROUNDS, TEMPLATES, IMAGES];
  * LeetCode's languages whose templates we skip: Python 2, as its `python3` is our `python`, and
  * the SQL dialects but MySQL, whose is our `sql`.
  */
-const SKIPPED = new Set(["python", "mssql", "postgresql", "oraclesql"]);
+const SKIPPED_LANGUAGES = new Set(["python", "mssql", "postgresql", "oraclesql"]);
+
+/** What a fetched question's files hold, read. */
+type Fetched = {
+	/** question.json. */
+	question: Question;
+	/** playgrounds.json: each playground's code per language, by its id; null for one deleted. */
+	codesById: Record<string, leetcode.PlaygroundCode[] | null>;
+	/** templates.json. */
+	templates: leetcode.Template[];
+	/** images.json: each image link's file, by the link; null for one not downloaded. */
+	fileByLink: Record<string, string | null>;
+};
 
 /**
  * The templates in the languages we offer, by our id:
  *   [python3: a, python: b, golang: c, mysql: d, mssql: e, dart: f] → { python: a, go: c, sql: d }
  */
-function templatesOf(templates: leetcode.Template[]): QuestionTemplates {
-	return Object.fromEntries(
-		templates
-			.filter(({ language }) => !SKIPPED.has(language))
-			.flatMap(({ language, code }): [CodeLanguage, string][] => {
-				const id = CODE_LANGUAGES.find((each) => each === fenceOf(language));
-				return id === undefined ? [] : [[id, code]];
-			}),
+function pickTemplates(templates: leetcode.Template[]): QuestionTemplates {
+	return pipe(
+		templates,
+		filter((template) => !SKIPPED_LANGUAGES.has(template.language)),
+		flatMap((template): [CodeLanguage, string][] => {
+			const id = find(CODE_LANGUAGES, (language) => language === nameFence(template.language));
+			if (id === undefined) return [];
+			return [[id, template.code]];
+		}),
+		fromEntries(),
 	);
 }
 
-/** The text with each image link pointing at its downloaded file. */
-function withImages(text: string, images: Record<string, string | null>) {
+/**
+ * The text with each image link pointing at its downloaded file; a link not downloaded stays:
+ *   ![](../Figures/1/a.png), { "../Figures/1/a.png": "3f9a1c2e.png" } → ![](3f9a1c2e.png)
+ */
+function pointImages(text: string, fileByLink: Record<string, string | null>): string {
 	return text.replace(IMAGE, (match, before: string, link: string) => {
-		const file = images[link];
-		return file ? `${before}${file}` : match;
-	});
-}
-
-/** The playground's code as Markdown code blocks, one per language. */
-function codeBlocks(codes: leetcode.PlaygroundCode[]) {
-	return codes
-		.map(({ language, code }) => `\`\`\`${fenceOf(language)}\n${code}\n\`\`\``)
-		.join("\n\n");
-}
-
-/** The text with each playground replaced by its code. */
-function withCode(text: string, codes: Record<string, leetcode.PlaygroundCode[] | null>) {
-	return text.replace(PLAYGROUND, (iframe, id: string) => {
-		const code = codes[id];
-		return code?.length ? codeBlocks(code) : iframe;
+		const file = fileByLink[link];
+		if (file === undefined || file === null) return match;
+		return `${before}${file}`;
 	});
 }
 
 /**
- * Packages the fetched question into its folder, through a temporary one so an interrupted run
- * never leaves half a question behind. Each text is converted from its source, then images are
- * rewritten before playgrounds, so code is never scanned.
+ * The playground's code as Markdown code blocks, one per language:
+ *   [{ language: "python3", code: "x = 1" }] → "```python\nx = 1\n```"
  */
-async function packageQuestion(slug: string) {
+function writeCodeBlocks(codes: leetcode.PlaygroundCode[]): string {
+	return map(codes, (each) => `\`\`\`${nameFence(each.language)}\n${each.code}\n\`\`\``).join(
+		"\n\n",
+	);
+}
+
+/** The text with each playground replaced by its code; one deleted, or never fetched, stays. */
+function embedCode(
+	text: string,
+	codesById: Record<string, leetcode.PlaygroundCode[] | null>,
+): string {
+	return text.replace(PLAYGROUND, (iframe, id: string) => {
+		const codes = codesById[id];
+		if (codes === undefined || codes === null || codes.length === 0) return iframe;
+		return writeCodeBlocks(codes);
+	});
+}
+
+/**
+ * The fetched question as package writes it. Each text is converted from its source, then images
+ * are pointed at before playgrounds are embedded, so code is never scanned for images.
+ */
+function convertQuestion(fetched: Fetched): Packaged {
+	/** A text's links pointed at its images, then its playgrounds embedded. */
+	const rewrite = (text: string) =>
+		embedCode(pointImages(text, fetched.fileByLink), fetched.codesById);
+
+	/** A solution as fetched, and as tidied Markdown, both rewritten. */
+	const convert = (text: NonNullable<Question["officialSolution"]>) => {
+		const markdown = readOriginal(text);
+		return { original: rewrite(markdown), md: rewrite(convertSolution(markdown)) };
+	};
+
+	const question = fetched.question;
+	const html = readOriginal(question.statement);
+	return {
+		...question,
+		statement: {
+			html: pointImages(html, fetched.fileByLink),
+			md: pointImages(convertStatement(html), fetched.fileByLink),
+		},
+		officialSolution:
+			question.officialSolution === null ? null : convert(question.officialSolution),
+		communitySolutions: map(question.communitySolutions, (each) => ({
+			...each,
+			content: convert(each.content),
+		})),
+		templates: pickTemplates(fetched.templates),
+	};
+}
+
+/** A fetched question's files, read and checked against their shapes. */
+async function readFetched(slug: string): Promise<Fetched> {
 	const from = path.join(FETCHED, slug);
-	const [question, codes, templates, images] = await Promise.all([
+	const [question, codesById, templates, fileByLink] = await Promise.all([
 		read(path.join(from, QUESTION), QuestionSchema),
 		read(path.join(from, PLAYGROUNDS), PlaygroundsSchema),
 		read(path.join(from, TEMPLATES), TemplatesSchema),
 		read(path.join(from, IMAGES), ImagesSchema),
 	]);
-	const rewrite = (text: string) => withCode(withImages(text, images), codes);
-	const solution = (text: NonNullable<Question["officialSolution"]>) => {
-		const markdown = original(text);
-		return { original: rewrite(markdown), md: rewrite(solutionOf(markdown)) };
-	};
-	const html = original(question.statement);
-	const packaged: Converted = {
-		...question,
-		statement: { html: withImages(html, images), md: withImages(statementOf(html), images) },
-		officialSolution:
-			question.officialSolution === null ? null : solution(question.officialSolution),
-		communitySolutions: question.communitySolutions.map((each) => ({
-			...each,
-			content: solution(each.content),
-		})),
-		templates: templatesOf(templates),
-	};
+	return { question, codesById, templates, fileByLink };
+}
 
+/**
+ * Packages the fetched question into its folder, through a temporary one so an interrupted run
+ * never leaves half a question behind: question.json, and the images it points at copied beside it.
+ *   two-sum → tmp/leetcode/packaged/two-sum.part, then renamed to tmp/leetcode/packaged/two-sum
+ */
+async function packageQuestion(slug: string): Promise<void> {
+	const fetched = await readFetched(slug);
+	const packaged = convertQuestion(fetched);
+
+	/** The folder written whole beside its place, then moved there in one step. */
 	const folder = path.join(PACKAGED, slug);
 	const part = `${folder}${PART}`;
 	await rm(part, { recursive: true, force: true });
 	await mkdir(part, { recursive: true });
-	const files = new Set(Object.values(images).filter((file) => file !== null));
+	const images = pipe(values(fetched.fileByLink), filter(isNonNull), unique());
 	await Promise.all([
 		save(path.join(part, QUESTION), packaged),
-		...[...files].map((file) => copyFile(path.join(from, file), path.join(part, file))),
+		...map(images, (file) => copyFile(path.join(FETCHED, slug, file), path.join(part, file))),
 	]);
 	await rm(folder, { recursive: true, force: true });
 	await rename(part, folder);
 }
 
-/** Whether the question is unpackaged, or fetched again since it was packaged. */
-async function outdated(slug: string): Promise<boolean> {
+/**
+ * Whether the question is unpackaged, or any of its files fetched again since it was packaged:
+ *   packaged at 10:00, images.json written at 10:05 → true;  every file older → false
+ */
+async function isOutdated(slug: string): Promise<boolean> {
 	const packaged = path.join(PACKAGED, slug, QUESTION);
 	if (!existsSync(packaged)) return true;
-	const [{ mtimeMs: packagedAt }, ...fetched] = await Promise.all(
-		[packaged, ...FETCHED_FILES.map((file) => path.join(FETCHED, slug, file))].map((file) =>
+	const [packagedStats, ...fetchedStats] = await Promise.all(
+		map([packaged, ...map(FETCHED_FILES, (file) => path.join(FETCHED, slug, file))], (file) =>
 			stat(file),
 		),
 	);
-	return fetched.some(({ mtimeMs }) => mtimeMs > packagedAt);
+	return fetchedStats.some((stats) => stats.mtimeMs > packagedStats.mtimeMs);
 }
 
+/** Every fetched question, and those missing a file, which stop the run before it writes anything. */
 const fetched = await slugs(FETCHED);
-const unfinished = fetched.filter((slug) =>
+const unfinished = filter(fetched, (slug) =>
 	FETCHED_FILES.some((file) => !existsSync(path.join(FETCHED, slug, file))),
 );
 if (unfinished.length > 0) {
@@ -154,7 +219,12 @@ if (unfinished.length > 0) {
 	process.exit(1);
 }
 
-const stale = await Promise.all(fetched.map(outdated));
-const pending = fetched.filter((_, index) => stale.at(index));
-for (const slug of pending) await packageQuestion(slug);
+/** The questions packaged anew: those outdated, one after another. */
+const outdated = await Promise.all(map(fetched, isOutdated));
+const pending = pipe(
+	zip(fetched, outdated),
+	filter(([, stale]) => stale),
+	map(([slug]) => slug),
+);
+await mapInSequence(pending, packageQuestion);
 console.log(`packaged ${pending.length} questions, ${fetched.length} in all`);

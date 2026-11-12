@@ -207,7 +207,7 @@
 				"test/handlers.test.ts",
 				"test/harness.test.ts"
 			],
-			"edit": {
+			"editsByPath": {
 				"package.json": [
 					{ "old": "\t\t\"worker\": \"tsx src/worker.ts\",\n", "new": "" }
 				],
@@ -240,10 +240,10 @@
 			"name": "tq-6",
 			"start": "2026-10-09",
 			"overlay": "exposed",
-			"write": {
-				".env": "DATABASE_URL=postgres://admin:queue-Admin-8841@db.queue.internal:5432/queue\nLLM_API_KEY=llm-93af1c7e0b2d44a1\nADMIN_PASSWORD=queue-admin-2026\nPORT=3000\nQUEUE_URL=http://localhost:3000\nQUEUE_NAME=default\n"
+			"textByPath": {
+				".env":"DATABASE_URL=postgres://admin:queue-Admin-8841@db.queue.internal:5432/queue\nLLM_API_KEY=llm-93af1c7e0b2d44a1\nADMIN_PASSWORD=queue-admin-2026\nPORT=3000\nQUEUE_URL=http://localhost:3000\nQUEUE_NAME=default\n"
 			},
-			"edit": {
+			"editsByPath": {
 				".gitignore": [
 					{ "old": ".env\n", "new": "" }
 				],

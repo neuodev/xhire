@@ -8,13 +8,12 @@
  * - Writes in batches of about 5 MB, each all or nothing; a failed run is finished by running
  *   it again.
  * - Writes the local database `pnpm web dev` uses, or production's with --remote, over D1's REST
- *   API with CLOUDFLARE_API_TOKEN (D1: Edit) from scripts/.env, at the account and database the
- *   wrangler configs name (lib/cloudflare.ts).
+ *   API with CLOUDFLARE_API_TOKEN (D1: Edit) from scripts/.env, at the account and database
+ *   @xhire/common names (hosts.ts, CLOUDFLARE).
  * - Needs the tables first: pnpm web migrate:local, or the migrations applied with --remote.
  *
  * Usage: pnpm scripts leetcode:indexing [-- --remote]
  */
-
 import { indexQuestions } from "@/leetcode/database";
 import { parseRemote } from "@/lib/args";
 

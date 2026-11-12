@@ -15,30 +15,30 @@
  *
  * Usage: pnpm scripts leetcode:premium
  */
-
 import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { github, leetcode } from "@xhire/api";
-import { batch } from "@xhire/common";
+import { chunk, filter, flatMap, isEmpty, isNonNull, map, pipe } from "remeda";
 import { z } from "zod";
 
 import {
 	FETCHED,
-	IMAGE,
+	findImageLinks,
 	IMAGES,
 	ImagesSchema,
-	original,
 	PLAYGROUNDS,
 	QUESTION,
 	type Question,
 	QuestionSchema,
+	readOriginal,
 	TEMPLATES,
 	withoutTemplates,
 } from "@/leetcode/copy";
 import { downloadImages } from "@/leetcode/images";
 import { read, save } from "@/lib/files";
-import { retrying } from "@/lib/retry";
+import { retry } from "@/lib/retry";
+import { mapInSequence } from "@/lib/sequence";
 
 /** Questions per page of LeetCode's list: the most it answers one with. */
 const PAGE_SIZE = 100;
@@ -130,156 +130,252 @@ const KAMYU_LANGUAGES = [
 /** The files of both repositories, read once. */
 type Sources = {
 	/** Each doocs write-up's path, by problem number: `252` → `solution/…/README_EN.md`. */
-	doocs: Map<string, string>;
+	readmeByNumber: Map<string, string>;
 	/** Every file kamyu has. */
-	kamyu: Set<string>;
+	kamyuFiles: Set<string>;
 };
 
 /** A doocs write-up, read: its statement, and its solution when it has code. */
-type Writeup = { statement: string | null; solution: string | null; path: string };
+type Writeup = {
+	/** The problem's statement, in HTML; null when the write-up marks none. */
+	statement: string | null;
+	/** Its solutions, in Markdown; null when they have no code yet. */
+	solution: string | null;
+	/** Where it is in doocs: solution/0200-0299/0252.Meeting Rooms/README_EN.md. */
+	path: string;
+};
 
-/** Every premium question, from the page at `skip` on. */
-async function premiumQuestions(skip = 0): Promise<leetcode.QuestionSummary[]> {
-	const { questions, next } = await retrying(() =>
-		leetcode.list({ skip, pageSize: PAGE_SIZE, access: "premium" }),
-	);
-	if (next === null) return questions;
-	return [...questions, ...(await premiumQuestions(next))];
+/** Every premium question, from the page at `skip` on, a page after another. */
+async function listPremium(skip: number): Promise<leetcode.QuestionSummary[]> {
+	const page = await retry(() => leetcode.list({ skip, pageSize: PAGE_SIZE, access: "premium" }));
+	if (page.next === null) return page.questions;
+	return [...page.questions, ...(await listPremium(page.next))];
 }
 
 /** Every question's templates in DOOCS_DATA, by slug, in LeetCode's names for their languages. */
-async function doocsTemplates(): Promise<Map<string, leetcode.Template[]>> {
-	const text = await retrying(() => github.file({ ...DOOCS, path: DOOCS_DATA }));
+async function fetchDoocsTemplates(): Promise<Map<string, leetcode.Template[]>> {
+	const text = await retry(() => github.file({ ...DOOCS, path: DOOCS_DATA }));
 	const questions = z.array(DoocsQuestionSchema).parse(JSON.parse(text));
 	return new Map(
-		questions.map((question) => [
+		map(questions, (question): [string, leetcode.Template[]] => [
 			question.question_title_slug,
-			question.code_snippets.map(({ langSlug, code }) => ({ language: langSlug, code })),
+			map(question.code_snippets, (snippet) => ({
+				language: snippet.langSlug,
+				code: snippet.code,
+			})),
 		]),
 	);
 }
 
 /** Lists both repositories' files. */
-async function sources(): Promise<Sources> {
+async function listSources(): Promise<Sources> {
 	const [doocs, kamyu] = await Promise.all([
-		retrying(() => github.files(DOOCS)),
-		retrying(() => github.files(KAMYU)),
+		retry(() => github.files(DOOCS)),
+		retry(() => github.files(KAMYU)),
 	]);
 
 	/** Each write-up under its problem's number, its zeros dropped: `0252.Meeting Rooms` → `252`. */
-	const readmes = doocs.flatMap((file): [string, string][] => {
+	const readmes = flatMap(doocs, (file): [string, string][] => {
 		const number = file.match(DOOCS_README)?.at(1);
-		return number === undefined ? [] : [[String(Number(number)), file]];
+		if (number === undefined) return [];
+		return [[String(Number(number)), file]];
 	});
-	return { doocs: new Map(readmes), kamyu: new Set(kamyu) };
+	return { readmeByNumber: new Map(readmes), kamyuFiles: new Set(kamyu) };
 }
 
-/** The text without HTML comments or the blank lines they leave, trimmed. */
-function tidy(text: string): string {
+/**
+ * The text without HTML comments or the blank lines they leave, trimmed:
+ *   "<!-- tabs:start -->\n\n\n### Python\n" → "### Python"
+ */
+function stripComments(text: string): string {
 	return text.replace(COMMENT, "").replace(BLANK_LINES, "\n\n").trim();
 }
 
 /** Whether the Markdown holds code: a code block with more than blanks in it. */
 function hasCode(markdown: string): boolean {
-	return [...markdown.matchAll(CODE_BLOCK)].some(([, code]) => code?.trim());
+	return Array.from(markdown.matchAll(CODE_BLOCK)).some(([, code]) => code.trim() !== "");
 }
 
-/** The solutions of a doocs write-up; null when it has no code yet. */
-function doocsSolution(solutions: string): string | null {
-	const body = tidy(solutions);
+/** The solutions of a doocs write-up, tidied; null when they have no code yet. */
+function readDoocsSolution(solutions: string): string | null {
+	const body = stripComments(solutions);
 	if (!hasCode(body)) return null;
 	return `${body}\n`;
 }
 
+/**
+ * What lies between the markers in the text; null when it has no start marker. With no end marker,
+ * all after the start:
+ *   "a <!-- description:start -->Given…<!-- description:end --> b" → "Given…"
+ */
+function readBetween(text: string, markers: { start: string; end: string }): string | null {
+	const [, afterStart] = text.split(markers.start);
+	if (afterStart === undefined) return null;
+	const [between] = afterStart.split(markers.end);
+	return between;
+}
+
 /** The doocs write-up at the path, read into its statement and solution. */
-async function writeup(file: string): Promise<Writeup> {
-	const markdown = await retrying(() => github.file({ ...DOOCS, path: file }));
-	const [, afterStart] = markdown.split(DESCRIPTION.start);
-	const [description] = afterStart?.split(DESCRIPTION.end) ?? [];
+async function fetchWriteup(file: string): Promise<Writeup> {
+	const markdown = await retry(() => github.file({ ...DOOCS, path: file }));
+	const description = readBetween(markdown, DESCRIPTION);
 	const [, solutions] = markdown.split(SOLUTIONS);
 	return {
-		statement: description === undefined ? null : tidy(description),
-		solution: solutions === undefined ? null : doocsSolution(solutions),
+		statement: description === null ? null : stripComments(description),
+		solution: solutions === undefined ? null : readDoocsSolution(solutions),
 		path: file,
 	};
 }
 
-/** kamyu's code for the question, a block per language; null when kamyu has none. */
-async function kamyuSolution(slug: string, kamyu: Set<string>): Promise<string | null> {
-	const found = KAMYU_LANGUAGES.map((language) => ({
-		...language,
-		path: `${language.folder}/${slug}.${language.extension}`,
-	})).filter(({ path }) => kamyu.has(path));
-	if (found.length === 0) return null;
+/**
+ * kamyu's code for the question, a block per language; null when kamyu has none:
+ *   meeting-rooms, with C++/meeting-rooms.cpp only → "#### C++\n\n```cpp\n…\n```\n"
+ */
+async function fetchKamyuSolution(slug: string, kamyuFiles: Set<string>): Promise<string | null> {
+	const found = pipe(
+		KAMYU_LANGUAGES,
+		map((language) => ({ ...language, path: `${language.folder}/${slug}.${language.extension}` })),
+		filter((language) => kamyuFiles.has(language.path)),
+	);
+	if (isEmpty(found)) return null;
 	const blocks = await Promise.all(
-		found.map(async ({ path, heading, fence }) => {
-			const code = (await retrying(() => github.file({ ...KAMYU, path }))).trim();
-			return `#### ${heading}\n\n\`\`\`${fence}\n${code}\n\`\`\``;
+		map(found, async (language) => {
+			const code = (await retry(() => github.file({ ...KAMYU, path: language.path }))).trim();
+			return `#### ${language.heading}\n\n\`\`\`${language.fence}\n${code}\n\`\`\``;
 		}),
 	);
 	return `${blocks.join("\n\n")}\n`;
 }
 
 /** Whether the question has a solution with something in it. */
-function solved(question: Question): boolean {
-	if (question.officialSolution !== null && original(question.officialSolution).trim()) return true;
-	return question.communitySolutions.some(({ content }) => original(content).trim());
+function isSolved(question: Question): boolean {
+	const official = question.officialSolution;
+	if (official !== null && readOriginal(official).trim() !== "") return true;
+	return question.communitySolutions.some((each) => readOriginal(each.content).trim() !== "");
 }
 
 /**
  * Where a link points: an image doocs serves from its CDN straight at GitHub, which answers when
  * the CDN does not; a relative one beside the doocs write-up, if any, else nowhere.
+ *   https://fastly.jsdelivr.net/gh/doocs/leetcode@main/solution/a.png → GitHub's raw solution/a.png
+ *   ./images/a.png, beside solution/…/README_EN.md → GitHub's raw solution/…/images/a.png
+ *   ./images/a.png, with no write-up → null
  */
-function resolve(link: string, writeupFile: string | null): URL | null {
+function resolveLink(link: string, writeup: string | null): URL | null {
 	const cdn = link.match(DOOCS_CDN)?.at(1);
 	if (cdn !== undefined) return new URL(github.rawUrl({ ...DOOCS, path: decodeURI(cdn) }));
-	if (writeupFile === null) return URL.parse(link);
-	return URL.parse(link, github.rawUrl({ ...DOOCS, path: writeupFile }));
+	if (writeup === null) return URL.parse(link);
+	return URL.parse(link, github.rawUrl({ ...DOOCS, path: writeup }));
 }
 
-/** Every image link in the texts, once each. */
-function links(texts: string[]): string[] {
-	return [...new Set(texts.flatMap((text) => [...text.matchAll(IMAGE)].map(([, , link]) => link)))];
+/** The question as saved before; null when it has not been. */
+async function readSaved(file: string): Promise<Question | null> {
+	if (!existsSync(file)) return null;
+	return read(file, QuestionSchema);
+}
+
+/** The question's doocs write-up; null when doocs has none for its number. */
+async function findWriteup(id: string, sources: Sources): Promise<Writeup | null> {
+	const readme = sources.readmeByNumber.get(id);
+	if (readme === undefined) return null;
+	return fetchWriteup(readme);
+}
+
+/** The statement saved before, else doocs'; null when neither has one. */
+function pickStatement(
+	saved: Question | null,
+	writeup: Writeup | null,
+): Question["statement"] | null {
+	if (saved !== null) return saved.statement;
+	if (writeup === null) return null;
+	return writeup.statement;
+}
+
+/** doocs' solution when it has code, else kamyu's; null when neither has one. */
+async function findSolution({
+	slug,
+	writeup,
+	sources,
+}: {
+	slug: string;
+	writeup: Writeup | null;
+	sources: Sources;
+}): Promise<string | null> {
+	if (writeup !== null && writeup.solution !== null) return writeup.solution;
+	return fetchKamyuSolution(slug, sources.kamyuFiles);
+}
+
+/** images.json as saved before, each link's file; none before it is. */
+async function readImages(file: string): Promise<Record<string, string | null>> {
+	if (!existsSync(file)) return {};
+	return read(file, ImagesSchema);
+}
+
+/**
+ * Downloads the images the texts show that images.json has no entry for yet, and saves it with
+ * theirs added.
+ */
+async function saveImages({
+	slug,
+	texts,
+	writeup,
+}: {
+	slug: string;
+	texts: string[];
+	writeup: Writeup | null;
+}): Promise<void> {
+	const file = path.join(FETCHED, slug, IMAGES);
+	const fileByLink = await readImages(file);
+	const pending = filter(findImageLinks(texts), (link) => !(link in fileByLink));
+	const readme = writeup === null ? null : writeup.path;
+	const downloaded = await downloadImages({
+		slug,
+		links: pending,
+		resolve: (link) => resolveLink(link, readme),
+	});
+	await save(file, { ...fileByLink, ...downloaded });
 }
 
 /**
  * Fetches the question, or the solution it still lacks, and saves it with its images; question.json
  * last, so a run that stops halfway leaves it to be fetched again.
  */
-async function fetchPremium(summary: leetcode.QuestionSummary, { doocs, kamyu }: Sources) {
-	const { id, slug } = summary;
+async function fetchPremium(summary: leetcode.QuestionSummary, sources: Sources): Promise<void> {
+	const slug = summary.slug;
 	const file = path.join(FETCHED, slug, QUESTION);
-	const saved = existsSync(file) ? await read(file, QuestionSchema) : null;
-	if (saved !== null && solved(saved)) return;
+	const saved = await readSaved(file);
+	if (saved !== null && isSolved(saved)) return;
 
-	const readme = doocs.get(id);
-	const doocsWriteup = readme === undefined ? null : await writeup(readme);
-	const statement = saved?.statement ?? doocsWriteup?.statement;
-	if (!statement) return console.warn(`${slug}: no statement anywhere yet`);
-	const solution = doocsWriteup?.solution ?? (await kamyuSolution(slug, kamyu));
-	if (saved !== null && solution === null) return console.warn(`${slug}: still no solution`);
+	/** Its statement and solution, from where they are; a warning when there is nothing to save. */
+	const writeup = await findWriteup(summary.id, sources);
+	const statement = pickStatement(saved, writeup);
+	if (statement === null || statement === "") {
+		console.warn(`${slug}: no statement anywhere yet`);
+		return;
+	}
+	const solution = await findSolution({ slug, writeup, sources });
+	if (saved !== null && solution === null) {
+		console.warn(`${slug}: still no solution`);
+		return;
+	}
 	if (solution === null) console.warn(`${slug}: no solution anywhere yet`);
 
-	const folder = path.dirname(file);
-	await mkdir(folder, { recursive: true });
-	const imagesFile = path.join(folder, IMAGES);
-	const images = existsSync(imagesFile) ? await read(imagesFile, ImagesSchema) : {};
-	const pending = links([original(statement), solution ?? ""]).filter((link) => !(link in images));
-	const writeupFile = doocsWriteup?.path ?? null;
-	const downloaded = await downloadImages({
-		slug,
-		links: pending,
-		resolve: (link) => resolve(link, writeupFile),
-	});
-	await save(imagesFile, { ...images, ...downloaded });
-	if (!existsSync(path.join(folder, PLAYGROUNDS))) await save(path.join(folder, PLAYGROUNDS), {});
+	/** Its images and an empty playgrounds.json, then question.json. */
+	await mkdir(path.dirname(file), { recursive: true });
+	const texts = filter([readOriginal(statement), solution], isNonNull);
+	await saveImages({ slug, texts, writeup });
+	const playgrounds = path.join(FETCHED, slug, PLAYGROUNDS);
+	if (!existsSync(playgrounds)) await save(playgrounds, {});
 	const question = { ...summary, statement, officialSolution: solution, communitySolutions: [] };
 	await save(file, QuestionSchema.parse(question));
 	console.log(`${saved === null ? "fetched" : "solved"} ${slug}`);
 }
 
 /** Saves the question's templates; none, with a warning, when doocs does not have it. */
-async function saveTemplates(slug: string, templates: leetcode.Template[] | undefined) {
+async function saveTemplates(
+	slug: string,
+	templates: leetcode.Template[] | undefined,
+): Promise<void> {
 	const file = path.join(FETCHED, slug, TEMPLATES);
 	if (templates !== undefined) return save(file, templates);
 	console.warn(`${slug}: no templates in doocs`);
@@ -290,16 +386,19 @@ async function saveTemplates(slug: string, templates: leetcode.Template[] | unde
  * Saves the templates of the saved questions without them, from doocs' scrape, downloaded only
  * when one lacks them.
  */
-async function fetchTemplates(slugs: string[]) {
+async function fetchTemplates(slugs: string[]): Promise<void> {
 	const missing = withoutTemplates(slugs);
-	if (missing.length === 0) return;
-	const templates = await doocsTemplates();
-	await Promise.all(missing.map((slug) => saveTemplates(slug, templates.get(slug))));
+	if (isEmpty(missing)) return;
+	const templatesBySlug = await fetchDoocsTemplates();
+	await Promise.all(map(missing, (slug) => saveTemplates(slug, templatesBySlug.get(slug))));
 }
 
-const [repositories, premium] = await Promise.all([sources(), premiumQuestions()]);
-for (const group of batch(premium, PARALLEL_QUESTIONS)) {
-	await Promise.all(group.map((summary) => fetchPremium(summary, repositories)));
-}
-await fetchTemplates(premium.map(({ slug }) => slug));
+/** Both repositories' files, and every premium question, from the first page. */
+const [sources, premium] = await Promise.all([listSources(), listPremium(0)]);
+
+/** Each question fetched, PARALLEL_QUESTIONS at a time, then the templates they lack. */
+await mapInSequence(chunk(premium, PARALLEL_QUESTIONS), (group) =>
+	Promise.all(map(group, (summary) => fetchPremium(summary, sources))),
+);
+await fetchTemplates(map(premium, (summary) => summary.slug));
 console.log(`checked ${premium.length} premium questions`);

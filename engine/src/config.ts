@@ -25,7 +25,7 @@ export const config = {
 	/**
 	 * Temporal: its gRPC API, which the worker polls, its HTTP API, which the job workflow starts
 	 * its applications' through, whether gRPC is behind TLS, and the JWT every call presents (from
-	 * scripts/src/temporal-token.ts):
+	 * scripts/src/temporal/token.ts):
 	 *   development → { grpc: "localhost:7233", http: "http://localhost:7243", tls: false, apiKey }
 	 *   production  → { grpc: "temporal.xhire.net:443", http: "https://temporal.xhire.net", tls: true, apiKey }
 	 */

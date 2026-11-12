@@ -103,7 +103,7 @@ services:
         condition: service_healthy
     environment:
       - TEMPORAL_ADDRESS=temporal:7233
-      - TEMPORAL_API_KEY=${TEMPORAL_API_KEY:?set TEMPORAL_API_KEY in .env, see scripts/src/temporal-token.ts}
+      - TEMPORAL_API_KEY=${TEMPORAL_API_KEY:?set TEMPORAL_API_KEY in .env, see scripts/src/temporal/token.ts}
       # The CLI turns TLS on whenever an API key is set; this server speaks plaintext.
       - TEMPORAL_TLS=false
     entrypoint: ["sh", "-c"]
@@ -271,7 +271,7 @@ configs:
           pprof:
               port: 0
           # Callers present `Authorization: Bearer <jwt>`, signed by the key in jwks.json
-          # (see scripts/src/temporal-token.ts). Permissions read `<namespace>:<role>`, with
+          # (see scripts/src/temporal/token.ts). Permissions read `<namespace>:<role>`, with
           # `temporal-system` meaning every namespace plus cluster APIs.
           authorization:
               jwtKeyProvider:

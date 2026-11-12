@@ -10,11 +10,11 @@
  *
  * Usage: pnpm scripts leetcode:scrape
  */
-
 import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { leetcode } from "@xhire/api";
+import { entries, filter, forEach, map } from "remeda";
 
 import {
 	FETCHED,
@@ -30,7 +30,8 @@ import {
 } from "@/leetcode/copy";
 import { downloadImages } from "@/leetcode/images";
 import { read, save } from "@/lib/files";
-import { retrying } from "@/lib/retry";
+import { retry } from "@/lib/retry";
+import { mapInSequence } from "@/lib/sequence";
 
 /** The most upvoted community solutions kept per question. */
 const COMMUNITY_SOLUTIONS = 3;
@@ -44,20 +45,11 @@ const PAGE_SIZE = 100;
 /** Where root-relative image links point: they are old community uploads, `/uploads/…`. */
 const DISCUSS = "https://discuss.leetcode.com";
 
-/** Every free question, a page at a time, from the page at `skip` on. */
-async function* freePages(skip = 0): AsyncGenerator<leetcode.QuestionSummary[]> {
-	const { questions, next } = await retrying(() =>
-		leetcode.list({ skip, pageSize: PAGE_SIZE, access: "free" }),
-	);
-	yield questions;
-	if (next !== null) yield* freePages(next);
-}
-
 /** The question as saved before, or fetched and saved now; null when it went premium since. */
 async function fetchQuestion(slug: string): Promise<Question | null> {
 	const file = path.join(FETCHED, slug, QUESTION);
 	if (existsSync(file)) return read(file, QuestionSchema);
-	const [found, communitySolutions] = await retrying(() =>
+	const [found, communitySolutions] = await retry(() =>
 		Promise.all([
 			leetcode.question(slug),
 			leetcode.communitySolutions({ slug, limit: COMMUNITY_SOLUTIONS }),
@@ -71,36 +63,43 @@ async function fetchQuestion(slug: string): Promise<Question | null> {
 	return question;
 }
 
-/** Saves the code of the playgrounds the question's solutions embed, unless saved before. */
-async function fetchPlaygrounds(slug: string, question: Question) {
+/**
+ * Saves the code of the playgrounds the question's solutions embed, unless saved before; a
+ * warning for each LeetCode no longer has.
+ */
+async function fetchPlaygrounds(slug: string, question: Question): Promise<void> {
 	const file = path.join(FETCHED, slug, PLAYGROUNDS);
 	if (existsSync(file)) return;
-	const codes = await retrying(() => leetcode.playgrounds(playgroundIds(question)));
-	for (const [id, code] of Object.entries(codes)) {
-		if (!code?.length) console.warn(`${slug}: playground ${id} not found`);
-	}
-	await save(file, codes);
+	const codesById = await retry(() => leetcode.playgrounds(playgroundIds(question)));
+	const missing = filter(entries(codesById), ([, codes]) => codes === null || codes.length === 0);
+	forEach(missing, ([id]) => console.warn(`${slug}: playground ${id} not found`));
+	await save(file, codesById);
 }
 
 /**
- * Where a link in the question points: a root-relative one at Discuss, any other relative one
- * (`../Figures/…`) at its solution page.
+ * Where a link in the question points: a root-relative one at Discuss, any other relative one at
+ * its solution page:
+ *   /uploads/a.png   → https://discuss.leetcode.com/uploads/a.png
+ *   ../Figures/a.png → https://leetcode.com/problems/two-sum/Figures/a.png, from two-sum's
  */
-function resolve(slug: string, link: string): URL | null {
+function resolveLink(slug: string, link: string): URL | null {
 	const page = link.startsWith("/") ? DISCUSS : `https://leetcode.com/problems/${slug}/solution/`;
 	return URL.parse(link, page);
 }
 
 /** Downloads the images the question shows and saves each link's file, unless saved before. */
-async function fetchImages(slug: string, question: Question) {
+async function fetchImages(slug: string, question: Question): Promise<void> {
 	const file = path.join(FETCHED, slug, IMAGES);
 	if (existsSync(file)) return;
 	const links = imageLinks(question);
-	await save(file, await downloadImages({ slug, links, resolve: (link) => resolve(slug, link) }));
+	await save(
+		file,
+		await downloadImages({ slug, links, resolve: (link) => resolveLink(slug, link) }),
+	);
 }
 
 /** Scrapes the question and what its solutions embed, each file unless saved before. */
-async function scrapeQuestion(slug: string) {
+async function scrapeQuestion(slug: string): Promise<void> {
 	const question = await fetchQuestion(slug);
 	if (question === null) return;
 	await fetchPlaygrounds(slug, question);
@@ -108,8 +107,11 @@ async function scrapeQuestion(slug: string) {
 }
 
 /** Saves the question's templates; none when it went premium since, as LeetCode hides them. */
-async function saveTemplates(slug: string, templates: leetcode.Template[] | null) {
-	if (templates === null) return console.warn(`${slug}: no templates, as it is premium now`);
+async function saveTemplates(slug: string, templates: leetcode.Template[] | null): Promise<void> {
+	if (templates === null) {
+		console.warn(`${slug}: no templates, as it is premium now`);
+		return;
+	}
 	await save(path.join(FETCHED, slug, TEMPLATES), templates);
 }
 
@@ -117,13 +119,23 @@ async function saveTemplates(slug: string, templates: leetcode.Template[] | null
  * Saves the templates of the scraped questions among these that have none saved, in one query.
  * A question not scraped (gone premium since) is left out, so its folder is never made for them.
  */
-async function fetchTemplates(slugs: string[]) {
+async function fetchTemplates(slugs: string[]): Promise<void> {
 	const missing = withoutTemplates(slugs);
-	const found = await retrying(() => leetcode.templates(missing));
-	await Promise.all(Object.entries(found).map(([slug, each]) => saveTemplates(slug, each)));
+	const templatesBySlug = await retry(() => leetcode.templates(missing));
+	await Promise.all(
+		map(entries(templatesBySlug), ([slug, templates]) => saveTemplates(slug, templates)),
+	);
 }
 
-for await (const page of freePages()) {
-	for (const { slug } of page) await scrapeQuestion(slug);
-	await fetchTemplates(page.map(({ slug }) => slug));
+/**
+ * Scrapes every free question from the page at `skip` on: each question on a page one after
+ * another, then their templates, then the next page.
+ */
+async function scrapePages(skip: number): Promise<void> {
+	const page = await retry(() => leetcode.list({ skip, pageSize: PAGE_SIZE, access: "free" }));
+	await mapInSequence(page.questions, (summary) => scrapeQuestion(summary.slug));
+	await fetchTemplates(map(page.questions, (summary) => summary.slug));
+	if (page.next !== null) await scrapePages(page.next);
 }
+
+await scrapePages(0);

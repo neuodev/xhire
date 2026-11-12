@@ -10,7 +10,6 @@
  *
  * Usage: pnpm scripts leetcode:sync [-- --remote]
  */
-
 import { ARCHIVE } from "@/leetcode/buckets";
 import { FETCHED } from "@/leetcode/copy";
 import { downloadArchive } from "@/lib/archive";
@@ -24,7 +23,7 @@ const remote = parseRemote("pnpm scripts leetcode:sync [-- --remote]");
  *   133 in the archive, 12 new → "the archive has 133 files: added 12 to tmp/leetcode/raw, which
  *   had the other 121"
  */
-const { added, total } = await downloadArchive({ dir: FETCHED, key: ARCHIVE, remote });
+const synced = await downloadArchive({ dir: FETCHED, key: ARCHIVE, remote });
 console.log(
-	`the archive has ${total} files: added ${added} to tmp/leetcode/raw, which had the other ${total - added}`,
+	`the archive has ${synced.total} files: added ${synced.added} to tmp/leetcode/raw, which had the other ${synced.total - synced.added}`,
 );

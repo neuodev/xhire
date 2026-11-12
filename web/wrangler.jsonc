@@ -32,7 +32,7 @@
 		}
 	],
 	// The primary database, used through @xhire/db; the scripts reach production's by its
-	// database_id (scripts/src/lib/cloudflare.ts). preview_database_id names the local copy, which
+	// database_id, as @xhire/common names it (CLOUDFLARE.database). preview_database_id names the local copy, which
 	// wrangler names after it: "DB" keeps the file .wrangler/state/v3/d1/ has always had, which
 	// start.sh points the engine and the agents at (D1_FILE). The migrations live with the models:
 	//   pnpm --filter @xhire/web exec wrangler d1 migrations apply xhire --local   (or --remote)
