@@ -11,7 +11,7 @@ import { models } from "@xhire/db/worker";
 import { cookies } from "next/headers";
 import { getTranslations } from "next-intl/server";
 
-import { EMPTY_COOKIE, readEmpty, readView, VIEW_COOKIE } from "@/applications/view";
+import { readView, VIEW_COOKIE } from "@/applications/view";
 import { readCandidate } from "@/auth/candidate";
 import { NoApplications } from "@/components/applications/list";
 import { parseFilters } from "@/components/applications/query";
@@ -60,7 +60,6 @@ export default async function ApplicationsPage({
 				applications={applications}
 				now={Date.now()}
 				initial={readView(jar.get(VIEW_COOKIE)?.value)}
-				empty={readEmpty(jar.get(EMPTY_COOKIE)?.value)}
 				filters={parseFilters(params)}
 			/>
 		</div>

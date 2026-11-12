@@ -24,11 +24,9 @@ function withRole(role: string, base = application()) {
 function viewsOf({
 	filters = NO_APPLICATION_FILTERS,
 	view = "list",
-	empty = false,
 }: {
 	filters?: ApplicationFilters;
 	view?: View;
-	empty?: boolean;
 } = {}): string {
 	const invited = withRole(INVITED_ROLE, application({ screening: interview() }));
 	return renderInEnglish(
@@ -36,31 +34,48 @@ function viewsOf({
 			applications={[withRole(ANALYZING_ROLE), invited]}
 			now={NOW}
 			initial={view}
-			empty={empty}
 			filters={filters}
 		/>,
 	);
 }
 
+/** A filter on status alone, keeping the application invited to screening. */
+const TODO = { stages: [], statuses: ["todo"] } satisfies ApplicationFilters;
+
 describe("ApplicationViews", () => {
-	it("draws a lane per stage holding any, the rest under Hidden columns when asked", () => {
-		const html = viewsOf({ view: "columns", empty: true });
+	it("draws a lane per stage, the earliest first, those holding none included", () => {
+		const html = viewsOf({ view: "columns" });
 
+		expect(html).toMatch(/Candidate analysis<\/span>.*?>1</);
 		expect(html).toMatch(/Screening interview<\/span>.*?>1</);
-		expect(html.indexOf(INVITED_ROLE)).toBeLessThan(html.indexOf("Hidden columns"));
-		expect(html.indexOf("Hidden columns")).toBeLessThan(html.indexOf("Technical interview"));
+		expect(html).toMatch(/Assessment<\/span>.*?>0</);
+		expect(html).toMatch(/Technical interview<\/span>.*?>0</);
+		expect(html.indexOf(INVITED_ROLE)).toBeLessThan(html.indexOf("Assessment"));
 	});
 
-	it("hides the stages holding none by default, and while filtering", () => {
-		const filters = { stages: [], statuses: ["todo"] } satisfies ApplicationFilters;
+	it("heads a section per stage in the list, the latest first, those holding none included", () => {
+		const html = viewsOf();
 
-		expect(viewsOf({ view: "columns" })).not.toContain("Hidden columns");
-		expect(viewsOf({ view: "columns", empty: true, filters })).not.toContain("Hidden columns");
+		expect(html).toMatch(/Technical interview<\/span>.*?>0</);
+		expect(html).toMatch(/Assessment<\/span>.*?>0</);
+		expect(html.indexOf("Technical interview")).toBeLessThan(html.indexOf(INVITED_ROLE));
+		expect(html.indexOf(INVITED_ROLE)).toBeLessThan(html.indexOf(ANALYZING_ROLE));
 	});
 
-	it("offers the display menu on the board alone", () => {
-		expect(viewsOf({ view: "columns" })).toContain('data-track="display-applications"');
-		expect(viewsOf()).not.toContain('data-track="display-applications"');
+	it("shows only the stages holding a match while filtering, in either view", () => {
+		const board = viewsOf({ view: "columns", filters: TODO });
+		const list = viewsOf({ filters: TODO });
+
+		expect(board).toContain("Screening interview");
+		expect(board).not.toContain("Candidate analysis");
+		expect(board).not.toContain("Technical interview");
+		expect(list).toContain("Screening interview");
+		expect(list).not.toContain("Technical interview");
+	});
+
+	it("offers no display menu, in either view", () => {
+		expect(viewsOf({ view: "columns" })).not.toContain('aria-label="Display"');
+		expect(viewsOf()).not.toContain('aria-label="Display"');
 	});
 
 	it("offers the filter button, and shows no chip while none is set", () => {

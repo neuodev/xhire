@@ -21,14 +21,3 @@ export function readView(value: string | undefined): View {
 	if (value === "columns") return "columns";
 	return "list";
 }
-
-/** The cookie keeping whether the board still shows the stages holding none. */
-export const EMPTY_COOKIE = "applications-empty";
-
-/**
- * Whether the cookie keeps those stages shown; not on a first visit.
- *   "true" → true;  "false", undefined → false
- */
-export function readEmpty(value: string | undefined): boolean {
-	return value === "true";
-}

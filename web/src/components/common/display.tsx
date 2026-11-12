@@ -2,7 +2,7 @@
 
 /**
  * The display menu of a list or board, as Linear's: a sliders button opening its settings, each a
- * row of a label and its control (applicants/menu.tsx, applications/views.tsx).
+ * row of a label and its control (applicants/menu.tsx).
  */
 
 import { Popover } from "@base-ui/react/popover";
