@@ -47,6 +47,7 @@ export function useApplicantFilters({
 				id: "places",
 				name: t("fields.governorate"),
 				icon: MapPin,
+				searchable: true,
 				is: t("filters.is.places"),
 				chosen: filters.places,
 				choices: places.map((place) => ({
