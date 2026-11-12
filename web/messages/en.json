@@ -1471,6 +1471,15 @@
 			"system": "System",
 			"light": "Light",
 			"dark": "Dark"
+		},
+		"sessions": {
+			"title": "Sessions",
+			"current": "This browser",
+			"used": "Last used {when}",
+			"signOut": "Sign out",
+			"others": "Other browsers",
+			"signOutOthers": "Sign out of every other browser",
+			"failed": "We couldn't sign out. Try again."
 		}
 	},
 	"commands": {

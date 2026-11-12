@@ -1,4 +1,4 @@
-import { msOf, newAuthSessionId } from "@xhire/common";
+import { msOf, newAuthSessionId, type UserId } from "@xhire/common";
 
 import { hashToken, newToken } from "@/cipher";
 import { batch, db } from "@/db";
@@ -74,11 +74,33 @@ export class Sessions {
 		return SessionSchema.parse({ ...row, ...extended });
 	}
 
+	/** The user's live sessions, the most recently used first. */
+	async list(userId: UserId): Promise<Session[]> {
+		const rows = await db
+			.selectFrom("sessions")
+			.select(SessionSchema.keyof().options)
+			.where("userId", "=", userId)
+			.where("expiresAt", ">", Date.now())
+			.orderBy("lastSeenAt", "desc")
+			.execute();
+		return rows.map((row) => SessionSchema.parse(row));
+	}
+
 	/** Ends the session the token opens: signing out. An unknown token ends nothing. */
 	async end(token: string): Promise<void> {
 		await db
 			.deleteFrom("sessions")
 			.where("tokenHash", "=", await hashToken(token))
 			.execute();
+	}
+
+	/** Ends one of the user's sessions, signing out another browser; another user's stays. */
+	async endOne({ userId, id }: Pick<Session, "userId" | "id">): Promise<void> {
+		await db.deleteFrom("sessions").where("userId", "=", userId).where("id", "=", id).execute();
+	}
+
+	/** Ends every session of the user's but `id`, signing out every other browser. */
+	async endOthers({ userId, id }: Pick<Session, "userId" | "id">): Promise<void> {
+		await db.deleteFrom("sessions").where("userId", "=", userId).where("id", "!=", id).execute();
 	}
 }
