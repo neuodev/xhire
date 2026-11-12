@@ -49,7 +49,7 @@ type Config<T> = {
 
 /**
  * A field that validates and saves itself, once it has been still for AUTOSAVE_DELAY_MS: typing
- * "Sara" saves once, 800 ms after the "a", while another field saves on its own clock. Only a
+ * "Galal" saves once, 800 ms after the "l", while another field saves on its own clock. Only a
  * value the schema accepts is sent; one it rejects shows its error instead, and saves once fixed.
  * A field left mid-wait (the page closed or navigated away) saves at once rather than dropping
  * the change. When it saves again before the last save answered, only the last answer counts: an

@@ -26,7 +26,7 @@ export type CvInfo = {
 /**
  * A CV's PDF, read: its text and what it says about itself.
  *
- *   { text: "Sara Ahmed\nBackend Engineer\n…", pages: 2, bytes: 81552, info: { … } }
+ *   { text: "Galal Ahmed\nBackend Engineer\n…", pages: 2, bytes: 81552, info: { … } }
  */
 export type CvDocument = {
 	/**

@@ -25,8 +25,8 @@ export function normalizePhone(typed: string): string {
 export const DOMAIN = /^([a-z\d]([a-z\d-]*[a-z\d])?\.)+[a-z]{2,}$/i;
 
 /**
- * A link as people paste it, as an https URL: "behance.net/sara" reads as
- * "https://behance.net/sara". Empty stays empty, and anything already starting with a scheme
+ * A link as people paste it, as an https URL: "behance.net/galal" reads as
+ * "https://behance.net/galal". Empty stays empty, and anything already starting with a scheme
  * (even a mistyped one, "htttps://") stays as typed, for the URL check to judge: prefixing it
  * would turn the typo into a host.
  */
@@ -52,7 +52,7 @@ export function normalizeGithubUsername(typed: string): string {
 
 /**
  * A LinkedIn username as people give it: the name, or their profile's URL on any of LinkedIn's
- * country subdomains (eg.linkedin.com/in/sara-ali/?originalSubdomain=eg gives sara-ali).
+ * country subdomains (eg.linkedin.com/in/galal-ali/?originalSubdomain=eg gives galal-ali).
  */
 export function normalizeLinkedinUsername(typed: string): string {
 	const name = typed

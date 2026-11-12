@@ -10,10 +10,10 @@ import { Avatar } from "@/components/landing/scenes/avatar";
 import { type SceneProps, useFlow } from "@/components/landing/scenes/scene";
 
 const PEOPLE = [
-	{ id: "mariam", score: 94 },
-	{ id: "sara", score: 91 },
+	{ id: "mazen", score: 94 },
+	{ id: "galal", score: 91 },
 	{ id: "youssef", score: 88 },
-	{ id: "nada", score: 85 },
+	{ id: "nader", score: 85 },
 	{ id: "karim", score: 83 },
 ] as const;
 

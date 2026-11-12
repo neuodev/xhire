@@ -32,15 +32,15 @@ afterAll(() => {
 });
 
 /** A one-page CV, read. */
-const cv = document("Sara Ahmed\nSenior Backend Engineer at Paymob, 2021 to 2024");
+const cv = document("Galal Ahmed\nSenior Backend Engineer at Paymob, 2021 to 2024");
 
 describe("readCv", () => {
 	it("fetches the CV from the bucket and reads it", async () => {
-		const bytes = pdf({ pages: [["Sara Ahmed", "Senior Backend Engineer"]] });
+		const bytes = pdf({ pages: [["Galal Ahmed", "Senior Backend Engineer"]] });
 		put("cvs/user_2Z/cv.pdf", bytes);
 
 		expect(await readCv("cvs/user_2Z/cv.pdf")).toMatchObject({
-			text: "Sara Ahmed\nSenior Backend Engineer",
+			text: "Galal Ahmed\nSenior Backend Engineer",
 			pages: 1,
 			bytes: bytes.byteLength,
 		});

@@ -24,7 +24,7 @@ ERROR: .env has no VAULT_TOKEN, which fills every workspace's keys to outside se
   2. Put it in .env:28 as VAULT_TOKEN=…, and run ./start.sh again.
 ```
 
-1. On that page (sign in first if asked), name the token for the machine (`Sara's laptop`) and
+1. On that page (sign in first if asked), name the token for the machine (`Galal's laptop`) and
    create it, with Local picked (and another environment too only if this machine pulls its
    settings). It is shown once: copy it before closing the dialog.
 2. Put it in the root `.env` as `VAULT_TOKEN=xv_…`.

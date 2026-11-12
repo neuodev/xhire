@@ -8,13 +8,13 @@
  *   │ Salary       20,000–30,000 EGP/mo │
  *   │ Applied      Oct 20, 2026         │
  *   └───────────────────────────────────┘
- *   ┌ Email        sara@example.com  ⧉ ┐
+ *   ┌ Email        galal@example.com ⧉ ┐
  *   │ Phone        +201552832217        │
  *   └───────────────────────────────────┘
  *   ┌ CV           ▤ View CV            ┐  → the CV over the page (applicants/cv.tsx)
- *   │ GitHub       ◯ sara-ahmed         │
- *   │ LinkedIn     in sara-ahmed        │
- *   │ Portfolio    ⊕ sara.dev           │
+ *   │ GitHub       ◯ galal-ahmed        │
+ *   │ LinkedIn     in galal-ahmed       │
+ *   │ Portfolio    ⊕ galal.dev          │
  *   └───────────────────────────────────┘
  *   ┌ Skills                            ┐
  *   │ (Next.js) (PostgreSQL) (Docker)   │
@@ -171,8 +171,8 @@ function Links({ applicant }: { applicant: ApplicantDetails }) {
 
 /**
  * The links the applicant gave, each from the handle or address they typed:
- *   github "sara-ahmed" → https://github.com/sara-ahmed, shown "sara-ahmed"
- *   portfolio "https://sara.dev/" → https://sara.dev/, shown "sara.dev"
+ *   github "galal-ahmed" → https://github.com/galal-ahmed, shown "galal-ahmed"
+ *   portfolio "https://galal.dev/" → https://galal.dev/, shown "galal.dev"
  */
 function workLinks(applicant: ApplicantDetails, portfolio: string): WorkLink[] {
 	const { github, linkedin, portfolio: site } = applicant;
@@ -202,7 +202,7 @@ function workLinks(applicant: ApplicantDetails, portfolio: string): WorkLink[] {
 
 /**
  * An address as it reads without its scheme, "www." or trailing slash:
- *   "https://www.sara.dev/" → "sara.dev";  "http://sara.dev/work" → "sara.dev/work"
+ *   "https://www.galal.dev/" → "galal.dev";  "http://galal.dev/work" → "galal.dev/work"
  */
 function bareAddress(address: string): string {
 	return address.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");

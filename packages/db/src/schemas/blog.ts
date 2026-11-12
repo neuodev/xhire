@@ -14,7 +14,7 @@ export const BLOG_TOKEN_PREFIX = "xb_";
 
 /**
  * Whose or what a token is, trimmed, never empty, and as long as a vault token's name may be (the
- * two are named in the same form): "xsocial", "Sara's scripts".
+ * two are named in the same form): "xsocial", "Galal's scripts".
  */
 export const BlogTokenNameSchema = z.string().trim().min(1).max(MAX_NOTE_LENGTH);
 

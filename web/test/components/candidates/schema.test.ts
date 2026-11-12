@@ -20,7 +20,7 @@ describe("findOnboardingStep", () => {
 		iconUrl: null,
 	} as const;
 	const saved: Candidate = {
-		userId: asUserId("user_2Zsara"),
+		userId: asUserId("user_2Zgalal"),
 		phone: "+201001234567",
 		locationId: newLocationId(),
 		github: "ahmed-ali",
@@ -65,13 +65,13 @@ describe("a candidate's GitHub", () => {
 	});
 
 	it("is kept as a username, however it is typed", () => {
-		expect(FIELD_SCHEMAS.github.parse("sara-ali")).toBe("sara-ali");
-		expect(FIELD_SCHEMAS.github.parse("@sara-ali")).toBe("sara-ali");
-		expect(FIELD_SCHEMAS.github.parse("https://github.com/sara-ali")).toBe("sara-ali");
+		expect(FIELD_SCHEMAS.github.parse("galal-ali")).toBe("galal-ali");
+		expect(FIELD_SCHEMAS.github.parse("@galal-ali")).toBe("galal-ali");
+		expect(FIELD_SCHEMAS.github.parse("https://github.com/galal-ali")).toBe("galal-ali");
 	});
 
 	it("refuses what is not a username", () => {
-		expect(readError("github", "sara ali")).toBe("github");
+		expect(readError("github", "galal ali")).toBe("github");
 	});
 });
 

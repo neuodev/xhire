@@ -17,10 +17,10 @@ afterEach(() => {
 const cloudflare = new CloudflareEmail({ accountId: "account", token: "cloudflare-token" });
 
 const email: Email = {
-	to: "sara@example.com",
+	to: "galal@example.com",
 	subject: "Your interview",
-	html: "<p>Hi Sara</p>",
-	text: "Hi Sara",
+	html: "<p>Hi Galal</p>",
+	text: "Hi Galal",
 	replyTo: "hr@example.com",
 };
 
@@ -41,10 +41,10 @@ describe("send", () => {
 		expect(init?.signal).toBe(signal);
 		expect(JSON.parse(String(init?.body))).toEqual({
 			from: { address: "noreply@xhire.net", name: "Xhire" },
-			to: "sara@example.com",
+			to: "galal@example.com",
 			subject: "Your interview",
-			html: "<p>Hi Sara</p>",
-			text: "Hi Sara",
+			html: "<p>Hi Galal</p>",
+			text: "Hi Galal",
 			reply_to: "hr@example.com",
 		});
 	});

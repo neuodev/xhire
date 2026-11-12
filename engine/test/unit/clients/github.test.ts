@@ -22,7 +22,7 @@ const RESET_S = 1_800_000_000;
 const NOW = Date.UTC(2026, 9, 20, 17, 0);
 
 /** Runs QUERY for `login`; a failure is returned, to inspect. */
-function run(login = "sara") {
+function run(login = "galal") {
 	return graphql(QUERY, { login }, ViewerSchema).catch((error: unknown) => error);
 }
 
@@ -42,10 +42,10 @@ afterEach(() => {
 
 describe("graphql", () => {
 	it("sends the query and its variables with the token, and returns the data parsed", async () => {
-		const fetch = respond(200, { data: { user: { login: "sara" } } });
+		const fetch = respond(200, { data: { user: { login: "galal" } } });
 
-		expect(await graphql(QUERY, { login: "sara" }, ViewerSchema)).toEqual({
-			user: { login: "sara" },
+		expect(await graphql(QUERY, { login: "galal" }, ViewerSchema)).toEqual({
+			user: { login: "galal" },
 		});
 		const [url, init] = fetch.mock.calls.at(0) ?? [];
 		expect(url).toBe("https://api.github.com/graphql");
@@ -53,7 +53,7 @@ describe("graphql", () => {
 		expect(JSON.stringify(init?.headers)).toMatch(/github-token/);
 		expect(JSON.parse(String(init?.body))).toEqual({
 			query: QUERY.print(),
-			variables: { login: "sara" },
+			variables: { login: "galal" },
 		});
 	});
 
@@ -74,7 +74,7 @@ describe("graphql", () => {
 	});
 
 	it("gives up at once on data in a shape we do not read", async () => {
-		respond(200, { data: { user: { name: "Sara" } } });
+		respond(200, { data: { user: { name: "Galal" } } });
 
 		const error = await run();
 
@@ -180,7 +180,7 @@ const NamedSchema = z.object({ name: z.string() });
 /** Reads ledger through the REST API; a failure is returned, to inspect. */
 function get() {
 	return rest(
-		(github) => github.rest.repos.get({ owner: "sara", repo: "ledger" }),
+		(github) => github.rest.repos.get({ owner: "galal", repo: "ledger" }),
 		NamedSchema,
 	).catch((error: unknown) => error);
 }
@@ -191,7 +191,7 @@ describe("rest", () => {
 
 		expect(await get()).toEqual({ name: "ledger" });
 		const [url, init] = fetch.mock.calls.at(0) ?? [];
-		expect(url).toBe("https://api.github.com/repos/sara/ledger");
+		expect(url).toBe("https://api.github.com/repos/galal/ledger");
 		expect(JSON.stringify(init?.headers)).toMatch(/github-token/);
 	});
 
@@ -209,7 +209,7 @@ describe("rest", () => {
 		expect(await get()).toMatchObject({ nonRetryable: true, type: "GithubRequestRejected" });
 
 		vi.restoreAllMocks();
-		respond(200, { full_name: "sara/ledger" });
+		respond(200, { full_name: "galal/ledger" });
 		expect(await get()).toMatchObject({ nonRetryable: true, type: "GithubPayloadChanged" });
 	});
 });

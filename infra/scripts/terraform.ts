@@ -138,7 +138,7 @@ type TerraformEnv = {
 	AWS_SECRET_ACCESS_KEY: string;
 	/** variables.tf's `tokens`, as JSON: `{"digitalocean":"dop_v1_…","cloudflare":"…"}`. */
 	TF_VAR_tokens: string;
-	/** variables.tf's `ssh`, as JSON: `{"keys":["ssh-ed25519 AAAA alice"]}`. */
+	/** variables.tf's `ssh`, as JSON: `{"keys":["ssh-ed25519 AAAA galal"]}`. */
 	TF_VAR_ssh: string;
 	/**
 	 * variables.tf's `services`, as JSON:
@@ -313,8 +313,8 @@ function mintRegistryCredential(token: string): RegistryCredential {
 /**
  * Terraform's environment: the state bucket's credentials, as the S3 backend reads AWS's, then
  * variables.tf's variables as JSON. The SSH keys are a list, separated by commas in the vault:
- *   SSH_PUBLIC_KEYS "ssh-ed25519 AAAA alice,ssh-ed25519 BBBB bob"
- *   → TF_VAR_ssh '{"keys":["ssh-ed25519 AAAA alice","ssh-ed25519 BBBB bob"]}'
+ *   SSH_PUBLIC_KEYS "ssh-ed25519 AAAA galal,ssh-ed25519 BBBB bob"
+ *   → TF_VAR_ssh '{"keys":["ssh-ed25519 AAAA galal","ssh-ed25519 BBBB bob"]}'
  */
 function buildTerraformEnv(settings: Settings, registry: RegistryCredential): TerraformEnv {
 	return {
@@ -348,7 +348,7 @@ function buildTerraformEnv(settings: Settings, registry: RegistryCredential): Te
 /**
  * A list kept in one setting, its items separated by commas, without empty ones or the spaces
  * around each:
- *   "ssh-ed25519 AAAA alice, ssh-ed25519 BBBB bob," → ["ssh-ed25519 AAAA alice", "ssh-ed25519 BBBB bob"]
+ *   "ssh-ed25519 AAAA galal, ssh-ed25519 BBBB bob," → ["ssh-ed25519 AAAA galal", "ssh-ed25519 BBBB bob"]
  */
 function splitCommas(text: string): string[] {
 	return text

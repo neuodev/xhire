@@ -8,7 +8,7 @@ describe("renderLinkedinState", () => {
 	it("reads the job, then the profile, the CV, recommendations and activity", () => {
 		const text = renderLinkedinState({
 			brief,
-			cv: document("Sara Ahmed\nSenior Backend Engineer at Paymob, 2022 to present"),
+			cv: document("Galal Ahmed\nSenior Backend Engineer at Paymob, 2022 to present"),
 			linkedin: profile({
 				positions: [
 					role("Paymob", "2022-01", "present", { title: "Senior Backend Engineer" }),
@@ -20,7 +20,7 @@ describe("renderLinkedinState", () => {
 					}),
 				],
 			}),
-			recommended: [recommendation("Mona")],
+			recommended: [recommendation("Hesham")],
 			posts: [{ text: "How we shard Postgres", postedAt: NOW }],
 			comments: [
 				{ text: "Agreed, idempotency keys help.", postedAt: NOW, post: "Payments at scale" },
@@ -38,8 +38,8 @@ describe("renderLinkedinState", () => {
 		const cv = text.indexOf("# Candidate's CV");
 		expect(cv).toBeGreaterThan(text.indexOf("# Candidate's LinkedIn"));
 		expect(cv).toBeLessThan(text.indexOf("# Recommendations"));
-		expect(text).toContain("Sara Ahmed\nSenior Backend Engineer at Paymob, 2022 to present");
-		expect(text).toContain("## Recommendation 1\n\nFrom: Mona, Engineering Manager");
+		expect(text).toContain("Galal Ahmed\nSenior Backend Engineer at Paymob, 2022 to present");
+		expect(text).toContain("## Recommendation 1\n\nFrom: Hesham, Engineering Manager");
 		expect(text).toContain("- 2026-10-15: How we shard Postgres");
 		expect(text).toContain('- 2026-10-15 on "Payments at scale": Agreed, idempotency keys help.');
 	});

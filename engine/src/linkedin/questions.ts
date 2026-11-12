@@ -63,8 +63,8 @@ type Answers = LinkedinReport["answers"];
  * Clef's answers as the report keeps them: each recommendation with its two answers beside it
  * (the nth's relationship-n and quality-n, null when Clef gave none), and the profile's own
  * answers apart.
- *   recommendations [Mona, Omar], answers { relationship-1, quality-1, relationship-2, photo }
- *   → recommendations [Mona + relationship-1 + quality-1, Omar + relationship-2 + null],
+ *   recommendations [Hesham, Omar], answers { relationship-1, quality-1, relationship-2, photo }
+ *   → recommendations [Hesham + relationship-1 + quality-1, Omar + relationship-2 + null],
  *     answers { photo }
  */
 export function answeredRecommendations(

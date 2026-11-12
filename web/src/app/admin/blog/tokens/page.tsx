@@ -37,7 +37,7 @@ export default async function BlogTokensPage() {
 
 /**
  * Who made the tokens, each once, for readTeam to name the ones who have left management since:
- *   tokens by Sara, Sara, Omar → [Sara, Omar]
+ *   tokens by Galal, Galal, Omar → [Galal, Omar]
  */
 function makersOf(tokens: BlogToken[]): UserId[] {
 	return [...new Set(tokens.map(({ createdBy }) => createdBy))];

@@ -5,16 +5,21 @@ import { readGithubRepository } from "@/activities/github/repository";
 import { COMMIT_BODY_CHARACTERS, SOURCE_CHARACTERS } from "@/github/criteria";
 
 /** Where the REST API answers ledger's tree. */
-const TREE = "/repos/sara/ledger/git/trees/HEAD";
+const TREE = "/repos/galal/ledger/git/trees/HEAD";
 
-/** The repository read in every test: Sara's ledger, last pushed on 1 October 2026. */
-const LEDGER = { owner: "sara", name: "ledger", author: "U_sara", pushedAt: Date.UTC(2026, 9, 1) };
+/** The repository read in every test: Galal's ledger, last pushed on 1 October 2026. */
+const LEDGER = {
+	owner: "galal",
+	name: "ledger",
+	author: "U_galal",
+	pushedAt: Date.UTC(2026, 9, 1),
+};
 
 /** The REST API's tree, of these files with their sizes; a folder among them, as GitHub lists. */
 function treeData(files: Record<string, number>, truncated = false) {
 	return {
 		sha: "abc",
-		url: "https://api.github.com/repos/sara/ledger/git/trees/abc",
+		url: "https://api.github.com/repos/galal/ledger/git/trees/abc",
 		truncated,
 		tree: [
 			{ path: "src", mode: "040000", type: "tree", sha: "d1", url: "https://api.github.com/t" },
@@ -127,9 +132,9 @@ describe("readGithubRepository", () => {
 		});
 		const [commits, files] = requests;
 		expect(commits?.variables).toEqual({
-			owner: "sara",
+			owner: "galal",
 			name: "ledger",
-			author: "U_sara",
+			author: "U_galal",
 			since: "2024-10-01T00:00:00.000Z",
 		});
 		expect(files?.query).toContain('f2: object(expression: "HEAD:src/api/refunds.ts")');

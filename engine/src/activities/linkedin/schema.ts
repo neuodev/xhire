@@ -103,7 +103,7 @@ export const RecommendationSchema = z.object({
  */
 export const NamedSchema = z.looseObject({ publicIdentifier: z.string().min(1) });
 
-/** A profile item, whole: { publicIdentifier: "sara-ahmed", headline: "…", … }. */
+/** A profile item, whole: { publicIdentifier: "galal-ahmed", headline: "…", … }. */
 export type NamedItem = z.infer<typeof NamedSchema>;
 
 export const ProfileSchema = z

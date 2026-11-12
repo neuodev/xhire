@@ -280,8 +280,8 @@ function useAccountCommands(open: boolean): Command[] {
 
 	/**
 	 * By name and email, or by email alone for an account without a name:
-	 *   Sign in as Sara Ali (sara@example.com)
-	 *   Sign in as mona@example.com
+	 *   Sign in as Galal Ali (galal@example.com)
+	 *   Sign in as hesham@example.com
 	 */
 	function labelAccount({ name, email }: Account): string {
 		if (name === null) return t("signInAs", { email });

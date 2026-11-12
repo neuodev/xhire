@@ -85,7 +85,7 @@ export function readYears(digits: string): number {
 	return Number(digits);
 }
 
-/** GitHub and LinkedIn have their own fields: "sara.github.io" passes, "github.com/sara" doesn't. */
+/** GitHub and LinkedIn have their own fields: "galal.github.io" passes, "github.com/galal" doesn't. */
 const PROFILE_LINK = /^https:\/\/([^/]+\.)?(github|linkedin)\.com(\/|$)/i;
 
 /**
@@ -114,7 +114,7 @@ export const ProfileSchema = z.strictObject({
 	location: z
 		.strictObject({ text: z.string(), picked: ChosenLocationSchema.nullable() })
 		.refine((place) => place.picked !== null || place.text.trim() !== "", buildError("required")),
-	/** Required, as screening reads it: "@sara-ali" and its profile's link both give "sara-ali". */
+	/** Required, as screening reads it: "@galal-ali" and its profile's link both give "galal-ali". */
 	github: z
 		.string()
 		.transform(normalizeGithubUsername)

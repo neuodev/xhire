@@ -25,9 +25,9 @@ const linkedin: LinkedinReport = {
 	flags: [{ flag: "gap", details: { from: "2021-04", to: "2022-01", months: 9 } }],
 	recommendations: [
 		{
-			writer: "Mona Adel",
+			writer: "Hesham Adel",
 			headline: "Engineering Manager at Paymob",
-			text: "I managed Sara for two years; she rebuilt our payouts service.",
+			text: "I managed Galal for two years; he rebuilt our payouts service.",
 			relationship: { "managed-directly": 1 },
 			quality: { specific: 0.6, relevant: 0.4 },
 		},
@@ -61,7 +61,7 @@ const github: GithubReport = {
 	repositories: [
 		{
 			name: "ledger",
-			url: "https://github.com/sara/ledger",
+			url: "https://github.com/galal/ledger",
 			summary: {
 				files: 42,
 				sourceFiles: 20,

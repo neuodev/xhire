@@ -30,7 +30,7 @@ export function watchClicks(): () => void {
  * accessible name, and anything else to "unlabelled": dashboard text can be a candidate's name.
  *   <button data-track="join-waitlist">انضم</button>   → join-waitlist
  *   <a aria-label="Home" data-public> on the landing    → Home, labelled: false
- *   <button>Sara Ali</button> in the dashboard          → unlabelled, labelled: false
+ *   <button>Galal Ali</button> in the dashboard         → unlabelled, labelled: false
  */
 function labelOf(element: HTMLElement): { label: string; labelled: boolean } {
 	const id = element.dataset.track;

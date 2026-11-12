@@ -9,7 +9,7 @@ mock_provider "cloudflare" {
 
 variables {
   ssh = {
-    keys = ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGq alice@laptop", "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBo bob@laptop"]
+    keys = ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGq galal@laptop", "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBo bob@laptop"]
   }
 }
 
@@ -27,7 +27,7 @@ run "lets_only_our_keys_in_without_a_password" {
 
   assert {
     condition = yamldecode(local.cloudinit).ssh_authorized_keys == [
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGq alice@laptop",
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGq galal@laptop",
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBo bob@laptop",
     ]
     error_message = "Each of SSH_PUBLIC_KEYS, and only those, must be let in."

@@ -12,7 +12,7 @@ describe("renderCvState", () => {
 	it("reads the job, then today's date and the CV's text", () => {
 		const text = renderCvState({
 			brief,
-			document: document("Sara Ahmed\nBackend Engineer"),
+			document: document("Galal Ahmed\nBackend Engineer"),
 			now: NOW,
 		});
 
@@ -22,7 +22,7 @@ describe("renderCvState", () => {
 		expect(cv).toBeGreaterThan(job);
 		expect(text).toContain(`Role: ${brief.role}`);
 		expect(text).toContain("Today's date: 2026-10-16");
-		expect(text.endsWith("Sara Ahmed\nBackend Engineer")).toBe(true);
+		expect(text.endsWith("Galal Ahmed\nBackend Engineer")).toBe(true);
 	});
 
 	it("cuts the CV at MAX_CV_CHARACTERS", () => {

@@ -177,17 +177,17 @@ export type Spot = {
 
 const NAMES = [
 	"omar",
-	"sara",
-	"nada",
+	"galal",
+	"nader",
 	"karim",
 	"youssef",
-	"mariam",
+	"mazen",
 	"ali",
-	"hana",
+	"hamza",
 	"ziad",
-	"laila",
+	"hazem",
 	"tarek",
-	"mona",
+	"hesham",
 ];
 const REPOS = ["api-gateway", "payments", "search", "ledger", "infra"];
 const SHADES = [0, 1, 2] as const;

@@ -33,7 +33,7 @@ describe("conventionalCommits", () => {
 	it("leaves merges out, as Git and GitHub write them", () => {
 		const read = conventionalCommits([
 			...commits(5, 0),
-			commit("Merge pull request #12 from sara/refunds"),
+			commit("Merge pull request #12 from galal/refunds"),
 			commit("Merge branch 'main' into refunds"),
 			commit("Merge tag 'v6.1' of git://git.kernel.org/pub/scm/linux"),
 		]);

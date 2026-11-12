@@ -52,8 +52,8 @@ import {
  *     title: "Hiring in Egypt", description: "", userId });   // authors: [userId]
  *   await posts.saveDraft({ id: post.id, locale: "en", text, userId });
  *   await posts.setAuthors({ id: post.id, authors: [userId, otherId], userId });
- *   await posts.publish({ id: post.id, userId, publishAt: null, authors: [sara, omar] });
- *   await posts.findPublished("hiring-in-egypt")   → its live revision, in English, by Sara and Omar
+ *   await posts.publish({ id: post.id, userId, publishAt: null, authors: [galal, omar] });
+ *   await posts.findPublished("hiring-in-egypt")   → its live revision, in English, by Galal and Omar
  *
  * The public's reads give scheduled posts too, with the time they go public: a page caches what
  * it reads, past the moment a scheduled post goes public, so it hides them itself until then.

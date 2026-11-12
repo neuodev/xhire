@@ -84,7 +84,7 @@ async function read(bytes: Uint8Array): Promise<CvDocument> {
  * The CV's PDF read, or null when it cannot be: broken, not a PDF at all, or locked with a
  * password. Any other error is thrown, for Temporal to try again.
  *
- *   readPdf(bytes)        // { text: "Sara Ahmed\n…", pages: 2, bytes: 81552, info: { … } }
+ *   readPdf(bytes)        // { text: "Galal Ahmed\n…", pages: 2, bytes: 81552, info: { … } }
  *   readPdf(locked)       // null
  *   readPdf(scanned)      // { text: "", pages: 1, … }: pages that are pictures have no text
  */

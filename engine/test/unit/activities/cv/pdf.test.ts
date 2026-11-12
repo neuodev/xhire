@@ -11,12 +11,12 @@ const LINES_PER_PAGE = 40;
 function cv(): Uint8Array {
 	return pdf({
 		pages: [
-			["Sara Ahmed", "Senior Backend Engineer"],
+			["Galal Ahmed", "Senior Backend Engineer"],
 			["Experience", "Paymob (2021 - 2024)"],
 		],
 		info: {
-			Title: "Sara Ahmed (CV)",
-			Author: "Sara",
+			Title: "Galal Ahmed (CV)",
+			Author: "Galal",
 			Creator: "Canva",
 			Producer: "Canva",
 			CreationDate: "D:20240115093000Z",
@@ -32,7 +32,7 @@ describe("readPdf", () => {
 		const read = await readPdf(bytes.slice());
 
 		expect(read).toMatchObject({
-			text: "Sara Ahmed\nSenior Backend Engineer\nExperience\nPaymob (2021 - 2024)",
+			text: "Galal Ahmed\nSenior Backend Engineer\nExperience\nPaymob (2021 - 2024)",
 			pages: 2,
 			bytes: bytes.byteLength,
 		});
@@ -42,8 +42,8 @@ describe("readPdf", () => {
 		const read = await readPdf(cv());
 
 		expect(read?.info).toEqual({
-			title: "Sara Ahmed (CV)",
-			author: "Sara",
+			title: "Galal Ahmed (CV)",
+			author: "Galal",
 			creator: "Canva",
 			producer: "Canva",
 			createdAt: Date.UTC(2024, 0, 15, 9, 30),
@@ -54,7 +54,7 @@ describe("readPdf", () => {
 
 	it("reads info that is missing, blank or not a date as null", async () => {
 		const read = await readPdf(
-			pdf({ pages: [["Sara Ahmed"]], info: { Title: "  ", CreationDate: "yesterday" } }),
+			pdf({ pages: [["Galal Ahmed"]], info: { Title: "  ", CreationDate: "yesterday" } }),
 		);
 
 		expect(read?.info).toEqual({
@@ -90,7 +90,7 @@ describe("readPdf", () => {
 	});
 
 	it("reads a file that is no PDF, or is empty, as null", async () => {
-		expect(await readPdf(new TextEncoder().encode("Sara Ahmed, backend engineer"))).toBeNull();
+		expect(await readPdf(new TextEncoder().encode("Galal Ahmed, backend engineer"))).toBeNull();
 		expect(await readPdf(new Uint8Array())).toBeNull();
 	});
 });

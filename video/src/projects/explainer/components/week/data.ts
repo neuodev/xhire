@@ -16,15 +16,15 @@ export type Person = { name: string; shade: Shade };
 export const TEAM = translated<Person[]>({
 	ar: [
 		{ name: "أحمد", shade: 2 },
-		{ name: "سارة", shade: 0 },
+		{ name: "جلال", shade: 0 },
 		{ name: "عمر", shade: 1 },
-		{ name: "ندى", shade: 0 },
+		{ name: "نادر", shade: 0 },
 	],
 	en: [
 		{ name: "Ahmed", shade: 2 },
-		{ name: "Sara", shade: 0 },
+		{ name: "Galal", shade: 0 },
 		{ name: "Omar", shade: 1 },
-		{ name: "Nada", shade: 0 },
+		{ name: "Nader", shade: 0 },
 	],
 });
 
@@ -122,7 +122,7 @@ const SHADES: Shade[] = [0, 1, 2];
 
 /**
  * The kind of day person `person` has on `day`, shifted two kinds per person so the four
- * weeks differ but are just as full: أحمد's Monday is kind 1, سارة's Monday kind 3.
+ * weeks differ but are just as full: أحمد's Monday is kind 1, جلال's Monday kind 3.
  */
 function kindOf({ person, day }: { person: number; day: number }): Day {
 	const kind = DAYS.at((day + 2 * person) % DAYS.length);

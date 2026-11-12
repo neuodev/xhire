@@ -37,7 +37,7 @@ function repositoryData(overrides: { name?: string } & Record<string, unknown> =
 		id: nodeId(name),
 		name,
 		description: "Double-entry bookkeeping for small shops",
-		url: "https://github.com/sara/ledger",
+		url: "https://github.com/galal/ledger",
 		homepageUrl: "https://ledger.example.com",
 		stargazerCount: 12,
 		forkCount: 3,
@@ -52,12 +52,12 @@ function repositoryData(overrides: { name?: string } & Record<string, unknown> =
 	};
 }
 
-/** The PROFILE query's answer for "Sara", with these repositories. */
+/** The PROFILE query's answer for "Galal", with these repositories. */
 function profileData(repositories: unknown[] = [repositoryData()]) {
 	return {
 		user: {
-			id: "U_sara",
-			login: "Sara",
+			id: "U_galal",
+			login: "Galal",
 			contributionsCollection: {
 				contributionCalendar: {
 					weeks: [
@@ -149,8 +149,8 @@ function readmesData(found: Record<string, Found> = {}) {
 	});
 }
 
-/** Sara's GitHub as GitHub answers it, with these READMEs. */
-function sara(found: Record<string, Found> = {}, repositories?: unknown[]) {
+/** Galal's GitHub as GitHub answers it, with these READMEs. */
+function galal(found: Record<string, Found> = {}, repositories?: unknown[]) {
 	return {
 		Profile: profileData(repositories),
 		OpenSource: openSourceData(),
@@ -176,11 +176,11 @@ afterEach(() => {
 
 describe("readGithubProfile", () => {
 	it("reads the calendar, the repositories and what they gave to others' repositories", async () => {
-		mockGithub(sara({ ledger: { upper: "# Ledger\n\nBookkeeping." } }));
+		mockGithub(galal({ ledger: { upper: "# Ledger\n\nBookkeeping." } }));
 
-		expect(await readGithubProfile("sara")).toEqual({
-			id: "U_sara",
-			username: "Sara",
+		expect(await readGithubProfile("galal")).toEqual({
+			id: "U_galal",
+			username: "Galal",
 			calendar: [
 				{ date: "2026-10-11", count: 0 },
 				{ date: "2026-10-12", count: 4 },
@@ -190,7 +190,7 @@ describe("readGithubProfile", () => {
 				{
 					name: "ledger",
 					description: "Double-entry bookkeeping for small shops",
-					url: "https://github.com/sara/ledger",
+					url: "https://github.com/galal/ledger",
 					homepage: "https://ledger.example.com",
 					stars: 12,
 					forks: 3,
@@ -234,27 +234,27 @@ describe("readGithubProfile", () => {
 	});
 
 	it("searches others' public repositories for the user's work, by the login GitHub spells", async () => {
-		const requests = mockGithub(sara());
+		const requests = mockGithub(galal());
 
-		await readGithubProfile("sara");
+		await readGithubProfile("galal");
 
 		expect(requests.find(({ query }) => query.includes("OpenSource"))?.variables).toEqual({
-			pullRequests: "author:Sara -user:Sara is:public type:pr sort:created-desc",
-			merged: "author:Sara -user:Sara is:public type:pr is:merged",
-			issues: "author:Sara -user:Sara is:public type:issue sort:created-desc",
+			pullRequests: "author:Galal -user:Galal is:public type:pr sort:created-desc",
+			merged: "author:Galal -user:Galal is:public type:pr is:merged",
+			issues: "author:Galal -user:Galal is:public type:issue sort:created-desc",
 		});
 	});
 
 	it("leaves out an empty repository, and reads an unset description or homepage as null", async () => {
 		mockGithub(
-			sara({}, [
+			galal({}, [
 				repositoryData({ name: "empty", isEmpty: true }),
 				repositoryData({ name: "never-pushed", pushedAt: null }),
 				repositoryData({ name: "bare", description: null, homepageUrl: "" }),
 			]),
 		);
 
-		const profile = await readGithubProfile("sara");
+		const profile = await readGithubProfile("galal");
 
 		expect(profile?.repositories).toEqual([
 			expect.objectContaining({ name: "bare", description: null, homepage: null }),
@@ -264,7 +264,7 @@ describe("readGithubProfile", () => {
 	it("reads README.md, or readme.md without one, cut at README_OPENING_CHARACTERS", async () => {
 		const names = ["upper", "lower", "both", "blank", "folder", "none", "gone", "other", "long"];
 		mockGithub(
-			sara(
+			galal(
 				{
 					upper: { upper: "# Upper" },
 					lower: { lower: "# Lower" },
@@ -279,7 +279,7 @@ describe("readGithubProfile", () => {
 			),
 		);
 
-		const profile = await readGithubProfile("sara");
+		const profile = await readGithubProfile("galal");
 
 		expect(profile?.repositories.map(({ name, readme }) => [name, readme])).toEqual([
 			["upper", "# Upper"],
@@ -296,7 +296,7 @@ describe("readGithubProfile", () => {
 
 	it("reads a list or item GitHub answers null as none, and unmeasured languages as none", async () => {
 		mockGithub({
-			...sara({}, [repositoryData({ languages: null, repositoryTopics: { nodes: null } }), null]),
+			...galal({}, [repositoryData({ languages: null, repositoryTopics: { nodes: null } }), null]),
 			OpenSource: {
 				pullRequests: { issueCount: 3, nodes: [null, {}, pullRequestData()] },
 				merged: { issueCount: 1 },
@@ -304,7 +304,7 @@ describe("readGithubProfile", () => {
 			},
 		});
 
-		const profile = await readGithubProfile("sara");
+		const profile = await readGithubProfile("galal");
 
 		expect(profile?.repositories).toEqual([
 			expect.objectContaining({ name: "ledger", languages: [], topics: [] }),
@@ -316,13 +316,13 @@ describe("readGithubProfile", () => {
 	it("reads the READMEs README_BATCH repositories a query, keeping the profile's order", async () => {
 		const names = Array.from({ length: README_BATCH + 1 }, (_, index) => `repo-${index}`);
 		const requests = mockGithub(
-			sara(
+			galal(
 				Object.fromEntries(names.map((name) => [name, { upper: `# ${name}` }])),
 				names.map((name) => repositoryData({ name })),
 			),
 		);
 
-		const profile = await readGithubProfile("sara");
+		const profile = await readGithubProfile("galal");
 
 		const batches = requests
 			.filter(({ query }) => query.includes("Readmes"))
@@ -336,11 +336,11 @@ describe("readGithubProfile", () => {
 
 	it("reads a pull request with no description as null", async () => {
 		mockGithub({
-			...sara(),
+			...galal(),
 			OpenSource: openSourceData([pullRequestData({ body: " \n", state: "OPEN" })]),
 		});
 
-		const profile = await readGithubProfile("sara");
+		const profile = await readGithubProfile("galal");
 
 		expect(profile?.openSource.pullRequests).toEqual([
 			expect.objectContaining({ body: null, state: "open" }),
@@ -355,9 +355,9 @@ describe("readGithubProfile", () => {
 	});
 
 	it("gives up at once on data in a shape we do not read", async () => {
-		mockGithub({ Profile: { user: { login: "Sara" } } });
+		mockGithub({ Profile: { user: { login: "Galal" } } });
 
-		const error = await readGithubProfile("sara").catch((e) => e);
+		const error = await readGithubProfile("galal").catch((e) => e);
 
 		expect(error).toBeInstanceOf(ApplicationFailure);
 		expect(error).toMatchObject({ nonRetryable: true, type: "GithubPayloadChanged" });

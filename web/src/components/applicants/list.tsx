@@ -6,10 +6,10 @@
  * and in what order, the order a menu changing it (order.tsx), then one dense 36px line per
  * applicant, each opening their application.
  *
- *   (Overview) (Applicants 12)                       ⌘F →            [⌕ Sara      ]
+ *   (Overview) (Applicants 12)                       ⌘F →            [⌕ Galal     ]
  *   ─────────────────────────────────────────────────────────────────────────────────
  *   12 applicants   The newest first. ⌄
- *   ◉  Sara Ahmed     Nasr City, Cairo · 6 yrs                 20K–30K EGP/month   24 Oct
+ *   ◉  Galal Ahmed    Nasr City, Cairo · 6 yrs                 20K–30K EGP/month   24 Oct
  *   ◉  Omar Khaled    Maadi, Cairo · 2 yrs                     12K EGP/month       21 Oct
  */
 
@@ -128,8 +128,8 @@ function Tabs({ job, count, children }: { job: Job; count: number; children?: Re
 }
 
 /**
- * Whether the name matches what was typed, ignoring case and Arabic letter forms: "ساره"
- * matches "سارة أحمد". Nothing typed matches everyone; a person without a name, no one.
+ * Whether the name matches what was typed, ignoring case and Arabic letter forms: "جلال احمد"
+ * matches "جلال أحمد". Nothing typed matches everyone; a person without a name, no one.
  */
 function matches(person: Person | null, query: string): boolean {
 	const text = searchable(query);
@@ -155,7 +155,7 @@ function Rows({ jobId, rows, query }: { jobId: JobId; rows: ApplicantRow[]; quer
  * An applicant's line, opening their application: their photo, their name, where they live and
  * their years of experience in grey, a mark when they went dormant, the salary they ask for (from
  * sm up), and the day they applied.
- *   ◉  Sara Ahmed   Nasr City, Cairo · 6 yrs   [Inactive]   20K–30K EGP/month   24 Oct
+ *   ◉  Galal Ahmed   Nasr City, Cairo · 6 yrs   [Inactive]   20K–30K EGP/month   24 Oct
  */
 function ApplicantItem({ jobId, row }: { jobId: JobId; row: ApplicantRow }) {
 	return (

@@ -182,11 +182,11 @@ export type Tables = {
 		phone: string | null;
 		/** Where they live, on our list of Egypt's places, never an organization's own. */
 		locationId: string;
-		/** Their GitHub username, github.com/<github>: "sara-ali"; null when not given. */
+		/** Their GitHub username, github.com/<github>: "galal-ali"; null when not given. */
 		github: string | null;
-		/** Their LinkedIn username, linkedin.com/in/<linkedin>: "sara-ali"; null when not given. */
+		/** Their LinkedIn username, linkedin.com/in/<linkedin>: "galal-ali"; null when not given. */
 		linkedin: string | null;
-		/** Their portfolio, as an https URL: "https://behance.net/sara"; null when not given. */
+		/** Their portfolio, as an https URL: "https://behance.net/galal"; null when not given. */
 		portfolio: string | null;
 		/** Whole years of work in their field, 0 to 50; null only for those onboarded before 0008. */
 		experienceYears: number | null;
@@ -214,7 +214,7 @@ export type Tables = {
 		userId: string;
 		/** The file's key in the CVS bucket: "cvs/user_2Z8s…/3f9a….pdf". */
 		key: string;
-		/** The file's name as uploaded: "sara-ali-backend.pdf". */
+		/** The file's name as uploaded: "galal-ali-backend.pdf". */
 		name: string;
 		/** The file's size, in bytes: 182044. */
 		size: number;
@@ -287,7 +287,7 @@ export type Tables = {
 	linkedinProfiles: {
 		/** The application (applications); deleting the row takes every other linkedin_* row. */
 		applicationId: string;
-		/** The name in its address, linkedin.com/in/<username>: "sara-ali". */
+		/** The name in its address, linkedin.com/in/<username>: "galal-ali". */
 		username: string;
 		/** Their headline: "Backend Engineer at Paymob"; null when none. */
 		headline: string | null;
@@ -357,7 +357,7 @@ export type Tables = {
 		applicationId: string;
 		/** Its place in the actor's list: 0 first. */
 		position: number;
-		/** Who wrote it: "Mona Hassan"; null when unknown. */
+		/** Who wrote it: "Hesham Hassan"; null when unknown. */
 		writer: string | null;
 		/** The writer's headline: "Engineering Manager at Paymob"; null when none. */
 		headline: string | null;
@@ -891,7 +891,7 @@ export type Tables = {
 		id: string;
 		/** The post (posts). */
 		postId: string;
-		/** Its byline as published, as JSON text (AuthorsColumn): [{"id": "user_2a…", "name": "Sara"}]. */
+		/** Its byline as published, as JSON text (AuthorsColumn): [{"id": "user_2a…", "name": "Galal"}]. */
 		authors: Generated<string>;
 		/** The admin who published it: "user_2Z8s…". */
 		createdBy: string;

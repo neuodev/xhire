@@ -60,14 +60,14 @@ export async function candidate({
 		profile: {
 			phone: "+201001234567",
 			locationId: place.id,
-			github: "sara-ahmed",
+			github: "galal-ahmed",
 			linkedin: null,
 			portfolio: null,
 			experienceYears,
 		},
 		locale: "ar",
 		skillIds,
-		cv: { key: `cvs/${userId}/first.pdf`, name: "Sara.pdf", size: 1000, sha256: newSha256() },
+		cv: { key: `cvs/${userId}/first.pdf`, name: "Galal.pdf", size: 1000, sha256: newSha256() },
 	});
 	if (saved.cv === null) throw new Error("onboarding should add the CV");
 	return { userId, cv: saved.cv };

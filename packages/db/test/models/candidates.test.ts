@@ -19,8 +19,8 @@ async function profile(): Promise<CandidateProfile> {
 	return {
 		phone: "+201001234567",
 		locationId: place.id,
-		github: "sara-ali",
-		linkedin: "sara-ali",
+		github: "galal-ali",
+		linkedin: "galal-ali",
 		portfolio: null,
 		experienceYears: 4,
 	};
@@ -43,7 +43,7 @@ const [react, typescript, go] = await Promise.all([
 function newCv() {
 	return {
 		key: `cvs/${crypto.randomUUID()}.pdf`,
-		name: "Sara Ali.pdf",
+		name: "Galal Ali.pdf",
 		size: 120_000,
 		sha256: newSha256(),
 	};
@@ -80,13 +80,13 @@ describe("Candidates.patch, on onboarding's first step", () => {
 		const userId = newUserId();
 		const { phone, locationId } = await profile();
 		await candidates.patch(userId, { phone, locationId });
-		await candidates.patch(userId, { github: "sara-ali", experienceYears: 4 });
+		await candidates.patch(userId, { github: "galal-ali", experienceYears: 4 });
 
 		const again = await candidates.patch(userId, { phone: "+201112223334", locationId });
 
 		expect(again).toMatchObject({
 			phone: "+201112223334",
-			github: "sara-ali",
+			github: "galal-ali",
 			experienceYears: 4,
 		});
 	});
@@ -127,14 +127,14 @@ describe("Candidates.onboard", () => {
 
 		const again = await candidates.onboard({
 			userId,
-			profile: { ...values, linkedin: "sara-m-ali", github: null },
+			profile: { ...values, linkedin: "galal-m-ali", github: null },
 			locale: "en",
 			skillIds: [go.id],
 			cv: newCv(),
 		});
 
 		expect(again.candidate).toMatchObject({
-			linkedin: "sara-m-ali",
+			linkedin: "galal-m-ali",
 			github: null,
 			locale: "en",
 			createdAt: first.candidate.createdAt,
@@ -247,14 +247,14 @@ describe("Candidates.patch", () => {
 		const userId = newUserId();
 		await onboarded(userId);
 
-		await expect(candidates.patch(userId, { portfolio: "http://sara.dev" })).rejects.toThrow();
+		await expect(candidates.patch(userId, { portfolio: "http://galal.dev" })).rejects.toThrow();
 		await expect(candidates.patch(userId, { experienceYears: -1 })).rejects.toThrow();
 	});
 
 	it("fails, saving nothing, for a candidate with no row and no place to make one", async () => {
 		const userId = newUserId();
 
-		await expect(candidates.patch(userId, { github: "sara-ali" })).rejects.toThrow();
+		await expect(candidates.patch(userId, { github: "galal-ali" })).rejects.toThrow();
 		expect(await candidates.get(userId)).toBeNull();
 	});
 });
@@ -324,8 +324,8 @@ describe("Candidates.getOnboarded", () => {
 
 		expect(await candidates.getOnboarded(userId)).toMatchObject({
 			userId,
-			github: "sara-ali",
-			linkedin: "sara-ali",
+			github: "galal-ali",
+			linkedin: "galal-ali",
 			experienceYears: 4,
 		});
 	});

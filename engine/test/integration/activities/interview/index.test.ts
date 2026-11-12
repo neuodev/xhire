@@ -201,14 +201,14 @@ function serveEmailApis() {
 	});
 }
 
-/** Sara's application, read as the workflow reads it, her CV in the bucket. */
-async function sara(): Promise<Applicant> {
-	const applicant = await loadApplication(await application({ linkedin: "sara" }));
-	put(applicant.cvKey, pdf({ pages: [["Sara Ahmed", "Backend Engineer at Paymob"]] }));
+/** Galal's application, read as the workflow reads it, his CV in the bucket. */
+async function galal(): Promise<Applicant> {
+	const applicant = await loadApplication(await application({ linkedin: "galal" }));
+	put(applicant.cvKey, pdf({ pages: [["Galal Ahmed", "Backend Engineer at Paymob"]] }));
 	return applicant;
 }
 
-/** What analysis found about her, with the texts Clef read kept in the bucket. */
+/** What analysis found about him, with the texts Clef read kept in the bucket. */
 async function analyze({ applicationId }: Applicant): Promise<void> {
 	const base = { applicationId, version: 1, createdAt: NOW };
 	await models.analyses.save({ ...base, source: "cv", report: cvReport });
@@ -321,21 +321,21 @@ describe("sendInterviewInvitation", () => {
 });
 
 describe("readPlanSources", () => {
-	it("gives the job, her CV, the texts Clef read, and what analysis found", async () => {
-		const applicant = await sara();
+	it("gives the job, his CV, the texts Clef read, and what analysis found", async () => {
+		const applicant = await galal();
 		await analyze(applicant);
 
 		const message = await readPlanSources({ applicant, now: NOW });
 
 		expect(message).toContain("Role: Senior Backend Engineer");
-		expect(message).toContain("Sara Ahmed\nBackend Engineer at Paymob");
+		expect(message).toContain("Galal Ahmed\nBackend Engineer at Paymob");
 		expect(message).toContain("Headline: Payments engineer");
 		expect(message).toContain("## Repository 1: ledger");
 		expect(message).toContain("- flag gap: from 2020-06, to 2021-04, months 10");
 	});
 
 	it("says what is missing when nothing was analyzed", async () => {
-		const message = await readPlanSources({ applicant: await sara(), now: NOW });
+		const message = await readPlanSources({ applicant: await galal(), now: NOW });
 
 		expect(message).toContain("(no LinkedIn)");
 		expect(message).toContain("- not analyzed");
@@ -368,7 +368,7 @@ describe("askForPlan", () => {
 
 		const asked = await askInActivity({
 			interviewId: INTERVIEW,
-			message: "# Job\n\nSara",
+			message: "# Job\n\nGalal",
 			feedback: null,
 			requestKey: REQUEST,
 		});
@@ -386,7 +386,7 @@ describe("askForPlan", () => {
 			effort: "medium",
 			format: { type: "json_schema" },
 		});
-		expect(request?.messages).toEqual([sourcesMessage("# Job\n\nSara")]);
+		expect(request?.messages).toEqual([sourcesMessage("# Job\n\nGalal")]);
 	});
 
 	it("names the rules a plan breaks", async () => {
@@ -495,7 +495,7 @@ describe("storePlan", () => {
 
 describe("saveInterview, endInterview, expireInterview", () => {
 	it("invite the candidate in D1, with the plan's sections, then end the interview, or expire it", async () => {
-		const { applicationId } = await sara();
+		const { applicationId } = await galal();
 		const invitation: Omit<NewInterview, "id" | "sections"> = {
 			applicationId,
 			kind: "screening",

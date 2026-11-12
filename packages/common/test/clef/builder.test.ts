@@ -92,10 +92,10 @@ describe("each", () => {
 		});
 		const asked = questions(each("writers", relationship));
 
-		expect(asked.render({ writers: ["Mona", "Omar"] })).toEqual({
+		expect(asked.render({ writers: ["Hesham", "Omar"] })).toEqual({
 			"relationship-1": {
 				type: "choice",
-				instructions: "Recommendation 1, from Mona: who were they?",
+				instructions: "Recommendation 1, from Hesham: who were they?",
 				criteria: options,
 			},
 			"relationship-2": {
@@ -179,8 +179,8 @@ describe("about", () => {
 			options: { no: "No.", yes: "Yes." },
 		});
 
-		expect(questions(named).about(text).render({ who: "@sara" }).named?.instructions).toBe(
-			"Is @sara the one in # Job?",
+		expect(questions(named).about(text).render({ who: "@galal" }).named?.instructions).toBe(
+			"Is @galal the one in # Job?",
 		);
 	});
 

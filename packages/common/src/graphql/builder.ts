@@ -369,7 +369,7 @@ export class Builder<K extends Kind, T, R, A extends string, G, Given extends bo
 
 	/**
 	 * Selects a field, built by `build`: its alias, its arguments, and what it selects within.
-	 *   .field("user", (user) => user.args({ login: "sara" }).select("login"))
+	 *   .field("user", (user) => user.args({ login: "galal" }).select("login"))
 	 */
 	field<const N extends keyof T & string, B extends AnyBuilder>(
 		name: N,

@@ -14,7 +14,7 @@ import { CreateBlogToken, RevokeBlogToken } from "@/components/posts/token";
  * newest first, how many there are and what they do being in the navbar (BlogTokensSummary); until
  * there is one, the page introduces them instead, with the way to make the first.
  *
- *   ⚿  Xsocial  xb_Lr7Wq0aP…   Made by Sara · last used 2 hours ago        [Revoke]   11 Oct
+ *   ⚿  Xsocial  xb_Lr7Wq0aP…   Made by Galal · last used 2 hours ago       [Revoke]   11 Oct
  *   ⚿  old test  xb_9dKe31Vm…   Made by Omar · never used          Revoked 3 days ago    2 Oct
  */
 export function BlogTokens({ tokens, team }: { tokens: BlogToken[]; team: TeamMember[] }) {
@@ -237,7 +237,7 @@ function TokenState({ token }: { token: BlogToken }) {
 /**
  * Who made a token, as the list names them: their name, else their email, else `unknown` (an
  * account deleted since).
- *   Sara Adel → "Sara Adel";  { name: null, email: "omar@xhire.net" } → "omar@xhire.net"
+ *   Galal Adel → "Galal Adel";  { name: null, email: "omar@xhire.net" } → "omar@xhire.net"
  */
 function nameOf({
 	team,

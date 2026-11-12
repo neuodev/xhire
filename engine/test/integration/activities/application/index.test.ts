@@ -23,7 +23,7 @@ beforeAll(() => {
 
 describe("loadApplication", () => {
 	it("reads the job applied to and what the candidate gave us", async () => {
-		const applicationId = await application({ linkedin: "sara-ahmed", github: "sara" });
+		const applicationId = await application({ linkedin: "galal-ahmed", github: "galal" });
 
 		expect(await loadApplication(applicationId)).toEqual({
 			applicationId,
@@ -35,8 +35,8 @@ describe("loadApplication", () => {
 				seniority: "senior",
 				skills: ["React"],
 			},
-			linkedinUsername: "sara-ahmed",
-			githubUsername: "sara",
+			linkedinUsername: "galal-ahmed",
+			githubUsername: "galal",
 			experienceYears: 5,
 			cvKey: expect.stringMatching(/^cvs\/user_\w+\/cv\.pdf$/),
 		});

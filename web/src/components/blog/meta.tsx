@@ -31,7 +31,7 @@ export async function ReadingTime({ minutes, locale }: { minutes: number; locale
  * Who wrote a post, before its date: their names in the post's language (namesOf), in ink, then
  * the dot before the date. Nothing for a post with no authors (one published before they were
  * kept).
- *   [Sara, Omar] → "Sara Adel and Omar Nabil ·"
+ *   [Galal, Omar] → "Galal Adel and Omar Nabil ·"
  */
 export function Byline({ authors, locale }: { authors: PostAuthor[]; locale: Locale }) {
 	if (authors.length === 0) return null;

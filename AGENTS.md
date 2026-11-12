@@ -41,7 +41,7 @@ A pnpm + turbo monorepo, linted and formatted by Biome. Each workspace name is a
 
 Run any workspace script from the root as `pnpm <workspace> <script>`, e.g. `pnpm web dev` or
 `pnpm engine test`. It goes through turbo, so the workspaces it depends on are rebuilt first.
-Arguments for the script go after `--`: `pnpm scripts temporal-token -- alice`. Every workspace
+Arguments for the script go after `--`: `pnpm scripts temporal-token -- galal`. Every workspace
 script must therefore be declared as a task in `turbo.json`, and a new workspace needs its own
 entry in the root `package.json` scripts.
 

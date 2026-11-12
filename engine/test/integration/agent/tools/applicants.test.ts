@@ -21,7 +21,7 @@ afterEach(() => {
 
 /** An applicant to a job, and a session in the job's organisation, in `locale`. */
 async function applied(locale: "ar" | "en" = "en") {
-	const applicationId = await application({ linkedin: "sara-ahmed" });
+	const applicationId = await application({ linkedin: "galal-ahmed" });
 	const found = await models.applications.byId(applicationId);
 	if (found === null) throw new Error("the application should exist");
 	const job = await models.jobs.readJob(found.jobId);
@@ -30,16 +30,16 @@ async function applied(locale: "ar" | "en" = "en") {
 	return { context, jobId: job.id, applicationId, userId: found.userId };
 }
 
-/** Clerk answering with this user, Sara Ahmed, by their id. */
+/** Clerk answering with this user, Galal Ahmed, by their id. */
 function clerkKnows(userId: string) {
 	return vi.spyOn(globalThis, "fetch").mockResolvedValue(
 		Response.json([
 			{
 				id: userId,
-				first_name: "Sara",
+				first_name: "Galal",
 				last_name: "Ahmed",
 				primary_email_address_id: "idn_1",
-				email_addresses: [{ id: "idn_1", email_address: "sara@example.com" }],
+				email_addresses: [{ id: "idn_1", email_address: "galal@example.com" }],
 			},
 		]),
 	);
@@ -58,8 +58,8 @@ describe("list-applicants", () => {
 			applicants: [
 				{
 					applicationId,
-					name: "Sara Ahmed",
-					email: "sara@example.com",
+					name: "Galal Ahmed",
+					email: "galal@example.com",
 					location: expect.stringContaining("Maadi"),
 					experienceYears: 5,
 					salary: { min: 20_000, max: 30_000 },
@@ -98,9 +98,9 @@ describe("get-applicant", () => {
 
 		expect(applicant).toMatchObject({
 			applicationId,
-			name: "Sara Ahmed",
+			name: "Galal Ahmed",
 			phone: "+201001234567",
-			linkedin: "sara-ahmed",
+			linkedin: "galal-ahmed",
 			github: null,
 			skills: [],
 		});

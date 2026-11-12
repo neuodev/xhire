@@ -51,7 +51,7 @@ export function Interviewer() {
 }
 
 /**
- * A short blue line from the focused row to its call, so the call reads as hers. It grows from
+ * A short blue line from the focused row to its call, so the call reads as his. It grows from
  * the row's edge, level with the rows' centre once they have closed up.
  */
 function Link({ shown }: { shown: number }) {

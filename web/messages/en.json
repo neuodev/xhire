@@ -99,8 +99,8 @@
 		},
 		"shortlist": "Shortlist",
 		"best": "Best",
-		"offer": "Send Mariam the offer",
-		"sent": "Offer sent to Mariam",
+		"offer": "Send Mazen the offer",
+		"sent": "Offer sent to Mazen",
 		"meter": {
 			"applied": "applied",
 			"call": "screened",
@@ -109,20 +109,20 @@
 			"best": "best"
 		},
 		"people": {
-			"mariam": {
-				"name": "Mariam Hassan",
+			"mazen": {
+				"name": "Mazen Hassan",
 				"reason": "Best task solution and clearest interview answers"
 			},
-			"sara": {
-				"name": "Sara Adel",
+			"galal": {
+				"name": "Galal Adel",
 				"reason": "Strongest projects on GitHub"
 			},
 			"youssef": {
 				"name": "Youssef Tarek",
 				"reason": "Long experience with Node.js"
 			},
-			"nada": {
-				"name": "Nada Samy",
+			"nader": {
+				"name": "Nader Samy",
 				"reason": "Strong system design answers"
 			},
 			"karim": {

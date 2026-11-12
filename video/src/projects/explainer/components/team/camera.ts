@@ -45,8 +45,8 @@ type Grid = {
 
 /**
  * The four places, in TEAM's order as the language reads: in Arabic, right to left, أحمد top
- * right, سارة top left, عمر bottom right, ندى bottom left; in English, left to right, Ahmed top
- * left, Sara top right, Omar bottom left, Nada bottom right. Each row is a heading (72) over a
+ * right, جلال top left, عمر bottom right, نادر bottom left; in English, left to right, Ahmed top
+ * left, Galal top right, Omar bottom left, Nader bottom right. Each row is a heading (72) over a
  * card, and the two rows sit `gap.row` apart, centred between `area.top` and `area.bottom`.
  */
 function gridOf({ format, scale, gap, area, language }: Grid & GridOf): Place[] {
@@ -112,11 +112,11 @@ const PULL = 22;
  *   0 to 14   أحمد's week shrinks to its quarter's size, centred on its own, while its hours
  *             and top bar fold away (they are gone by 14, team.tsx).
  *   12 to 18  as it lands on that size it slides right into the row it will share, making
- *             room for سارة.
- *   16        سارة comes in beside it (10 frames), once it has all but cleared her place; the
+ *             room for جلال.
+ *   16        جلال comes in beside it (10 frames), once it has all but cleared his place; the
  *             row of two is centred.
  *   20 to 27  the row rises to the top of the grid, making room for the second row.
- *   26, 28    عمر and ندى come in under it as it settles, all four in place well before the
+ *   26, 28    عمر and نادر come in under it as it settles, all four in place well before the
  *             red sweep at 36 ("مناسبين").
  * Each step overlaps the next, so the moves read as one: a frame is off centre only while a
  * card is moving.
@@ -189,7 +189,7 @@ export function ahmed({ format, t, fine }: { format: Format; t: number; fine: nu
 
 /**
  * A teammate's week `t` frames after the pull back starts: in its quarter, except portrait
- * سارة, who comes in beside أحمد in the centred row and rises with it.
+ * جلال, who comes in beside أحمد in the centred row and rises with it.
  */
 export function teammate({ format, person, t }: { format: Format; person: number; t: number }) {
 	const place = seat({ format, person });

@@ -94,8 +94,8 @@ function Row({ person }: { person: Person }) {
 						flex: 1,
 						fontWeight: 500,
 						color: color("ink"),
-						// "Mariam Hassan" is 231 px; beside the rank it has 228, so it may run 3 px
-						// into the gap rather than break onto a second line.
+						// "Mazen Hassan", the longest name, is 218 px of the 228 beside the rank; a
+						// longer one would run into the gap rather than break onto a second line.
 						whiteSpace: "nowrap",
 					}}
 				>
