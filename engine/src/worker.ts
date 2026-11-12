@@ -12,7 +12,7 @@ import { TASK_QUEUE } from "@xhire/workflows";
 import * as activities from "@/activities";
 import { bundlerOptions } from "@/bundler";
 import { runWorker } from "@/runner";
-import { DEPLOYMENT_NAME } from "@/version";
+import { MAIN_DEPLOYMENT_NAME } from "@/version";
 
 /**
  * `pnpm engine build` pre-bundles the workflows (scripts/bundle.ts), so a cold container
@@ -30,7 +30,7 @@ function workflows() {
 }
 
 await runWorker({
-	deployment: DEPLOYMENT_NAME,
+	deployment: MAIN_DEPLOYMENT_NAME,
 	taskQueue: TASK_QUEUE,
 	activities,
 	...workflows(),

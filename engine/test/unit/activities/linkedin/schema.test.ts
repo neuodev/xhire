@@ -14,8 +14,8 @@ import {
  */
 const item = {
 	id: "ACoAAB",
-	publicIdentifier: "sara-ahmed",
-	linkedinUrl: "https://www.linkedin.com/in/sara-ahmed",
+	publicIdentifier: "galal-ahmed",
+	linkedinUrl: "https://www.linkedin.com/in/galal-ahmed",
 	headline: "Backend Engineer",
 	about: "I build payment systems.",
 	photo: "https://media.licdn.com/photo.jpg",
@@ -56,7 +56,7 @@ const item = {
 	],
 	skills: [{ name: "Go" }, { name: "PostgreSQL" }],
 	receivedRecommendations: [
-		{ givenBy: "Mona Adel", givenByHeadline: "Engineering Manager", description: "Sara led…" },
+		{ givenBy: "Hesham Adel", givenByHeadline: "Engineering Manager", description: "Galal led…" },
 		{ givenBy: "Empty", description: "" },
 	],
 };
@@ -64,7 +64,7 @@ const item = {
 describe("ProfileSchema", () => {
 	it("reads what we use of a profile, and drops the rest", () => {
 		expect(ProfileSchema.parse(item)).toEqual({
-			username: "sara-ahmed",
+			username: "galal-ahmed",
 			headline: "Backend Engineer",
 			about: "I build payment systems.",
 			photo: "https://media.licdn.com/photo.jpg",
@@ -103,7 +103,7 @@ describe("ProfileSchema", () => {
 			skills: ["Go", "PostgreSQL"],
 			// One with no text says nothing, so it is not read.
 			recommendations: [
-				{ writer: "Mona Adel", headline: "Engineering Manager", text: "Sara led…" },
+				{ writer: "Hesham Adel", headline: "Engineering Manager", text: "Galal led…" },
 			],
 		});
 	});

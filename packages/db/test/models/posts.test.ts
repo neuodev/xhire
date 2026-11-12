@@ -325,7 +325,7 @@ describe("Posts.publish", () => {
 
 	it("names the authors given in the revision's byline, in their order", async () => {
 		const post = await written("en");
-		const byline = [author("Sara Adel"), author("Omar Nabil")];
+		const byline = [author("Omar Nabil"), author("Galal Adel")];
 
 		await posts.publish({ id: post.id, userId: newUserId(), publishAt: null, authors: byline });
 
@@ -444,7 +444,7 @@ describe("Posts.restore", () => {
 
 	it("assigns the authors the revision's byline named, in its order", async () => {
 		const post = await written("en");
-		const byline = [author("Sara Adel"), author("Omar Nabil")];
+		const byline = [author("Omar Nabil"), author("Galal Adel")];
 		const published = await posts.publish({
 			id: post.id,
 			userId: newUserId(),

@@ -24,8 +24,10 @@ it("replaces what was there", async () => {
 	expect((await readObject(key)).body).toBe("2");
 });
 
-it("fails when nothing answers at the endpoint", async () => {
-	vi.stubEnv("R2_S3_ENDPOINT", "http://127.0.0.1:9");
+it("fails when the bucket refuses the request: R2's own, with keys it does not know", async () => {
+	vi.stubEnv("NODE_ENV", "production");
+	vi.stubEnv("R2_ACCESS_KEY_ID", "not-a-key");
+	vi.stubEnv("R2_SECRET_ACCESS_KEY", "not-a-secret");
 	const { putObject } = await freshBucket();
 	await expect(
 		putObject({

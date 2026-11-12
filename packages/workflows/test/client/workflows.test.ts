@@ -1,4 +1,10 @@
-import { ApplicationIdSchema, InterviewIdSchema, JobIdSchema, newEventId } from "@xhire/common";
+import {
+	ApplicationIdSchema,
+	InterviewIdSchema,
+	JobIdSchema,
+	newEventId,
+	PlaygroundCallIdSchema,
+} from "@xhire/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AgentArgsSchema, type AgentInput } from "@/agent";
@@ -176,6 +182,51 @@ describe("workflows.agent.send", () => {
 		const fetch = respond(200, { runId: "run" });
 
 		await expect(workflows.agent.send(args, { ...message, text: " " })).rejects.toThrow();
+		expect(fetch).not.toHaveBeenCalled();
+	});
+});
+
+describe("workflows.callPlayground.end", () => {
+	const callId = PlaygroundCallIdSchema.parse("5d1c8e2a-7b3f-4a9e-b6c1-2e8f4a7d9b03");
+
+	it("tells the call's run the call ended, starting it under the call's id", async () => {
+		const fetch = respond(200, { runId: "run", started: true });
+
+		expect(await workflows.callPlayground.end({ callId })).toBe("started");
+
+		const [url, init] = fetch.mock.calls.at(0) ?? [];
+		expect(url).toBe(
+			`http://localhost:7243/api/v1/namespaces/default/workflows/call-playground-${callId}/signal-with-start/call-ended`,
+		);
+		expect(JSON.parse(String(init?.body))).toEqual({
+			workflowType: { name: "call-playground" },
+			taskQueue: { name: "main" },
+			input: [{ callId }],
+			signalInput: [{}],
+		});
+	});
+
+	it("stops the call's run over the HTTP API, saying why, and says when none runs", async () => {
+		const fetch = respond(200, {});
+
+		expect(await workflows.callPlayground.terminate({ callId }, "Deleted")).toBe("terminated");
+
+		const [url, init] = fetch.mock.calls.at(0) ?? [];
+		expect(url).toBe(
+			`http://localhost:7243/api/v1/namespaces/default/workflows/call-playground-${callId}/terminate`,
+		);
+		expect(JSON.parse(String(init?.body))).toEqual({ reason: "Deleted" });
+
+		respond(404, { code: 5, message: "workflow execution already completed" });
+		expect(await workflows.callPlayground.terminate({ callId }, "Deleted")).toBe("not-running");
+	});
+
+	it("refuses an id that is not a call's before calling Temporal", async () => {
+		const fetch = respond(200, { runId: "run" });
+
+		/** An id that is not a call's, as an untyped caller could send it. */
+		const unknown = JSON.parse('"1"');
+		await expect(workflows.callPlayground.end({ callId: unknown })).rejects.toThrow();
 		expect(fetch).not.toHaveBeenCalled();
 	});
 });

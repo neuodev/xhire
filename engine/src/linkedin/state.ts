@@ -88,9 +88,9 @@ const school = section({
 /**
  * ## Recommendation 1
  *
- * From: Mona, Engineering Manager
+ * From: Hesham, Engineering Manager
  *
- * She rebuilt our payouts service.
+ * He rebuilt our payouts service.
  */
 const recommendation = section({
 	level: 2,

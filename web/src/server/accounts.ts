@@ -6,6 +6,7 @@ import {
 	ApplicationIdSchema,
 	asUserId,
 	cached,
+	isDev,
 	JobIdSchema,
 	type OrgId,
 	type RetryPolicy,
@@ -18,7 +19,6 @@ import { z } from "zod";
 
 import { requireCandidate } from "@/auth/candidate";
 import { firstOrganization, requireRecruiter } from "@/auth/recruiter";
-import { isDev } from "@/env";
 
 /**
  * Development only: the command palette's "Sign in as …" commands (components/dev/commands.tsx),
@@ -83,8 +83,8 @@ const keptAccounts = cached(readAccounts, "10m");
 /**
  * The development instance's accounts, the most recently signed in first, without the one signed
  * in now, which there is no switching to:
- *   signed in as sara@example.com  → [Omar Adel <omar@example.com>, mona@example.com]
- *   signed out                     → every account, sara@example.com included
+ *   signed in as galal@example.com  → [Omar Adel <omar@example.com>, hesham@example.com]
+ *   signed out                      → every account, galal@example.com included
  */
 export async function listAccounts(): Promise<Account[]> {
 	if (!isDev()) throw new Error("Switching accounts is for development only");
@@ -123,7 +123,7 @@ function organizationsOf(byUser: Map<string, string[]>, userId: string): string[
 
 /**
  * The names of the organizations each user belongs to, by their user ID:
- *   [Sara in Acme, Sara in Nile, Omar in Acme] → { sara: [Acme, Nile], omar: [Acme] }
+ *   [Galal in Acme, Galal in Nile, Omar in Acme] → { galal: [Acme, Nile], omar: [Acme] }
  * A membership Clerk gives without its user is left out.
  */
 function organizationsByUser(memberships: OrganizationMembership[]): Map<string, string[]> {
@@ -145,9 +145,9 @@ function toAccount(user: User, organizations: string[]): Account {
 
 /**
  * The user's first and last name, whichever they have, or null with neither:
- *   "Sara", "Ali"  → "Sara Ali"
- *   "Sara", null   → "Sara"
- *   null, null     → null
+ *   "Galal", "Ali"  → "Galal Ali"
+ *   "Galal", null   → "Galal"
+ *   null, null      → null
  */
 function nameOf(user: User): string | null {
 	const name = [user.firstName, user.lastName]

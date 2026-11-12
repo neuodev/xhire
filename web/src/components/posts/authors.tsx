@@ -32,8 +32,8 @@ const MENU_AVATAR_PX = 14;
  * management organization, and the authors who have left it), the authors first and checked,
  * each with a checkbox, so an author is added or taken off with a click; one added goes last in
  * the byline. It filters by name or email as it is typed in. Up to MAX_AUTHORS:
- *   Sara chosen, nothing typed → ☑ Sara Adel, ☐ Mona Ali, ☐ Omar Nabil
- *   Sara chosen, "om" typed    → ☐ Omar Nabil
+ *   Omar chosen, nothing typed → ☑ Omar Nabil, ☐ Galal Adel, ☐ Hesham Ali
+ *   Omar chosen, "ga" typed    → ☐ Galal Adel
  */
 export function AuthorsProperty({
 	id,
@@ -115,8 +115,8 @@ export function AuthorsProperty({
  * What the menu lists for the text typed, by id: the authors it matches, in the byline's order,
  * then the rest of the team it matches, in the team's order. Someone matches by name or email,
  * whatever its case or accents.
- *   authors [Sara], team [Mona, Omar, Sara], ""   → [Sara, Mona, Omar]
- *   authors [Sara], team [Mona, Omar, Sara], "om" → [Omar]
+ *   authors [Omar], team [Galal, Hesham, Omar], ""   → [Omar, Galal, Hesham]
+ *   authors [Omar], team [Galal, Hesham, Omar], "ga" → [Galal]
  */
 function menuMembers({
 	value,

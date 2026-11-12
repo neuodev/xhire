@@ -39,6 +39,7 @@ function dispatch(seeded: {
 		interviewId: seeded.interviewId,
 		locale: "en",
 		voice: DEFAULT_SETUP,
+		container: null,
 		candidate: { name: null },
 	};
 }

@@ -14,6 +14,7 @@ import {
 	CvIdSchema,
 	JobIdSchema,
 	OrgIdSchema,
+	PlaygroundCallIdSchema,
 	PostIdSchema,
 	QuestionIdSchema,
 	SessionIdSchema,
@@ -120,6 +121,15 @@ export const ROUTES = {
 	adminNewPost: "/admin/blog/new",
 	adminPost: "/admin/blog/:id",
 	adminBlogTokens: "/admin/blog/tokens",
+	/**
+	 * The voice agent's test calls, where the team checks the system works, named as GitHub names
+	 * its lists and items: their list (/calls; ?call=<id> opens a call's row on its details), one
+	 * call's lobby and call (/call/:id; /call alone goes to the list), and its final video, the MP4
+	 * itself, for its player.
+	 */
+	adminCalls: "/admin/calls",
+	adminCall: "/admin/call/:id",
+	adminCallVideo: "/admin/call/:id/video",
 	/** Where a vault token pulls its environment's settings, as ./start.sh does (GET, Bearer). */
 	vault: "/vault",
 	/**
@@ -184,6 +194,8 @@ export const ROUTE_PARAMS = {
 	adminAssessment: { id: AssessmentIdSchema },
 	adminQuestion: { id: QuestionIdSchema },
 	adminPost: { id: PostIdSchema },
+	adminCall: { id: PlaygroundCallIdSchema },
+	adminCallVideo: { id: PlaygroundCallIdSchema },
 	posting: { code: z.string() },
 } satisfies {
 	[Name in ParamRouteName]: Record<ParamNames<(typeof ROUTES)[Name]>, z.ZodType<unknown, string>>;

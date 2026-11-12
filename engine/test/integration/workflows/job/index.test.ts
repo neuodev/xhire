@@ -9,6 +9,7 @@ import {
 	type ApplicationId,
 	egp,
 	fraction,
+	HOSTS_BY_ENVIRONMENT,
 	type JobId,
 	newApplicationId,
 	newJobId,
@@ -92,6 +93,22 @@ async function findFreePort(): Promise<number> {
 	return address.port;
 }
 
+/**
+ * Sends what the engine sends Temporal's HTTP API (@xhire/common, hosts: http://localhost:7243 in
+ * development) to the test's own server instead, so the test never reaches the local stack's:
+ *   http://localhost:7243/api/v1/namespaces/… → http://127.0.0.1:53817/api/v1/namespaces/…
+ * Every other request goes out as it was.
+ */
+function redirectTemporalHttp(server: string): void {
+	const temporal = HOSTS_BY_ENVIRONMENT.development.temporal.http;
+	const send = globalThis.fetch;
+	vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+		const url = String(input);
+		if (!url.startsWith(temporal)) return send(input, init);
+		return send(`${server}${url.slice(temporal.length)}`, init);
+	});
+}
+
 /** The workflows in this file, bundled and instrumented. */
 async function bundle(workflowsPath: string): Promise<string> {
 	const options = coverage.augmentBundleOptions({ workflowsPath, ...bundlerOptions });
@@ -111,7 +128,7 @@ beforeAll(async () => {
 			],
 		},
 	});
-	vi.stubEnv("TEMPORAL_HTTP_URL", `http://127.0.0.1:${httpPort}`);
+	redirectTemporalHttp(`http://127.0.0.1:${httpPort}`);
 	vi.stubEnv("TEMPORAL_API_KEY", "jwt");
 	memoryDb();
 	[standInBundle, realBundle] = await Promise.all([

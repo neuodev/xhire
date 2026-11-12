@@ -140,8 +140,8 @@ function applicant(applicationId: ApplicationId, overrides: Partial<Applicant> =
 		orgId: ORG,
 		jobId: JOB,
 		brief,
-		linkedinUsername: "sara-ahmed",
-		githubUsername: "sara",
+		linkedinUsername: "galal-ahmed",
+		githubUsername: "galal",
 		experienceYears: 5,
 		cvKey: "cvs/user_2Z/cv.pdf",
 		...overrides,
@@ -149,7 +149,7 @@ function applicant(applicationId: ApplicationId, overrides: Partial<Applicant> =
 }
 
 /** What the stub reads of the CV. */
-const cv = document("Sara Ahmed\nSenior Backend Engineer at Paymob, 2022 to present");
+const cv = document("Galal Ahmed\nSenior Backend Engineer at Paymob, 2022 to present");
 
 /** Clef's answers about the profile: it agrees with the CV. */
 const answers = {
@@ -470,7 +470,7 @@ const TECHNICAL_REJECTED: TechnicalAnswer = {
 };
 
 /** The item the stubbed profile actor returned, whole: kept as it is. */
-const PROFILE_ITEM = { publicIdentifier: "sara-ahmed", followerCount: 812 };
+const PROFILE_ITEM = { publicIdentifier: "galal-ahmed", followerCount: 812 };
 
 /** The one item the stubbed posts actor returned: a post with no text, kept all the same. */
 const POST_ITEM = { content: null, postedAt: { timestamp: 1 } };
@@ -745,6 +745,7 @@ function stub(overrides: Partial<Activities> = {}) {
 		awaitRecordings: async () => {},
 		planVideo: async () => SEGMENTS,
 		storeSlate: async () => {},
+		storeUserSlate: async () => {},
 		renderSegment: async () => {},
 		renderAudio: async () => {},
 		composeVideo: async () => {},
@@ -1255,7 +1256,7 @@ describe("the application workflow", () => {
 			repositories: [
 				{
 					name: "ledger",
-					url: "https://github.com/sara/ledger",
+					url: "https://github.com/galal/ledger",
 					summary: treeSummary(),
 					conventional: { level: "too-few", commits: 2, conventional: 2 },
 					commits: 12,

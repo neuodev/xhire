@@ -17,7 +17,7 @@ import { useCopy } from "@/hooks/copy";
  * link: hovered (or focused), it fills like a ghost button and shows a copy icon after the value,
  * which turns into a copy with a check for a moment once it is copied (useCopy); its tooltip and
  * screen readers say so.
- *   sara@example.com  ⧉  (hovered)  →  sara@example.com  ✓⧉  (copied)
+ *   galal@example.com  ⧉  (hovered)  →  galal@example.com  ✓⧉  (copied)
  */
 export function CopyContact({ value }: { value: string }) {
 	const t = useTranslations("applicants");

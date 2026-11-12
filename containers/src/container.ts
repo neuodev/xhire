@@ -1,3 +1,9 @@
+/**
+ * The engine's containers: each runs one of its Temporal workers, started when Temporal's Worker
+ * Controller asks this Worker for one (src/index.ts). The engine knows where every service is by
+ * itself (its image sets NODE_ENV=production, @xhire/common's hosts.ts), so the container is only
+ * given its secrets.
+ */
 import { Container } from "@cloudflare/containers";
 
 import type { Env } from "@/types";
@@ -27,31 +33,23 @@ export class EngineContainer extends Container<Env> {
 			return;
 		}
 
+		/** Its secrets, each the engine's own name for it (engine/src/config.ts). */
 		await this.start({
 			envVars: {
-				TEMPORAL_ADDRESS: this.env.TEMPORAL_ADDRESS,
-				TEMPORAL_HTTP_URL: this.env.TEMPORAL_HTTP_URL,
 				TEMPORAL_API_KEY: this.env.TEMPORAL_API_KEY,
-				CLOUDFLARE_ACCOUNT_ID: this.env.CLOUDFLARE_ACCOUNT_ID,
-				D1_DATABASE_ID: this.env.D1_DATABASE_ID,
-				R2_BUCKET: this.env.R2_BUCKET,
 				CLOUDFLARE_API_TOKEN: this.env.CLOUDFLARE_API_TOKEN,
 				APIFY_TOKEN: this.env.APIFY_TOKEN,
 				GITHUB_TOKEN: this.env.GITHUB_TOKEN,
 				ANTHROPIC_API_KEY: this.env.ANTHROPIC_API_KEY,
-				APP_URL: this.env.APP_URL,
 				CLERK_SECRET_KEY: this.env.CLERK_SECRET_KEY,
-				STREAM_URL: this.env.STREAM_URL,
 				STREAM_SECRET: this.env.STREAM_SECRET,
-				// What the engine reads the interviews' rooms and recordings from.
-				LIVEKIT_URL: this.env.LIVEKIT_URL,
+				// What the engine reads the interviews' rooms and recordings with.
 				LIVEKIT_API_KEY: this.env.LIVEKIT_API_KEY,
 				LIVEKIT_API_SECRET: this.env.LIVEKIT_API_SECRET,
 				// The payload codec's bucket, over R2's S3 API, and its Redis cache: Egress's own.
-				R2_S3_ENDPOINT: this.env.R2_S3_ENDPOINT,
 				R2_ACCESS_KEY_ID: this.env.R2_ACCESS_KEY_ID,
 				R2_SECRET_ACCESS_KEY: this.env.R2_SECRET_ACCESS_KEY,
-				REDIS_URL: redisUrl(this.env),
+				REDIS_PASSWORD: this.env.REDIS_PASSWORD,
 			},
 		});
 	}
@@ -64,24 +62,12 @@ export class EngineContainer extends Container<Env> {
 }
 
 /**
- * The engine's Redis as a URL, from the address, password and TLS flag Egress takes apart:
- *   redis.example.com:6380, "s3cret", "true" → rediss://:s3cret@redis.example.com:6380
- */
-export function redisUrl({
-	REDIS_ADDRESS,
-	REDIS_PASSWORD,
-	REDIS_TLS,
-}: Pick<Env, "REDIS_ADDRESS" | "REDIS_PASSWORD" | "REDIS_TLS">): string {
-	const scheme = REDIS_TLS === "true" ? "rediss" : "redis";
-	return `${scheme}://:${encodeURIComponent(REDIS_PASSWORD)}@${REDIS_ADDRESS}`;
-}
-
-/**
  * One subclass per live Worker Deployment Version. Cloudflare binds an image to a
  * class name, so each build ID needs its own class, binding and migration entry in
- * wrangler.jsonc. Retire a class only once its Pinned workflows have drained.
+ * wrangler.jsonc. Retire a class only once its Pinned workflows have drained. The engine's main
+ * worker, running the workflows, from its image engine-main:v1.
  */
-export class EngineV1 extends EngineContainer {}
+export class EngineMainV1 extends EngineContainer {}
 
 /** The same build's engine-media worker, from its own image (engine-media:v1), with ffmpeg. */
 export class EngineMediaV1 extends EngineContainer {}

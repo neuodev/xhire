@@ -1,17 +1,23 @@
-import { log, voice } from "@livekit/agents";
-import { type ApplicationId, type InterviewId, type RetryPolicy, safe } from "@xhire/common";
-import type { SessionCloseReason } from "@xhire/db/schemas";
-
-import { models } from "@/database";
-import { workflows } from "@/workflows";
-
 /**
  * One instance of the interview's room, kept in D1 for as long as its call lasts: what the time talked
  * is counted from (seenAt − openedAt), what puts the call's transcripts in order, and why it ended. A
  * write that fails is logged and the call goes on, as the interview matters more than its record, and
  * the next write makes it up: only the last heartbeat's time can be lost. As the session closes, the
- * application's workflow is told to look at the interview.
+ * application's workflow is told to look at the interview. A playground test call holds no interview,
+ * and keeps its own record (playground/session.ts).
  */
+import { log, voice } from "@livekit/agents";
+import {
+	type AgentMetadata,
+	type ApplicationId,
+	type InterviewId,
+	type RetryPolicy,
+	safe,
+} from "@xhire/common";
+import type { SessionCloseReason } from "@xhire/db/schemas";
+
+import { models } from "@/database";
+import { workflows } from "@/workflows";
 
 /** How often a call says it is still going, in ms: a crash loses at most this much of its time. */
 const HEARTBEAT_MS = 30_000;
@@ -124,5 +130,38 @@ export function trackSession({
 	session.on(voice.AgentSessionEventTypes.Close, ({ reason }) => {
 		clearInterval(heartbeat);
 		onClose(closeSession(reason));
+	});
+}
+
+/**
+ * Keeps the call's session in D1 (trackSession) when the call holds an interview, from before it
+ * starts. A playground test call holds none: its plan keeps its own record from its start
+ * (tasks/playground.ts, playground/session.ts).
+ *
+ *   { task: "screening-interview", interviewId: "7c1e…", … } → its session kept, and a look as it closes
+ *   { task: "playground-call", … }                          → nothing here
+ */
+export function trackInterviewSession({
+	metadata,
+	session,
+	roomSid,
+	onClose,
+}: {
+	/** The call's dispatch. */
+	metadata: AgentMetadata;
+	/** The call's session. */
+	session: voice.AgentSession;
+	/** This instance of the call's room. */
+	roomSid: string;
+	/** Told what to wait for once the session closes. */
+	onClose: (closing: Promise<void>) => void;
+}): void {
+	if (metadata.task === "playground-call") return;
+	trackSession({
+		session,
+		applicationId: metadata.applicationId,
+		interviewId: metadata.interviewId,
+		roomSid,
+		onClose,
 	});
 }

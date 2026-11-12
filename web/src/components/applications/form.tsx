@@ -8,7 +8,7 @@
  *   ╭────────────────────────────────────────────╮
  *   │ (Backend engineer) › Apply              ×  │
  *   │ The CV to send                             │
- *   │ ◉ ▤ cv-sara-2026.pdf                       │  ← picked: raised, ringed
+ *   │ ◉ ▤ cv-galal-2026.pdf                      │  ← picked: raised, ringed
  *   │     80 kB · Added Oct 14, 2026             │
  *   │ ┌╌╌╌╌╌╌╌ Drop a CV here, or pick one ╌╌╌╌╌┐│
  *   │ Expected monthly salary                    │

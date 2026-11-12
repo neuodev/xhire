@@ -47,7 +47,7 @@ export function recommendation(writer: string): Recommendation {
 /** A profile complete on all six checks, with a 3-year and a current 4-year role. */
 export function profile(overrides: Partial<Profile> = {}): Profile {
 	return {
-		username: "sara-ahmed",
+		username: "galal-ahmed",
 		headline: "Backend Engineer",
 		about: "I build payment systems.",
 		photo: "https://media.licdn.com/photo.jpg",

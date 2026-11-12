@@ -1,6 +1,12 @@
+/**
+ * The agent's tasks, one per call it can be dispatched to, by the task its metadata names
+ * (@xhire/common, AgentMetadataSchema): an interview's screening or technical call, or the admin's
+ * playground test call. main.ts prepares the one named, and runs the call on its plan.
+ */
 import type { AgentSession, JobContext, llm } from "@livekit/agents";
 import type { AgentTask, TaskMetadata } from "@xhire/common";
 
+import { playground } from "@/tasks/playground";
 import { screening } from "@/tasks/screening";
 import { technical } from "@/tasks/technical";
 
@@ -39,9 +45,13 @@ type Tasks = { [T in AgentTask]: Task<TaskMetadata<T>> };
 export const TASKS: Tasks = {
 	"screening-interview": screening,
 	"technical-interview": technical,
+	"playground-call": playground,
 };
 
-/** Prepares the task the metadata names, keeping the two typed together. */
+/**
+ * Prepares the task the metadata names, keeping the two typed together:
+ *   { task: "playground-call", callId: "5d1c…", … } → the playground's plan, with end-call
+ */
 export function prepareTask<T extends AgentTask>(
 	ctx: JobContext,
 	metadata: TaskMetadata<T> & { task: T },

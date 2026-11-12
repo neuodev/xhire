@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { CLOUDFLARE } from "@xhire/common";
 import { describe, expect, it, vi } from "vitest";
 
 /** agents/.env, which config.ts loads when it is there. */
@@ -27,8 +28,7 @@ describe("agents/.env", () => {
 });
 
 describe("livekit", () => {
-	it("reads the server and its key pair", async () => {
-		vi.stubEnv("LIVEKIT_URL", "ws://localhost:7880");
+	it("reads the local server and the key pair", async () => {
 		vi.stubEnv("LIVEKIT_API_KEY", "devkey");
 		vi.stubEnv("LIVEKIT_API_SECRET", "secret");
 		const config = await importFreshConfig();
@@ -39,33 +39,37 @@ describe("livekit", () => {
 		});
 	});
 
-	it("takes wss:// live", async () => {
-		vi.stubEnv("LIVEKIT_URL", "wss://livekit.xhire.ai");
+	it("is production's server in production", async () => {
+		vi.stubEnv("NODE_ENV", "production");
 		vi.stubEnv("LIVEKIT_API_KEY", "key");
 		vi.stubEnv("LIVEKIT_API_SECRET", "secret");
 		const config = await importFreshConfig();
-		expect(config.livekit().url).toBe("wss://livekit.xhire.ai");
+		expect(config.livekit().url).toBe("wss://livekit.xhire.net");
 	});
 
-	it("refuses a URL that is not a WebSocket's", async () => {
-		vi.stubEnv("LIVEKIT_URL", "https://livekit.xhire.ai");
+	it("refuses a missing secret", async () => {
 		vi.stubEnv("LIVEKIT_API_KEY", "key");
-		vi.stubEnv("LIVEKIT_API_SECRET", "secret");
+		vi.stubEnv("LIVEKIT_API_SECRET", undefined);
 		const config = await importFreshConfig();
 		expect(() => config.livekit()).toThrow();
 	});
 });
 
 describe("containers", () => {
-	it("reads the Worker and its token", async () => {
-		vi.stubEnv("CONTAINERS_URL", "http://localhost:8788");
+	it("reads the local Worker and its token", async () => {
 		vi.stubEnv("EGRESS_TOKEN", "token");
 		const config = await importFreshConfig();
 		expect(config.containers()).toEqual({ url: "http://localhost:8788", token: "token" });
 	});
 
+	it("is containers.xhire.net in production", async () => {
+		vi.stubEnv("NODE_ENV", "production");
+		vi.stubEnv("EGRESS_TOKEN", "token");
+		const config = await importFreshConfig();
+		expect(config.containers().url).toBe("https://containers.xhire.net");
+	});
+
 	it("refuses a missing token", async () => {
-		vi.stubEnv("CONTAINERS_URL", "https://containers.xhire.ai");
 		vi.stubEnv("EGRESS_TOKEN", undefined);
 		const config = await importFreshConfig();
 		expect(() => config.containers()).toThrow();
@@ -96,9 +100,8 @@ describe.each(KEYS)("%s", (name, variable) => {
 });
 
 describe("database", () => {
-	it("is the local SQLite file when D1_FILE is set", async () => {
+	it("is the local SQLite file D1_FILE names in development", async () => {
 		vi.stubEnv("D1_FILE", "../web/.wrangler/state/v3/d1/db.sqlite");
-		vi.stubEnv("D1_DATABASE_ID", "a1b2c3");
 		const config = await importFreshConfig();
 		expect(config.database()).toEqual({
 			kind: "local",
@@ -106,72 +109,71 @@ describe("database", () => {
 		});
 	});
 
-	it("is the remote database when D1_FILE is empty", async () => {
+	it("refuses development without D1_FILE", async () => {
 		vi.stubEnv("D1_FILE", "");
-		vi.stubEnv("D1_DATABASE_ID", "a1b2c3");
-		const config = await importFreshConfig();
-		expect(config.database()).toEqual({ kind: "remote", databaseId: "a1b2c3" });
-	});
-
-	it("refuses neither", async () => {
-		vi.stubEnv("D1_FILE", undefined);
-		vi.stubEnv("D1_DATABASE_ID", undefined);
 		const config = await importFreshConfig();
 		expect(() => config.database()).toThrow();
+	});
+
+	it("is production's D1 database in production, whatever D1_FILE says", async () => {
+		vi.stubEnv("NODE_ENV", "production");
+		vi.stubEnv("D1_FILE", "../web/.wrangler/state/v3/d1/db.sqlite");
+		const config = await importFreshConfig();
+		expect(config.database()).toEqual({ kind: "remote", databaseId: CLOUDFLARE.database });
 	});
 });
 
 describe("r2", () => {
-	it("reads the bucket and its S3 keys", async () => {
-		vi.stubEnv("R2_S3_ENDPOINT", "http://localhost:9100");
+	it("reads r2dev, the bucket and the S3 keys in development", async () => {
 		vi.stubEnv("R2_ACCESS_KEY_ID", "devkey");
 		vi.stubEnv("R2_SECRET_ACCESS_KEY", "secret");
-		vi.stubEnv("R2_BUCKET", "xhire");
 		const config = await importFreshConfig();
 		expect(config.r2()).toEqual({
 			endpoint: "http://localhost:9100",
+			bucket: "xhire",
 			accessKeyId: "devkey",
 			secretAccessKey: "secret",
-			bucket: "xhire",
 		});
 	});
 
-	it("refuses a missing bucket", async () => {
-		vi.stubEnv("R2_S3_ENDPOINT", "https://account.r2.cloudflarestorage.com");
+	it("is R2's own endpoint in production", async () => {
+		vi.stubEnv("NODE_ENV", "production");
 		vi.stubEnv("R2_ACCESS_KEY_ID", "key");
 		vi.stubEnv("R2_SECRET_ACCESS_KEY", "secret");
-		vi.stubEnv("R2_BUCKET", undefined);
+		const config = await importFreshConfig();
+		expect(config.r2().endpoint).toBe(`https://${CLOUDFLARE.account}.r2.cloudflarestorage.com`);
+	});
+
+	it("refuses a missing key", async () => {
+		vi.stubEnv("R2_ACCESS_KEY_ID", undefined);
+		vi.stubEnv("R2_SECRET_ACCESS_KEY", "secret");
 		const config = await importFreshConfig();
 		expect(() => config.r2()).toThrow();
 	});
 });
 
 describe("cloudflare", () => {
-	it("reads the account and its token", async () => {
-		vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "account");
+	it("reads our account and the token", async () => {
 		vi.stubEnv("CLOUDFLARE_API_TOKEN", "token");
 		const config = await importFreshConfig();
-		expect(config.cloudflare()).toEqual({ accountId: "account", token: "token" });
+		expect(config.cloudflare()).toEqual({ accountId: CLOUDFLARE.account, token: "token" });
 	});
 
-	it("refuses a missing account", async () => {
-		vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", undefined);
-		vi.stubEnv("CLOUDFLARE_API_TOKEN", "token");
+	it("refuses a missing token", async () => {
+		vi.stubEnv("CLOUDFLARE_API_TOKEN", undefined);
 		const config = await importFreshConfig();
 		expect(() => config.cloudflare()).toThrow();
 	});
 });
 
 describe("gateway", () => {
-	it("reads the account and its token", async () => {
-		vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "account");
+	it("reads our account and the token", async () => {
 		vi.stubEnv("AI_GATEWAY_TOKEN", "token");
 		const config = await importFreshConfig();
-		expect(config.gateway()).toEqual({ accountId: "account", token: "token" });
+		expect(config.gateway()).toEqual({ accountId: CLOUDFLARE.account, token: "token" });
 	});
 
 	it("refuses a missing token", async () => {
-		vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "account");
 		vi.stubEnv("AI_GATEWAY_TOKEN", undefined);
 		const config = await importFreshConfig();
 		expect(() => config.gateway()).toThrow();
@@ -179,16 +181,21 @@ describe("gateway", () => {
 });
 
 describe("temporal", () => {
-	it("reads the HTTP API and its key", async () => {
-		vi.stubEnv("TEMPORAL_HTTP_URL", "http://localhost:7243");
+	it("reads the local HTTP API and the key", async () => {
 		vi.stubEnv("TEMPORAL_API_KEY", "jwt");
 		const config = await importFreshConfig();
 		expect(config.temporal()).toEqual({ url: "http://localhost:7243", apiKey: "jwt" });
 	});
 
-	it("refuses a URL that is not HTTP's", async () => {
-		vi.stubEnv("TEMPORAL_HTTP_URL", "localhost:7233");
+	it("is temporal.xhire.net in production", async () => {
+		vi.stubEnv("NODE_ENV", "production");
 		vi.stubEnv("TEMPORAL_API_KEY", "jwt");
+		const config = await importFreshConfig();
+		expect(config.temporal().url).toBe("https://temporal.xhire.net");
+	});
+
+	it("refuses a missing key", async () => {
+		vi.stubEnv("TEMPORAL_API_KEY", "");
 		const config = await importFreshConfig();
 		expect(() => config.temporal()).toThrow();
 	});

@@ -37,7 +37,7 @@ type User = z.infer<typeof UserSchema>;
 /**
  * The people with these ids, by id. A deleted account is missing from the map.
  *
- *   readPeople(["user_1"]) → Map { "user_1" → { name: "Sara Ahmed", email: "sara@example.com" } }
+ *   readPeople(["user_1"]) → Map { "user_1" → { name: "Galal Ahmed", email: "galal@example.com" } }
  */
 export async function readPeople(userIds: readonly UserId[]): Promise<Map<UserId, Person>> {
 	const batches = Array.from({ length: Math.ceil(userIds.length / CLERK_LIMIT) }, (_, index) =>

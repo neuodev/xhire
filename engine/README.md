@@ -20,8 +20,8 @@ Dockerfile             node:24-slim images for Cloudflare Containers, built from
 ```
 
 The namespace (`default`) and task queues (`main`, `engine-media`) are fixed in `@xhire/workflows`,
-shared with web, which starts workflows; the deployment names (`engine`, `engine-media`) are fixed
-in `src/version.ts`. Each deployment has its own image, from one Dockerfile: `engine`, and
+shared with web, which starts workflows; the deployment names (`engine-main`, `engine-media`) are
+fixed in `src/version.ts`. Each deployment has its own image, from one Dockerfile: `engine-main`, and
 `engine-media`, the same with ffmpeg and rsvg-convert, which only the engine-media worker needs
 (locally, `brew install ffmpeg librsvg`).
 
@@ -57,13 +57,13 @@ downloads; no Docker needed.
 
 ## Release
 
-A release is an immutable pair of images (engine and engine-media) per build ID. Add the build
+A release is an immutable pair of images (engine-main and engine-media) per build ID. Add the build
 to `build.json` (newest first, with what it changes for in-flight workflows) and point `latest`
 at it, then:
 
 ```sh
-CLOUDFLARE_ACCOUNT_ID=... pnpm engine image:build
-CLOUDFLARE_ACCOUNT_ID=... pnpm engine image:push
+pnpm engine image:build
+pnpm engine image:push    # needs CLOUDFLARE_API_TOKEN, or `wrangler login`
 ```
 
 and follow the rest of the procedure in `containers/wrangler.jsonc`. Bump the build ID whenever

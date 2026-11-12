@@ -45,7 +45,7 @@ Declared in /admin/vault for production, workspace `infra` (`scripts/terraform.t
 - `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (secrets): Object Read & Write on `xhire`, where the
   state is and Temporal archives.
 - `SSH_PUBLIC_KEYS` (variable): the public keys that may log in as root (`cat ~/.ssh/id_ed25519.pub`).
-  Separate keys with commas: `ssh-ed25519 AAAA… alice,ssh-ed25519 BBBB… bob`. SSH is open to every
+  Separate keys with commas: `ssh-ed25519 AAAA… galal,ssh-ed25519 BBBB… bob`. SSH is open to every
   address, as our addresses change; only these keys get in, as no password works.
 - `POSTGRES_PASSWORD`, `REDIS_PASSWORD` (secrets): Temporal's database user's, and Redis's, which
   Egress and the engine present too.

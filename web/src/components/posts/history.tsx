@@ -133,8 +133,8 @@ function Versions({
 	 * Who each team member is, by id, to name who published a version: their name, or their email
 	 * while they have not set one, null with neither. Someone who has left the team is not in it;
 	 * either way, the version names them as someone (t("someone")).
-	 *   [{ id: "u1", name: "Sara Adel", … }, { id: "u2", name: null, email: "omar@xhire.net" }]
-	 *     → { u1 → "Sara Adel", u2 → "omar@xhire.net" }
+	 *   [{ id: "u1", name: "Galal Adel", … }, { id: "u2", name: null, email: "omar@xhire.net" }]
+	 *     → { u1 → "Galal Adel", u2 → "omar@xhire.net" }
 	 */
 	const names = new Map(team.map((member) => [member.id, member.name ?? member.email]));
 	return (
@@ -184,7 +184,7 @@ function useVersions(postId: PostId): PostRevision[] | "loading" | "failed" {
 /**
  * A version: when it was published, by whom (unnamed once they have left the team) and in which
  * languages, Live while the blog reads it; then Restore, which asks first, in place.
- *   "October 24, 2026 at 3:12 PM · Sara Adel · AR, EN  [Live]  Restore"
+ *   "October 24, 2026 at 3:12 PM · Galal Adel · AR, EN  [Live]  Restore"
  */
 function Version({
 	version,
@@ -220,8 +220,8 @@ function Version({
 
 	/**
 	 * Who published it, and in which languages, as their codes in capitals.
-	 *   by "Sara Adel", locales ["ar", "en"] → ["Sara Adel", "AR, EN"]
-	 *   by null (left the team), ["en"]      → ["Someone who left the team", "EN"]
+	 *   by "Galal Adel", locales ["ar", "en"] → ["Galal Adel", "AR, EN"]
+	 *   by null (left the team), ["en"]       → ["Someone who left the team", "EN"]
 	 */
 	const details = [
 		by ?? t("someone"),

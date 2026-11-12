@@ -18,7 +18,6 @@ vi.mock("livekit-server-sdk", async (original) => ({
 const INTERVIEW = InterviewIdSchema.parse("7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c");
 
 beforeEach(() => {
-	vi.stubEnv("LIVEKIT_URL", "ws://localhost:7880");
 	vi.stubEnv("LIVEKIT_API_KEY", "devkey");
 	vi.stubEnv("LIVEKIT_API_SECRET", "secret");
 	listEgress.mockReset();

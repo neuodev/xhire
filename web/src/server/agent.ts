@@ -1,6 +1,14 @@
 "use server";
 
-import { type JobId, type OrgId, type SessionId, SessionIdSchema, storage } from "@xhire/common";
+import {
+	hosts,
+	isDev,
+	type JobId,
+	type OrgId,
+	type SessionId,
+	SessionIdSchema,
+	storage,
+} from "@xhire/common";
 import {
 	type AgentEvent,
 	type AgentSession,
@@ -15,7 +23,6 @@ import { getLocale } from "next-intl/server";
 import { z } from "zod";
 
 import { type Recruiter, requireRecruiter } from "@/auth/recruiter";
-import { isDev } from "@/env";
 import { toLocale } from "@/i18n/config";
 import { bucket, listAll } from "@/server/bucket";
 import { workflows } from "@/server/workflows";
@@ -194,14 +201,13 @@ async function argsOf(recruiter: Recruiter, sessionId: SessionId): Promise<Agent
 }
 
 /**
- * The live stream, from the environment:
- *
- *   STREAM_URL     where web's Worker serves it: http://localhost:8787 locally (the explorer)
- *   STREAM_SECRET  shared with the engine, which publishes with it; web signs tickets with it
+ * The live stream: where web's Worker serves it, by the environment (@xhire/common, hosts.ts:
+ * https://xhire.net, or http://localhost:8787 locally, the explorer), and STREAM_SECRET, shared
+ * with the engine, which publishes with it, and which web signs tickets with.
  */
 function agentStream(): AgentStream {
-	const connection = z
-		.strictObject({ url: z.url({ protocol: /^https?$/ }), secret: z.string().min(1) })
-		.parse({ url: process.env.STREAM_URL, secret: process.env.STREAM_SECRET });
-	return new AgentStream(connection);
+	const stream = z
+		.strictObject({ secret: z.string().min(1) })
+		.parse({ secret: process.env.STREAM_SECRET });
+	return new AgentStream({ url: hosts().stream, secret: stream.secret });
 }

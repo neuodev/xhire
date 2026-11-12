@@ -18,7 +18,7 @@ it("reaches the engine's workflows over the Temporal agents/.env names, made onc
 });
 
 it("is not made without Temporal's settings", async () => {
-	vi.stubEnv("TEMPORAL_HTTP_URL", "");
+	vi.stubEnv("TEMPORAL_API_KEY", "");
 	const { workflows } = await freshWorkflows();
 	expect(() => workflows()).toThrow();
 });

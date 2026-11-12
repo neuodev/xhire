@@ -2,7 +2,7 @@
 
 import { Dialog } from "@base-ui/react/dialog";
 import { Menu } from "@base-ui/react/menu";
-import { STAGES, safe } from "@xhire/common";
+import { isDev, STAGES, safe } from "@xhire/common";
 import { cx } from "class-variance-authority";
 import { Check, ChevronDown, Copy, CopyCheck, Download, RefreshCw, X } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -18,7 +18,6 @@ import { useCommand } from "@/components/dev/commands";
 import { entryLabel } from "@/components/dev/entries";
 import { type Fold, FoldAll, Json, useFold } from "@/components/dev/json";
 import { UsageCosts } from "@/components/dev/usage";
-import { isDev } from "@/env";
 import { useCopy } from "@/hooks/copy";
 import { useLatest } from "@/hooks/latest";
 import { English } from "@/i18n/english";

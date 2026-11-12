@@ -302,10 +302,10 @@ describe("gql", () => {
 	it("leaves the builder a step was called on as it was", () => {
 		const base = schema.query("Viewer").field("viewer", (viewer) => viewer.select("login"));
 
-		const more = base.field("user", (user) => user.args({ login: "sara" }).select("name"));
+		const more = base.field("user", (user) => user.args({ login: "galal" }).select("name"));
 
 		expect(base.print()).not.toContain("user(");
-		expect(more.print()).toContain('user(login: "sara")');
+		expect(more.print()).toContain('user(login: "galal")');
 	});
 
 	it("refuses at run time names GraphQL does not take", () => {

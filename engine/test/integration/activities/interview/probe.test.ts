@@ -61,7 +61,6 @@ async function invite(priorities: readonly ("must" | "if-time")[]) {
 
 beforeEach(() => {
 	memoryDb();
-	vi.stubEnv("LIVEKIT_URL", "ws://localhost:7880");
 	vi.stubEnv("LIVEKIT_API_KEY", "devkey");
 	vi.stubEnv("LIVEKIT_API_SECRET", "secret");
 });

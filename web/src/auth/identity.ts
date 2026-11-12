@@ -24,7 +24,7 @@ export async function readIdentity(userId: UserId): Promise<Identity> {
 
 /**
  * Saves the candidate's name to their Clerk account: both parts, as onboarding does, or one, as
- * the profile page saves each field on its own ({ firstName: "Sara" } keeps the last name).
+ * the profile page saves each field on its own ({ firstName: "Galal" } keeps the last name).
  */
 export async function saveName(
 	userId: UserId,

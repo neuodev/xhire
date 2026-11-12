@@ -198,17 +198,17 @@ export type Person = { id: string; name: string; rank: number; shade: 0 | 1 | 2 
 
 export const SHORTLIST = translated<Person[]>({
 	ar: [
-		{ id: "mariam", name: "مريم حسن", rank: 1, shade: 2 },
+		{ id: "mazen", name: "مازن حسن", rank: 1, shade: 2 },
 		{ id: "omar", name: "عمر خالد", rank: 2, shade: 1 },
-		{ id: "sara", name: "سارة عادل", rank: 3, shade: 0 },
+		{ id: "galal", name: "جلال عادل", rank: 3, shade: 0 },
 		{ id: "youssef", name: "يوسف طارق", rank: 4, shade: 2 },
-		{ id: "nada", name: "ندى سامي", rank: 5, shade: 1 },
+		{ id: "nader", name: "نادر سامي", rank: 5, shade: 1 },
 	],
 	en: [
-		{ id: "mariam", name: "Mariam Hassan", rank: 1, shade: 2 },
+		{ id: "mazen", name: "Mazen Hassan", rank: 1, shade: 2 },
 		{ id: "omar", name: "Omar Khaled", rank: 2, shade: 1 },
-		{ id: "sara", name: "Sara Adel", rank: 3, shade: 0 },
+		{ id: "galal", name: "Galal Adel", rank: 3, shade: 0 },
 		{ id: "youssef", name: "Youssef Tarek", rank: 4, shade: 2 },
-		{ id: "nada", name: "Nada Samy", rank: 5, shade: 1 },
+		{ id: "nader", name: "Nader Samy", rank: 5, shade: 1 },
 	],
 });

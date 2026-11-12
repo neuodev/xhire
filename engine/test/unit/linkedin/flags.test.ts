@@ -79,14 +79,14 @@ describe("flags", () => {
 	it("raises none on a steady, active profile", () => {
 		const raised = flags({
 			...quiet,
-			profile: profile({ recommendations: [recommendation("Mona")] }),
+			profile: profile({ recommendations: [recommendation("Hesham")] }),
 		});
 
 		expect(raised).toEqual([]);
 	});
 
 	it("flags a profile with no post as empty, whatever work it lists", () => {
-		const active = profile({ recommendations: [recommendation("Mona")] });
+		const active = profile({ recommendations: [recommendation("Hesham")] });
 
 		expect(flags({ ...quiet, profile: active, posts: [] })).toEqual([
 			{ flag: "empty-profile", details: {} },
@@ -95,7 +95,7 @@ describe("flags", () => {
 
 	it("flags a profile with no position and no school as empty, even with a post", () => {
 		const bare = profile({
-			recommendations: [recommendation("Mona")],
+			recommendations: [recommendation("Hesham")],
 			positions: [],
 			schools: [],
 		});
@@ -105,7 +105,7 @@ describe("flags", () => {
 
 	it("takes a school in place of a position", () => {
 		const student = profile({
-			recommendations: [recommendation("Mona")],
+			recommendations: [recommendation("Hesham")],
 			positions: [],
 			schools: [{ name: "Cairo University", degree: null, start: null, end: null }],
 		});
@@ -116,7 +116,7 @@ describe("flags", () => {
 	it("flags a profile under 6 months old for a job at mid-level or above", () => {
 		const fresh = profile({
 			registeredAt: Date.UTC(2026, 7, 1),
-			recommendations: [recommendation("Mona")],
+			recommendations: [recommendation("Hesham")],
 		});
 
 		expect(flags({ ...quiet, profile: fresh })).toEqual([
@@ -127,7 +127,7 @@ describe("flags", () => {
 
 	it("flags three or more short stints in the last 5 years", () => {
 		const hopper = profile({
-			recommendations: [recommendation("Mona")],
+			recommendations: [recommendation("Hesham")],
 			positions: [
 				role("A", "2023-01", "2023-08"),
 				role("B", "2023-09", "2024-04"),
@@ -144,7 +144,7 @@ describe("flags", () => {
 
 	it("leaves short roles held alongside another job out of job hopping", () => {
 		const contributor = profile({
-			recommendations: [recommendation("Mona")],
+			recommendations: [recommendation("Hesham")],
 			positions: [
 				role("Panther", "2021-04", "2024-05"),
 				role("Synthetix", "2023-02", "2023-07"),
@@ -159,7 +159,7 @@ describe("flags", () => {
 
 	it("still counts short jobs that overlap only at the handover", () => {
 		const hopper = profile({
-			recommendations: [recommendation("Mona")],
+			recommendations: [recommendation("Hesham")],
 			positions: [
 				role("A", "2023-01", "2023-08"),
 				role("B", "2023-07", "2024-02"),
@@ -176,7 +176,7 @@ describe("flags", () => {
 
 	it("flags a gap over 6 months that nothing covers, with its dates", () => {
 		const gapped = profile({
-			recommendations: [recommendation("Mona")],
+			recommendations: [recommendation("Hesham")],
 			positions: [role("A", "2018-01", "2021-03"), role("B", "2022-02", "present")],
 		});
 
@@ -187,7 +187,7 @@ describe("flags", () => {
 
 	it("does not flag a gap that study or freelance work covers", () => {
 		const covered = profile({
-			recommendations: [recommendation("Mona")],
+			recommendations: [recommendation("Hesham")],
 			positions: [
 				role("A", "2018-01", "2021-03"),
 				role("Upwork", "2021-04", "2021-09", { type: "freelance" }),
@@ -207,7 +207,7 @@ describe("flags", () => {
 	});
 
 	it("flags a profile with no photo; how a photo presents them is Clef's to answer", () => {
-		const active = { recommendations: [recommendation("Mona")] };
+		const active = { recommendations: [recommendation("Hesham")] };
 
 		expect(flags({ ...quiet, profile: profile({ ...active, photo: null }) })).toEqual([
 			{ flag: "no-photo", details: {} },
@@ -216,7 +216,7 @@ describe("flags", () => {
 	});
 
 	it("flags experience more than a year off what the candidate told us", () => {
-		const active = profile({ recommendations: [recommendation("Mona")] });
+		const active = profile({ recommendations: [recommendation("Hesham")] });
 
 		// 2019-01 to 2026-10 is 94 months. 3 years (36 months) is 58 months off; 8 years (96)
 		// is 2 off, within a year.

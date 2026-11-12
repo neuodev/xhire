@@ -1,7 +1,7 @@
 "use client";
 
 import { EditorView } from "@codemirror/view";
-import { useAgent, useConnectionState, useSessionContext } from "@livekit/components-react";
+import { useRoomContext } from "@livekit/components-react";
 import { CODE_TOPIC, CodeHighlightSchema, HIGHLIGHT_TOPIC, safe } from "@xhire/common";
 import { type Code, CodeSchema, MAX_CODE_LENGTH } from "@xhire/db/schemas";
 import { ConnectionState } from "livekit-client";
@@ -11,6 +11,7 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 
 import { track } from "@/analytics/client";
 import type { Autosave } from "@/components/call/autosave";
+import { useLive } from "@/components/call/live";
 import { Pane } from "@/components/call/pane";
 import { CopyCode } from "@/components/common/copy";
 import { Select } from "@/components/common/select";
@@ -149,13 +150,12 @@ function LimitNotice({ full }: { full: boolean }) {
  *       version: 1_762_500_000_000 }
  */
 function useCodeStream(view: RefObject<EditorView | null>, language: Code["language"]): CodeStream {
-	const session = useSessionContext();
-	const agent = useAgent();
-	const state = useConnectionState(session.room);
+	const agent = useLive("agent");
+	const connection = useLive("connection");
 	const latestSend = useLatest(useSendToAgent(CODE_TOPIC));
 	const picked = useLatest(language);
 	/** An agent ready to hear the code: in the room, while the room is connected. */
-	const ready = agent.isConnected && state === ConnectionState.Connected;
+	const ready = agent.joined && connection.state === ConnectionState.Connected;
 	const listening = useLatest(ready);
 	const [stream] = useState(
 		() =>
@@ -187,9 +187,9 @@ function useCodeStream(view: RefObject<EditorView | null>, language: Code["langu
 /** Draws the lines the agent highlights (HIGHLIGHT_TOPIC) in the editor. */
 function useHighlights(view: RefObject<EditorView | null>): void {
 	const t = useTranslations("call");
-	const session = useSessionContext();
+	const room = useRoomContext();
 	useData({
-		room: session.room,
+		room,
 		topic: HIGHLIGHT_TOPIC,
 		schema: CodeHighlightSchema,
 		onMessage: (lines) => {

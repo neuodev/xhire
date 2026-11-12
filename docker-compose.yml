@@ -31,7 +31,6 @@ services:
     restart: unless-stopped
     environment:
       - R2_DIR=/r2
-      - R2_BUCKET=xhire
       - PORT=9100
     volumes:
       - ./web/.wrangler/state/v3/r2:/r2

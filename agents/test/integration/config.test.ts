@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { CLOUDFLARE } from "@xhire/common";
 import { describe, expect, it, vi } from "vitest";
 
 /** Node's file system as it is, with existsSync watched so one test can say a file is not there. */
@@ -15,36 +16,35 @@ async function importFreshConfig() {
 }
 
 describe("on a developer's machine", () => {
-	it("reads every setting a call needs from agents/.env", async () => {
+	it("reads every secret a call needs from agents/.env, on the local stack", async () => {
 		const config = await importFreshConfig();
-		expect(config.livekit().url).toMatch(/^wss?:\/\//);
-		expect(config.containers().url).toMatch(/^https?:\/\//);
-		expect(config.temporal().url).toMatch(/^https?:\/\//);
+		expect(config.livekit().url).toBe("ws://localhost:7880");
+		expect(config.containers().url).toBe("http://localhost:8788");
+		expect(config.temporal().url).toBe("http://localhost:7243");
 		expect(config.database().kind).toBe("local");
-		expect(config.r2().endpoint).toMatch(/^https?:\/\//);
+		expect(config.r2().endpoint).toBe("http://localhost:9100");
 		for (const group of [config.anthropic(), config.eleven()]) expect(group.key).not.toBe("");
 	});
 });
 
-describe("on the VPS, with no agents/.env", () => {
-	it("runs on environment variables alone", async () => {
+describe("in its container, with no agents/.env", () => {
+	it("runs on production's services and environment variables alone", async () => {
 		vi.mocked(existsSync).mockReturnValueOnce(false);
 		const load = vi.spyOn(process, "loadEnvFile");
-		vi.stubEnv("LIVEKIT_URL", "wss://livekit.xhire.ai");
-		vi.stubEnv("D1_FILE", "");
-		vi.stubEnv("D1_DATABASE_ID", "a1b2c3");
-		vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "account");
+		vi.stubEnv("NODE_ENV", "production");
+		vi.stubEnv("LIVEKIT_API_KEY", "key");
+		vi.stubEnv("LIVEKIT_API_SECRET", "secret");
 		vi.stubEnv("CLOUDFLARE_API_TOKEN", "token");
 		const config = await importFreshConfig();
 		expect(load).not.toHaveBeenCalled();
-		expect(config.livekit().url).toBe("wss://livekit.xhire.ai");
-		expect(config.database()).toEqual({ kind: "remote", databaseId: "a1b2c3" });
-		expect(config.cloudflare()).toEqual({ accountId: "account", token: "token" });
+		expect(config.livekit().url).toBe("wss://livekit.xhire.net");
+		expect(config.database()).toEqual({ kind: "remote", databaseId: CLOUDFLARE.database });
+		expect(config.cloudflare()).toEqual({ accountId: CLOUDFLARE.account, token: "token" });
 	});
 });
 
-it("refuses a setting that is not what it should be", async () => {
-	vi.stubEnv("TEMPORAL_HTTP_URL", "localhost:7233");
+it("refuses a secret that is missing", async () => {
+	vi.stubEnv("TEMPORAL_API_KEY", "");
 	const config = await importFreshConfig();
 	expect(() => config.temporal()).toThrow();
 });

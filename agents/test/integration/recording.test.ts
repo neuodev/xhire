@@ -25,7 +25,7 @@ import { ApplicationIdSchema } from "@xhire/common";
 import { AccessToken, EgressClient, type EgressInfo } from "livekit-server-sdk";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { buildCallFolder } from "@/archive";
+import { buildInterviewFolder } from "@/archive";
 import { config } from "@/config";
 
 /** A camera's frames: 160 × 120 RGBA, 4 bytes a pixel, 10 a second. */
@@ -49,7 +49,7 @@ const POLL_EVERY_MS = 2_000;
 const ROOM = `integration-${randomUUID()}`;
 
 /** The call's folder the recordings go in, under an application of its own each run. */
-const FOLDER = buildCallFolder({
+const FOLDER = buildInterviewFolder({
 	applicationId: ApplicationIdSchema.parse(randomUUID()),
 	task: "screening-interview",
 });

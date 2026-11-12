@@ -10,25 +10,25 @@ const linkedin = new Linkedin();
 
 /** A raw recommendation, as the profile actor returns one, with a field we do not read. */
 const RAW_RECOMMENDATION = {
-	givenBy: "Mona Adel",
+	givenBy: "Hesham Adel",
 	givenByHeadline: "Engineering Manager at Paymob",
-	description: "I managed Sara for two years.",
+	description: "I managed Galal for two years.",
 	givenAt: { month: "Mar", year: 2024 },
 };
 
-/** Sara's LinkedIn as screening read it: one of each list, two posts, and a comment. */
+/** Galal's LinkedIn as screening read it: one of each list, two posts, and a comment. */
 function scrape(applicationId: ApplicationId): LinkedinScrape {
 	return {
 		applicationId,
 		fetchedAt: 1_792_519_277_735,
 		profile: {
-			username: "sara-ahmed",
+			username: "galal-ahmed",
 			headline: "Backend Engineer at Paymob",
 			about: null,
-			photo: "https://media.licdn.com/sara.jpg",
+			photo: "https://media.licdn.com/galal.jpg",
 			registeredAt: 1_420_070_400_000,
 			raw: {
-				publicIdentifier: "sara-ahmed",
+				publicIdentifier: "galal-ahmed",
 				followerCount: 812,
 				receivedRecommendations: [RAW_RECOMMENDATION],
 			},
@@ -56,9 +56,9 @@ function scrape(applicationId: ApplicationId): LinkedinScrape {
 		skills: [{ name: "Go", raw: { name: "Go", endorsements: 12 } }],
 		recommendations: [
 			{
-				writer: "Mona Adel",
+				writer: "Hesham Adel",
 				headline: "Engineering Manager at Paymob",
-				text: "I managed Sara for two years.",
+				text: "I managed Galal for two years.",
 				raw: RAW_RECOMMENDATION,
 			},
 		],

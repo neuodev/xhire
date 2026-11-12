@@ -6,15 +6,16 @@ import { useState, useTransition } from "react";
 
 import { type Option, Select } from "@/components/common/select";
 import { setLocale } from "@/i18n/actions";
-import { type Locale, locales } from "@/i18n/config";
-import { setTheme } from "@/theme/actions";
-import { type Theme, themes } from "@/theme/config";
+import { isLocale, type Locale, locales } from "@/i18n/config";
+import { isTheme, type Theme, themes } from "@/theme/config";
+import { switchTheme } from "@/theme/switch";
 
 /**
  * The settings page's Interface controls, as Linear sets its preferences: a select at the row's
  * end (DESIGN.md §7, Select), its current value in it, the others in its menu. Picking one shows
- * it at once, then saves it (a server action setting its cookie), which re-renders the page in
- * the new language or theme with no reload.
+ * it at once and saves it (a server action setting its cookie), which re-renders the page in it;
+ * the select spins until the page is back. The theme also shows on the page at once
+ * (theme/switch.ts); the language comes with the page.
  */
 
 /**
@@ -27,12 +28,15 @@ const SELECT_PLACE = "shrink-0";
 export function LanguageSelect({ locale }: { locale: Locale }) {
 	const t = useTranslations("settings");
 	const options: Option[] = locales.map((each) => ({ value: each, label: t(`locales.${each}`) }));
-	const { shown, pick } = useSaved(locale, setLocale);
+	const { shown, pick, saving } = usePicked(locale, async (value) => {
+		if (isLocale(value)) await setLocale(value);
+	});
 	return (
 		<Select
 			value={shown}
 			options={options}
 			onChange={pick}
+			busy={saving}
 			track="choose-language"
 			aria-label={t("language")}
 			className={SELECT_PLACE}
@@ -51,12 +55,15 @@ export function ThemeSelect({ theme }: { theme: Theme }) {
 		label: t(`themes.${each}`),
 		icon: THEME_ICONS[each],
 	}));
-	const { shown, pick } = useSaved(theme, setTheme);
+	const { shown, pick, saving } = usePicked(theme, async (value) => {
+		if (isTheme(value)) await switchTheme(value);
+	});
 	return (
 		<Select
 			value={shown}
 			options={options}
 			onChange={pick}
+			busy={saving}
 			track="choose-theme"
 			aria-label={t("theme")}
 			className={SELECT_PLACE}
@@ -65,20 +72,20 @@ export function ThemeSelect({ theme }: { theme: Theme }) {
 }
 
 /**
- * A setting shown as picked the moment it is (`shown`), then saved by `save`, the server action
- * keeping it, in a transition: the page re-renders with it once saved. A select's null (nothing
- * picked) saves nothing, as each setting always holds a value.
+ * A setting shown as picked the moment it is (`shown`), then saved by `save` in a transition,
+ * `saving` until the page re-rendered with it is back. A select's null (nothing picked) saves
+ * nothing, as each setting always holds a value.
  */
-function useSaved(current: string, save: (value: string) => Promise<void>) {
+function usePicked(current: string, save: (value: string) => Promise<void>) {
 	const [shown, setShown] = useState(current);
-	const [, startTransition] = useTransition();
+	const [saving, startSaving] = useTransition();
 
 	/** Shows the value picked, and saves it. */
 	function pick(value: string | null) {
 		if (value === null || value === shown) return;
 		setShown(value);
-		startTransition(() => save(value));
+		startSaving(() => save(value));
 	}
 
-	return { shown, pick };
+	return { shown, pick, saving };
 }

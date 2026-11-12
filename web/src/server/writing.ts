@@ -266,7 +266,7 @@ function publishMoment(when: When): number | null {
  * The byline a post publishes with: its authors, in order, by the names Clerk has for them now.
  * One Clerk no longer knows, or who has no name there, is left out (bylineOf). No authors, no
  * call.
- *   ["user_2a…", "user_9f…"], the second deleted from Clerk → [{ id: "user_2a…", name: "Sara Ali" }]
+ *   ["user_2a…", "user_9f…"], the second deleted from Clerk → [{ id: "user_2a…", name: "Galal Ali" }]
  */
 async function byline(authors: UserId[]): Promise<PostAuthor[]> {
 	const people = await readPeople(authors);

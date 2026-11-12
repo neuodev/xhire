@@ -12,6 +12,8 @@ import { TITLE_CHARACTERS } from "@/assessment/criteria";
 import type { CloneReader } from "@/assessment/repository";
 import { COMMIT_BODY_CHARACTERS } from "@/github/criteria";
 
+vi.mock("@aws-sdk/client-s3", () => import("@test/s3"));
+
 /** The local bucket the archive is read from. */
 const { put, stubEnv } = await localBucket("xhire");
 

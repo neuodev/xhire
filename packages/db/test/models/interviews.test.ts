@@ -103,7 +103,7 @@ async function statusOf(interviewId: InterviewId, questionId: InterviewQuestionI
 
 /** What the agent heard of an answered question. */
 const ANSWERED = {
-	recap: "Led the refunds rewrite herself, with one other engineer.",
+	recap: "Led the refunds rewrite himself, with one other engineer.",
 	heard: [{ point: "Their own part in it.", shown: true }],
 };
 
@@ -991,7 +991,7 @@ describe("Interviews", () => {
 			id: newNoteId(),
 			interviewId: interview.id,
 			questionId: questionAt(interview, 0, 0),
-			text: "Led the refunds rewrite herself; the team was two people.",
+			text: "Led the refunds rewrite himself; the team was two people.",
 			createdAt: 2 * HOUR_MS,
 		};
 		const whole = {

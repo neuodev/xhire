@@ -2,7 +2,7 @@
  * Small, valid PDFs written by hand, for the tests that read CVs: each page holds its lines in
  * Helvetica, top to bottom, and the document carries the info we give it.
  *
- *   pdf({ pages: [["Sara Ahmed", "Backend Engineer"], ["Experience"]], info: { Title: "CV" } })
+ *   pdf({ pages: [["Galal Ahmed", "Backend Engineer"], ["Experience"]], info: { Title: "CV" } })
  *
  * Text is ASCII only: the standard fonts have no Arabic, and a test of what we do with the text
  * needs no more.
@@ -22,7 +22,7 @@ const MARGIN_PT = 72;
 const FONT_SIZE_PT = 12;
 const LINE_HEIGHT_PT = 16;
 
-/** A PDF literal string: `(Sara \(CV\))`, its parentheses and backslashes escaped. */
+/** A PDF literal string: `(Galal \(CV\))`, its parentheses and backslashes escaped. */
 function literal(text: string): string {
 	return `(${text.replace(/[\\()]/g, (char) => `\\${char}`)})`;
 }

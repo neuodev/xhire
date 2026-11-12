@@ -1,6 +1,6 @@
 "use client";
 
-import type { CallTask } from "@xhire/common";
+import type { AgentTask } from "@xhire/common";
 import type { Room } from "livekit-client";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useRef } from "react";
@@ -21,7 +21,7 @@ import { Skeleton } from "@/components/common/skeleton";
 
 type Props = {
 	title: string;
-	task: CallTask;
+	task: AgentTask;
 	room: Room;
 	userAgent: string | null;
 	join: (tracks: Tracks) => void;
@@ -31,7 +31,7 @@ type Props = {
 export function Lobby({ title, task, room, userAgent, join }: Props) {
 	const { preview, retry, handOver } = usePreview(userAgent);
 	useBlocked(task, preview.state === "failed" ? preview.problem : null);
-	if (preview.state === "opening") return <Opening title={title} room={room} />;
+	if (preview.state === "opening") return <Opening title={title} task={task} room={room} />;
 	if (preview.state === "failed") return <Trouble problem={preview.problem} retry={retry} />;
 
 	function enter(tracks: Tracks) {
@@ -43,7 +43,7 @@ export function Lobby({ title, task, room, userAgent, join }: Props) {
 }
 
 /** Reports each new problem once, not every retry that meets it again. */
-function useBlocked(task: CallTask, problem: Problem | null): void {
+function useBlocked(task: AgentTask, problem: Problem | null): void {
 	const reported = useRef<string | null>(null);
 	useEffect(() => {
 		if (problem === null) return;
@@ -65,13 +65,13 @@ function Shell({ children }: { children: ReactNode }) {
 }
 
 /** While the devices open: the browser's prompt pointed out, or the lobby when it asks nothing. */
-function Opening({ title, room }: { title: string; room: Room }) {
-	if (!usePrompt()) return <Loading title={title} room={room} />;
+function Opening({ title, task, room }: { title: string; task: AgentTask; room: Room }) {
+	if (!usePrompt()) return <Loading title={title} task={task} room={room} />;
 	return <Asking />;
 }
 
 /** The lobby while the devices open: only the camera and pickers wait for them. */
-function Loading({ title, room }: { title: string; room: Room }) {
+function Loading({ title, task, room }: { title: string; task: AgentTask; room: Room }) {
 	const t = useTranslations("call.lobby");
 	return (
 		<Shell>
@@ -80,7 +80,7 @@ function Loading({ title, room }: { title: string; room: Room }) {
 				<Skeleton className="h-9 w-full" />
 				<span className="sr-only">{t("opening")}</span>
 			</div>
-			<Panel title={title} room={room} voice={null} />
+			<Panel title={title} task={task} room={room} voice={null} />
 		</Shell>
 	);
 }
@@ -98,20 +98,35 @@ function Ready({ title, task, room, tracks, join }: Omit<Props, "userAgent"> & {
 				<Preview camera={tracks.camera} />
 				<Pickers tracks={tracks} room={room} />
 			</div>
-			<Panel title={title} room={room} voice={voice} join={() => join(tracks)} />
+			<Panel title={title} task={task} room={room} voice={voice} join={() => join(tracks)} />
 			<Recorder microphone={tracks.microphone.mediaStreamTrack} />
 		</Shell>
 	);
 }
 
-/** The title, checks, recording notice and Join; `voice` is null while the devices open. */
+/**
+ * What the lobby says of the recording, by the call's task: an interview's notice, or the
+ * playground's test call's.
+ *   "screening-interview" → "recorded";  "playground-call" → "recordedTest"
+ */
+function readRecordedNotice(task: AgentTask): "recorded" | "recordedTest" {
+	if (task === "playground-call") return "recordedTest";
+	return "recorded";
+}
+
+/**
+ * The title, checks, recording notice (an interview's, or a test call's for the playground's
+ * `task`) and Join; `voice` is null while the devices open.
+ */
 function Panel({
 	title,
+	task,
 	room,
 	voice,
 	join,
 }: {
 	title: string;
+	task: AgentTask;
 	room: Room;
 	voice: Voice | null;
 	join?: () => void;
@@ -121,7 +136,7 @@ function Panel({
 		<div className="flex flex-col items-start gap-6">
 			<h1 className="text-heading-md text-ink">{title}</h1>
 			<Checklist voice={voice} play={() => void chime(room.getActiveDevice("audiooutput"))} />
-			<p className="text-body-md text-body">{t("recorded")}</p>
+			<p className="text-body-md text-body">{t(readRecordedNotice(task))}</p>
 			<Button track="join-call" disabled={!voice?.heard} onClick={join}>
 				{t("join")}
 			</Button>

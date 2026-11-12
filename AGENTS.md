@@ -15,10 +15,10 @@ A pnpm + turbo monorepo, linted and formatted by Biome. Each workspace name is a
 - `web`: Next.js on Cloudflare via OpenNext. The landing page and the dashboard, with its own server-side
   logic (auth, CRUD on D1, validation), starting engine workflows and reading their results.
 - `agents`: our real-time LiveKit agents (`agents-js`), one folder each under `src/`: the
-  job-creation agent first, the interviewer later. Runs on the VPS next to LiveKit.
+  job-creation agent first, the interviewer later. A Cloudflare container `containers` starts.
 - `containers`: Cloudflare Worker (`xhire-containers`) that starts our containers on demand: the
-  engine's when Temporal's Worker Controller asks for one, and an interview's LiveKit Egress when
-  our agent does, in local Docker during development.
+  engine's when Temporal's Worker Controller asks, an interview's LiveKit Egress when our agent
+  does (in local Docker during development), and our voice agent's, three calls each, when web seats one.
 - `r2dev`: the local stack's R2 over the S3 API, a Docker image that stores into web's local bucket files,
   so Egress's recordings and Temporal's archive land in the one `xhire` bucket web and the engine read.
 - `temporal`: Go build of the Temporal server, carrying our auto-scaled-workers fork (the
@@ -41,7 +41,7 @@ A pnpm + turbo monorepo, linted and formatted by Biome. Each workspace name is a
 
 Run any workspace script from the root as `pnpm <workspace> <script>`, e.g. `pnpm web dev` or
 `pnpm engine test`. It goes through turbo, so the workspaces it depends on are rebuilt first.
-Arguments for the script go after `--`: `pnpm scripts temporal-token -- alice`. Every workspace
+Arguments for the script go after `--`: `pnpm scripts temporal-token -- galal`. Every workspace
 script must therefore be declared as a task in `turbo.json`, and a new workspace needs its own
 entry in the root `package.json` scripts.
 
@@ -78,6 +78,9 @@ entry in the root `package.json` scripts.
 - Never write Arabic in code: sources, tests and comments are in English. Arabic copy lives in
   `web/messages/ar.json`.
 - Prefer declarative code to imperative code.
+- Logic over arrays and objects is written declaratively with [remeda](https://remedajs.com)'s utils
+  (`pipe`, `filter`, `pickBy`, `firstBy`, `times`…): never a loop, `reduce` or helper of our own that
+  one of them already is. `containers/src/pool.ts` shows the style.
 - No magic numbers. A number that means something (a threshold, a limit, a unit) is a named constant
   whose name or comment gives its unit: `if (gap > MAX_GAP_MONTHS)`, never `if (gap > 6)`. Plain
   arithmetic needs no name (`i + 1`, halving for a median).
@@ -99,6 +102,9 @@ entry in the root `package.json` scripts.
 
 ## Backend
 
+- **Addresses are code:** services' URLs and our Cloudflare account, D1 and bucket live in
+  `packages/common/src/hosts.ts`, per environment (`hosts()`, by `env()`: localhost in development,
+  `*.xhire.net` in production). Environment variables hold only secrets.
 - **Temporal:** minimise workflow queries. A query is answered by a workflow worker, which replays
   the run's history when it is not cached: its cost grows with the run, and it takes the worker slots
   that move workflows forward. Read state where it is written instead: D1, which activities update,
@@ -124,6 +130,9 @@ entry in the root `package.json` scripts.
 - Run anything that takes a while (tests, typechecking, linting, builds) in the background, and keep
   working on the tasks left, or take the user's next message, while it runs. Never sit waiting on
   it; read its result once it finishes.
+- Look at pages (a Storybook build, a screenshot) in headless Chrome, never a window on the user's
+  screen, and close the browser the moment you are done looking (Playwright's `browser_close`).
+  Stop any static server you started for it at the same time.
 
 ## Docs and tickets
 
@@ -143,7 +152,7 @@ entry in the root `package.json` scripts.
 
 - Import local modules through `@/` with no extension: `@/config`, not `./config.js`.
 - A single-statement `if` goes on one line, without braces:
-  `if (!value) throw new Error("TEMPORAL_ADDRESS must be set");`
+  `if (!value) throw new Error("TEMPORAL_API_KEY must be set");`
 - A condition never does the work it tests. A call that changes something or is awaited goes into a
   `const` named for what it answers, and the `if` or ternary reads that name:
   `const applied = state.apply(signal, payload); if (!applied) log.info(…);`, never

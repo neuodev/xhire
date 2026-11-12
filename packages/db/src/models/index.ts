@@ -11,6 +11,7 @@ import { Interviews } from "@/models/interviews";
 import { Jobs } from "@/models/jobs";
 import { Linkedin } from "@/models/linkedin";
 import { Locations } from "@/models/locations";
+import { Playground } from "@/models/playground";
 import { Posts } from "@/models/posts";
 import { Questions } from "@/models/questions";
 import { Rounds } from "@/models/rounds";
@@ -46,6 +47,7 @@ export {
 	Jobs,
 	Linkedin,
 	Locations,
+	Playground,
 	Posts,
 	Questions,
 	Rounds,
@@ -71,6 +73,7 @@ export const models = {
 	interviews: new Interviews(),
 	jobs: new Jobs(),
 	linkedin: new Linkedin(),
+	playground: new Playground(),
 	locations: new Locations(),
 	posts: new Posts(),
 	questions: new Questions(),

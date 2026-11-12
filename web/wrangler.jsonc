@@ -16,11 +16,19 @@
 		"directory": ".open-next/assets",
 		"binding": "ASSETS"
 	},
-	// Lets OpenNext call back into this Worker (e.g. for cache revalidation).
+	// WORKER_SELF_REFERENCE lets OpenNext call back into this Worker (e.g. for cache revalidation).
+	// VOICE_AGENTS is the containers Worker's VoiceAgentSeats entrypoint, which assigns each call its
+	// voice agent container (server/voice.ts): an RPC no public request reaches. Under `next dev`
+	// nothing calls it, as the voice agent runs on this machine.
 	"services": [
 		{
 			"binding": "WORKER_SELF_REFERENCE",
 			"service": "xhire"
+		},
+		{
+			"binding": "VOICE_AGENTS",
+			"service": "xhire-containers",
+			"entrypoint": "VoiceAgentSeats"
 		}
 	],
 	// The primary database, used through @xhire/db; the scripts reach production's by its

@@ -53,6 +53,7 @@ describe("paneSizes", () => {
 			"--question-width": "480px",
 			"--files-width": "320px",
 			"--call-height": "300px",
+			"--calls-width": "360px",
 		});
 	});
 });

@@ -12,6 +12,7 @@ import {
 	KeyRound,
 	LayoutGrid,
 	Newspaper,
+	Phone,
 	ScrollText,
 	Search,
 	Settings,
@@ -89,8 +90,9 @@ export function CandidateSidebar() {
 /**
  * Our own team's navigation (/admin): the companies, our assessments and technical questions, our
  * vault with its tokens, workspaces and access log under it, our blog with its publishing tokens
- * under it, and the admin's settings. It belongs to no company, so our logo heads it, leading back to the companies;
- * the way back to the platform sits at the foot of the links.
+ * under it, the voice agent's test calls, and the admin's settings. It belongs to no company, so
+ * our logo heads it, leading back to the companies; the way back to the platform sits at the foot
+ * of the links.
  */
 export function AdminSidebar() {
 	const t = useTranslations("sidebar");
@@ -151,6 +153,12 @@ export function AdminSidebar() {
 					label={t("blogTokens")}
 				/>
 			</SubLinks>
+			<NavLink
+				to="adminCalls"
+				current={["adminCalls", "adminCall"]}
+				icon={Phone}
+				label={t("testCalls")}
+			/>
 			<NavLink
 				to="adminSettings"
 				current={["adminSettings"]}

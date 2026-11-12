@@ -1,5 +1,5 @@
 import { ApplicationFailure } from "@temporalio/activity";
-import type { ClefQuestion } from "@xhire/common";
+import { CLOUDFLARE, type ClefQuestion } from "@xhire/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ask } from "@/clients/clef";
@@ -27,7 +27,6 @@ function answered(answers: object) {
 }
 
 beforeEach(() => {
-	vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "account");
 	vi.stubEnv("CLOUDFLARE_API_TOKEN", "cloudflare-token");
 });
 
@@ -61,7 +60,7 @@ describe("ask", () => {
 		});
 		const [url, init] = fetch.mock.calls.at(0) ?? [];
 		expect(url).toBe(
-			"https://api.cloudflare.com/client/v4/accounts/account/ai/run/@cf/cloudflare/clef",
+			`https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE.account}/ai/run/@cf/cloudflare/clef`,
 		);
 		expect(init).toMatchObject({ headers: { authorization: "Bearer cloudflare-token" } });
 		expect(JSON.parse(String(init?.body))).toEqual({

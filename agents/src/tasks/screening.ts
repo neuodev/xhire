@@ -142,7 +142,7 @@ const job = section({
  *   Status: done
  *   Ask: How did you approach refunds at Paymob?
  *   Follow-ups: Why that way? / What would you change?
- *   A strong answer shows: Concrete numbers and her own part in it.
+ *   A strong answer shows: Concrete numbers and his own part in it.
  */
 const question = section({
 	level: 3,

@@ -16,9 +16,9 @@ import { useLatest } from "@/hooks/latest";
  * A form's schema, the values it starts from, and how it saves them. A form whose values may start
  * as something other than what is saved (typed, then left) says what is, and a form that need not
  * save what is saved already says what to do instead:
- *   saved { github: "sara" }, submitted { github: "sara" }  → onUnchanged, once valid
- *   saved { github: "sara" }, submitted { github: "omar" }  → onSubmit
- *   no onUnchanged                                          → onSubmit, always
+ *   saved { github: "galal" }, submitted { github: "galal" }  → onUnchanged, once valid
+ *   saved { github: "galal" }, submitted { github: "omar" }   → onSubmit
+ *   no onUnchanged                                            → onSubmit, always
  */
 type Config<Schema extends z.ZodObject> = {
 	schema: Schema;

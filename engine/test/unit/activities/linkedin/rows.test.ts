@@ -28,19 +28,19 @@ const SCHOOL = {
 
 /** A recommendation, and one with no text, which screening leaves out but is kept. */
 const RECOMMENDATION = {
-	givenBy: "Mona Adel",
+	givenBy: "Hesham Adel",
 	givenByHeadline: "Engineering Manager at Paymob",
-	description: "I managed Sara for two years.",
+	description: "I managed Galal for two years.",
 	givenAt: "March 2024",
 };
 const EMPTY_RECOMMENDATION = { givenBy: "Omar", givenByHeadline: null };
 
-/** Sara's profile item, whole. */
+/** Galal's profile item, whole. */
 const PROFILE = {
-	publicIdentifier: "sara-ahmed",
+	publicIdentifier: "galal-ahmed",
 	headline: "Backend Engineer at Paymob",
 	about: "",
-	photo: "https://media.licdn.com/sara.jpg",
+	photo: "https://media.licdn.com/galal.jpg",
 	registeredAt: "2015-01-01T00:00:00.000Z",
 	followerCount: 812,
 	experience: [POSITION],
@@ -73,11 +73,11 @@ describe("scrapeRows", () => {
 			applicationId: APPLICATION_ID,
 			fetchedAt: FETCHED_AT,
 			profile: {
-				username: "sara-ahmed",
+				username: "galal-ahmed",
 				headline: "Backend Engineer at Paymob",
 				// An empty about says nothing, as screening reads it.
 				about: null,
-				photo: "https://media.licdn.com/sara.jpg",
+				photo: "https://media.licdn.com/galal.jpg",
 				registeredAt: Date.parse("2015-01-01T00:00:00.000Z"),
 				raw: PROFILE,
 			},
@@ -106,9 +106,9 @@ describe("scrapeRows", () => {
 			skills: [{ name: "Go", raw: { name: "Go", endorsements: 12 } }],
 			recommendations: [
 				{
-					writer: "Mona Adel",
+					writer: "Hesham Adel",
 					headline: "Engineering Manager at Paymob",
-					text: "I managed Sara for two years.",
+					text: "I managed Galal for two years.",
 					raw: RECOMMENDATION,
 				},
 				{ writer: "Omar", headline: null, text: null, raw: EMPTY_RECOMMENDATION },
@@ -132,7 +132,7 @@ describe("scrapeRows", () => {
 		const rows = scrapeRows({
 			applicationId: APPLICATION_ID,
 			fetchedAt: FETCHED_AT,
-			profile: { publicIdentifier: "sara-ahmed" },
+			profile: { publicIdentifier: "galal-ahmed" },
 			posts: [],
 			comments: [],
 		});

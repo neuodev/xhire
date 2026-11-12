@@ -10,6 +10,7 @@ import {
 	ApplicationIdSchema,
 	asOrgId,
 	asUserId,
+	isDev,
 	type JobId,
 	JobIdSchema,
 } from "@xhire/common";
@@ -18,7 +19,6 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 
 import { requireRecruiter } from "@/auth/recruiter";
-import { isDev } from "@/env";
 
 /**
  * The id an action was sent, parsed as its kind; not found otherwise.

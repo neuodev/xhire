@@ -1,8 +1,6 @@
 import { clerkClient } from "@clerk/nextjs/server";
-import type { UserId } from "@xhire/common";
+import { isDev, type UserId } from "@xhire/common";
 import { z } from "zod";
-
-import { isDev } from "@/env";
 
 /**
  * Until launch, only users with early access can use the platform. Everyone else who signs up

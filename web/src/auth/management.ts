@@ -92,7 +92,7 @@ const MAX_MEMBERS = 500;
  * Every member of the management organization, by user id, with their name and email: one call
  * to Clerk per request, however many checks and names a page needs (React's cache), so the vault
  * names who changed what without asking again.
- *   → Map { "user_2a…" → { name: "Sara Adel", email: "sara@xhire.net", imageUrl: "https://…" } }
+ *   → Map { "user_2a…" → { name: "Galal Adel", email: "galal@xhire.net", imageUrl: "https://…" } }
  */
 export const readManagement = cache(async (): Promise<Map<UserId, Person>> => {
 	/** The organization's memberships, every one in a single page (MAX_MEMBERS). */
@@ -106,7 +106,7 @@ export const readManagement = cache(async (): Promise<Map<UserId, Person>> => {
 	 * Each member as a Person by their user id: their first and last names joined (null when
 	 * they gave neither), their email, their photo. A membership Clerk gives without its user's
 	 * details is left out.
-	 *   { firstName: "Sara", lastName: null, identifier: "sara@xhire.net" } → name "Sara"
+	 *   { firstName: "Galal", lastName: null, identifier: "galal@xhire.net" } → name "Galal"
 	 */
 	return new Map(
 		data.flatMap(({ publicUserData: user }) => {

@@ -36,6 +36,8 @@ import {
 } from "@/activities/interview/technical";
 import { PLAN_FORMAT } from "@/interview/technical/request";
 
+vi.mock("@aws-sdk/client-s3", () => import("@test/s3"));
+
 /** The local bucket the engine reads and writes, set before the first read. */
 const { put, text, stubEnv } = await localBucket("xhire");
 
@@ -112,7 +114,7 @@ function serveClaude(answer: object): void {
 
 /** An application with its assessment assigned, and read as the workflow reads it. */
 async function loadAssignedApplicant() {
-	const applicationId = await application({ linkedin: "sara", locale: "en" });
+	const applicationId = await application({ linkedin: "galal", locale: "en" });
 	await models.assessments.submissions.assign({ applicationId, assignedAt: 1 });
 	return loadApplication(applicationId);
 }
@@ -162,7 +164,7 @@ describe("readTechnicalPlanSources", () => {
 	});
 
 	it("fails without retry for an application with no assessment assigned", async () => {
-		const applicant = await loadApplication(await application({ linkedin: "sara" }));
+		const applicant = await loadApplication(await application({ linkedin: "galal" }));
 
 		await expect(runReadSources(applicant)).rejects.toMatchObject({
 			type: "AssessmentNotAssigned",
@@ -520,7 +522,6 @@ describe("readTechnicalEvidence", () => {
 
 describe("judgeTechnical", () => {
 	beforeEach(() => {
-		vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "abc123");
 		vi.stubEnv("CLOUDFLARE_API_TOKEN", "cf_test");
 	});
 

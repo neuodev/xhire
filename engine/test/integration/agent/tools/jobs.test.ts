@@ -19,7 +19,6 @@ import { ToolError } from "@/agent/tools/tool";
 
 beforeAll(() => {
 	memoryDb();
-	vi.stubEnv("APP_URL", "https://xhire.net");
 });
 
 afterAll(() => {
@@ -268,7 +267,7 @@ describe("publish-job", () => {
 
 		expect(first.output).toEqual({ published: true, link: expect.any(String) });
 		if (!first.output.published) throw new Error("it should be published");
-		expect(first.output.link).toMatch(/^https:\/\/xhire\.net\/[a-z0-9]+$/iu);
+		expect(first.output.link).toMatch(/^http:\/\/localhost:3000\/[a-z0-9]+$/iu);
 		expect(shownJob(first)).toMatchObject({ status: "open" });
 		expect(again).toEqual(first);
 	});

@@ -1,5 +1,6 @@
 import path from "node:path";
 import { migratedFile } from "@test/db";
+import { CLOUDFLARE } from "@xhire/common";
 import { describe, expect, it, vi } from "vitest";
 
 /** The agents workspace, which a relative D1_FILE is resolved from. */
@@ -29,9 +30,7 @@ describe("in development", () => {
 
 describe("in production", () => {
 	it("queries D1 over Cloudflare's REST API", async () => {
-		vi.stubEnv("D1_FILE", "");
-		vi.stubEnv("D1_DATABASE_ID", "a1b2c3");
-		vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "account");
+		vi.stubEnv("NODE_ENV", "production");
 		vi.stubEnv("CLOUDFLARE_API_TOKEN", "token");
 		/** D1's answer: no rows, so no such location. */
 		const fetch = vi.fn(async () =>
@@ -45,7 +44,7 @@ describe("in production", () => {
 		const models = await freshModels();
 		expect(await models.locations.find(null, "Maadi")).toBeNull();
 		expect(fetch).toHaveBeenCalledWith(
-			"https://api.cloudflare.com/client/v4/accounts/account/d1/database/a1b2c3/query",
+			`https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE.account}/d1/database/${CLOUDFLARE.database}/query`,
 			expect.objectContaining({
 				headers: expect.objectContaining({ authorization: "Bearer token" }),
 			}),
@@ -55,7 +54,6 @@ describe("in production", () => {
 
 it("is made at the first query, so importing it needs no settings", async () => {
 	vi.stubEnv("D1_FILE", undefined);
-	vi.stubEnv("D1_DATABASE_ID", undefined);
 	const models = await freshModels();
 	await expect(models.locations.find(null, "Maadi")).rejects.toThrow();
 });

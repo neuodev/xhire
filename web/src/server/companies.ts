@@ -193,7 +193,7 @@ function membersOf(organization: Organization): number {
 
 /**
  * The first and last name, as far as the account has them:
- *   ("Sara", "Ahmed") → "Sara Ahmed"   ("Sara", null) → "Sara"   (null, null) → null
+ *   ("Galal", "Ahmed") → "Galal Ahmed"   ("Galal", null) → "Galal"   (null, null) → null
  */
 function fullName(first: string | null, last: string | null): string | null {
 	const parts = [first, last].filter((part) => part !== null && part !== "");

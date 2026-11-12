@@ -28,9 +28,7 @@ describe("in development", () => {
 
 describe("in production", () => {
 	it("queries D1 over Cloudflare's REST API, which refuses credentials it does not know", async () => {
-		vi.stubEnv("D1_FILE", "");
-		vi.stubEnv("D1_DATABASE_ID", "00000000-0000-0000-0000-000000000000");
-		vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "00000000000000000000000000000000");
+		vi.stubEnv("NODE_ENV", "production");
 		vi.stubEnv("CLOUDFLARE_API_TOKEN", "not-a-token");
 		const models = await freshModels();
 		await expect(models.locations.find(null, "Maadi")).rejects.toThrow(
@@ -41,7 +39,6 @@ describe("in production", () => {
 
 it("is made at the first query, so importing it needs no settings", async () => {
 	vi.stubEnv("D1_FILE", "");
-	vi.stubEnv("D1_DATABASE_ID", "");
 	const models = await freshModels();
 	await expect(models.locations.find(null, "Maadi")).rejects.toThrow();
 });

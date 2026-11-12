@@ -120,7 +120,7 @@ function Tiles() {
 	);
 }
 
-/** The candidate: a face on the soft grey, with her name in the corner. */
+/** The candidate: a face on the soft grey, with his name in the corner. */
 function Candidate() {
 	const tile = useTile();
 
@@ -153,7 +153,7 @@ function Candidate() {
 					color: color("ink"),
 				}}
 			>
-				{pick({ ar: "سارة", en: "Sara" })}
+				{pick({ ar: "جلال", en: "Galal" })}
 			</div>
 		</div>
 	);

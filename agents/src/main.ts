@@ -1,8 +1,12 @@
 /**
- * Xhire's agent: one LiveKit worker for every task, each a voice call with a candidate. Web
- * dispatches it into a room with metadata naming the task.
+ * Xhire's agent: one LiveKit worker for every task, each a voice call: with a candidate, for an
+ * interview, or with a member of our team, for a playground test call. Web dispatches it into a room
+ * with metadata naming the task, which decides where the call is filed (archive.ts, buildCallFolder),
+ * what its models' usage is charged to (usage.ts, loadCallUsage) and how its session is kept
+ * (interview/session.ts, or the playground's plan).
  *
- *   pnpm agents dev     connects to LiveKit (LIVEKIT_URL) and waits for dispatches
+ *   pnpm agents dev     connects to the local LiveKit (ws://localhost:7880) and waits for dispatches
+ *   node dist/main.js start   in its container, connects to wss://livekit.xhire.net likewise
  */
 import { Agent as HttpsAgent } from "node:https";
 import { fileURLToPath } from "node:url";
@@ -30,11 +34,11 @@ import * as openai from "@livekit/agents-plugin-openai";
 import * as silero from "@livekit/agents-plugin-silero";
 import {
 	AGENT_NAME,
-	type AgentMetadata,
 	AgentMetadataSchema,
 	GEMINI_MODEL,
 	type GeminiThinking,
 	geminiVoiceName,
+	hosts,
 	LIVE_MODEL,
 	type LlmModel,
 	type Locale,
@@ -55,14 +59,15 @@ import { CachedClaude } from "@/cache";
 import { captionCall } from "@/captions";
 import { config } from "@/config";
 import { dropUnansweredCalls, wrapContextNote } from "@/context";
-import { trackSession } from "@/interview/session";
+import { trackInterviewSession } from "@/interview/session";
 import { meterClaude, meterOpenAi } from "@/meter";
 import { record } from "@/recording";
+import { answerCall, FULL_LOAD, readLoad } from "@/seat";
 import { endSilentCall } from "@/silence";
 import { buildGeminiSpeech } from "@/speech";
 import { type Plan, prepareTask } from "@/tasks";
 import { GeminiSTT } from "@/transcribe";
-import { buildCallUsage, type CallUsage, readChargedParty } from "@/usage";
+import { type CallUsage, loadCallUsage } from "@/usage";
 
 /** Job processes kept booted and waiting, so a call does not wait for one to start. */
 const IDLE_PROCESSES = 1;
@@ -520,20 +525,6 @@ function buildGeminiModel({
 }
 
 /**
- * What the call's models use, recorded. A call on OpenAI's or Gemini's models records nothing:
- * model_usage has no such provider, and they are development's experiment, never billed to a job.
- */
-async function loadCallUsage(ctx: JobContext, metadata: AgentMetadata): Promise<CallUsage> {
-	if (metadata.voice.kind !== "pipeline") return () => {};
-	return buildCallUsage({
-		ctx,
-		charged: await readChargedParty(metadata.applicationId),
-		task: metadata.task,
-		models: metadata.voice,
-	});
-}
-
-/**
  * A voice call. LiveKit's turn detector hears when the user has finished; Silero's VAD lets them
  * interrupt. The reply starts on the final transcript and is dropped if the user goes on. What
  * its models use is recorded as LiveKit reports it (usage.ts).
@@ -627,9 +618,10 @@ export default defineAgent({
 		await ctx.connect();
 
 		const plan = await prepareTask(ctx, metadata);
-		const folder = buildCallFolder({ applicationId: metadata.applicationId, task: metadata.task });
+		/** The call's folder: its interview's, under its application, or its playground call's. */
+		const folder = buildCallFolder(metadata);
 
-		/** This instance of the interview's room, so a call joined again keeps files of its own. */
+		/** This instance of the call's room, so a call joined again keeps files of its own. */
 		const roomSid = await ctx.room.getSid();
 		const session = await buildVoiceSession({
 			setup: metadata.voice,
@@ -640,11 +632,13 @@ export default defineAgent({
 			usage: await loadCallUsage(ctx, metadata),
 		});
 
-		/** Kept in D1 as the call goes on, with the job waiting for its last write as it shuts down. */
-		trackSession({
+		/**
+		 * An interview's call is kept in D1 as it goes on, with the job waiting for its last write as it
+		 * shuts down. A playground call's plan keeps its own, from its start (plan.onStart below).
+		 */
+		trackInterviewSession({
+			metadata,
 			session,
-			applicationId: metadata.applicationId,
-			interviewId: metadata.interviewId,
 			roomSid,
 			onClose: (closing) => ctx.addShutdownCallback(() => closing),
 		});
@@ -667,10 +661,28 @@ export default defineAgent({
 	},
 });
 
+/**
+ * The port LiveKit's worker answers its health check on: `/` is 200 once it is registered with
+ * LiveKit, and `/worker` lists its active jobs. The agent's container waits on the first and stops
+ * on the second (containers/src/agent.ts), and agents/Dockerfile exposes it.
+ */
+const HEALTH_PORT = 8081;
+
+/**
+ * The worker, on the environment's LiveKit server (@xhire/common, hosts) rather
+ * than LIVEKIT_URL's: the CLI takes the server from its --url or LIVEKIT_URL when given, neither of
+ * which we set, and from wsURL otherwise. Its key pair it still reads from the environment. It takes
+ * only the calls seated on its container, and is full at CALLS_PER_CONTAINER of them (seat.ts).
+ */
 cli.runApp(
 	new ServerOptions({
 		agent: fileURLToPath(import.meta.url),
 		agentName: AGENT_NAME,
 		numIdleProcesses: IDLE_PROCESSES,
+		wsURL: hosts().livekit,
+		port: HEALTH_PORT,
+		requestFunc: answerCall,
+		loadFunc: readLoad,
+		loadThreshold: FULL_LOAD,
 	}),
 );

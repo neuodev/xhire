@@ -1,12 +1,14 @@
 "use client";
 
-import { useConnectionQualityIndicator, useLocalParticipant } from "@livekit/components-react";
-import { cx } from "class-variance-authority";
+/** The user's own connection in the call, as signal bars (ConnectionSignal). */
+
+import { cva } from "class-variance-authority";
 import type { ConnectionQuality } from "livekit-client";
 import { useTranslations } from "next-intl";
 import { useEffect } from "react";
 
 import { track } from "@/analytics/client";
+import { useLive } from "@/components/call/live";
 import {
 	BAR_RADIUS,
 	BAR_WIDTH,
@@ -19,14 +21,18 @@ import {
 import { Tooltip } from "@/components/common/tooltip";
 
 /**
- * Each tone's colour (signal.ts): Linear's tertiary grey while the connection holds, its "At risk"
- * amber and "Off track" red when it does not (DESIGN.md §2).
+ * The icon's box, in its tone's colour (signal.ts): Linear's tertiary grey while the connection
+ * holds, its "At risk" amber and "Off track" red when it does not (DESIGN.md §2).
  */
-const TONES: Record<Tone, string> = {
-	steady: "text-tertiary",
-	"at-risk": "text-at-risk",
-	"off-track": "text-off-track",
-};
+const icon = cva("inline-flex size-6 shrink-0 items-center justify-center", {
+	variants: {
+		tone: {
+			steady: "text-tertiary",
+			"at-risk": "text-at-risk",
+			"off-track": "text-off-track",
+		} satisfies Record<Tone, string>,
+	},
+});
 
 /**
  * The user's own connection as signal bars, in the call's corner beside the recording's chip, as
@@ -38,8 +44,7 @@ const TONES: Record<Tone, string> = {
  *   ▂··  "Connection is weak, so your voice may cut out" (amber)
  */
 export function ConnectionSignal() {
-	const { localParticipant } = useLocalParticipant();
-	const { quality } = useConnectionQualityIndicator({ participant: localParticipant });
+	const quality = useLive("connection").quality;
 	const t = useTranslations("call.connection");
 	useWeakConnectionTracking(quality);
 	const signal = readSignal(quality);
@@ -47,14 +52,7 @@ export function ConnectionSignal() {
 	const label = t(signal.level);
 	return (
 		<Tooltip content={label}>
-			<span
-				role="img"
-				aria-label={label}
-				className={cx(
-					"inline-flex size-6 shrink-0 items-center justify-center",
-					TONES[signal.tone],
-				)}
-			>
+			<span role="img" aria-label={label} className={icon({ tone: signal.tone })}>
 				<Bars lit={signal.lit} />
 			</span>
 		</Tooltip>

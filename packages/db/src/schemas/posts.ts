@@ -42,7 +42,7 @@ export const PostAuthorIdsSchema = z
 
 /**
  * An author as a published version names them: by their name as it was when it was published.
- *   { id: "user_2a…", name: "Sara Adel" }
+ *   { id: "user_2a…", name: "Galal Adel" }
  */
 export const PostAuthorSchema = z.strictObject({
 	id: UserIdSchema,

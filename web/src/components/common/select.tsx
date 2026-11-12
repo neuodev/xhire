@@ -6,6 +6,7 @@ import { Check, ChevronDown, type LucideIcon, Search, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { Skeleton } from "@/components/common/skeleton";
+import { Spinner } from "@/components/common/spinner";
 
 /** An option, with an icon drawn beside its label in the list and, once chosen, in the field. */
 export type Option = { value: string; label: string; icon?: LucideIcon };
@@ -40,6 +41,11 @@ type Props = {
 	onSearch?(query: string): void;
 	/** Edges the trigger in the error colour. */
 	invalid?: boolean;
+	/**
+	 * The choice is saving (a setting's server action): a spinner takes the chevron's place, and the
+	 * trigger waits, as a busy button does.
+	 */
+	busy?: boolean;
 	/** The trigger's height: compact (28px), or 36px as a field among text inputs. */
 	size?: "sm" | "md";
 	/** How the trigger draws itself (see selectLook): a filled chip, or a property's bare value. */
@@ -71,6 +77,7 @@ export function Select({
 	loading,
 	onSearch,
 	invalid,
+	busy,
 	size = "sm",
 	look = "field",
 	className,
@@ -95,6 +102,8 @@ export function Select({
 					id={id}
 					data-track={track}
 					aria-label={label}
+					aria-busy={busy === true}
+					disabled={busy === true}
 					aria-invalid={invalid === true}
 					className={cx(
 						selectLook({ look }),
@@ -110,7 +119,7 @@ export function Select({
 							{(option: Option | null) => <Chosen option={option} placeholder={placeholder} />}
 						</Combobox.Value>
 					</span>
-					<Chevron show={look === "field"} />
+					<TriggerEnd busy={busy === true} look={look} />
 				</Combobox.Trigger>
 				<Clear show={clearable === true} />
 			</div>
@@ -174,9 +183,13 @@ const HEIGHTS: Record<SelectLook, Record<NonNullable<Props["size"]>, string>> = 
 	property: { sm: "h-7", md: "h-9" },
 };
 
-/** The field look's chevron at the trigger's end, Linear's 10px one; a property has none. */
-function Chevron({ show }: { show: boolean }) {
-	if (!show) return null;
+/**
+ * The trigger's end: a spinner while the choice is saving (`busy`), whatever the look; otherwise the
+ * field look's chevron, Linear's 10px one, and nothing for a property.
+ */
+function TriggerEnd({ busy, look }: { busy: boolean; look: SelectLook }) {
+	if (busy) return <Spinner className="size-3 shrink-0 text-mute" />;
+	if (look !== "field") return null;
 	return <ChevronDown className="size-2.5 shrink-0 text-mute" strokeWidth={2.5} aria-hidden />;
 }
 

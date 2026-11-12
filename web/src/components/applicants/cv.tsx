@@ -6,7 +6,7 @@
  * applicant page and the candidate's application page; elsewhere on the candidate's pages, as a
  * link (candidates/cv.tsx).
  *
- *   CV   ▤ cv-sara-ahmed-2026.pdf   → the viewer over the page
+ *   CV   ▤ cv-galal-ahmed-2026.pdf   → the viewer over the page
  */
 
 import { Dialog } from "@base-ui/react/dialog";
@@ -66,7 +66,7 @@ const VALUE =
 /**
  * A CV as a property's value, on the recruiter's applicant page and the candidate's application
  * page alike: a file's icon, then its name as it was sent, opening it in place.
- *   ▤ cv-sara-ahmed-2026.pdf → the viewer over the page
+ *   ▤ cv-galal-ahmed-2026.pdf → the viewer over the page
  */
 export function CvValue({ cv }: { cv: CvFile }) {
 	return (

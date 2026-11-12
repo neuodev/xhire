@@ -71,7 +71,7 @@ const OLD = {
 	silence: null,
 	flags: [],
 	recommendations: [
-		{ writer: "Mona Adel", headline: "Engineering Manager at Paymob", text: "She led it." },
+		{ writer: "Hesham Adel", headline: "Engineering Manager at Paymob", text: "He led it." },
 		{ writer: null, headline: null, text: "Great to work with." },
 	],
 	answers: {
@@ -99,9 +99,9 @@ describe("0029_recommendation_answers", () => {
 			...OLD,
 			recommendations: [
 				{
-					writer: "Mona Adel",
+					writer: "Hesham Adel",
 					headline: "Engineering Manager at Paymob",
-					text: "She led it.",
+					text: "He led it.",
 					relationship: { "managed-directly": 0.7, senior: 0.3 },
 					quality: { relevant: 0.6, specific: 0.4 },
 				},

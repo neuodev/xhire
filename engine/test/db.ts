@@ -121,7 +121,7 @@ async function onboardCandidate({
 		},
 		locale,
 		skillIds: [],
-		cv: { key: `cvs/${userId}/cv.pdf`, name: "Sara.pdf", size: 1000, sha256: "a".repeat(64) },
+		cv: { key: `cvs/${userId}/cv.pdf`, name: "Galal.pdf", size: 1000, sha256: "a".repeat(64) },
 	});
 	if (onboarded.cv === null) throw new Error("onboarding should add the CV");
 	return onboarded.cv.id;

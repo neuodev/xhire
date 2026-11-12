@@ -1,12 +1,19 @@
+/**
+ * The engine's settings. Where each service is comes from @xhire/common (hosts.ts), by the
+ * environment NODE_ENV names: the local stack in development, *.xhire.net in production, where our
+ * Dockerfile sets NODE_ENV. Only the secrets are environment variables: locally from engine/.env
+ * (see .env.example), in production from the containers Worker, which sets them as it starts the
+ * container. loadEnvFile never overwrites a variable that is already set, so a real environment
+ * variable wins over the file.
+ *
+ *   development  config.livekit().url → ws://localhost:7880
+ *   production   config.livekit().url → wss://livekit.xhire.net
+ */
 import { existsSync } from "node:fs";
-import { once, REQUEST_MODES } from "@xhire/common";
+import { buildRedisUrl, CLOUDFLARE, hosts, isProd, once, REQUEST_MODES } from "@xhire/common";
 import { z } from "zod";
 
-/**
- * Locally the settings come from engine/.env (see .env.example); in production the containers
- * Worker sets them when it starts the container. loadEnvFile never overwrites a variable that is
- * already set, so a real environment variable wins over the file.
- */
+/** engine/.env, which only this machine has. */
 const ENV_FILE = new URL("../.env", import.meta.url);
 if (existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
 
@@ -15,101 +22,76 @@ if (existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
  * need (an API token) never stops the worker from starting, nor a test that does not use it.
  */
 export const config = {
-	/** Temporal, reached two ways: each parsed on its own, so the worker starts without `http`. */
-	temporal: {
-		/** The server's gRPC API, which the worker polls. */
-		grpc: once(() =>
-			z
-				.strictObject({
-					address: z.string().min(1),
-					/** A JWT from scripts/src/temporal-token.ts; the server rejects every call without one. */
-					apiKey: z.string().min(1),
-					/** On unless "false": production reaches Temporal through TLS, the local stack is plaintext. */
-					tls: z
-						.enum(["true", "false"])
-						.default("true")
-						.transform((value) => value === "true"),
-				})
-				.parse({
-					address: process.env.TEMPORAL_ADDRESS,
-					apiKey: process.env.TEMPORAL_API_KEY,
-					tls: process.env.TEMPORAL_TLS,
-				}),
-		),
-		/** The server's HTTP API, as web and the agents reach it, for a workflow signalling another. */
-		http: once(() =>
-			z
-				.strictObject({ url: z.url({ protocol: /^https?$/ }), apiKey: z.string().min(1) })
-				.parse({ url: process.env.TEMPORAL_HTTP_URL, apiKey: process.env.TEMPORAL_API_KEY }),
-		),
-	},
-
 	/**
-	 * Cloudflare's REST API: Workers AI (Clef), Email Sending and, in production, D1. The token
-	 * needs the Workers AI Read, Email Sending Edit and D1 Edit permissions; R2 is reached over its
-	 * S3 API (config.r2).
+	 * Temporal: its gRPC API, which the worker polls, its HTTP API, which the job workflow starts
+	 * its applications' through, whether gRPC is behind TLS, and the JWT every call presents (from
+	 * scripts/src/temporal-token.ts):
+	 *   development → { grpc: "localhost:7233", http: "http://localhost:7243", tls: false, apiKey }
+	 *   production  → { grpc: "temporal.xhire.net:443", http: "https://temporal.xhire.net", tls: true, apiKey }
 	 */
-	cloudflare: once(() =>
-		z.strictObject({ accountId: z.string().min(1), token: z.string().min(1) }).parse({
-			accountId: process.env.CLOUDFLARE_ACCOUNT_ID,
-			token: process.env.CLOUDFLARE_API_TOKEN,
-		}),
-	),
+	temporal: once(() => ({
+		...hosts().temporal,
+		apiKey: z.string().min(1).parse(process.env.TEMPORAL_API_KEY),
+	})),
 
 	/**
-	 * Where the models' queries run: the D1 database over its REST API in production
-	 * (D1_DATABASE_ID), or in development the SQLite file `pnpm web dev` keeps its local D1 in
-	 * (D1_FILE). Exactly one is set.
+	 * Cloudflare's REST API: Workers AI (Clef), Email Sending and, in production, D1, on our
+	 * account (CLOUDFLARE.account). The token needs the Workers AI Read, Email Sending Edit and D1
+	 * Edit permissions; R2 is reached over its S3 API (config.r2).
+	 */
+	cloudflare: once(() => ({
+		accountId: CLOUDFLARE.account,
+		token: z.string().min(1).parse(process.env.CLOUDFLARE_API_TOKEN),
+	})),
+
+	/**
+	 * Where the models' queries run (database.ts), by the environment:
+	 *   production   → D1 over its REST API: { kind: "remote", databaseId: "2d45adc9-…" }
+	 *   development  → the SQLite file `pnpm web dev` keeps its local D1 in, D1_FILE, which
+	 *                  ./start.sh fills in, as wrangler names it by a hash:
+	 *                  { kind: "local", file: "../web/.wrangler/state/v3/d1/…/9f3c….sqlite" }
+	 * Development without D1_FILE fails here, as there is no database to reach.
 	 */
 	database: once(() =>
 		z
-			.union([
+			.discriminatedUnion("kind", [
 				z.strictObject({ kind: z.literal("remote"), databaseId: z.string().min(1) }),
 				z.strictObject({ kind: z.literal("local"), file: z.string().min(1) }),
 			])
-			.parse(databaseSettings()),
+			.parse(readDatabaseSettings()),
 	),
 
 	/**
-	 * The R2 bucket web keeps its files in (R2_BUCKET, web's wrangler.jsonc), over R2's S3 API
-	 * (clients/r2.ts): the CVs the engine reads, the prompts and plans it writes, and the Temporal
-	 * payloads too large for a run's history (codec/). In production R2's own endpoint, with an
-	 * R2 API token's S3 keys; locally r2dev, which serves that API over web's local bucket and
-	 * takes any keys.
+	 * The R2 bucket web keeps its files in (CLOUDFLARE.bucket), over R2's S3 API (clients/r2.ts):
+	 * the CVs the engine reads, the prompts and plans it writes, and the Temporal payloads too large
+	 * for a run's history (codec/). In production R2's own endpoint, with an R2 API token's S3
+	 * keys; locally r2dev, which serves that API over web's local bucket and takes any keys:
+	 *   development → http://localhost:9100, bucket xhire
 	 */
-	r2: once(() =>
-		z
-			.strictObject({
-				endpoint: z.url(),
-				accessKeyId: z.string().min(1),
-				secretAccessKey: z.string().min(1),
-				bucket: z.string().min(1),
-			})
+	r2: once(() => ({
+		endpoint: hosts().r2,
+		bucket: CLOUDFLARE.bucket,
+		...z
+			.strictObject({ accessKeyId: z.string().min(1), secretAccessKey: z.string().min(1) })
 			.parse({
-				endpoint: process.env.R2_S3_ENDPOINT,
 				accessKeyId: process.env.R2_ACCESS_KEY_ID,
 				secretAccessKey: process.env.R2_SECRET_ACCESS_KEY,
-				bucket: process.env.R2_BUCKET,
 			}),
-	),
+	})),
 
 	/**
-	 * LiveKit's server API (clients/livekit.ts), which the engine reads the interviews' rooms from:
-	 * the local server, or the VPS's in production, with an API key pair.
+	 * LiveKit's server API (clients/livekit.ts), which the engine reads the interviews' rooms from,
+	 * with an API key pair:
+	 *   development → ws://localhost:7880
+	 *   production  → wss://livekit.xhire.net
 	 */
-	livekit: once(() =>
-		z
-			.strictObject({
-				url: z.string().min(1),
-				apiKey: z.string().min(1),
-				apiSecret: z.string().min(1),
-			})
-			.parse({
-				url: process.env.LIVEKIT_URL,
-				apiKey: process.env.LIVEKIT_API_KEY,
-				apiSecret: process.env.LIVEKIT_API_SECRET,
-			}),
-	),
+	livekit: once(() => ({
+		url: hosts().livekit,
+		...z.strictObject({ apiKey: z.string().min(1), apiSecret: z.string().min(1) }).parse({
+			apiKey: process.env.LIVEKIT_API_KEY,
+			apiSecret: process.env.LIVEKIT_API_SECRET,
+		}),
+	})),
 
 	/**
 	 * Claude (clients/anthropic.ts), and how requests reach it (ANTHROPIC_MODE): through the
@@ -132,21 +114,22 @@ export const config = {
 
 	/**
 	 * Redis, which keeps offloaded payloads close for the replays that read them again
-	 * (codec/cache.ts): redis:// locally, rediss:// with a password on the VPS.
+	 * (codec/cache.ts), as a URL from its host and REDIS_PASSWORD (buildRedisUrl), which only the
+	 * VPS's has and .env leaves empty:
+	 *   development, ""      → redis://localhost:6379
+	 *   production, "s3cret" → rediss://:s3cret@redis.xhire.net:6380
 	 */
-	redis: once(() =>
-		z
-			.strictObject({ url: z.string().regex(/^rediss?:\/\//u) })
-			.parse({ url: process.env.REDIS_URL }),
-	),
+	redis: once(() => ({
+		url: buildRedisUrl(hosts().redis, z.string().parse(process.env.REDIS_PASSWORD)),
+	})),
 
 	/**
-	 * The web app's public origin, as web's APP_URL: the agent hands recruiters the links to
-	 * their jobs on it (https://xhire.net/<code>), and emails link candidates to their pages.
+	 * The web app's public origin: the agent hands recruiters the links to their jobs on it, and
+	 * emails link candidates to their pages:
+	 *   development → http://localhost:3000/<code>
+	 *   production  → https://xhire.net/<code>
 	 */
-	app: once(() =>
-		z.strictObject({ url: z.url({ protocol: /^https?$/u }) }).parse({ url: process.env.APP_URL }),
-	),
+	app: once(() => ({ url: hosts().app })),
 
 	/**
 	 * Clerk's Backend API (clients/clerk.ts), which holds people's names and emails: the agent
@@ -160,14 +143,14 @@ export const config = {
 
 	/**
 	 * The agent's live stream (@xhire/workflows, stream.ts), which the agent's pages watch as it
-	 * writes: web's Worker (https://xhire.net), or locally web's explorer (http://localhost:8787);
-	 * and the secret web shares with the engine to publish to it.
+	 * writes, and the secret web shares with the engine to publish to it:
+	 *   development → web's explorer, http://localhost:8787
+	 *   production  → web's Worker, https://xhire.net
 	 */
-	stream: once(() =>
-		z
-			.strictObject({ url: z.url({ protocol: /^https?$/u }), secret: z.string().min(1) })
-			.parse({ url: process.env.STREAM_URL, secret: process.env.STREAM_SECRET }),
-	),
+	stream: once(() => ({
+		url: hosts().stream,
+		secret: z.string().min(1).parse(process.env.STREAM_SECRET),
+	})),
 
 	/** Apify runs the LinkedIn scrapers (activities/linkedin). */
 	apify: once(() =>
@@ -183,9 +166,14 @@ export const config = {
 	),
 };
 
-/** D1_FILE wins locally; without it, or left empty in .env, the remote database. */
-function databaseSettings() {
-	const file = process.env.D1_FILE;
-	if (file) return { kind: "local", file };
-	return { kind: "remote", databaseId: process.env.D1_DATABASE_ID };
+/**
+ * The database's settings, by the environment, before they are parsed (config.database): D1 in
+ * production, and the local file in development, which D1_FILE names:
+ *   production                   → { kind: "remote", databaseId: "2d45adc9-…" }
+ *   development, D1_FILE=…sqlite → { kind: "local", file: "…sqlite" }
+ *   development, D1_FILE unset   → { kind: "local", file: undefined }, which fails the parse
+ */
+function readDatabaseSettings() {
+	if (isProd()) return { kind: "remote", databaseId: CLOUDFLARE.database };
+	return { kind: "local", file: process.env.D1_FILE };
 }

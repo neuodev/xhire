@@ -84,6 +84,12 @@ export {
 	scrapeLinkedinPosts,
 	scrapeLinkedinProfile,
 } from "@/activities/linkedin";
+export {
+	failPlaygroundCall,
+	markPlaygroundRecorded,
+	readPlaygroundCall,
+	savePlaygroundVideo,
+} from "@/activities/playground";
 export { saveScore } from "@/activities/scoring";
 export { recordUsage } from "@/activities/usage";
 

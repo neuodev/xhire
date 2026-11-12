@@ -76,7 +76,7 @@ add_missing() {
 
 # Every workspace's env file, after the example it is made from on the first run, and which gets
 # any setting added to the example since. Each setting comes from one of three places: its
-# example, which holds the local stack's values (its URLs, LiveKit's dev keys); the vault, which
+# example, which holds the local stack's values (LiveKit's dev keys, r2dev's); the vault, which
 # holds only the keys to outside services (Clerk, Anthropic, …); or this machine, which makes its
 # own secrets below.
 ENV_FILES=(
@@ -215,13 +215,23 @@ for dir in engine agents; do
 	fi
 done
 
-# The engine reaches web's local R2 bucket through r2dev's S3 API, and caches Temporal payloads
-# in the compose Redis. Filled in for an engine/.env made before it did (see .env.example).
-if [[ -z "$(get_env engine/.env R2_BUCKET)" ]]; then
-	set_env engine/.env R2_BUCKET xhire
-fi
-if [[ -z "$(get_env engine/.env R2_S3_ENDPOINT)" ]]; then
-	set_env engine/.env R2_S3_ENDPOINT http://localhost:9100
+# Where the services are is no setting: every workspace reads it from @xhire/common's hosts.ts. The
+# addresses an env file made before kept are taken out, so none is left to mislead.
+for file in engine/.env agents/.env web/.env.development.local containers/.dev.vars; do
+	[[ -f "$file" ]] || continue
+	for name in LIVEKIT_URL TEMPORAL_ADDRESS TEMPORAL_HTTP_URL TEMPORAL_TLS REDIS_URL REDIS_ADDRESS \
+		REDIS_TLS R2_S3_ENDPOINT R2_BUCKET APP_URL STREAM_URL CONTAINERS_URL CLOUDFLARE_ACCOUNT_ID \
+		D1_DATABASE_ID; do
+		if grep -q "^$name=" "$file"; then
+			grep -v "^$name=" "$file" >"$file.tmp"
+			mv "$file.tmp" "$file"
+		fi
+	done
+done
+
+# The engine reaches web's local R2 bucket through r2dev's S3 API, which takes any keys. Filled in
+# for an engine/.env made before it did (see .env.example).
+if [[ -z "$(get_env engine/.env R2_ACCESS_KEY_ID)" ]]; then
 	set_env engine/.env R2_ACCESS_KEY_ID devkey
 	set_env engine/.env R2_SECRET_ACCESS_KEY secret
 fi
@@ -232,13 +242,9 @@ if [[ -z "$(get_env scripts/.env R2_ACCESS_KEY_ID)" ]]; then
 	set_env scripts/.env R2_ACCESS_KEY_ID devkey
 	set_env scripts/.env R2_SECRET_ACCESS_KEY secret
 fi
-if [[ -z "$(get_env engine/.env REDIS_URL)" ]]; then
-	set_env engine/.env REDIS_URL redis://localhost:6379
-fi
-# The engine reads the interviews' rooms and recordings from the compose LiveKit. Filled in for an
-# engine/.env made before it did (see .env.example).
-if [[ -z "$(get_env engine/.env LIVEKIT_URL)" ]]; then
-	set_env engine/.env LIVEKIT_URL ws://localhost:7880
+# The engine reads the interviews' rooms and recordings from the compose LiveKit, with its dev key
+# pair. Filled in for an engine/.env made before it did (see .env.example).
+if [[ -z "$(get_env engine/.env LIVEKIT_API_KEY)" ]]; then
 	set_env engine/.env LIVEKIT_API_KEY devkey
 	set_env engine/.env LIVEKIT_API_SECRET secret
 fi

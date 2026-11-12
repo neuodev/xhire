@@ -35,17 +35,16 @@ export class Redis {
 	disconnect = vi.fn();
 }
 
-/** Points the engine's settings at values that reach nothing: D1_FILE empty picks the remote D1. */
+/**
+ * Gives the engine the secrets a worker starts with, in production, so its database is D1 over
+ * the REST API, which nothing calls until an activity runs: development's would open web's local
+ * file. Temporal and Redis are the fakes above, so production's hosts are never reached.
+ */
 export function stubWorkerEnv(): void {
-	vi.stubEnv("TEMPORAL_ADDRESS", "localhost:7233");
+	vi.stubEnv("NODE_ENV", "production");
 	vi.stubEnv("TEMPORAL_API_KEY", "key");
-	vi.stubEnv("REDIS_URL", "redis://localhost:6379");
-	vi.stubEnv("R2_S3_ENDPOINT", "http://localhost:9100");
+	vi.stubEnv("REDIS_PASSWORD", "secret");
 	vi.stubEnv("R2_ACCESS_KEY_ID", "devkey");
 	vi.stubEnv("R2_SECRET_ACCESS_KEY", "secret");
-	vi.stubEnv("R2_BUCKET", "xhire");
-	vi.stubEnv("D1_FILE", "");
-	vi.stubEnv("D1_DATABASE_ID", "database");
-	vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "account");
 	vi.stubEnv("CLOUDFLARE_API_TOKEN", "token");
 }

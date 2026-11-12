@@ -20,7 +20,7 @@ export type JobTab = "overview" | "assessment" | "question" | "applicants";
  * `question`), and its applicants with their count; then, at the bar's end, the page's own
  * controls (`children`: the applicants' search and order).
  *
- *   (Overview) (Assessment) (Applicants 12)                        [⌕ Sara    ] [Newest ⌄]
+ *   (Overview) (Assessment) (Applicants 12)                        [⌕ Galal   ] [Newest ⌄]
  *   ──────────────────────────────────────────────────────────────────────────────────────
  */
 export function JobTabs({

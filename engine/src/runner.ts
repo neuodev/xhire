@@ -24,9 +24,9 @@ export async function runWorker({
 	const payloads = payloadCodec();
 
 	/** The connection to the server, over TLS unless the settings say otherwise. */
-	const temporal = config.temporal.grpc();
+	const temporal = config.temporal();
 	const connection = await NativeConnection.connect({
-		address: temporal.address,
+		address: temporal.grpc,
 		apiKey: temporal.apiKey,
 		tls: temporal.tls,
 	});
@@ -38,7 +38,7 @@ export async function runWorker({
 		namespace: TEMPORAL_NAMESPACE,
 		/**
 		 * What Temporal's history and pollers list show for this worker: the build, and the
-		 * container, whose hostname is new each time one starts. engine-v1@7f3c2a….
+		 * container, whose hostname is new each time one starts. engine-main-v1@7f3c2a….
 		 */
 		identity: `${deployment}-${BUILD_ID}@${hostname()}`,
 		dataConverter: { payloadCodecs: [payloads.codec] },

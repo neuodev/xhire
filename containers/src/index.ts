@@ -4,8 +4,11 @@ import type { z } from "zod";
 import type { EngineContainer } from "@/container";
 import { type Env, invokeRequestSchema, wakeEgressSchema } from "@/types";
 
-export { EngineContainer, EngineMediaV1, EngineV1 } from "@/container";
+export { EngineContainer, EngineMainV1, EngineMediaV1 } from "@/container";
 export { EgressContainer } from "@/egress";
+export { VoiceAgentContainer } from "@/voice/container";
+export { VoiceAgentPool } from "@/voice/pool";
+export { VoiceAgentSeats } from "@/voice/seats";
 
 /** Our agent's route, to wake an interview's Egress; every other POST is the compute provider's. */
 const EGRESS_PATH = "/egress";
@@ -16,7 +19,7 @@ const EGRESS_PATH = "/egress";
  * means adding a row here alongside wrangler.jsonc and Env.
  */
 const containerBindings = new Map<string, (env: Env) => DurableObjectNamespace<EngineContainer>>([
-	["ENGINE_V1", (env) => env.ENGINE_V1],
+	["ENGINE_MAIN_V1", (env) => env.ENGINE_MAIN_V1],
 	["ENGINE_MEDIA_V1", (env) => env.ENGINE_MEDIA_V1],
 ]);
 

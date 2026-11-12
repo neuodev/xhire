@@ -2,7 +2,7 @@ import { session } from "@test/agent";
 import { localBucket } from "@test/bucket";
 import { type Answer, streamedAnswer } from "@test/claude";
 import { memoryDb } from "@test/db";
-import { newEventId, type SessionId } from "@xhire/common";
+import { HOSTS_BY_ENVIRONMENT, newEventId, type SessionId } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import type { AgentEvent } from "@xhire/db/schemas";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,6 +16,8 @@ import {
 	viewPage,
 } from "@/activities/agent";
 
+vi.mock("@aws-sdk/client-s3", () => import("@test/s3"));
+
 /** The local bucket each turn's request is kept in. */
 const { text, stubEnv } = await localBucket("xhire");
 
@@ -23,8 +25,8 @@ beforeAll(() => {
 	memoryDb();
 });
 
-/** Where the test's live stream is. */
-const STREAM_URL = "http://localhost:8787";
+/** Where the live stream is in development, which tests run in: http://localhost:8787. */
+const STREAM_URL = HOSTS_BY_ENVIRONMENT.development.stream;
 
 /**
  * Stands in for Claude, which answers with `answer` streamed, and the live stream, which takes
@@ -55,8 +57,6 @@ function published(fetch: ReturnType<typeof serve>): unknown[] {
 beforeEach(() => {
 	stubEnv();
 	vi.stubEnv("ANTHROPIC_API_KEY", "anthropic-key");
-	vi.stubEnv("APP_URL", "https://xhire.net");
-	vi.stubEnv("STREAM_URL", STREAM_URL);
 	vi.stubEnv("STREAM_SECRET", "stream-secret");
 	serve();
 });

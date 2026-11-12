@@ -121,7 +121,7 @@ describe("Applications.apply", () => {
 		const other = await cvs.add({
 			userId,
 			key: `cvs/${userId}/second.pdf`,
-			file: { name: "Sara - Frontend.pdf", size: 1000, sha256: newSha256() },
+			file: { name: "Galal - Frontend.pdf", size: 1000, sha256: newSha256() },
 		});
 		if (other === null) throw new Error("a new file should be added");
 
@@ -155,7 +155,7 @@ describe("Applications.apply", () => {
 		await cvs.add({
 			userId,
 			key: `cvs/${userId}/second.pdf`,
-			file: { name: "Sara - Frontend.pdf", size: 1000, sha256: newSha256() },
+			file: { name: "Galal - Frontend.pdf", size: 1000, sha256: newSha256() },
 		});
 		const applied = await applications.apply({ userId, jobId: open.id, cvId: cv.id, salary });
 
@@ -179,7 +179,7 @@ describe("Applications.list and view", () => {
 		expect(list.map((application) => application.jobId)).toEqual([second.id, first.id]);
 		expect(list.at(1)).toMatchObject({
 			...applied,
-			cvName: "Sara.pdf",
+			cvName: "Galal.pdf",
 			job: {
 				id: first.id,
 				code: first.code,
@@ -423,11 +423,11 @@ describe("Applications.viewForOrg and cvForOrg", () => {
 			...salary,
 			experienceYears: 3,
 			phone: "+201001234567",
-			github: "sara-ahmed",
+			github: "galal-ahmed",
 			linkedin: null,
 			portfolio: null,
 			cvId: cv.id,
-			cvName: "Sara.pdf",
+			cvName: "Galal.pdf",
 		});
 		expect(viewed?.skills.map(({ id }) => id)).toEqual([typescript.id, react.id]);
 		expect(await applications.cvForOrg(ref)).toEqual(cv);
@@ -440,14 +440,14 @@ describe("Applications.viewForOrg and cvForOrg", () => {
 		await cvs.add({
 			userId: applied.userId,
 			key: `cvs/${applied.userId}/second.pdf`,
-			file: { name: "Sara - Frontend.pdf", size: 1000, sha256: newSha256() },
+			file: { name: "Galal - Frontend.pdf", size: 1000, sha256: newSha256() },
 		});
 		await cvs.remove(applied.userId, applied.cv.id);
 		const ref = { orgId, jobId: open.id, id: applied.id };
 
 		expect(await applications.viewForOrg(ref)).toMatchObject({
 			cvId: applied.cv.id,
-			cvName: "Sara.pdf",
+			cvName: "Galal.pdf",
 		});
 		expect(await applications.cvForOrg(ref)).toMatchObject({
 			id: applied.cv.id,

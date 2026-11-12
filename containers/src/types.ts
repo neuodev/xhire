@@ -3,26 +3,22 @@ import { z } from "zod";
 
 import type { EngineContainer } from "@/container";
 import type { EgressContainer } from "@/egress";
+import type { VoiceAgentContainer } from "@/voice/container";
+import type { VoiceAgentPool } from "@/voice/pool";
 
-/** This Worker's settings, its secrets (set with `wrangler secret put`) and its containers' bindings. */
+/**
+ * This Worker's secrets (set with `wrangler secret put`, locally .dev.vars) and its containers'
+ * bindings. Where every service is, and the account, database and bucket, are not settings:
+ * @xhire/common's hosts and CLOUDFLARE.
+ */
 export interface Env {
 	/** What Temporal's Worker Controller (its cloudflare-container compute provider) presents. */
 	WORKER_CONTROLLER_TOKEN: string;
 
-	/** Temporal's gRPC API, which the engine's workers poll. */
-	TEMPORAL_ADDRESS: string;
-	/** Temporal's HTTP API, for the job workflow starting its applications'. */
-	TEMPORAL_HTTP_URL: string;
 	/** The JWT the engine presents to Temporal (scripts/src/temporal-token.ts). */
 	TEMPORAL_API_KEY: string;
 
-	/** The account of D1, R2 and Workers AI, passed on to the engine (engine/src/config.ts). */
-	CLOUDFLARE_ACCOUNT_ID: string;
-	/** The D1 database the engine queries. */
-	D1_DATABASE_ID: string;
-	/** The bucket the engine reads and writes, its payload codec's included. */
-	R2_BUCKET: string;
-	/** The engine's token for Cloudflare's REST API. */
+	/** The engine's token for Cloudflare's REST API: D1, Workers AI and Email Sending. */
 	CLOUDFLARE_API_TOKEN: string;
 	/** The engine's token for Apify. */
 	APIFY_TOKEN: string;
@@ -31,48 +27,55 @@ export interface Env {
 	/** The engine's key for Claude, reached through the Batch API, as ANTHROPIC_MODE is left unset. */
 	ANTHROPIC_API_KEY: string;
 
-	/** The web app's origin, which the agent links its jobs on. */
-	APP_URL: string;
 	/** Clerk's secret key, web's, for applicants' names. */
 	CLERK_SECRET_KEY: string;
-	/** Web's live stream of the agent's sessions. */
-	STREAM_URL: string;
-	/** The secret web shares with the engine, to publish to that stream. */
+	/** The secret web shares with the engine, to publish to web's live stream of the agent's sessions. */
 	STREAM_SECRET: string;
 
 	/**
 	 * One binding per live Worker Deployment Version, named UPPER_SNAKE of
-	 * <deployment>-<build>. Adding a version means adding it here, in wrangler.jsonc,
-	 * and in the containerBindings map.
+	 * <deployment>-<build>: engine-main and v1 → ENGINE_MAIN_V1. Adding a version means adding it
+	 * here, in wrangler.jsonc, and in the containerBindings map.
 	 */
-	ENGINE_V1: DurableObjectNamespace<EngineContainer>;
+	ENGINE_MAIN_V1: DurableObjectNamespace<EngineContainer>;
 	/** The engine-media worker's version of the same build. */
 	ENGINE_MEDIA_V1: DurableObjectNamespace<EngineContainer>;
 
 	/** What our LiveKit agent presents to POST /egress, so neither caller can act as the other. */
 	EGRESS_TOKEN: string;
 
-	/** LiveKit's server, which Egress records (src/egress.ts). */
-	LIVEKIT_URL: string;
-	/** LiveKit's key. */
+	/** LiveKit's key, which Egress and the engine sign with. */
 	LIVEKIT_API_KEY: string;
 	/** LiveKit's secret. */
 	LIVEKIT_API_SECRET: string;
-	/** The Redis LiveKit hands recordings over, host:port. */
-	REDIS_ADDRESS: string;
-	/** That Redis's password. */
+	/** The password of the Redis LiveKit hands recordings over, and the engine caches in; empty locally. */
 	REDIS_PASSWORD: string;
-	/** "true" when that Redis is behind TLS, as on the VPS. */
-	REDIS_TLS: string;
-	/** The bucket's S3 API: R2's in production, r2dev's locally. */
-	R2_S3_ENDPOINT: string;
-	/** An R2 API token's key, with Object Read & Write on R2_BUCKET. */
+	/** An R2 API token's key, with Object Read & Write on the `xhire` bucket. */
 	R2_ACCESS_KEY_ID: string;
 	/** That token's secret. */
 	R2_SECRET_ACCESS_KEY: string;
 
 	/** One Egress container per interview, named by its LiveKit room. */
 	EGRESS: DurableObjectNamespace<EgressContainer>;
+
+	/**
+	 * Our voice agent's keys, passed on to its containers (voice/container.ts) beside LiveKit's, R2's, Temporal's,
+	 * Cloudflare's, Claude's and EGRESS_TOKEN above: ElevenLabs', OpenAI's, the Gemini API's,
+	 * Vertex AI's, and the AI Gateway's token for the open-weight LLMs on Workers AI.
+	 */
+	ELEVEN_API_KEY: string;
+	OPENAI_API_KEY: string;
+	GEMINI_API_KEY: string;
+	VERTEX_API_KEY: string;
+	AI_GATEWAY_TOKEN: string;
+
+	/**
+	 * The voice agent containers, voice-agent-0 to voice-agent-19, each holding up to
+	 * CALLS_PER_CONTAINER calls.
+	 */
+	VOICE_AGENTS: DurableObjectNamespace<VoiceAgentContainer>;
+	/** The one pool that seats calls on them, named "pool" (voice/pool.ts). */
+	VOICE_AGENT_POOL: DurableObjectNamespace<VoiceAgentPool>;
 }
 
 /**
@@ -92,7 +95,7 @@ export const invokeRequestSchema = z
 	.object({
 		/** The Temporal namespace. */
 		namespace: z.string().min(1),
-		/** The Worker Deployment: engine or engine-media. */
+		/** The Worker Deployment: engine-main or engine-media. */
 		deployment: z.string().min(1),
 		/** The build: v1. */
 		build_id: z.string().min(1),

@@ -18,6 +18,7 @@ describe("the engine-media worker", () => {
 				maxConcurrentActivityTaskExecutions: 1,
 				activities: expect.objectContaining({
 					storeSlate: expect.any(Function),
+					storeUserSlate: expect.any(Function),
 					planVideo: expect.any(Function),
 					renderSegment: expect.any(Function),
 					renderAudio: expect.any(Function),

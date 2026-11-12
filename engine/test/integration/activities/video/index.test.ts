@@ -7,7 +7,13 @@ import { promisify } from "node:util";
 import { MockActivityEnvironment } from "@temporalio/testing";
 import { localBucket } from "@test/bucket";
 import { application, memoryDb } from "@test/db";
-import { ApplicationIdSchema, safe, storage } from "@xhire/common";
+import {
+	ApplicationIdSchema,
+	PlaygroundCallIdSchema,
+	safe,
+	storage,
+	UserIdSchema,
+} from "@xhire/common";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -16,11 +22,14 @@ import {
 	renderAudio,
 	renderSegment,
 	storeSlate,
+	storeUserSlate,
 } from "@/activities/video";
 import { buildSlate } from "@/video/marks";
 import { FPS, TimelineSchema } from "@/video/timeline";
 
 const execFileAsync = promisify(execFile);
+
+vi.mock("@aws-sdk/client-s3", () => import("@test/s3"));
 
 /** The local bucket the engine reads and writes, set before the first read. */
 const { put, bytes, text, stubEnv } = await localBucket("xhire");
@@ -283,6 +292,41 @@ describe("storeSlate", () => {
 
 		const slate = text(storage.applications.interviews.video.slate(SLATE_FOLDER));
 		expect(slate).toContain('href=""');
+		expect(slate).toContain(">Galal</text>");
+	});
+
+	it("fails without retry for an application that is not kept", async () => {
+		const stored = await safe(
+			runActivity(storeSlate, { applicationId: MISSING_APPLICATION, folder: SLATE_FOLDER }),
+		);
+
+		expect(stored.error()).toMatchObject({ type: "ApplicationNotFound", nonRetryable: true });
+	});
+});
+
+/** An application no row is kept for. */
+const MISSING_APPLICATION = ApplicationIdSchema.parse("9d3c1b7a-2e4f-4a6b-8c1d-5e7f9a0b2c3d");
+
+/** The folder of a playground call, whose slate is its tester's. */
+const CALL_FOLDER = storage.playground.folder(
+	PlaygroundCallIdSchema.parse("5d1c8e2a-7b3f-4c9d-a1e6-0f2b4d6c8a9e"),
+);
+
+/** The member of our team who tested the call. */
+const TESTER = UserIdSchema.parse("user_2ZGalalTester000000000000a");
+
+describe("storeUserSlate", () => {
+	beforeEach(() => vi.stubEnv("CLERK_SECRET_KEY", "sk_test"));
+
+	afterEach(() => vi.restoreAllMocks());
+
+	it("keeps the tester's photo and name in the call's folder", async () => {
+		fakeClerk("image/png");
+
+		await runActivity(storeUserSlate, { userId: TESTER, folder: CALL_FOLDER });
+
+		const slate = text(storage.applications.interviews.video.slate(CALL_FOLDER));
+		expect(slate).toContain('href="data:image/png;base64,/9j/4A=="');
 		expect(slate).toContain(">Galal</text>");
 	});
 });

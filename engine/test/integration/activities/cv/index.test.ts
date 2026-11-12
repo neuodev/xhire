@@ -10,6 +10,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { judgeCv, readCv } from "@/activities/cv";
 import { cvQuestions, QUESTION } from "@/cv/questions";
 
+vi.mock("@aws-sdk/client-s3", () => import("@test/s3"));
+
 /** The local bucket the engine reads from, as `pnpm web dev` keeps it, set before the first read. */
 const { put, text, stubEnv } = await localBucket("xhire");
 
@@ -18,7 +20,6 @@ const APPLICATION = ApplicationIdSchema.parse("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6
 
 beforeAll(() => {
 	stubEnv();
-	vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "account");
 	vi.stubEnv("CLOUDFLARE_API_TOKEN", "cloudflare-token");
 });
 
@@ -31,15 +32,15 @@ afterAll(() => {
 });
 
 /** A one-page CV, read. */
-const cv = document("Sara Ahmed\nSenior Backend Engineer at Paymob, 2021 to 2024");
+const cv = document("Galal Ahmed\nSenior Backend Engineer at Paymob, 2021 to 2024");
 
 describe("readCv", () => {
 	it("fetches the CV from the bucket and reads it", async () => {
-		const bytes = pdf({ pages: [["Sara Ahmed", "Senior Backend Engineer"]] });
+		const bytes = pdf({ pages: [["Galal Ahmed", "Senior Backend Engineer"]] });
 		put("cvs/user_2Z/cv.pdf", bytes);
 
 		expect(await readCv("cvs/user_2Z/cv.pdf")).toMatchObject({
-			text: "Sara Ahmed\nSenior Backend Engineer",
+			text: "Galal Ahmed\nSenior Backend Engineer",
 			pages: 1,
 			bytes: bytes.byteLength,
 		});

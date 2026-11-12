@@ -34,12 +34,20 @@
 	},
 	"video": {
 		"label": "Xhire explained",
+		"player": "Video player",
 		"play": "Play the video",
 		"pause": "Pause the video",
 		"mute": "Mute",
 		"unmute": "Unmute",
 		"seek": "Position",
-		"fullscreen": "Full screen"
+		"fullscreen": "Full screen",
+		"exitFullscreen": "Exit full screen",
+		"volume": "Volume",
+		"speed": "Playback speed",
+		"or": "or",
+		"download": "Download",
+		"pip": "Picture in picture",
+		"file": "xhire.mp4"
 	},
 	"journey": {
 		"eyebrow": "How it works",
@@ -99,8 +107,8 @@
 		},
 		"shortlist": "Shortlist",
 		"best": "Best",
-		"offer": "Send Mariam the offer",
-		"sent": "Offer sent to Mariam",
+		"offer": "Send Mazen the offer",
+		"sent": "Offer sent to Mazen",
 		"meter": {
 			"applied": "applied",
 			"call": "screened",
@@ -109,20 +117,20 @@
 			"best": "best"
 		},
 		"people": {
-			"mariam": {
-				"name": "Mariam Hassan",
+			"mazen": {
+				"name": "Mazen Hassan",
 				"reason": "Best task solution and clearest interview answers"
 			},
-			"sara": {
-				"name": "Sara Adel",
+			"galal": {
+				"name": "Galal Adel",
 				"reason": "Strongest projects on GitHub"
 			},
 			"youssef": {
 				"name": "Youssef Tarek",
 				"reason": "Long experience with Node.js"
 			},
-			"nada": {
-				"name": "Nada Samy",
+			"nader": {
+				"name": "Nader Samy",
 				"reason": "Strong system design answers"
 			},
 			"karim": {
@@ -221,7 +229,8 @@
 		"blogTokens": "Publishing tokens",
 		"vaultTokens": "Tokens",
 		"vaultWorkspaces": "Workspaces",
-		"vaultLog": "Access log"
+		"vaultLog": "Access log",
+		"testCalls": "Test calls"
 	},
 	"openings": {
 		"title": "Jobs",
@@ -387,6 +396,56 @@
 		}
 	},
 	"admin": {
+		"playground": {
+			"call": {
+				"title": "Test call",
+				"list": "Test calls",
+				"new": "New test call",
+				"empty": "No test calls yet. Start one to check the assistant, its recording and its video.",
+				"voice": "Voice",
+				"progress": "Steps",
+				"recording": "Video",
+				"language": "Language",
+				"languages": { "ar": "Arabic", "en": "English" },
+				"start": "Start call",
+				"failed": "We couldn't wake the assistant. Try again.",
+				"loading": "Loading the playground",
+				"failure": "The render failed: {failure}",
+				"video": "The test call's video",
+				"watch": "Watch video",
+				"delete": {
+					"label": "Delete",
+					"title": "Delete this test call?",
+					"description": "Its recordings, transcript and video go with it. This can't be undone.",
+					"action": "Delete the call"
+				},
+				"steps": {
+					"names": {
+						"container": "Container",
+						"joined": "Assistant joined",
+						"ended": "Call ended",
+						"recorded": "Recording saved",
+						"rendered": "Video rendered"
+					},
+					"waiting": {
+						"container": "Waking the container…",
+						"joined": "Waiting for the assistant…",
+						"ended": "In the call…",
+						"recorded": "Saving the recording…",
+						"rendered": "Rendering the video…"
+					},
+					"statuses": {
+						"done": "done",
+						"in-progress": "under way",
+						"todo": "to come",
+						"failed": "failed"
+					},
+					"local": "This machine's assistant",
+					"failedStep": "{step} failed",
+					"after": "after {seconds, number} s"
+				}
+			}
+		},
 		"blog": {
 			"title": "Blog",
 			"loading": "Loading the posts",
@@ -1193,6 +1252,7 @@
 	"call": {
 		"join": "Join now",
 		"recorded": "Please note that this interview will be recorded.",
+		"recordedTest": "This test call is recorded, to check the recording and its video.",
 		"recording": "Recording",
 		"connecting": "Connecting…",
 		"agent": "Assistant",
@@ -1211,6 +1271,7 @@
 			"crumb": "Interview",
 			"title": "The model the call uses",
 			"kind": "Runs on",
+			"kindHint": "Three models, or one live model.",
 			"kinds": {
 				"pipeline": "Speech-to-text, LLM and text-to-speech",
 				"realtime": "OpenAI Realtime ({model})",
@@ -1308,6 +1369,7 @@
 			"tooLarge": "{path} is {size}, too large to show here.",
 			"binary": "{path} is a binary file of {size}, which can't be shown here.",
 			"failed": "We couldn't download your repository.",
+			"missing": "We couldn't find your assessment's repository, so the interview can't start.",
 			"find": {
 				"label": "Find in file",
 				"case": "Match case",
@@ -1322,8 +1384,10 @@
 		"preparing": {
 			"assessment": "Loading the assessment…",
 			"repository": "Loading your repository…",
-			"question": "Loading the question…",
+			"question": "Loading the DSA question…",
 			"editor": "Loading the editor…",
+			"assistant": "Getting the assistant ready…",
+			"slow": "This can take up to a minute.",
 			"failed": "We couldn't load the editor."
 		}
 	},

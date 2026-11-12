@@ -8,7 +8,6 @@ afterEach(() => {
 });
 
 it("reaches the workflows over Temporal's HTTP API, made once", () => {
-	vi.stubEnv("TEMPORAL_HTTP_URL", "http://localhost:7243");
 	vi.stubEnv("TEMPORAL_API_KEY", "jwt");
 
 	const client = workflows();

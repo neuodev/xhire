@@ -1,20 +1,25 @@
 "use client";
 
+/**
+ * A voice call with our agent (Call): the lobby, the room once joined, its LiveKit session read
+ * through the live call (live.tsx, LiveKitCall), and the screens it ends on.
+ */
+
 import { SessionProvider, type UseSessionReturn, useSession } from "@livekit/components-react";
-import { type CallTask, type InterviewProgress, safe, type VoiceSetup } from "@xhire/common";
+import { type AgentTask, type InterviewProgress, safe, type VoiceSetup } from "@xhire/common";
 import { Room as LiveKitRoom, type RoomOptions } from "livekit-client";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { track } from "@/analytics/client";
 import { MICROPHONE, type Tracks } from "@/components/call/devices";
+import { Notice, Over } from "@/components/call/endings";
+import { LiveKitCall } from "@/components/call/live";
 import { Lobby } from "@/components/call/lobby";
 import { type Panel, Room } from "@/components/call/room";
 import { joinTokens } from "@/components/call/tokens";
-import { Button, ButtonLink } from "@/components/common/button";
 import { VoiceCommand } from "@/components/dev/voice";
-import { useLatest } from "@/hooks/latest";
 import { useVoiceSetup } from "@/hooks/setup";
 import type { JoinAnswer } from "@/server/calls";
 
@@ -24,8 +29,11 @@ import type { JoinAnswer } from "@/server/calls";
  */
 export type Ending = "finished" | "left" | "failed" | "unavailable" | "paused";
 
-/** Where the call is: before joining, in it, or out of it, and why. */
-type Stage = "lobby" | "in-call" | "filled" | Ending;
+/**
+ * Where the call is: before joining, in it, or out of it, and why; or `closed`, on its way to the
+ * page a call with `afterCall` goes to once it ends, drawing nothing meanwhile.
+ */
+type Stage = "lobby" | "in-call" | "filled" | "closed" | Ending;
 
 /** Milliseconds in a second. */
 const MS_PER_SECOND = 1000;
@@ -53,74 +61,102 @@ export function Call({
 	progress,
 	topics = true,
 	back,
+	afterCall,
 	userAgent,
 	panel,
 }: {
-	task: CallTask;
+	task: AgentTask;
 	connect: (voice: VoiceSetup) => Promise<JoinAnswer>;
 	title: string;
 	progress: InterviewProgress | null;
 	topics?: boolean;
 	back: string;
+	/**
+	 * Where the call goes once it ends, however it ended, instead of its ending's screen: a test
+	 * call's steps. None for an interview, whose endings each say their own.
+	 */
+	afterCall?: string;
 	userAgent: string | null;
 	panel: Panel | null;
 }) {
 	/** What the call talks through: the default, unless development's voice dialog picks another. */
 	const [voice, setVoice] = useVoiceSetup();
-	const voiceNow = useLatest(voice);
-	/** Whether the join was refused for want of a seat, which the failed join below then shows. */
-	const filled = useRef(false);
-	// Made once: a server re-render (e.g. a theme switch) passes a new `connect`, which must not
-	// start a new session and end the call. It reads the voice when it joins, not when it was made.
-	const [tokens] = useState(() =>
-		joinTokens(async () => {
-			const answer = await connect(voiceNow.current);
-			if (answer !== "filled") return answer;
-			filled.current = true;
-			throw new Error("No seat is left in this round");
-		}),
-	);
+	/**
+	 * The tokens, room and session, made once: a re-render must not start a new session and end
+	 * the call.
+	 */
+	const [tokens] = useState(joinTokens);
 	const [room] = useState(() => new LiveKitRoom(ROOM_OPTIONS));
 	const session = useSession(tokens.source, { room });
 	const [stage, setStage] = useState<Stage>("lobby");
 	const joinedAt = useRef(0);
 	const router = useRouter();
 
-	// Leaving the page by a link or the back button ends the call too; LiveKit itself handles a
-	// reload or a closed tab.
-	const { end: endSession } = session;
+	/**
+	 * Leaving the page by a link or the back button ends the call too; LiveKit itself handles a
+	 * reload or a closed tab.
+	 */
+	const endSession = session.end;
 	useEffect(() => () => void endSession(), [endSession]);
 
-	// Shows the call at once: start() resolves only when the agent is ready. The lobby's tracks
-	// publish once the room connects; a failed join stops them, since only published ones stop
-	// with the room.
-	async function join({ camera, microphone }: Tracks) {
+	/**
+	 * The candidate joins: the call shows at once, the agent's disc connecting, while `connect` holds
+	 * the interview and assigns the call's voice agent, which the page woke before the lobby
+	 * (screening.tsx, technical.tsx), so it answers in about a second. Only once the call is theirs
+	 * does the session start, with the lobby's tracks, which publish once the room connects; start()
+	 * resolves once the agent is in the room. A join that fails stops the tracks, since only
+	 * published ones stop with the room.
+	 *
+	 *   join → in-call, the agent's disc connecting → the agent joins
+	 *   no seat left in the round → filled;  the call could not open → failed
+	 */
+	async function join(tracks: Tracks) {
 		setStage("in-call");
 		joinedAt.current = Date.now();
+		const answer = await safe(connect(voice));
+		if (answer.errored()) return failJoin({ tracks, ending: "failed" });
+		const connection = answer.unwrap();
+		if (connection === "filled") return failJoin({ tracks, ending: "filled" });
+		tokens.arm(connection);
 		const { localParticipant } = session.room;
-		tokens.arm();
 		const joined = await safe(
 			Promise.all([
 				session.start({ tracks: {} }),
-				localParticipant.publishTrack(microphone),
-				localParticipant.publishTrack(camera),
+				localParticipant.publishTrack(tracks.microphone),
+				localParticipant.publishTrack(tracks.camera),
 			]),
 		);
-		if (joined.succeeded()) return track("call-joined", { task });
-		tokens.disarm();
-		await session.end();
-		camera.stop();
-		microphone.stop();
-		const refused = filled.current;
-		track("call-failed", { task, reason: refused ? "filled" : "unreachable" });
-		setStage(refused ? "filled" : "failed");
+		if (joined.succeeded()) return track("call-joined", { task, seconds: secondsSinceJoin() });
+		await failJoin({ tracks, ending: "failed" });
 	}
 
-	// Leaves the room screen first, so closing the connection does not read as a drop.
-	async function end(ending: Ending) {
+	/** A join that failed: its session ended, its tracks stopped, and why, reported and shown. */
+	async function failJoin({ tracks, ending }: { tracks: Tracks; ending: "filled" | "failed" }) {
+		tokens.disarm();
+		await session.end();
+		tracks.camera.stop();
+		tracks.microphone.stop();
+		track("call-failed", { task, reason: ending === "filled" ? "filled" : "unreachable" });
 		setStage(ending);
+	}
+
+	/** The seconds since the candidate clicked join: 12,400 ms ago → 12. */
+	function secondsSinceJoin(): number {
+		return Math.round((Date.now() - joinedAt.current) / MS_PER_SECOND);
+	}
+
+	/**
+	 * Ends the call, leaving the room screen first, so closing the connection does not read as a
+	 * drop: to the ending's own screen, or, for a call with `afterCall`, to that page, whatever the
+	 * ending, in the call's place in the browser's history, so back skips the call that is over.
+	 *   an interview the agent finished → "The interview is over…"
+	 *   a test call, however it ended   → its steps (/admin/call/5d1c…/steps)
+	 */
+	async function end(ending: Ending) {
+		setStage(readEndStage(ending, afterCall));
 		trackEnding(ending);
 		await session.end();
+		if (afterCall !== undefined) router.replace(afterCall);
 	}
 
 	/**
@@ -135,7 +171,7 @@ export function Call({
 
 	/** Reports how the call ended: finished or left, with its length, or why it failed. */
 	function trackEnding(ending: Ending) {
-		const seconds = Math.round((Date.now() - joinedAt.current) / MS_PER_SECOND);
+		const seconds = secondsSinceJoin();
 		if (ending === "finished") return track("call-finished", { task, seconds });
 		if (ending === "left") return track("call-left", { task, seconds });
 		track("call-failed", { task, reason: ending === "failed" ? "dropped" : ending });
@@ -164,6 +200,16 @@ export function Call({
 	);
 }
 
+/**
+ * The stage a call ends in: its ending's own, or `closed` on the way to `afterCall`:
+ *   "finished", no afterCall   → "finished"
+ *   "unavailable", "/admin/call/5d1c…/steps" → "closed"
+ */
+function readEndStage(ending: Ending, afterCall: string | undefined): Stage {
+	if (afterCall === undefined) return ending;
+	return "closed";
+}
+
 /** The screen for the call's stage. Rejoining goes through the lobby, so the devices are checked again. */
 function Screen({
 	stage,
@@ -184,7 +230,7 @@ function Screen({
 }: {
 	stage: Stage;
 	session: UseSessionReturn;
-	task: CallTask;
+	task: AgentTask;
 	title: string;
 	progress: InterviewProgress | null;
 	topics: boolean;
@@ -202,16 +248,19 @@ function Screen({
 	if (stage === "in-call")
 		return (
 			<SessionProvider session={session}>
-				<Room
-					title={title}
-					end={end}
-					leave={leave}
-					progress={progress}
-					topics={topics}
-					panel={panel}
-				/>
+				<LiveKitCall>
+					<Room
+						title={title}
+						end={end}
+						leave={leave}
+						progress={progress}
+						topics={topics}
+						panel={panel}
+					/>
+				</LiveKitCall>
 			</SessionProvider>
 		);
+	if (stage === "closed") return null;
 	if (stage === "finished" || stage === "filled") return <Over message={t(stage)} back={back} />;
 	if (stage === "lobby")
 		return (
@@ -223,50 +272,4 @@ function Screen({
 	if (stage === "paused")
 		return <Notice message={t(stage)} action={t("rejoin")} onAction={rejoin} />;
 	return <Notice message={t(stage)} action={t("retry")} onAction={rejoin} />;
-}
-
-/** Nothing more can happen here, the interview finished or no seat left: why, and the way back. */
-function Over({ message, back }: { message: string; back: string }) {
-	const t = useTranslations("call");
-	return (
-		<Centered>
-			<p role="status" className="max-w-sm text-body-lg text-body">
-				{message}
-			</p>
-			<ButtonLink href={back} variant="secondary" track="back-to-application">
-				{t("backToApplication")}
-			</ButtonLink>
-		</Centered>
-	);
-}
-
-/** Why the user is out of the call, and the button that joins again. */
-function Notice({
-	message,
-	action,
-	onAction,
-}: {
-	message: string;
-	action: string;
-	onAction: () => void;
-}) {
-	return (
-		<Centered>
-			<p role="status" className="max-w-sm text-body-lg text-body">
-				{message}
-			</p>
-			<Button variant="secondary" track="rejoin-call" onClick={onAction}>
-				{action}
-			</Button>
-		</Centered>
-	);
-}
-
-/** A screen's content, centred: the lobby, a notice, or a call that cannot be held (closed.tsx). */
-export function Centered({ children }: { children: ReactNode }) {
-	return (
-		<main className="flex flex-1 flex-col items-center justify-center gap-6 px-6 text-center">
-			{children}
-		</main>
-	);
 }

@@ -19,7 +19,7 @@ import { Form } from "@/components/common/form";
 /**
  * A dialog as Linear opens one, 126px down the page (DESIGN.md §7, Modal): where it acts, its
  * crumbs as chips and its title after them, and the way to close it; what it holds; then its
- * actions at the end of its foot, with no line above them. Its opener keeps it open or closed
+ * actions at the end of its foot, with no line above them, when it has any. Its opener keeps it open or closed
  * (open, onOpenChange); Escape, a click outside and the close button all ask it to close. Base UI
  * runs the focus trap, the scroll lock and its role, named by its title.
  *
@@ -46,8 +46,8 @@ export function Modal({
 	/** Where it acts, the last crumb its title: ["Blog", "New publishing token"]. */
 	crumbs: readonly string[];
 	children: ReactNode;
-	/** Its actions, at the footer's end. */
-	footer: ReactNode;
+	/** Its actions, at the footer's end; none for a dialog with nothing to do but close (a video). */
+	footer?: ReactNode;
 	/** Given, it is a form: what it holds and its actions, the footer's submit button sending it. */
 	onSubmit?(event: SubmitEvent<HTMLFormElement>): void;
 	/** While the form sends, which disables it (Form). */
@@ -71,10 +71,8 @@ export function Modal({
 						</Dialog.Close>
 					</header>
 					<Content onSubmit={onSubmit} busy={busy === true}>
-						<div className="flex max-h-[60vh] flex-col gap-2 overflow-y-auto px-4.5 pt-4 pb-2">
-							{children}
-						</div>
-						<footer className="flex items-center justify-end gap-2 p-3">{footer}</footer>
+						<div className={body({ footed: footer !== undefined })}>{children}</div>
+						<Footer footer={footer} />
 					</Content>
 				</Dialog.Popup>
 			</Dialog.Portal>
@@ -96,6 +94,20 @@ const popup = cva(`${dialogSurface} top-[126px] rounded-[21px]`, {
 	},
 	defaultVariants: { size: "wide" },
 });
+
+/**
+ * What the dialog holds, 18px in from its sides and scrolling past 60% of the page's height: 8px
+ * over its footer when it has one, 18px over its foot otherwise, as from its sides.
+ */
+const body = cva("flex max-h-[60vh] flex-col gap-2 overflow-y-auto px-4.5 pt-4", {
+	variants: { footed: { true: "pb-2", false: "pb-4.5" } },
+});
+
+/** The dialog's actions at its foot's end; nothing for a dialog with none. */
+function Footer({ footer }: { footer: ReactNode | undefined }) {
+	if (footer === undefined) return null;
+	return <footer className="flex items-center justify-end gap-2 p-3">{footer}</footer>;
+}
 
 /** What the dialog holds and its footer: a form when it sends one, else as they are. */
 function Content({

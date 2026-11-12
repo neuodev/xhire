@@ -18,7 +18,7 @@ describe("the engine worker", () => {
 				workflowsPath: expect.any(String),
 				activities: expect.not.objectContaining({ planVideo: expect.any(Function) }),
 				workerDeploymentOptions: expect.objectContaining({
-					version: { deploymentName: "engine", buildId: BUILD_ID },
+					version: { deploymentName: "engine-main", buildId: BUILD_ID },
 				}),
 			}),
 		);

@@ -58,6 +58,9 @@
 	   border (shadow-card). */
 	--card: light-dark(lch(100% 0 282), lch(9.232% 0.85 272));
 	--card-ring: light-dark(lch(0% 0 0 / 0.088), lch(100% 0 0 / 0.083));
+	/* Media's edge, as a video player's frame and a code block's (DESIGN.md §2 "composer / code
+	   block / media", §9): lch(91.9 0 282) in light, lch(16.793 1.93 272) in dark, drawn 0.5px. */
+	--media-edge: light-dark(lch(91.9% 0 282), lch(16.793% 1.93 272));
 	/* A select's field, as Linear's (DESIGN.md §2, Surfaces "select"; §7, Select): a step lighter
 	   than a card it sits on, white in light, lch(13.861 1.139 272) in dark; edged by the 0.5px
 	   hairline ring (9% black, 13.7% white), stronger while hovered (15%, 22.9%). */
@@ -206,6 +209,7 @@
 	--color-hairline-soft: var(--hairline-soft);
 	--color-card: var(--card);
 	--color-card-ring: var(--card-ring);
+	--color-media-edge: var(--media-edge);
 	--color-select: var(--select);
 	--color-control: var(--control);
 	--color-raised: var(--raised);
@@ -306,6 +310,10 @@
 	--shadow-whisper: 0 1px 1px rgba(0, 0, 0, 0.04);
 	--shadow-float: 0 2px 2px rgba(0, 0, 0, 0.04), 0 8px 16px -4px rgba(0, 0, 0, 0.08);
 
+	/* Linear's --ease-out-quad (DESIGN.md §5), as its video controls fade: quick, then easing.
+	   As a utility, ease-out-quad. */
+	--ease-out-quad: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+
 	/* Linear's 300ms spring (DESIGN.md §5, --spring-300), for surfaces that open (its modals, the
 	   agent's panel): fast at first, settling on its end without passing it, so nothing bounces.
 	   As a utility, ease-spring, with duration-300. */
@@ -352,6 +360,19 @@
 		}
 		to {
 			background-position: -100% 0;
+		}
+	}
+
+	/* A loading verb's shimmer (DESIGN.md §11, the shimmer utility): the same sweep across its
+	   letters, once every 2.4s. */
+	--animate-shimmer: sweep 2.4s linear infinite;
+
+	/* A line taking its place in 150ms (DESIGN.md §11's crossfade): a loading verb as its step
+	   changes, a note as it appears. */
+	--animate-appear: appear 150ms ease-out both;
+	@keyframes appear {
+		from {
+			opacity: 0;
 		}
 	}
 
@@ -498,6 +519,25 @@
 	animation: var(--animate-sweep);
 	@media (prefers-reduced-motion: reduce) {
 		animation: none;
+	}
+}
+
+/*
+ * DESIGN.md's text shimmer (§11), for a loading state's verb in place of a spinner: its letters
+ * in the muted text colour, with a band of ink sweeping across them, fading in as it appears, so a
+ * verb keyed by its text crossfades as it changes. Still, and plain muted text, for anyone who
+ * asked for less motion.
+ */
+@utility shimmer {
+	color: transparent;
+	background-image: linear-gradient(90deg, var(--mute) 35%, var(--ink) 50%, var(--mute) 65%);
+	background-size: 200% 100%;
+	background-clip: text;
+	animation: var(--animate-appear), var(--animate-shimmer);
+	@media (prefers-reduced-motion: reduce) {
+		animation: none;
+		background: none;
+		color: var(--mute);
 	}
 }
 

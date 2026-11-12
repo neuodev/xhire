@@ -11,7 +11,7 @@ import { safe, sleep } from "@xhire/common";
 import { TEMPORAL_NAMESPACE } from "@xhire/workflows";
 
 import { config } from "@/config";
-import { BUILD_ID, DEPLOYMENT_NAME, MEDIA_DEPLOYMENT_NAME } from "@/version";
+import { BUILD_ID, MAIN_DEPLOYMENT_NAME, MEDIA_DEPLOYMENT_NAME } from "@/version";
 
 /** gRPC NOT_FOUND: the version has not registered yet. Any other error is misconfiguration. */
 const NOT_FOUND = 5;
@@ -26,9 +26,9 @@ const INTERVAL_MS = 1_000;
 const DEADLINE = Date.now() + TIMEOUT_MS;
 
 /** The connection to the local server. */
-const temporal = config.temporal.grpc();
+const temporal = config.temporal();
 const connection = await Connection.connect({
-	address: temporal.address,
+	address: temporal.grpc,
 	apiKey: temporal.apiKey,
 	tls: temporal.tls,
 });
@@ -77,5 +77,5 @@ async function promoteOrWarn(deployment: string): Promise<void> {
 		console.warn(`Could not promote ${deployment}:${BUILD_ID}:`, result.error());
 }
 
-await Promise.all([DEPLOYMENT_NAME, MEDIA_DEPLOYMENT_NAME].map(promoteOrWarn));
+await Promise.all([MAIN_DEPLOYMENT_NAME, MEDIA_DEPLOYMENT_NAME].map(promoteOrWarn));
 await connection.close();

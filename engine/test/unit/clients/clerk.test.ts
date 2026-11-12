@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readContact, readOrganizationName, readPeople } from "@/clients/clerk";
 
-const SARA = UserIdSchema.parse("user_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXa");
+const GALAL = UserIdSchema.parse("user_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXa");
 const OMAR = UserIdSchema.parse("user_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXb");
 
 beforeEach(() => {
@@ -21,15 +21,15 @@ describe("readPeople", () => {
 		const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
 			Response.json([
 				{
-					id: SARA,
-					first_name: "Sara",
+					id: GALAL,
+					first_name: "Galal",
 					last_name: "Ahmed",
 					primary_email_address_id: "idn_2",
 					email_addresses: [
 						{ id: "idn_1", email_address: "old@example.com" },
-						{ id: "idn_2", email_address: "sara@example.com" },
+						{ id: "idn_2", email_address: "galal@example.com" },
 					],
-					image_url: "https://img.clerk.com/sara",
+					image_url: "https://img.clerk.com/galal",
 				},
 				{
 					id: OMAR,
@@ -41,13 +41,13 @@ describe("readPeople", () => {
 			]),
 		);
 
-		const people = await readPeople([SARA, OMAR]);
+		const people = await readPeople([GALAL, OMAR]);
 
-		expect(people.get(SARA)).toEqual({ name: "Sara Ahmed", email: "sara@example.com" });
+		expect(people.get(GALAL)).toEqual({ name: "Galal Ahmed", email: "galal@example.com" });
 		expect(people.get(OMAR)).toEqual({ name: null, email: null });
 		const [url, init] = fetch.mock.calls.at(0) ?? [];
 		expect(String(url)).toBe(
-			`https://api.clerk.com/v1/users?limit=100&user_id=${SARA}&user_id=${OMAR}`,
+			`https://api.clerk.com/v1/users?limit=100&user_id=${GALAL}&user_id=${OMAR}`,
 		);
 		expect(init).toMatchObject({ headers: { authorization: "Bearer sk_test" } });
 	});
@@ -62,7 +62,7 @@ describe("readPeople", () => {
 	it("gives up at once when Clerk refuses the key", async () => {
 		vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("Unauthorized", { status: 401 }));
 
-		const error = await readPeople([SARA]).catch((caught: unknown) => caught);
+		const error = await readPeople([GALAL]).catch((caught: unknown) => caught);
 
 		expect(error).toBeInstanceOf(ApplicationFailure);
 		expect(error).toMatchObject({ type: "ClerkRequestRejected", nonRetryable: true });

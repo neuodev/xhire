@@ -1,12 +1,13 @@
 import { ParticipantInfo_Kind } from "@livekit/protocol";
-import { type InterviewId, once } from "@xhire/common";
+import { type InterviewId, once, type PlaygroundCallId } from "@xhire/common";
 import { EgressClient, RoomServiceClient } from "livekit-server-sdk";
 
 import { config } from "@/config";
 
 /**
  * LiveKit's server API, which the engine only ever reads: ending a call is the agent's alone
- * (docs/interview/lifecycle/probe.md). An interview's room is named for its id.
+ * (docs/interview/lifecycle/probe.md). A call's room is named for its id: an interview's, or a
+ * playground call's.
  */
 
 /** The people and the agent a room counts: an Egress recording it is not a call going on. */
@@ -46,8 +47,17 @@ export async function isRoomOccupied(interviewId: InterviewId): Promise<boolean>
 	return participants.some((participant) => CALL_KINDS.includes(participant.kind));
 }
 
-/** How many of the interview's recordings have not ended: starting, running or uploading. */
-export async function countActiveRecordings(interviewId: InterviewId): Promise<number> {
-	const active = await getEgressClient().listEgress({ roomName: interviewId, active: true });
+/**
+ * A call's LiveKit room, named for the call's id: an interview's, or an admin's playground call's.
+ *   "7c1e5a2b-9d4f-…" → the room of interview 7c1e5a2b-9d4f-…
+ */
+export type RoomId = InterviewId | PlaygroundCallId;
+
+/**
+ * How many of the call's recordings have not ended: starting, running or uploading.
+ *   a camera still uploading, the audio done → 1
+ */
+export async function countActiveRecordings(room: RoomId): Promise<number> {
+	const active = await getEgressClient().listEgress({ roomName: room, active: true });
 	return active.length;
 }

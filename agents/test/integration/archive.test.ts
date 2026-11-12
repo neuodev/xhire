@@ -1,10 +1,17 @@
 /**
  * Archiving a call to the real bucket: r2dev locally, as agents/.env names it, under
- * applications/<id>/, a fresh application each test. Needs the local stack.
+ * applications/<id>/, a fresh application each test, or playground/calls/<id>/ for a playground
+ * test call. Needs the local stack.
  */
+import { randomUUID } from "node:crypto";
 import { log } from "@livekit/agents";
 import { readObject } from "@test/r2";
-import { newApplicationId } from "@xhire/common";
+import {
+	DEFAULT_SETUP,
+	newApplicationId,
+	newInterviewId,
+	PlaygroundCallIdSchema,
+} from "@xhire/common";
 import { describe, expect, it, vi } from "vitest";
 
 import type { CallFolder } from "@/archive";
@@ -15,10 +22,10 @@ async function freshArchive() {
 	return import("@/archive");
 }
 
-/** A fresh call's folder, as buildCallFolder names a screening interview's, of an application apart. */
+/** A fresh call's folder, as buildInterviewFolder names a screening interview's, of an application apart. */
 async function freshFolder(): Promise<CallFolder> {
-	const { buildCallFolder } = await freshArchive();
-	return buildCallFolder({
+	const { buildInterviewFolder } = await freshArchive();
+	return buildInterviewFolder({
 		applicationId: newApplicationId(),
 		task: "screening-interview",
 	});
@@ -65,11 +72,67 @@ describe("a call's record", () => {
 	});
 });
 
-it("logs a file it cannot store when the bucket does not answer, and the call goes on", async () => {
-	vi.stubEnv("R2_S3_ENDPOINT", "http://127.0.0.1:9");
+describe("a playground call's record", () => {
+	it("is kept in the call's own folder, under no application, as its dispatch names it", async () => {
+		const { buildCallArchive, buildCallFolder } = await freshArchive();
+		const callId = PlaygroundCallIdSchema.parse(randomUUID());
+		const folder = buildCallFolder({
+			task: "playground-call",
+			callId,
+			locale: "en",
+			voice: DEFAULT_SETUP,
+			container: null,
+			caller: { name: "Galal" },
+		});
+
+		buildCallArchive({ folder, room: ROOM }).storeRequest('{"turn":1}');
+
+		await vi.waitFor(async () =>
+			expect(await readObject(`playground/calls/${callId}/request-${ROOM}.json`)).toEqual({
+				body: '{"turn":1}',
+				type: "application/json",
+			}),
+		);
+	});
+
+	it("records into its own folder, as Egress names the files", async () => {
+		const { buildPlaygroundFolder } = await freshArchive();
+		const callId = PlaygroundCallIdSchema.parse(randomUUID());
+		const folder = buildPlaygroundFolder(callId);
+
+		expect(folder.audio()).toBe(`playground/calls/${callId}/audio-{utc}`);
+		expect(folder.camera("TR_1")).toBe(`playground/calls/${callId}/camera-TR_1-{utc}`);
+	});
+});
+
+describe("an interview's call's folder, as its dispatch names it", () => {
+	it("is under its application, by its kind", async () => {
+		const { buildCallFolder } = await freshArchive();
+		const applicationId = newApplicationId();
+		const folder = buildCallFolder({
+			task: "screening-interview",
+			applicationId,
+			interviewId: newInterviewId(),
+			locale: "ar",
+			voice: DEFAULT_SETUP,
+			container: null,
+			candidate: { name: "Galal" },
+		});
+
+		expect(folder.record("transcript", ROOM)).toBe(
+			`applications/${applicationId}/interviews/screening/calls/transcript-${ROOM}.json`,
+		);
+	});
+});
+
+it("logs a file it cannot store when the bucket refuses it, and the call goes on", async () => {
+	/** R2's own bucket, with keys it does not know. */
+	vi.stubEnv("NODE_ENV", "production");
+	vi.stubEnv("R2_ACCESS_KEY_ID", "not-a-key");
+	vi.stubEnv("R2_SECRET_ACCESS_KEY", "not-a-secret");
 	const error = vi.spyOn(log(), "error");
-	const { buildCallArchive, buildCallFolder } = await freshArchive();
-	const folder = buildCallFolder({
+	const { buildCallArchive, buildInterviewFolder } = await freshArchive();
+	const folder = buildInterviewFolder({
 		applicationId: newApplicationId(),
 		task: "technical-interview",
 	});

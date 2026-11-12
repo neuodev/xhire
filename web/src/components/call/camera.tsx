@@ -1,19 +1,19 @@
 "use client";
 
+/**
+ * The candidate's own camera: in the call, a tile of their video, or their photo while it is off,
+ * read from the call (live.tsx); in the lobby, its preview.
+ */
+
 import { useUser } from "@clerk/nextjs";
-import {
-	useIsSpeaking,
-	useLocalParticipant,
-	useSessionContext,
-	VideoTrack,
-} from "@livekit/components-react";
-import { cx } from "class-variance-authority";
+import { cva } from "class-variance-authority";
 import type { LocalVideoTrack } from "livekit-client";
 import { useTranslations } from "next-intl";
 import { type ComponentProps, useEffect, useState } from "react";
 
 import { track } from "@/analytics/client";
 import { Avatar } from "@/components/applicants/avatar";
+import { useLive } from "@/components/call/live";
 import { Voice } from "@/components/call/voice";
 import { useDrag } from "@/hooks/drag";
 
@@ -40,25 +40,24 @@ export function Camera() {
 	);
 }
 
+/** The camera's tile, its outline in ink while the user speaks and clear while they do not. */
+const tile = cva(
+	"isolate grid aspect-video place-items-center overflow-hidden rounded-lg border border-hairline bg-canvas-elevated shadow-float outline-2 outline-offset-2 transition-[outline-color] duration-200",
+	{ variants: { speaking: { true: "outline-ink", false: "outline-transparent" } } },
+);
+
 /**
  * The user's camera tile: their video, their voice and "You" in its corners. Outlined while they
  * speak, through the pauses LiveKit's server smooths; muting clears it at once.
  */
 export function CameraTile({ className, ...props }: ComponentProps<"section">) {
 	const t = useTranslations("call");
-	const { localParticipant, isMicrophoneEnabled } = useLocalParticipant();
-	const speaking = useIsSpeaking(localParticipant) && isMicrophoneEnabled;
+	const candidate = useLive("candidate");
+	const speaking = candidate.speaking && candidate.microphone.on;
 	return (
-		<section
-			{...props}
-			className={cx(
-				"isolate grid aspect-video place-items-center overflow-hidden rounded-lg border border-hairline bg-canvas-elevated shadow-float outline-2 outline-offset-2 transition-[outline-color] duration-200",
-				speaking ? "outline-ink" : "outline-transparent",
-				className,
-			)}
-		>
+		<section {...props} className={tile({ speaking, className })}>
 			<Feed />
-			<Voice speaking={speaking} muted={!isMicrophoneEnabled} />
+			<Voice speaking={speaking} muted={!candidate.microphone.on} />
 			<span className="absolute start-2 bottom-2 rounded-pill bg-canvas/80 px-2 py-0.5 text-body-sm text-ink">
 				{t("you")}
 			</span>
@@ -75,12 +74,11 @@ const MIRRORED = "absolute inset-0 size-full -scale-x-100 rounded-[inherit] obje
 /** How wide the user's photo is while their camera is off, in px. */
 const PHOTO_PX = 56;
 
-/** The user's mirrored video, or their profile photo while it is off. */
+/** The user's mirrored video, or their profile photo while it is off or not in the call yet. */
 function Feed() {
-	const { isCameraEnabled } = useLocalParticipant();
-	const { cameraTrack } = useSessionContext().local;
-	if (!isCameraEnabled || cameraTrack === undefined) return <Photo />;
-	return <VideoTrack trackRef={cameraTrack} className={MIRRORED} />;
+	const camera = useLive("candidate").camera;
+	if (!camera.on) return <Photo />;
+	return <camera.Video className={MIRRORED} fallback={<Photo />} />;
 }
 
 /** The user's Clerk photo, or a blank circle until Clerk has loaded. */

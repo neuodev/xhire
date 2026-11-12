@@ -7,8 +7,8 @@
  * was asked. Data may follow the request: a function of the query's variables.
  *
  *   const requests = mockGithub({ Profile: { user: null } });
- *   await readGithubProfile("sara");
- *   requests.at(0)?.variables   // { login: "sara" }
+ *   await readGithubProfile("galal");
+ *   requests.at(0)?.variables   // { login: "galal" }
  *
  * The data is GitHub's, as its schema shapes it, untyped: a test may give data in a shape we
  * do not read, to see it refused. A test that stands in for other services too answers GitHub's
@@ -43,7 +43,7 @@ export const GithubRequestSchema = z.strictObject({
 /** A request to GitHub's GraphQL API, parsed. */
 export type GithubRequest = z.infer<typeof GithubRequestSchema>;
 
-/** A request's variables: { login: "sara" }, { ids: ["R_1", "R_2"] }. */
+/** A request's variables: { login: "galal" }, { ids: ["R_1", "R_2"] }. */
 export type GithubVariables = GithubRequest["variables"];
 
 /**
@@ -81,7 +81,7 @@ export function githubResponse(
 }
 
 /**
- * REST answers by path, without the query string: { "/repos/sara/ledger/git/trees/HEAD": {…} }.
+ * REST answers by path, without the query string: { "/repos/galal/ledger/git/trees/HEAD": {…} }.
  * A body is answered with 200; a Response as it is, for a status such as 404.
  */
 export type GithubRest = Record<string, unknown>;
@@ -144,13 +144,13 @@ export function calendar(count: (daysAgo: number, weekday: number) => number): C
 	});
 }
 
-/** A TypeScript repository of Sara's, "ledger" unless overridden. */
+/** A TypeScript repository of Galal's, "ledger" unless overridden. */
 export function repository(overrides: Partial<Repository> = {}): Repository {
 	const name = overrides.name ?? "ledger";
 	return {
 		name,
 		description: "Double-entry bookkeeping for small shops",
-		url: `https://github.com/sara/${name}`,
+		url: `https://github.com/galal/${name}`,
 		homepage: null,
 		stars: 12,
 		forks: 3,
@@ -194,7 +194,7 @@ export function treeSummary(overrides: Partial<TreeSummary> = {}): TreeSummary {
 	};
 }
 
-/** Sara's ledger read closely: a README, a manifest, a source and a test file, two commits. */
+/** Galal's ledger read closely: a README, a manifest, a source and a test file, two commits. */
 export function code(overrides: Partial<RepositoryCode> = {}): RepositoryCode {
 	return {
 		name: "ledger",
@@ -231,13 +231,13 @@ export function pullRequest(overrides: Partial<PullRequest> = {}): PullRequest {
 }
 
 /**
- * Sara's GitHub: active on one day a week, one repository (ledger), and one merged pull
+ * Galal's GitHub: active on one day a week, one repository (ledger), and one merged pull
  * request to acme/parser.
  */
 export function githubProfile(overrides: Partial<GithubProfile> = {}): GithubProfile {
 	return {
-		id: "U_sara",
-		username: "sara",
+		id: "U_galal",
+		username: "galal",
 		calendar: calendar((daysAgo) => (daysAgo % 7 === 0 ? 1 : 0)),
 		repositories: [repository()],
 		openSource: openSource({ pullRequests: [pullRequest()], pullRequestCount: 1, mergedCount: 1 }),

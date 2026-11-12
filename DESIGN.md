@@ -249,7 +249,8 @@ Frame: 0.5px `lch(91.9 0 282)` / `lch(16.793 1.93 272)`, r6, `--shadow-low`; `<v
 - **Order:** Play/Pause (k) · Mute (m) · `00:00` · seek · `03:59` · speed `<select>` (0.25×–2×, 12/500, `>`/`<`) · Download · PiP (p) · Full window (f).
 - **Buttons** 28×28 r9999, 16px icons `rgba(255, 255, 255, 0.75)`; hover bg `rgba(255, 255, 255, 0.08)`.
 - **Time** 12/500 tabular-nums, `rgba(255, 255, 255, 0.55)`.
-- **Seek** 4px track r9999: base `rgba(255, 255, 255, 0.16)`, buffered `0.25`, played `0.75`; playhead 2×12 `lch(100 5 286.91)`; hover ghost-head 2×20 `0.55`, fades in.
+- **Seek** 4px track r9999: base `rgba(255, 255, 255, 0.16)`, buffered `0.25`, played `0.75`; playhead 2×12 `lch(100 5 286.91)`; hover ghost tick 2px inside the track `0.7`, fades in.
+- **Speed** 48×28 r9999, value centred; hover and focus fill `rgba(255, 255, 255, 0.16)` + `blur(8px)`, never a ring.
 - **Volume** vertical popover 32×80 r6 (same glass), 4×56 track, 8px white knob; shows on Mute hover.
 - **Behavior:** paused → controls always visible; playing → fade out (`.25s ease-out-quad`) when pointer leaves, back on hover.
 

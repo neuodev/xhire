@@ -115,7 +115,7 @@ function Ahmed() {
 	);
 }
 
-/** سارة, عمر or ندى: already overrun when they come in, as the camera settles. */
+/** جلال, عمر or نادر: already overrun when they come in, as the camera settles. */
 function Teammate({ person }: { person: number }) {
 	const frame = useCurrentFrame();
 	const format = useFormat();

@@ -28,7 +28,7 @@ export function isAgentOpen(value: string | undefined): boolean {
 }
 
 /** A pane that resizes. */
-export type Pane = "sidebar" | "agent" | "question" | "files" | "call";
+export type Pane = "sidebar" | "agent" | "question" | "files" | "call" | "calls";
 
 /** What a pane's size is kept and drawn by, and the sizes it may take, in pixels. */
 type PaneSize = {
@@ -55,7 +55,8 @@ type PaneSize = {
  * repository's files as the question's bounds, starting at the smallest, as a tree of names needs
  * little room and the file beside it the most; the call 224px tall under the code, from 160 (its
  * camera still 160 − 32 header − 24 padding = 104px tall) to 480 (half a 960px screen, so the
- * code keeps the rest).
+ * code keeps the rest); the test calls' list 360px beside the selected call, as Linear's inbox,
+ * from 280 (a row's model and date still read) to 560 (the call's video keeps the rest).
  */
 export const PANES: Record<Pane, PaneSize> = {
 	sidebar: {
@@ -98,6 +99,14 @@ export const PANES: Record<Pane, PaneSize> = {
 		max: 480,
 		initial: 224,
 	},
+	calls: {
+		axis: "x",
+		cookie: "calls-width",
+		variable: "--calls-width",
+		min: 280,
+		max: 560,
+		initial: 360,
+	},
 };
 
 /**
@@ -113,10 +122,11 @@ export function clampSize(pane: Pane, size: number): number {
  * Every pane's size as the CSS variable it is drawn by, from the cookies `read` gives, for
  * <html>'s style.
  *   no cookies → { "--sidebar-width": "192px", "--agent-width": "448px",
- *                  "--question-width": "480px", "--files-width": "320px", "--call-height": "224px" }
+ *                  "--question-width": "480px", "--files-width": "320px", "--call-height": "224px",
+ *                  "--calls-width": "360px" }
  */
 export function paneSizes(read: (cookie: string) => string | undefined): Record<string, string> {
-	const panes: Pane[] = ["sidebar", "agent", "question", "files", "call"];
+	const panes: Pane[] = ["sidebar", "agent", "question", "files", "call", "calls"];
 	return Object.fromEntries(
 		panes.map((pane) => [PANES[pane].variable, `${toSize(pane, read(PANES[pane].cookie))}px`]),
 	);

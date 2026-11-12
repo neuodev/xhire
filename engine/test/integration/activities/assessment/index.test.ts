@@ -12,7 +12,14 @@ import { application, memoryDb } from "@test/db";
 import { bundled, cleanUp } from "@test/git";
 import { mockGithub } from "@test/github";
 import { readTarball } from "@test/tar";
-import { type ApplicationId, ApplicationIdSchema, newApplicationId, storage } from "@xhire/common";
+import {
+	type ApplicationId,
+	ApplicationIdSchema,
+	CLOUDFLARE,
+	HOSTS_BY_ENVIRONMENT,
+	newApplicationId,
+	storage,
+} from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { renderEmail } from "@xhire/email";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -34,6 +41,8 @@ import { DESCRIPTION_CHARACTERS, TITLE_CHARACTERS } from "@/assessment/criteria"
 
 vi.mock("@/assessment/bundle", () => ({ bundle: vi.fn() }));
 
+vi.mock("@aws-sdk/client-s3", () => import("@test/s3"));
+
 /** The local bucket the archive is written to and read from. */
 const { put, text, bytes, stubEnv } = await localBucket("xhire");
 
@@ -45,9 +54,7 @@ beforeAll(() => {
 /** The settings the activities read, the bucket's among them, set anew before each test. */
 beforeEach(() => {
 	vi.stubEnv("CLERK_SECRET_KEY", "sk_test");
-	vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "abc123");
 	vi.stubEnv("CLOUDFLARE_API_TOKEN", "cf_test");
-	vi.stubEnv("APP_URL", "https://xhire.net");
 	vi.stubEnv("GITHUB_TOKEN", "github-token");
 	stubEnv();
 });
@@ -60,7 +67,7 @@ afterEach(async () => {
 });
 
 /** Cloudflare's endpoint for sending from the test account. */
-const SEND_URL = "https://api.cloudflare.com/client/v4/accounts/abc123/email/sending/send";
+const SEND_URL = `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE.account}/email/sending/send`;
 
 /**
  * Answers Clerk with the company, Xhire, and the candidate, by `firstName`, and Cloudflare with a
@@ -103,7 +110,7 @@ describe("sendAssessmentEmail", () => {
 
 			await sendAssessmentEmail({ applicationId, email });
 
-			const link = `https://xhire.net/c/applications/${applicationId}/assessment`;
+			const link = `${HOSTS_BY_ENVIRONMENT.development.app}/c/applications/${applicationId}/assessment`;
 			const { subject, html, text } = await renderEmail({
 				...email,
 				locale: "en",

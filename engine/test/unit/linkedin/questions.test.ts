@@ -14,7 +14,7 @@ import {
 const quiet = { cv: null, posts: [], comments: [], recommendations: [], image: null };
 
 /** A CV with text to compare the profile with. */
-const cv = document("Sara Ahmed\nSenior Backend Engineer at Paymob, 2021 to present");
+const cv = document("Galal Ahmed\nSenior Backend Engineer at Paymob, 2021 to present");
 
 describe("linkedinQuestions", () => {
 	it("asks nothing when there is nothing to answer from", () => {
@@ -35,7 +35,7 @@ describe("linkedinQuestions", () => {
 		const asked = linkedinQuestions.render({
 			...quiet,
 			comments: [{ text: "Agreed", postedAt: NOW, post: null }],
-			recommendations: [recommendation("Mona"), recommendation("Omar")],
+			recommendations: [recommendation("Hesham"), recommendation("Omar")],
 		});
 
 		expect(Object.keys(asked)).toEqual([
@@ -72,11 +72,11 @@ describe("answeredRecommendations", () => {
 		};
 
 		expect(
-			answeredRecommendations([recommendation("Mona"), recommendation("Omar")], answers),
+			answeredRecommendations([recommendation("Hesham"), recommendation("Omar")], answers),
 		).toEqual({
 			recommendations: [
 				{
-					...recommendation("Mona"),
+					...recommendation("Hesham"),
 					relationship: { "managed-directly": 0.7, senior: 0.3 },
 					quality: { relevant: 1 },
 				},
@@ -87,12 +87,12 @@ describe("answeredRecommendations", () => {
 	});
 
 	it("gives null for an answer Clef did not give, and nothing for no recommendations", () => {
-		const { recommendations } = answeredRecommendations([recommendation("Mona")], {
+		const { recommendations } = answeredRecommendations([recommendation("Hesham")], {
 			"quality-1": { specific: 1 },
 		});
 
 		expect(recommendations).toEqual([
-			{ ...recommendation("Mona"), relationship: null, quality: { specific: 1 } },
+			{ ...recommendation("Hesham"), relationship: null, quality: { specific: 1 } },
 		]);
 		expect(answeredRecommendations([], { photo: { casual: 1 } })).toEqual({
 			recommendations: [],

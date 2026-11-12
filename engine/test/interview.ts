@@ -2,7 +2,7 @@ import type { CvReport, GithubReport, LinkedinReport } from "@xhire/db/schemas";
 
 import type { Plan, PlanQuestion } from "@/interview/screening/plan";
 
-/** What screening Sara's CV found. */
+/** What screening Galal's CV found. */
 export const cvReport: CvReport = {
 	skipped: null,
 	answers: { seniority: { senior: 0.8, mid: 0.2 } },
@@ -10,7 +10,7 @@ export const cvReport: CvReport = {
 };
 
 /**
- * What screening her LinkedIn found: a gap, how her timeline matches her CV, and two
+ * What screening his LinkedIn found: a gap, how his timeline matches his CV, and two
  * recommendations, the second unnamed and without a quality answer.
  */
 export const linkedinReport: LinkedinReport = {
@@ -18,9 +18,9 @@ export const linkedinReport: LinkedinReport = {
 	flags: [{ flag: "gap", details: { from: "2020-06", to: "2021-04", months: 10 } }],
 	recommendations: [
 		{
-			writer: "Mona Adel",
+			writer: "Hesham Adel",
 			headline: "Engineering Manager at Paymob",
-			text: "I managed Sara for two years; she rebuilt our payouts service.",
+			text: "I managed Galal for two years; he rebuilt our payouts service.",
 			relationship: { "managed-directly": 0.8, teammate: 0.2 },
 			quality: { relevant: 0.7, generic: 0.3 },
 		},
@@ -36,7 +36,7 @@ export const linkedinReport: LinkedinReport = {
 	prompt: "applications/0b6f/analysis/prompts/linkedin/prompt.txt",
 };
 
-/** What screening her GitHub found: weekly work on one repository, a pull request merged. */
+/** What screening his GitHub found: weekly work on one repository, a pull request merged. */
 export const githubReport: GithubReport = {
 	skipped: null,
 	activity: {
@@ -51,7 +51,7 @@ export const githubReport: GithubReport = {
 	repositories: [
 		{
 			name: "ledger",
-			url: "https://github.com/sara/ledger",
+			url: "https://github.com/galal/ledger",
 			summary: {
 				files: 140,
 				sourceFiles: 90,
@@ -94,7 +94,7 @@ export const githubReport: GithubReport = {
 };
 
 /**
- * A plan Sonnet could write for Sara, a backend engineer applying to a senior payments role: one
+ * A plan Sonnet could write for Galal, a backend engineer applying to a senior payments role: one
  * that keeps every rule. Its must questions take 3 + 2 + 1 = 6 minutes, the most allowed besides
  * our fixed sections' 7; its second technical question is if-time.
  */
@@ -106,10 +106,10 @@ export function question(
 	priority: PlanQuestion["priority"] = "must",
 ): PlanQuestion {
 	return {
-		groundedIn: `Her ${topic} at Paymob.`,
+		groundedIn: `His ${topic} at Paymob.`,
 		question: `How did you approach ${topic} at Paymob?`,
 		followUps: ["Why that way?", "What would you change?"],
-		listenFor: ["Concrete numbers and her own part in it."],
+		listenFor: ["Concrete numbers and his own part in it."],
 		minutes,
 		priority,
 	};
@@ -119,7 +119,7 @@ export function question(
 export function plan(overrides: Partial<Plan> = {}): Plan {
 	return {
 		jobInMyOwnWords: "A senior backend engineer to build a payments platform.",
-		candidateInMyOwnWords: "Sara has built payment services at Paymob for three years.",
+		candidateInMyOwnWords: "Galal has built payment services at Paymob for three years.",
 		roles: [
 			{
 				title: "Backend Engineer",
@@ -141,8 +141,8 @@ export function plan(overrides: Partial<Plan> = {}): Plan {
 		],
 		claimsToCheck: [
 			{
-				claim: "She led a team of eight.",
-				evidence: "The CV says she led eight; LinkedIn lists her as an individual contributor.",
+				claim: "He led a team of eight.",
+				evidence: "The CV says he led eight; LinkedIn lists him as an individual contributor.",
 				concern: "conflict",
 				section: "resume-walkthrough",
 				question: "Who did you work with on the refunds service, and what was your part?",

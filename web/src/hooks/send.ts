@@ -1,16 +1,19 @@
 "use client";
 
-import { useAgent, useSessionContext } from "@livekit/components-react";
+/** Sending text to the call's agent on a topic, only when it can hear it (useSendToAgent). */
+
+import { useRoomContext } from "@livekit/components-react";
 import { safe } from "@xhire/common";
 import { ConnectionState } from "livekit-client";
 import { useCallback } from "react";
 
+import { useLive } from "@/components/call/live";
 import { useLatest } from "@/hooks/latest";
 
 /**
  * Sends text to the agent on a topic, as the call's panes tell it what the candidate does (the code they
  * write, the file they read), and says whether it went. It sends nothing, and says so, unless at that very
- * moment the room is connected and an agent is in it; a send that fails is logged.
+ * moment the room is connected and an agent is in it (live.tsx); a send that fails is logged.
  *
  * Never otherwise, as livekit-client cannot recover from it: a send keeps its first wait for the publisher
  * connection (ensurePublisherConnected) for every send after it, and one made with no connection, before
@@ -25,10 +28,8 @@ import { useLatest } from "@/hooks/latest";
  *     connected, an agent, the send fails    → logged: false
  */
 export function useSendToAgent(topic: string): (text: string) => Promise<boolean> {
-	const session = useSessionContext();
-	const agent = useAgent();
-	const room = useLatest(session.room);
-	const listening = useLatest(agent.isConnected);
+	const room = useLatest(useRoomContext());
+	const listening = useLatest(useLive("agent").joined);
 	return useCallback(
 		async (text: string) => {
 			/** Read when it sends, not when the page last rendered: the room may have dropped since. */

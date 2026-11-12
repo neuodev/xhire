@@ -11,11 +11,10 @@
  */
 
 import { useAuth } from "@clerk/nextjs";
-import type { ApplicationId, JobId } from "@xhire/common";
+import { type ApplicationId, isDev, type JobId } from "@xhire/common";
 import { useTranslations } from "next-intl";
 
 import { useCommand } from "@/components/dev/commands";
-import { isDev } from "@/env";
 import { candidateSignInUrl, recruiterSignInUrl } from "@/server/accounts";
 
 /**

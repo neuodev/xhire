@@ -443,7 +443,7 @@ export async function prepareBothHalves({
 
 	/** Where the candidate looks in their repository, kept with the call's other files. */
 	const archive = buildCallArchive({
-		folder: buildCallFolder({ applicationId, task: metadata.task }),
+		folder: buildCallFolder(metadata),
 		room: await room.getSid(),
 	});
 	const editor = watchEditor({

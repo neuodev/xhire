@@ -67,15 +67,15 @@ const PACE = STEPS.travel + STEPS.hold;
  * it falls out of the mirrored lane.
  */
 const NAMES: Record<Language, [string, string, string, string]> = {
-	ar: ["منى خالد", "عمر سامي", "ياسين علي", "كريم حسن"],
-	en: ["Mona Khaled", "Omar Samy", "Yassin Ali", "Karim Hassan"],
+	ar: ["زياد خالد", "عمر سامي", "ياسين علي", "كريم حسن"],
+	en: ["Ziad Khaled", "Omar Samy", "Yassin Ali", "Karim Hassan"],
 };
 
 export const submissions = localized((language): Submission[] => {
 	const { exposed, last } = moments;
-	const [mona, omar, yassin, karim] = NAMES[language];
+	const [ziad, omar, yassin, karim] = NAMES[language];
 	return [
-		{ file: "solve.ts", name: mona, at: exposed - 2 * PACE, verdict: "genuine" },
+		{ file: "solve.ts", name: ziad, at: exposed - 2 * PACE, verdict: "genuine" },
 		{ file: "main.go", name: omar, at: exposed - PACE, verdict: "genuine" },
 		{
 			file: "app.py",

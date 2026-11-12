@@ -19,16 +19,37 @@ import { Navbar, NavbarSkeleton } from "@/components/navbar";
  *   │ Theme                                       [▭ System ⌄] │
  *   ╰──────────────────────────────────────────────────────────╯
  */
-export function Settings({ title, children }: { title: string; children: ReactNode }) {
+export function Settings({
+	title,
+	hint,
+	actions,
+	children,
+}: {
+	title: string;
+	/** What the page is for, in grey under its title, for a page that needs saying; none by default. */
+	hint?: string;
+	/** What the page does, at the navbar's end, as Linear puts a page's actions (the test call's Start). */
+	actions?: ReactNode;
+	children: ReactNode;
+}) {
 	return (
 		<>
-			<Navbar crumbs={[{ label: title }]} />
+			<Navbar crumbs={[{ label: title }]}>{actions}</Navbar>
 			<Column>
-				<h1 className="text-title text-ink">{title}</h1>
+				<header className="flex flex-col gap-2">
+					<h1 className="text-title text-ink">{title}</h1>
+					<PageHint hint={hint} />
+				</header>
 				{children}
 			</Column>
 		</>
 	);
+}
+
+/** What the page is for, in grey under its title; nothing for a page whose title says it. */
+function PageHint({ hint }: { hint: string | undefined }) {
+	if (hint === undefined) return null;
+	return <p className="text-body-md text-mute">{hint}</p>;
 }
 
 /**

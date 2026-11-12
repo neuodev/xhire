@@ -4,6 +4,7 @@ import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { Dialog } from "@base-ui/react/dialog";
 import { useAuth } from "@clerk/nextjs";
+import { isDev } from "@xhire/common";
 import { Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
@@ -16,19 +17,17 @@ import {
 	useState,
 } from "react";
 import { toast } from "sonner";
-
 import { browserStorage } from "@/browser/storage";
 import { Button } from "@/components/common/button";
 import { dialogBackdrop, dialogPopup } from "@/components/common/dialog";
 import { menuItem, menuList } from "@/components/common/select";
 import { Spinner } from "@/components/common/spinner";
-import { isDev } from "@/env";
 import { useLatest } from "@/hooks/latest";
 import { setLocale } from "@/i18n/actions";
 import { locales } from "@/i18n/config";
 import { type Account, listAccounts, signInUrl } from "@/server/accounts";
-import { setTheme } from "@/theme/actions";
 import { themes } from "@/theme/config";
+import { switchTheme } from "@/theme/switch";
 
 /**
  * A development-only command palette, like Zed's: ⌘K (Ctrl+K elsewhere) lists the commands the
@@ -221,8 +220,9 @@ function readReason(error: unknown): string | null {
 }
 
 /**
- * The commands of every page. Theme and language call the settings page's server actions,
- * which set their cookie and re-render the page already switched; sign out shows only when
+ * The commands of every page. Theme and language save as the settings page does, the palette
+ * showing each running until its save is done: the theme also shows on the page at once
+ * (theme/switch.ts), the language with the page re-rendered in it. Sign out shows only when
  * someone is signed in.
  */
 function useGlobalCommands(): Command[] {
@@ -235,7 +235,7 @@ function useGlobalCommands(): Command[] {
 				id: `theme-${theme}`,
 				section: "preferences",
 				label: t("commands.theme", { theme: t(`settings.themes.${theme}`) }),
-				run: () => setTheme(theme),
+				run: () => switchTheme(theme),
 			}),
 		),
 		...locales.map(
@@ -281,8 +281,8 @@ function useAccountCommands(open: boolean): Command[] {
 
 	/**
 	 * By name and email, or by email alone for an account without a name:
-	 *   Sign in as Sara Ali (sara@example.com)
-	 *   Sign in as mona@example.com
+	 *   Sign in as Galal Ali (galal@example.com)
+	 *   Sign in as hesham@example.com
 	 */
 	function labelAccount({ name, email }: Account): string {
 		if (name === null) return t("signInAs", { email });
