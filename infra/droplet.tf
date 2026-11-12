@@ -3,8 +3,9 @@
 # The droplet is made once and not rebuilt in the course of things: a call in progress would
 # drop. Its first boot (cloudinit.tf) only installs Docker and mounts the volume; what runs on it
 # later reaches it in place, over SSH. So a change Terraform could only make by rebuilding it (its
-# image, its first-boot script) is ignored. A rebuild Terraform still plans (a new region, a new
-# name) shows as `must be replaced` in the plan, read before it is applied.
+# image, its first-boot script, the keys it was made with) is ignored. A rebuild Terraform still
+# plans (a new region, a new name) shows as `must be replaced` in the plan, read before it is
+# applied. One made on purpose: `pnpm infra plan -- -replace=digitalocean_droplet.vps`.
 #
 # The data (Temporal's PostgreSQL) lives on the volume, not the droplet's disk: it outlives the
 # droplet, and `prevent_destroy` refuses any plan that would delete it.
@@ -51,7 +52,12 @@ resource "digitalocean_droplet" "vps" {
 
   user_data = local.cloudinit
 
+  # Made with DigitalOcean's copy of our keys (keys.tf), so root gets no password. A key added or
+  # taken out later reaches the droplet in place (keys.tf), so a change here is ignored rather
+  # than rebuilding it.
+  ssh_keys = [for key in digitalocean_ssh_key.root : key.fingerprint]
+
   lifecycle {
-    ignore_changes = [image, user_data]
+    ignore_changes = [image, user_data, ssh_keys]
   }
 }

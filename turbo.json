@@ -87,7 +87,7 @@
 		"apply": {
 			"dependsOn": ["build"],
 			"cache": false,
-			"passThroughEnv": ["VAULT_TOKEN", "VAULT_URL"]
+			"passThroughEnv": ["VAULT_TOKEN", "VAULT_URL", "SSH_AUTH_SOCK"]
 		},
 		"output": {
 			"dependsOn": ["build"],

@@ -24,7 +24,7 @@ variable "tokens" {
 #             Worker's wake endpoint
 # The .env quotes each value in single quotes, so none may hold one.
 variable "services" {
-  description = "The services' secrets on the droplet: Postgres's and Redis's passwords, LiveKit's key, Temporal's JWKS and the wake token."
+  description = "The services' secrets on the droplet: Postgres's and Redis's passwords, LiveKit's key, Temporal's JWKS, the wake token, and the Temporal UI's sign-in."
   type = object({
     postgres = string
     redis    = string
@@ -34,15 +34,28 @@ variable "services" {
     })
     jwks = string
     wake = string
+    temporal = object({
+      # The username and password nginx asks for at temporal-ui.xhire.net.
+      ui = object({
+        user     = string
+        password = string
+      })
+    })
   })
   sensitive = true
 
   validation {
     condition = alltrue([
-      for value in [var.services.postgres, var.services.redis, var.services.livekit.key, var.services.livekit.secret, var.services.jwks, var.services.wake] :
+      for value in [var.services.postgres, var.services.redis, var.services.livekit.key, var.services.livekit.secret, var.services.jwks, var.services.wake, var.services.temporal.ui.user, var.services.temporal.ui.password] :
       value != "" && !strcontains(value, "'")
     ])
     error_message = "Each of the services' settings must be set, and none may hold a single quote."
+  }
+
+  # The htpasswd file nginx checks the Temporal UI's sign-in against is `user:hash`, one per line.
+  validation {
+    condition     = !strcontains(var.services.temporal.ui.user, ":")
+    error_message = "TEMPORAL_UI_USER may not hold a colon, which ends a username in htpasswd."
   }
 
   validation {

@@ -5,8 +5,8 @@
 	"scripts": {
 		"build": "tsc",
 		"clean": "rm -rf dist .terraform .turbo",
-		"typecheck": "tsc --noEmit && terraform fmt -check -recursive && terraform init -backend=false -input=false > /dev/null && terraform validate",
-		"test": "terraform init -backend=false -input=false > /dev/null && terraform test -test-directory=test/unit",
+		"typecheck": "tsc --noEmit && terraform fmt -check -recursive && export TF_DATA_DIR=.terraform/checks && terraform init -backend=false -input=false > /dev/null && terraform validate",
+		"test": "export TF_DATA_DIR=.terraform/checks && terraform init -backend=false -input=false > /dev/null && terraform test -test-directory=test/unit",
 		"plan": "node dist/terraform.js plan",
 		"apply": "node dist/terraform.js apply",
 		"output": "node dist/terraform.js output"
@@ -14,6 +14,7 @@
 	"dependencies": {
 		"@xhire/common": "workspace:*",
 		"@xhire/db": "workspace:*",
+		"commander": "15.1.0",
 		"livekit-server-sdk": "2.19.1",
 		"zod": "4.6.5"
 	},

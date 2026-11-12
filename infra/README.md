@@ -2,7 +2,7 @@
 
 The VPS, in Terraform: one DigitalOcean droplet in Frankfurt (`fra1`) that runs Postgres, Temporal,
 Redis and LiveKit behind nginx, the volume that keeps their data, its firewall, and `livekit`,
-`turn`, `temporal` and `redis` under xhire.net pointing at it. Our agent and Egress run in Cloudflare's
+`turn`, `temporal`, `temporal-ui` and `redis` under xhire.net pointing at it. Our agent and Egress run in Cloudflare's
 containers, not here.
 
 | File                   | What it holds                                                            |
@@ -39,6 +39,8 @@ An apply first asks LiveKit for its rooms, and stops while any is open, an inter
 playground call, keeping the plan: a delivery may restart LiveKit, which drops every call on it.
 Wait for them to end, then apply again. A LiveKit nothing answers at (before the first apply, or
 down) has no calls to drop, so the apply goes on; one that refuses or does not answer stops it.
+When LiveKit is not up to answer (a new droplet, before its first delivery), skip the question:
+`pnpm infra apply -- --skip-livekit`.
 
 ## The vault's settings
 
@@ -60,6 +62,8 @@ Declared in /admin/vault for production, workspace `infra` (`scripts/terraform.t
   `TEMPORAL_API_KEY`: its JWKS file, base64-encoded (`base64 -i jwks.json`). The delivery decodes
   it into `temporal/jwks.json` on the droplet, which Temporal checks every token with.
 - `WORKER_CONTROLLER_TOKEN` (secret): what the Worker Controller presents to the containers Worker.
+- `TEMPORAL_UI_USER` (variable), `TEMPORAL_UI_PASSWORD` (secret): the sign-in nginx asks for at
+  `temporal-ui.xhire.net`. The user may not hold a colon, which ends a name in htpasswd.
 
 None may hold a single quote: the droplet's `.env` quotes each value in them.
 
@@ -67,11 +71,15 @@ None may hold a single quote: the droplet's `.env` quotes each value in them.
 
 `vps/compose.yaml` says what runs, each image pinned. nginx faces the internet
 (`vps/nginx/nginx.conf`): `wss://livekit.xhire.net`, `turns:turn.xhire.net:443`,
-`temporal.xhire.net:443` (gRPC and HTTP) and `redis.xhire.net:6380`; LiveKit's media goes straight
-to it. The rest listens on the loopback. The Temporal UI is one of them:
-`ssh -L 8080:127.0.0.1:8080 root@<ip>`, then http://localhost:8080.
+`temporal.xhire.net:443` (gRPC and HTTP), `https://temporal-ui.xhire.net` and
+`redis.xhire.net:6380`; LiveKit's media goes straight to it. The rest listens on the loopback.
 
-TLS is one Let's Encrypt certificate for the four hosts, kept on the volume. Cloudflare's free
+The Temporal UI has no sign-in of its own, so nginx asks for `TEMPORAL_UI_USER` and
+`TEMPORAL_UI_PASSWORD`. Each delivery writes them for nginx with the password hashed
+(`nginx/htpasswd` on the droplet), and restarts nginx: a running container would go on reading the
+files the delivery replaced.
+
+TLS is one Let's Encrypt certificate for the five hosts, kept on the volume. Cloudflare's free
 certificates only cover what its proxy carries, HTTP, and these hosts are not proxied. The first
 delivery gets it with certbot on port 80 before nginx starts; the `certbot` service renews it
 twice a day through nginx, which reloads every 6 hours to serve the renewed one.
@@ -129,6 +137,8 @@ A rebuilt droplet drops every call in progress, so it is made once:
 
 - Its first boot only lets our keys in, mounts the volume at `/mnt/data` and installs Docker. A
   later change to `cloudinit.tf`, or to the image, is ignored rather than rebuilding it.
+- It is made with DigitalOcean's copy of our keys (`keys.tf`), so root has no password: a droplet
+  made without one gets an expired password, which blocks every command over SSH.
 - The services, their configuration, and SSH keys added to the vault later reach it in place, over
   SSH (`services.tf`, `keys.tf`).
 - A change Terraform can only make by rebuilding it (a new region, a new name) shows as `must be
@@ -147,5 +157,7 @@ Terraform cannot make again.
 `pnpm infra test` plans against mocked providers (`test/unit/`, one file per `.tf` file, with
 `terraform.tfvars` for the variables; `test/mocks/` for what Cloudflare answers), so it reaches
 neither DigitalOcean nor Cloudflare. `pnpm infra typecheck` checks the formatting and validates the
-configuration. Terraform has no coverage report, so this workspace has none, as `temporal`'s Go
+configuration. Both keep Terraform's files in `.terraform/checks` (`TF_DATA_DIR`), apart from the
+real run's `.terraform`, which reaches the state in R2: there, they would load that state with
+whatever AWS credentials this machine has. Terraform has no coverage report, so this workspace has none, as `temporal`'s Go
 tests have none.
