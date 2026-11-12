@@ -1,8 +1,8 @@
 /**
  * The parts of a board, as Linear's, shared by a job's applicants (applicants/board.tsx) and a
- * candidate's applications (applications/board.tsx): a filled lane per stage holding anyone, its
- * cards, and, when asked, the stages holding no one listed after the last lane. Lanes run the
- * board's height; a narrow screen scrolls them sideways.
+ * candidate's applications (applications/board.tsx): a filled lane per stage, its cards, and, on
+ * the applicants' board when asked, the stages holding no one listed after the last lane. Lanes
+ * run the board's height; a narrow screen scrolls them sideways.
  *
  *   ⌕ Candidate analysis 1   ▶ Screening interview 1   ⌄ Hidden columns
  *   ┌────────────────────┐   ┌────────────────────┐    ✓ Assessment          0

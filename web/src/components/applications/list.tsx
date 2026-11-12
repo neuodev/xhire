@@ -24,31 +24,50 @@ import { RowBasics, RowTitle } from "@/components/jobs/row";
 const SECTIONS: readonly GroupStage[] = ["technical", "assessment", "screening", "analysis"];
 
 /**
- * The candidate's applications as a Linear list grouped by status: a section per stage they have
- * reached, the latest stage first (SECTIONS), each headed by its name and how many it holds, and
- * none for a stage no application is in. Within a section, the latest application first. Each row
- * says where it stands in its stage and puts the candidate's next step at hand (ApplicationRow).
+ * The candidate's applications as a Linear list grouped by status: a section per stage, the latest
+ * stage first (SECTIONS), each headed by its name and how many it holds. Every stage has its
+ * section, one holding none included, as its header alone, so the candidate sees the whole way
+ * ahead; while filtering (`filtered`), only the stages holding a match do. Within a section, the
+ * latest application first. Each row says where it stands in its stage and puts the candidate's
+ * next step at hand (ApplicationRow).
  *
- *   Technical interview  1
- *   ○ Senior Full Stack Engineer   Senior · Full-time · Hybrid   Open until 13 Nov  [Start the interview]
+ *   Technical interview  0
+ *   Assessment  0
  *   Screening interview  2
+ *   ○ Senior Full Stack Engineer   Senior · Full-time · Hybrid   Open until 13 Nov  [Start the interview]
  *   ● Staff Software Engineer      Lead · Full-time · Remote                Finished 2 Nov
  */
-export function ApplicationList({ placed }: { placed: Placed[] }) {
+export function ApplicationList({ placed, filtered }: { placed: Placed[]; filtered: boolean }) {
 	return (
 		<div className="flex flex-col">
 			{SECTIONS.map((stage) => (
-				<Section key={stage} stage={stage} placed={placed.filter((each) => each.stage === stage)} />
+				<Section
+					key={stage}
+					stage={stage}
+					placed={placed.filter((each) => each.stage === stage)}
+					filtered={filtered}
+				/>
 			))}
 		</div>
 	);
 }
 
-/** A stage's section: its header, then its applications' rows; nothing while it holds none. */
-function Section({ stage, placed }: { stage: GroupStage; placed: Placed[] }) {
+/**
+ * A stage's section: its header, then its applications' rows; nothing for one holding none while
+ * filtering.
+ */
+function Section({
+	stage,
+	placed,
+	filtered,
+}: {
+	stage: GroupStage;
+	placed: Placed[];
+	filtered: boolean;
+}) {
 	const t = useTranslations("application.stages");
 	const format = useFormatter();
-	if (placed.length === 0) return null;
+	if (filtered && placed.length === 0) return null;
 	return (
 		<section>
 			<GroupHeader
@@ -56,12 +75,20 @@ function Section({ stage, placed }: { stage: GroupStage; placed: Placed[] }) {
 				title={t(`${stage}.title`)}
 				count={format.number(placed.length, { numberingSystem: "latn" })}
 			/>
-			<ListRows>
-				{placed.map((each) => (
-					<ApplicationRow key={each.application.id} placed={each} />
-				))}
-			</ListRows>
+			<Rows placed={placed} />
 		</section>
+	);
+}
+
+/** A section's rows; nothing for a stage holding none, whose header stands alone. */
+function Rows({ placed }: { placed: Placed[] }) {
+	if (placed.length === 0) return null;
+	return (
+		<ListRows>
+			{placed.map((each) => (
+				<ApplicationRow key={each.application.id} placed={each} />
+			))}
+		</ListRows>
 	);
 }
 

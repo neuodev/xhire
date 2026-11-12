@@ -1,9 +1,15 @@
 "use client";
 
 /**
- * The candidate's applications as a board (common/board.tsx): a lane per stage holding any, the
- * earliest first, its applications as cards, the latest first; with `empty` the other stages are
- * listed under the hidden columns.
+ * The candidate's applications as a board (common/board.tsx): a lane per stage, the earliest
+ * first, its applications as cards, the latest first. Every stage has its lane, one holding none
+ * included, so the candidate sees the whole way ahead; while filtering, only the stages holding a
+ * match do, so no lane is empty because of the filters.
+ *
+ *   ⌕ Candidate analysis 1   ▶ Screening interview 1   ✓ Assessment 0   </> Technical interview 0
+ *   ┌────────────────────┐   ┌────────────────────┐
+ *   │ ◑ Backend Engineer │   │ ● Staff Engineer   │
+ *   └────────────────────┘   └────────────────────┘
  */
 
 import { STAGES, type Stage } from "@xhire/common";
@@ -17,44 +23,54 @@ import {
 	StandingText,
 	StepButton,
 } from "@/components/applications/standing";
-import { board, HiddenColumns, Lane } from "@/components/common/board";
+import { board, Lane } from "@/components/common/board";
 import { Basics, Title } from "@/components/jobs/row";
 
 /** A stage and the applications at it. */
 type Filled = { stage: Stage; placed: Placed[] };
 
-/** The board of these applications. */
-export function ApplicationBoard({ placed, empty }: { placed: Placed[]; empty: boolean }) {
+/**
+ * The board of these applications; `filtered` while the filters narrow them, which keeps only the
+ * stages holding any.
+ *   2 applications, 1 at analysis and 1 at screening → 4 lanes; filtered → those 2 lanes
+ */
+export function ApplicationBoard({ placed, filtered }: { placed: Placed[]; filtered: boolean }) {
 	/** Each stage with the applications at it. */
 	const columns = STAGES.map((stage) => ({
 		stage,
 		placed: placed.filter((each) => each.stage === stage),
 	}));
 
-	/** The stages holding none. */
-	const hidden = columns.filter((column) => column.placed.length === 0);
+	/** Every stage, or, while filtering, only those holding a match. */
+	const shown = columns.filter((column) => !filtered || column.placed.length > 0);
 
 	return (
 		<div className={board.frame}>
-			{columns.map((column) => (
+			{shown.map((column) => (
 				<Column key={column.stage} column={column} />
 			))}
-			<HiddenColumns stages={hidden.map((column) => column.stage)} show={empty} />
 		</div>
 	);
 }
 
-/** A stage's lane of cards; nothing for one holding none. */
+/** A stage's lane: its header, over its cards. */
 function Column({ column }: { column: Filled }) {
-	if (column.placed.length === 0) return null;
 	return (
 		<Lane stage={column.stage} count={column.placed.length}>
-			<ul className={board.cards}>
-				{column.placed.map((each) => (
-					<Card key={each.application.id} placed={each} />
-				))}
-			</ul>
+			<Cards placed={column.placed} />
 		</Lane>
+	);
+}
+
+/** A lane's cards; nothing for a stage holding none, whose lane stays empty under its header. */
+function Cards({ placed }: { placed: Placed[] }) {
+	if (placed.length === 0) return null;
+	return (
+		<ul className={board.cards}>
+			{placed.map((each) => (
+				<Card key={each.application.id} placed={each} />
+			))}
+		</ul>
 	);
 }
 
