@@ -1,9 +1,10 @@
-import { auth, clerkClient } from "@clerk/nextjs/server";
-import { asOrgId, asUserId, type OrgId, route, type UserId } from "@xhire/common";
+import { clerkClient } from "@clerk/nextjs/server";
+import { asOrgId, type OrgId, route, type UserId } from "@xhire/common";
 import { redirect } from "next/navigation";
 
 import { hasEarlyAccess } from "@/auth/access";
 import { isCandidate } from "@/auth/candidate";
+import { protect } from "@/auth/session";
 
 export type Recruiter = { userId: UserId; orgId: OrgId };
 
@@ -25,10 +26,9 @@ export async function requireRecruiter(): Promise<Recruiter> {
  * not set up their company yet, who goes to onboarding.
  */
 async function requireMember(): Promise<Recruiter> {
-	const { userId, orgId } = await auth.protect();
-	if (!orgId) redirect(await withoutOrganization());
-
-	return { userId: asUserId(userId), orgId: asOrgId(orgId) };
+	const { userId, orgId } = await protect();
+	if (orgId === null) redirect(await withoutOrganization());
+	return { userId, orgId };
 }
 
 /**

@@ -521,4 +521,7 @@ export const storage = {
 		/** One image: blog/3f9a…/8c2e4d6f-….png */
 		image: (post: string, name: string) => join("blog", post, name),
 	},
+
+	/** Users' photos, in the public bucket, a folder per user: photos/3f9a…/8c2e4d6f-….webp */
+	photo: (userId: UserId, name: string): string => join("photos", userId, name),
 };

@@ -6,7 +6,6 @@ import { redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
 
 import { requireCandidateAccount } from "@/auth/candidate";
-import { readIdentity } from "@/auth/identity";
 import { OnboardingForm } from "@/components/candidates/onboarding";
 import {
 	buildNewProfileForm,
@@ -32,9 +31,10 @@ export default async function CandidateOnboardingPage({
 	const job = readJobCode((await searchParams).job);
 	const onboarded = await models.candidates.getOnboarded(userId);
 	if (onboarded !== null) redirect(findDestination(job));
-	const [candidate, skills] = await Promise.all([
+	const [candidate, skills, photo] = await Promise.all([
 		models.candidates.get(userId),
 		models.candidates.skills(userId),
+		models.users.readPhoto(userId),
 	]);
 
 	return (
@@ -45,16 +45,17 @@ export default async function CandidateOnboardingPage({
 			<OnboardingForm
 				job={job}
 				defaults={await readDefaults(userId)}
+				photo={photo}
 				start={findOnboardingStep({ candidate, skills })}
 			/>
 		</main>
 	);
 }
 
-/** What the steps start from: what is saved so far, or what their Clerk account holds. */
+/** What the steps start from: what is saved so far, or their name alone. */
 async function readDefaults(userId: UserId): Promise<ProfileForm> {
 	const [identity, candidate, skills] = await Promise.all([
-		readIdentity(userId),
+		models.users.readName(userId),
 		models.candidates.get(userId),
 		models.candidates.skills(userId),
 	]);

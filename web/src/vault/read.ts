@@ -106,9 +106,8 @@ export async function readLog({
 }
 
 /**
- * The people with these ids, each once; nulls are skipped. Management's members come from the
- * list the management check already read (readManagement), so a page asks Clerk nothing more;
- * only someone who has left our team since is looked up.
+ * The people with these ids, each once; nulls are skipped. Management's members come from D1
+ * (readManagement); only someone who has left our team since is looked up.
  */
 async function peopleOf(ids: (string | null)[]): Promise<People> {
 	const members = await readManagement();

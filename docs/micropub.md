@@ -7,7 +7,7 @@ this way is the same as one written in /admin/blog: the same drafts, versions, a
 ## Connecting a client
 
 1. In /admin/blog/tokens, make a publishing token named for the app (`Xsocial`). It is shown
-   once: copy it into the app. It writes as the member who made it, while they are in management,
+   once: copy it into the app. It writes as the staff member who made it, while they are staff,
    until it is revoked.
 2. Give the app the endpoint, `https://xhire.net/micropub`, or just `https://xhire.net`: the home
    page and the blog answer with `Link: </micropub>; rel="micropub"`, which clients look for.
@@ -91,7 +91,7 @@ inside `content` are Markdown images at any address.
 A refusal is `{ "error", "error_description" }`, the description saying what to change, before
 anything is written: 400 `invalid_request` (a wrong property, a post that cannot be published
 and why: "Not published. en: send featured."), 401 `unauthorized` (no token, an unknown or
-revoked one), 403 `forbidden` (its maker left management).
+revoked one), 403 `forbidden` (its maker is no longer staff).
 
 The code, in web: `src/app/micropub/`, reading requests in `src/micropub/` (tested whole),
 running them in `src/server/micropub.ts`, over the editor's own writing in

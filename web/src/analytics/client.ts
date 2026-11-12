@@ -1,7 +1,7 @@
 import type { AgentTask, CodeLanguage } from "@xhire/common";
+import type { UserType } from "@xhire/db/schemas";
 import type { Config, OverridedMixpanel } from "mixpanel-browser";
 
-import type { Role } from "@/auth/metadata";
 import type { Browser } from "@/components/call/browser";
 import type { Device, Reason } from "@/components/call/problems";
 
@@ -109,14 +109,11 @@ export function register(properties: Record<string, string>): void {
 	void mixpanel()?.then((client) => client.register(properties));
 }
 
-/**
- * Ties this browser's events to a signed-in user. Their role goes on their profile only when
- * their account names one (a candidate); a user with none (a recruiter) gets no role at all.
- */
-export function identify(userId: string, role: Role | null): void {
+/** Ties this browser's events to a signed-in user, their type on their profile. */
+export function identify(userId: string, type: UserType): void {
 	void mixpanel()?.then((client) => {
 		client.identify(userId);
-		if (role !== null) client.people.set({ role });
+		client.people.set({ type });
 	});
 }
 

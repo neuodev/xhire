@@ -18,10 +18,9 @@ import {
 	normalizePhone,
 	normalizeUrl,
 	PHONE,
+	type UserName,
 } from "@xhire/db/schemas";
 import { z } from "zod";
-
-import type { Identity } from "@/auth/identity";
 
 /** What can be wrong with a field, as the key of its message (profile.errors.*). */
 export const PROFILE_ERRORS = [
@@ -94,13 +93,13 @@ const PROFILE_LINK = /^https:\/\/([^/]+\.)?(github|linkedin)\.com(\/|$)/i;
  */
 const SkillEntrySchema = z.union([ChosenSkillSchema, z.strictObject({ typed: z.string().min(1) })]);
 
-/** A name as Clerk keeps it: trimmed, and no longer than its limit. */
+/** A name, trimmed, and no longer than 100 characters. */
 const NameSchema = z.string().trim().min(1, buildError("required")).max(100, buildError("tooLong"));
 
 /**
  * A candidate's profile as its form holds it, made at onboarding and edited on their profile
- * page. Their name is saved to their Clerk account, the rest to our database (see
- * auth/identity.ts). Validating normalizes the values as they are stored: a phone in E.164,
+ * page. Their name is saved to their user, the rest to their candidate row. Validating
+ * normalizes the values as they are stored: a phone in E.164,
  * GitHub and LinkedIn as usernames, the portfolio as an https URL.
  */
 export const ProfileSchema = z.strictObject({
@@ -202,11 +201,8 @@ export const FIELD_SCHEMAS: {
 	[K in keyof ProfileForm]: z.ZodType<ProfileValues[K]>;
 } = ProfileSchema.shape;
 
-/**
- * A new candidate's profile: blank, but for the name their Clerk account may already hold
- * (Clerk's sign-up can ask for it).
- */
-export function buildNewProfileForm(identity: Identity): ProfileForm {
+/** A new candidate's profile: blank, but for the name they may have given already. */
+export function buildNewProfileForm(identity: UserName): ProfileForm {
 	return {
 		...readNameFields(identity),
 		phone: "",
@@ -222,8 +218,7 @@ export function buildNewProfileForm(identity: Identity): ProfileForm {
 /**
  * A saved profile as its form shows it, with its place in the candidate's language. What is
  * missing shows empty, to fill in: the experience of a candidate who onboarded before we asked
- * for it, the phone of one whose phone migration 0009 dropped, or a name their Clerk account
- * lacks.
+ * for it, the phone of one whose phone migration 0009 dropped, or a name they have not given.
  */
 export function buildProfileForm({
 	identity,
@@ -232,7 +227,7 @@ export function buildProfileForm({
 	skills,
 	locale,
 }: {
-	identity: Identity;
+	identity: UserName;
 	candidate: Candidate;
 	place: ChosenLocation;
 	skills: ChosenSkill[];
@@ -256,8 +251,8 @@ function formatYears(years: number | null): string {
 	return String(years);
 }
 
-/** The name fields, from the candidate's Clerk account. */
-function readNameFields(identity: Identity): Pick<ProfileForm, "firstName" | "lastName"> {
+/** The name fields, from the candidate's user. */
+function readNameFields(identity: UserName): Pick<ProfileForm, "firstName" | "lastName"> {
 	return { firstName: formatText(identity.firstName), lastName: formatText(identity.lastName) };
 }
 

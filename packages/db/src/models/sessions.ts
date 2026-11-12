@@ -1,0 +1,84 @@
+import { msOf, newAuthSessionId } from "@xhire/common";
+
+import { hashToken, newToken } from "@/cipher";
+import { batch, db } from "@/db";
+import { type Session, SessionSchema } from "@/schemas/auth";
+
+/** A session token's prefix: "xs_Lr7Wq0aP…". */
+const TOKEN_PREFIX = "xs_";
+
+/** How long a session lasts unused: 30 days. */
+const LIFETIME_MS = msOf("30d");
+
+/** How often a session in use is extended: once a day at most, sparing a write per request. */
+const EXTEND_EVERY_MS = msOf("1d");
+
+/**
+ * The signed-in browsers (sessions), each opened by its token, the session cookie's value. Only
+ * the token's hash is kept, so a session is found from its cookie and never read back as one.
+ *
+ *   const token = await sessions.start({ userId, orgId: null, device: "Chrome on macOS" })
+ *                                    → "xs_Lr7Wq0aP…"
+ *   await sessions.read(token)      → { id: "9b1e…", userId, orgId: null, … }
+ *   await sessions.read("xs_nope")  → null
+ *   await sessions.end(token)       → signed out: read(token) is null from now on
+ */
+export class Sessions {
+	/**
+	 * Starts a session for the user on this browser, in their organization (null for none), and
+	 * gives its token, shown only now. Every expired session is deleted in the same batch, so the
+	 * table keeps only live ones.
+	 */
+	async start({
+		userId,
+		orgId,
+		device,
+	}: Pick<Session, "userId" | "orgId" | "device">): Promise<string> {
+		const { token } = newToken(TOKEN_PREFIX);
+		const now = Date.now();
+		await batch([
+			db.deleteFrom("sessions").where("expiresAt", "<=", now),
+			db.insertInto("sessions").values({
+				id: newAuthSessionId(),
+				tokenHash: await hashToken(token),
+				userId,
+				orgId,
+				device,
+				createdAt: now,
+				lastSeenAt: now,
+				expiresAt: now + LIFETIME_MS,
+			}),
+		]);
+		return token;
+	}
+
+	/**
+	 * The live session the token opens, extended to 30 days from now when it was last extended a
+	 * day ago or more; null for an unknown or expired one.
+	 *   last seen 3 hours ago  → as it was
+	 *   last seen 2 days ago   → lastSeenAt now, expiresAt now + 30 days
+	 */
+	async read(token: string): Promise<Session | null> {
+		const now = Date.now();
+		const row = await db
+			.selectFrom("sessions")
+			.select(SessionSchema.keyof().options)
+			.where("tokenHash", "=", await hashToken(token))
+			.where("expiresAt", ">", now)
+			.executeTakeFirst();
+		if (row === undefined) return null;
+		if (now - row.lastSeenAt < EXTEND_EVERY_MS) return SessionSchema.parse(row);
+
+		const extended = { lastSeenAt: now, expiresAt: now + LIFETIME_MS };
+		await db.updateTable("sessions").set(extended).where("id", "=", row.id).execute();
+		return SessionSchema.parse({ ...row, ...extended });
+	}
+
+	/** Ends the session the token opens: signing out. An unknown token ends nothing. */
+	async end(token: string): Promise<void> {
+		await db
+			.deleteFrom("sessions")
+			.where("tokenHash", "=", await hashToken(token))
+			.execute();
+	}
+}

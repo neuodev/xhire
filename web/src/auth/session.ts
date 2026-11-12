@@ -1,0 +1,71 @@
+import "server-only";
+
+import { isDev, msOf, route } from "@xhire/common";
+import type { Session } from "@xhire/db/schemas";
+import { models } from "@xhire/db/worker";
+import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { cache } from "react";
+
+import { describeDevice } from "@/auth/device";
+import { PATH_HEADER } from "@/proxy";
+
+/** The session cookie: its value is the session's token (models/sessions.ts). */
+const SESSION_COOKIE = "session";
+
+/**
+ * How long the browser keeps the cookie, in seconds: the most browsers allow, 400 days. The
+ * session's own expiry, in D1, decides when it ends.
+ */
+const COOKIE_MAX_AGE_S = msOf("400d") / 1000;
+
+/**
+ * Signs the user in on this browser, in their organization (null for none): starts their session
+ * and sets its cookie. For a server action.
+ */
+export async function startSession({
+	userId,
+	orgId,
+}: Pick<Session, "userId" | "orgId">): Promise<void> {
+	const device = describeDevice((await headers()).get("user-agent"));
+	const token = await models.sessions.start({ userId, orgId, device });
+	(await cookies()).set(SESSION_COOKIE, token, {
+		httpOnly: true,
+		secure: !isDev(),
+		sameSite: "lax",
+		path: "/",
+		maxAge: COOKIE_MAX_AGE_S,
+	});
+}
+
+/** Signs out on this browser: ends its session and clears its cookie. For a server action. */
+export async function endSession(): Promise<void> {
+	const jar = await cookies();
+	const token = jar.get(SESSION_COOKIE)?.value;
+	if (token === undefined) return;
+	await models.sessions.end(token);
+	jar.delete(SESSION_COOKIE);
+}
+
+/**
+ * Who is signed in, from the session cookie: their session, or null. Read once per request
+ * (React's cache), however many guards ask.
+ */
+export const auth = cache(async (): Promise<Session | null> => {
+	const token = (await cookies()).get(SESSION_COOKIE)?.value;
+	if (token === undefined) return null;
+	return models.sessions.read(token);
+});
+
+/**
+ * Who is signed in; anyone signed out goes to sign-in, then back to the page they asked for:
+ *   /c/applications/0b6f… → /sign-in?redirect_url=%2Fc%2Fapplications%2F0b6f…
+ */
+export async function protect(): Promise<Session> {
+	const session = await auth();
+	if (session !== null) return session;
+
+	const path = (await headers()).get(PATH_HEADER);
+	if (path === null) redirect(route("signIn"));
+	redirect(route("signIn", {}, { query: { redirect_url: path } }));
+}

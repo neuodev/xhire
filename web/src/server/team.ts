@@ -7,11 +7,10 @@ import type { TeamMember } from "@/blog/authors";
 import { readPeople } from "@/server/people";
 
 /**
- * Who a post's editor offers as its authors, by name: every member of the management
- * organization (the list its guard already read, so no call more), and the post's own authors
- * who have left it since, so they still show, and can be taken off. Clerk is asked for those
- * only, and not at all when there are none.
- *   members Omar, Galal; authors [Omar, Hesham (left)] → [Galal, Hesham, Omar]
+ * Who a post's editor offers as its authors, by name: every member of management, and the post's
+ * own authors who have left it since, so they still show, and can be taken off. Clerk is asked for
+ * those only, and not at all when there are none.
+ *   members Galal, Omar; authors [Galal, Ahmed (left)] → [Ahmed, Galal, Omar]
  */
 export async function readTeam(authors: UserId[]): Promise<TeamMember[]> {
 	const members = await readManagement();

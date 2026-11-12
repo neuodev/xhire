@@ -11,6 +11,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
+import { readIdentity } from "@/analytics/identity";
 import { Analytics } from "@/analytics/provider";
 import { clerkAppearance } from "@/auth/appearance";
 import { clerkLocalization } from "@/auth/localization";
@@ -130,7 +131,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
 					afterSignOutUrl="/"
 				>
 					<NextIntlClientProvider>
-						<Analytics />
+						<Analytics identity={await readIdentity()} />
 						<DirectionProvider direction={dir}>
 							<Commands enabled={devTools}>{children}</Commands>
 						</DirectionProvider>

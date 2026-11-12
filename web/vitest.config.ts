@@ -62,6 +62,7 @@ export default defineConfig({
 			/** What is tested here is tested whole; the run fails below 100%. */
 			include: [
 				"src/applications/**/*.ts",
+				"src/auth/device.ts",
 				"src/browser/**/*.ts",
 				"src/blog/**/*.{ts,tsx}",
 				"src/deployment/**/*.ts",

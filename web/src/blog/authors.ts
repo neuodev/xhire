@@ -7,8 +7,8 @@
  */
 import type { Locale, UserId } from "@xhire/common";
 
-/** Someone as the sign-in provider knows them: their name (null until they give one), and photo. */
-export type Someone = { name: string | null; imageUrl: string };
+/** Someone as a page names them: their name (null until they give one), and photo (null for none). */
+export type Someone = { name: string | null; imageUrl: string | null };
 
 /**
  * Someone the post's editor can name an author: a member of the management organization, or an

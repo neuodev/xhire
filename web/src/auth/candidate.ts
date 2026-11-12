@@ -1,28 +1,22 @@
-import { auth, currentUser } from "@clerk/nextjs/server";
-import { ApplicationIdSchema, asUserId, route, type UserId } from "@xhire/common";
+import { ApplicationIdSchema, route, type UserId } from "@xhire/common";
 import type { ApplicationView, OnboardedCandidate } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { notFound, redirect } from "next/navigation";
 
-import { roleOf } from "@/auth/metadata";
+import { auth, protect } from "@/auth/session";
 
-/**
- * Candidates never belong to an organization; recruiters are told apart by theirs. A candidate's
- * account carries its role in Clerk's metadata (CANDIDATE_METADATA).
- */
+/** Candidates never belong to an organization; their type says so (users.type). */
 export type Candidate = { userId: UserId };
 
 /** A candidate who finished onboarding, and their profile. */
 export type OnboardedAccount = Candidate & { profile: OnboardedCandidate };
 
-/**
- * Whether the signed-in user is a candidate. The role is read from Clerk's user rather than the
- * session, whose token does not carry the account's metadata; that costs a call to Clerk.
- */
+/** Whether the signed-in user is a candidate; false for anyone signed out. */
 export async function isCandidate(): Promise<boolean> {
-	const user = await currentUser();
-	if (user === null) return false;
-	return roleOf(user.unsafeMetadata) === "candidate";
+	const session = await auth();
+	if (session === null) return false;
+	const type = await models.users.readType(session.userId);
+	return type === "candidate";
 }
 
 /**
@@ -31,11 +25,11 @@ export async function isCandidate(): Promise<boolean> {
  * have an organization.
  */
 export async function requireCandidateAccount(): Promise<Candidate> {
-	const { userId, orgId } = await auth.protect();
-	if (orgId) redirect(route("rJobs"));
+	const { userId, orgId } = await protect();
+	if (orgId !== null) redirect(route("rJobs"));
 	if (!(await isCandidate())) redirect(route("rOnboarding"));
 
-	return { userId: asUserId(userId) };
+	return { userId };
 }
 
 /**
@@ -43,8 +37,8 @@ export async function requireCandidateAccount(): Promise<Candidate> {
  * anyone signed in is checked as requireCandidateAccount() checks them.
  */
 export async function readCandidateAccount(): Promise<Candidate | null> {
-	const { userId } = await auth();
-	if (userId === null) return null;
+	const session = await auth();
+	if (session === null) return null;
 	return requireCandidateAccount();
 }
 
@@ -53,8 +47,8 @@ export async function readCandidateAccount(): Promise<Candidate | null> {
  * signed-out visitor, who stays; anyone signed in is checked as requireCandidate() checks them.
  */
 export async function readCandidate(): Promise<OnboardedAccount | null> {
-	const { userId } = await auth();
-	if (userId === null) return null;
+	const session = await auth();
+	if (session === null) return null;
 	return requireCandidate();
 }
 

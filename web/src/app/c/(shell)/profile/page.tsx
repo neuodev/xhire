@@ -2,7 +2,6 @@ import { chosenLocation, models } from "@xhire/db/worker";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { readCandidate } from "@/auth/candidate";
-import { readIdentity } from "@/auth/identity";
 import { CvList, ProfileEditor } from "@/components/candidates/editor";
 import { buildProfileForm } from "@/components/candidates/schema";
 import { SignUpPrompt } from "@/components/candidates/signup";
@@ -28,8 +27,9 @@ export default async function ProfilePage() {
 			</div>
 		);
 	const userId = reader.userId;
-	const [identity, skills, cvs] = await Promise.all([
-		readIdentity(userId),
+	const [identity, photo, skills, cvs] = await Promise.all([
+		models.users.readName(userId),
+		models.users.readPhoto(userId),
 		models.candidates.skills(userId),
 		models.cvs.list(userId),
 	]);
@@ -46,7 +46,7 @@ export default async function ProfilePage() {
 
 	return (
 		<Settings title={t("title")}>
-			<ProfileEditor defaults={defaults} />
+			<ProfileEditor defaults={defaults} photo={photo} />
 			<CvList cvs={cvs} />
 		</Settings>
 	);

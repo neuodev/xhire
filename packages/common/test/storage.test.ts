@@ -230,4 +230,8 @@ describe("storage", () => {
 		expect(storage.blog.image("3f9a", "8c2e.png")).toBe("blog/3f9a/8c2e.png");
 		expect(storage.blog.image(storage.blog.media, "8c2e.png")).toBe("blog/media/8c2e.png");
 	});
+
+	it("keeps users' photos in a folder per user", () => {
+		expect(storage.photo(USER, "8c2e.webp")).toBe(`photos/${USER}/8c2e.webp`);
+	});
 });

@@ -1,8 +1,8 @@
 import { safe, type UserId } from "@xhire/common";
+import { models } from "@xhire/db/worker";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 
-import { inManagement } from "@/auth/management";
 import { requireRecruiter } from "@/auth/recruiter";
 import { AgentBar, AgentDock, AgentPanel } from "@/components/agent/dock";
 import { Shell } from "@/components/shell";
@@ -34,12 +34,12 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
 }
 
 /**
- * Whether the sidebar shows the way to /admin. Not knowing (MANAGEMENT_ORG_ID unset, Clerk
- * failing) hides it rather than breaking the recruiter's side; /admin checks again on its own.
- *   a member of management → true;  any other recruiter, or Clerk down → false
+ * Whether the sidebar shows the way to /admin. Not knowing (D1 failing) hides it rather than
+ * breaking the recruiter's side; /admin checks again on its own.
+ *   our staff → true;  any other recruiter, or D1 down → false
  */
 async function showsAdmin(userId: UserId): Promise<boolean> {
-	const member = await safe(inManagement(userId));
+	const member = await safe(models.users.isStaff(userId));
 	if (member.errored()) return false;
 	return member.unwrap();
 }

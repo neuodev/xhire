@@ -1,6 +1,8 @@
 import { route, type StaticRouteName } from "@xhire/common";
 import { useTranslations } from "next-intl";
+import { getTranslations } from "next-intl/server";
 
+import { auth } from "@/auth/session";
 import account from "@/components/candidates/drawings/account.svg";
 import { ButtonLink } from "@/components/common/button";
 import { Empty } from "@/components/common/empty";
@@ -41,5 +43,29 @@ export function SignUpPrompt({
 				</div>
 			}
 		/>
+	);
+}
+
+/**
+ * The candidate sidebar's foot for a signed-out visitor: the ways to create an account, or to sign
+ * in and come back to the jobs. Nothing once signed in.
+ */
+export async function SidebarSignUp() {
+	const session = await auth();
+	if (session !== null) return null;
+	const t = await getTranslations("sidebar");
+	return (
+		<div className="flex flex-col gap-1">
+			<ButtonLink href={route("cSignUp")} track="sidebar-sign-up">
+				{t("signUp")}
+			</ButtonLink>
+			<ButtonLink
+				href={route("signIn", {}, { query: { redirect_url: route("cJobs") } })}
+				variant="ghost"
+				track="sidebar-sign-in"
+			>
+				{t("signIn")}
+			</ButtonLink>
+		</div>
 	);
 }

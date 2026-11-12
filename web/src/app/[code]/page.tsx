@@ -1,9 +1,9 @@
-import { auth } from "@clerk/nextjs/server";
 import { route } from "@xhire/common";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
 import { isCandidate } from "@/auth/candidate";
+import { auth } from "@/auth/session";
 import { jobTitle } from "@/components/jobs/overview";
 import { JobPosting } from "@/components/postings/posting";
 import { findPosting } from "@/server/postings";
@@ -15,8 +15,8 @@ import { findPosting } from "@/server/postings";
  */
 export default async function PostingPage({ params }: { params: Promise<{ code: string }> }) {
 	const { code } = await params;
-	const { userId } = await auth();
-	if (userId === null) redirect(route("cJob", { code }));
+	const session = await auth();
+	if (session === null) redirect(route("cJob", { code }));
 	const candidate = await isCandidate();
 	if (candidate) redirect(route("cJob", { code }));
 

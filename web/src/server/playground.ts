@@ -13,7 +13,6 @@ import { CursorSchema, models, type Page, type PlaygroundCall } from "@xhire/db/
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { readIdentity } from "@/auth/identity";
 import { requireManagement } from "@/auth/management";
 import { readCurrentDeployment } from "@/deployment/current";
 import { deleteAll } from "@/server/bucket";
@@ -71,7 +70,7 @@ export async function connectPlaygroundCall(
 	const userId = await requireManagement();
 	const call = await readOwnCall(callId, userId);
 	const container = await assignVoiceAgent(LiveKitRoomIdSchema.parse(call.id));
-	const identity = await readIdentity(userId);
+	const name = await models.users.readName(userId);
 	return agentConnection(userId, {
 		task: "playground-call",
 		deployment: readCurrentDeployment(),
@@ -79,7 +78,7 @@ export async function connectPlaygroundCall(
 		locale: call.locale,
 		voice: call.voice,
 		container,
-		caller: { name: identity.firstName },
+		caller: { name: name.firstName },
 	});
 }
 

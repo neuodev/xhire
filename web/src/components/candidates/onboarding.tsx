@@ -74,10 +74,13 @@ function pickLinks(values: ProfileForm) {
 export function OnboardingForm({
 	job,
 	defaults,
+	photo,
 	start,
 }: {
 	job: string;
 	defaults: ProfileForm;
+	/** Their photo's key, null for none; it saves on its own, apart from the steps. */
+	photo: string | null;
 	start: OnboardingStep;
 }) {
 	const [name, setName] = useState(start);
@@ -111,16 +114,17 @@ export function OnboardingForm({
 			<ShownStep
 				name={name}
 				job={job}
-				step={{ values, saved, place, onDone: finish, onBack: back }}
+				step={{ values, saved, photo, place, onDone: finish, onBack: back }}
 			/>
 		</div>
 	);
 }
 
-/** What a field step is given: what the steps hold, and where its form goes next. */
+/** What a field step is given: what the steps hold, the photo's key, and where its form goes next. */
 type StepProps = {
 	values: ProfileForm;
 	saved: ProfileForm;
+	photo: string | null;
 	place: number;
 	onDone(step: Partial<ProfileForm>): void;
 	onBack(step: Partial<ProfileForm>): void;
@@ -163,8 +167,8 @@ function useStepSave<Values>({
 	return { failed, submit };
 }
 
-/** Who they are and where they live. */
-function AboutStep({ values, saved, place, onDone, onBack }: StepProps) {
+/** Their photo, who they are and where they live. */
+function AboutStep({ values, saved, photo, place, onDone, onBack }: StepProps) {
 	const save = useStepSave({
 		save: saveAboutStep,
 		onProblems: (errors) => form.fail(errors),
@@ -192,6 +196,7 @@ function AboutStep({ values, saved, place, onDone, onBack }: StepProps) {
 					phone: bind(form, "phone"),
 					location: bind(form, "location"),
 				}}
+				photo={photo}
 			/>
 		</StepForm>
 	);

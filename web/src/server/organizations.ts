@@ -1,10 +1,11 @@
 "use server";
 
-import { auth, clerkClient } from "@clerk/nextjs/server";
-import { asOrgId, asUserId, type OrgId, orNull, type UserId } from "@xhire/common";
+import { clerkClient } from "@clerk/nextjs/server";
+import { asOrgId, type OrgId, orNull, type UserId } from "@xhire/common";
 
 import { isCandidate } from "@/auth/candidate";
 import { firstOrganization } from "@/auth/recruiter";
+import { protect } from "@/auth/session";
 import { type OrganizationMetadata, OrganizationSchema } from "@/components/organizations/schema";
 
 /**
@@ -47,7 +48,7 @@ export async function createOrganization(form: unknown): Promise<OrgId> {
  * has no organization by design.
  */
 async function requireOnboarding(): Promise<UserId> {
-	const { userId } = await auth.protect();
+	const { userId } = await protect();
 	if (await isCandidate()) throw new Error("A candidate cannot create an organization");
-	return asUserId(userId);
+	return userId;
 }

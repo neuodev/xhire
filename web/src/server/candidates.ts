@@ -16,13 +16,13 @@ import {
 	chosenSkill,
 	JOB_CODE,
 	models,
+	type UserName,
 } from "@xhire/db/worker";
 import { revalidatePath } from "next/cache";
 import { getLocale } from "next-intl/server";
 import { z } from "zod";
 
 import { readCandidateAccount, requireCandidate, requireCandidateAccount } from "@/auth/candidate";
-import { saveName } from "@/auth/identity";
 import {
 	AboutStepSchema,
 	type AboutStepValues,
@@ -65,16 +65,16 @@ export async function searchCandidateSkills(query: string): Promise<ChosenSkill[
 }
 
 /**
- * Onboarding's first step: their name to their Clerk account, then their phone, where they live and
- * the language they use to ours, which makes their row. Sent again after going back, it changes only
- * those. Returns what is wrong; nothing once it is saved.
+ * Onboarding's first step: their name, then their phone, where they live and the language they
+ * use, which makes their candidate row. Sent again after going back, it changes only those.
+ * Returns what is wrong; nothing once it is saved.
  */
 export async function saveAboutStep(form: AboutStepValues): Promise<ProfileErrors> {
 	const { userId } = await requireCandidateAccount();
 	const values = AboutStepSchema.parse(form);
 	const locationId = await resolvePlace(values.location);
 	if (locationId === null) return { location: "place" };
-	await saveName(userId, { firstName: values.firstName, lastName: values.lastName });
+	await models.users.setName(userId, { firstName: values.firstName, lastName: values.lastName });
 	await models.candidates.patch(userId, { phone: values.phone, locationId });
 	await models.candidates.setLocale(userId, toLocale(await getLocale()));
 	return {};
@@ -123,7 +123,7 @@ export async function saveCvStep(
 
 /**
  * Saves one field of the candidate's profile, as their profile page saves each on its own (see
- * useAutosave): the name to their Clerk account, the rest to ours. Returns what is
+ * useAutosave): the name to their user, the rest to their candidate row. Returns what is
  * wrong with the value, or null once it is saved.
  */
 export async function saveProfileField(
@@ -174,6 +174,12 @@ const SAVERS: {
 /** Saves part of the profile to our database. */
 async function patchProfile(userId: UserId, profile: Partial<CandidateProfile>): Promise<null> {
 	await models.candidates.patch(userId, profile);
+	return null;
+}
+
+/** Saves one part of the candidate's name; nothing can be wrong with it once parsed. */
+async function saveName(userId: UserId, name: Partial<UserName>): Promise<null> {
+	await models.users.setName(userId, name);
 	return null;
 }
 
