@@ -4,6 +4,7 @@ import {
 	type ApplicationId,
 	ApplicationIdSchema,
 	DEFAULT_SETUP,
+	INTERVIEW_KINDS,
 	type InterviewKind,
 	isDev,
 	type Locale,
@@ -15,10 +16,12 @@ import {
 import type { Interview } from "@xhire/db/schemas";
 import { interviewStanding, models } from "@xhire/db/worker";
 import { after } from "next/server";
+import { z } from "zod";
 
 import { requireApplication } from "@/auth/candidate";
 import { readIdentity } from "@/auth/identity";
-import { agentConnection, type Connection } from "@/server/livekit";
+import { agentConnection, type Connection, readCallRoom } from "@/server/livekit";
+import { assignVoiceAgent } from "@/server/voice";
 import { workflows } from "@/server/workflows";
 
 /**
@@ -79,7 +82,7 @@ export async function connectScreening(
 		interviewId: interview.id,
 		locale: CALL_LOCALE,
 		voice: chooseVoiceSetup(voice),
-		container: null,
+		container: await assignVoiceAgent(readCallRoom(interview.id)),
 		candidate: await readCandidate(userId),
 	});
 }
@@ -101,9 +104,31 @@ export async function connectTechnical(
 		interviewId: interview.id,
 		locale: CALL_LOCALE,
 		voice: chooseVoiceSetup(voice),
-		container: null,
+		container: await assignVoiceAgent(readCallRoom(interview.id)),
 		candidate: await readCandidate(userId),
 	});
+}
+
+/**
+ * Wakes the interview's voice agent as its page gets ready, before the lobby (components/call/
+ * screening.tsx, technical.tsx), behind a screen saying so, so the container's cold start, 10 to
+ * 60 seconds, is over by the time the candidate joins. It only wakes the agent: the join holds the
+ * interview and its charge, and assigns the agent again, at once while it is still up. Throws
+ * unless the interview is open, as joining would; the page goes on all the same, and the join says
+ * why. A public endpoint, so it checks the owner and the kind it is given.
+ */
+export async function prepareVoiceAgent(
+	applicationId: ApplicationId,
+	kind: InterviewKind,
+): Promise<void> {
+	await requireApplication(applicationId);
+	const interview = await models.interviews.readByKind({
+		applicationId,
+		kind: z.enum(INTERVIEW_KINDS).parse(kind),
+	});
+	if (interview === null || interviewStanding(interview, Date.now()) !== "open")
+		throw new Error(`The ${kind} interview is not open`);
+	await assignVoiceAgent(readCallRoom(interview.id));
 }
 
 /**

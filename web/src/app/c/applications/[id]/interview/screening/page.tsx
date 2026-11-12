@@ -9,9 +9,9 @@ import { getTranslations } from "next-intl/server";
 
 import { readInterviewReach } from "@/applications/progress";
 import { requireApplication } from "@/auth/candidate";
-import { Call } from "@/components/call/call";
 import { Closed } from "@/components/call/closed";
-import { connectScreening } from "@/server/calls";
+import { ScreeningCall } from "@/components/call/screening";
+import { connectScreening, prepareVoiceAgent } from "@/server/calls";
 
 export async function generateMetadata(): Promise<Metadata> {
 	const t = await getTranslations("interviews");
@@ -31,8 +31,9 @@ async function markOpened(interview: Interview): Promise<void> {
 /**
  * The screening interview: a live video interview with our agent about one of the candidate's
  * applications, held while its invitation is open (server/calls.ts, connectScreening checks
- * again), showing its topics from where the interview stands. Otherwise, why it cannot be held,
- * and the way back to the application.
+ * again), showing its topics from where the interview stands, once its assistant is ready
+ * (components/call/screening.tsx). Otherwise, why it cannot be held, and the way back to the
+ * application.
  */
 export default async function ScreeningPage({ params }: { params: Promise<{ id: string }> }) {
 	// Not found before anything is read, as reading the interview throws on an id no uuid.
@@ -54,14 +55,13 @@ export default async function ScreeningPage({ params }: { params: Promise<{ id: 
 	after(() => markOpened(interview));
 	const progress = interviewProgress(await models.interviews.readSections(interview.id));
 	return (
-		<Call
-			task="screening-interview"
+		<ScreeningCall
+			prepare={prepareVoiceAgent.bind(null, id, "screening")}
 			connect={connectScreening.bind(null, id)}
 			title={t("screening")}
 			progress={progress}
 			back={back}
 			userAgent={(await headers()).get("user-agent")}
-			panel={null}
 		/>
 	);
 }

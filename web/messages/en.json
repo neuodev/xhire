@@ -1308,6 +1308,7 @@
 			"tooLarge": "{path} is {size}, too large to show here.",
 			"binary": "{path} is a binary file of {size}, which can't be shown here.",
 			"failed": "We couldn't download your repository.",
+			"missing": "We couldn't find your assessment's repository, so the interview can't start.",
 			"find": {
 				"label": "Find in file",
 				"case": "Match case",
@@ -1322,8 +1323,10 @@
 		"preparing": {
 			"assessment": "Loading the assessment…",
 			"repository": "Loading your repository…",
-			"question": "Loading the question…",
+			"question": "Loading the DSA question…",
 			"editor": "Loading the editor…",
+			"assistant": "Getting the assistant ready…",
+			"slow": "This can take up to a minute.",
 			"failed": "We couldn't load the editor."
 		}
 	},

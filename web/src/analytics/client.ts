@@ -34,7 +34,16 @@ type Events = {
 	"lobby-blocked": { task: CallTask; reason: Reason; device: Device; browser: Browser | null };
 	/** The lobby's checks passed, so the candidate can join. */
 	"lobby-ready": { task: CallTask };
-	"call-joined": { task: CallTask };
+	/**
+	 * The technical interview could not start: its assessment review is still to hold, and its
+	 * repository is not in the bucket. Ours to fix, so it is counted.
+	 */
+	"repository-missing": Record<string, never>;
+	/**
+	 * The assistant joined the call; `seconds` from clicking join, its container waking included:
+	 * about 2 for one already running, 10 to 60 for one starting cold.
+	 */
+	"call-joined": { task: CallTask; seconds: number };
 	/** `seconds` from clicking join to leaving. */
 	"call-left": { task: CallTask; seconds: number };
 	/** The agent finished the interview and left; `seconds` from clicking join. */

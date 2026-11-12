@@ -34,7 +34,11 @@ async function gunzip(response: Response): Promise<Uint8Array> {
 	return new Uint8Array(await new Response(unpacked).arrayBuffer());
 }
 
-/** Every file of the repository at `url`; null when it has none (no assessment review to hold). */
+/**
+ * Every file of the repository at `url`; null when the route has none, which the page asked for as
+ * its assessment review is to hold, so the repository is missing (components/call/repository/
+ * download.ts).
+ */
 export async function downloadRepository(url: string): Promise<RepositoryFile[] | null> {
 	const response = await fetchTarballOnce(url);
 	if (response === null) return null;

@@ -2,7 +2,7 @@ import type { InterviewKind } from "@xhire/common";
 import { useFormatter, useTranslations } from "next-intl";
 
 import type { InterviewReach } from "@/applications/progress";
-import { Centered } from "@/components/call/call";
+import { Centered } from "@/components/call/endings";
 import { ButtonLink } from "@/components/common/button";
 
 /** A call that cannot be held now: not invited yet, its invitation over, or already done. */

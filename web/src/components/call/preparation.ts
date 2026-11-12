@@ -9,7 +9,7 @@ import { loadModes, readNeededModes } from "@/editor/modes";
 /**
  * What the technical interview fetches as it gets ready, beside the repository's download
  * (repository/download.ts), before its lobby shows (technical.tsx, preparing.tsx): the editors
- * with the colourings its code needs, and its question's images.
+ * with the colourings its code needs, its question's images, and its voice agent, woken.
  */
 
 /** The editors' chunk (editors.ts), as import() gives it. */
@@ -64,6 +64,30 @@ export function useEditors({
 	}, [download, language, attempt]);
 
 	return { load, reload };
+}
+
+/**
+ * Whether the call's voice agent is done getting ready, woken as the page opens (`prepare`, a
+ * server action: server/calls.ts, prepareTechnicalAgent), beside the repository and the editors:
+ * true once its container is up, or once waking it failed, as the join assigns it again and says
+ * why it cannot. Its cold start, 10 to 60 seconds, passes as the rest loads.
+ *   container already running → true in about a second
+ *   container starting cold    → true in 10 to 60 seconds
+ *   interview not open         → true at once; the join refuses it
+ */
+export function useVoiceAgent(prepare: () => Promise<void>): boolean {
+	const [ready, setReady] = useState(false);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: woken once, as the page opens.
+	useEffect(() => {
+		let current = true;
+		void safe(prepare()).then(() => {
+			if (current) setReady(true);
+		});
+		return () => {
+			current = false;
+		};
+	}, []);
+	return ready;
 }
 
 /**

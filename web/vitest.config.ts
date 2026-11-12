@@ -37,6 +37,7 @@ export default defineConfig({
 				"src/repository/**/*.ts",
 				"src/server/range.ts",
 				"src/server/repository.ts",
+				"src/server/voice.ts",
 				"src/components/call/autosave.ts",
 				"src/components/call/digesting.ts",
 				"src/components/call/orb.ts",

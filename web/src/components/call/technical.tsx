@@ -11,6 +11,7 @@ import {
 	type RepositoryFile,
 	type RepositoryHighlight,
 	RepositoryHighlightSchema,
+	type VoiceSetup,
 } from "@xhire/common";
 import { cva, type VariantProps } from "class-variance-authority";
 import { CodeXml, FileText, FolderTree, LocateFixed, type LucideIcon, Search } from "lucide-react";
@@ -18,20 +19,12 @@ import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 
 import { browserStorage } from "@/browser/storage";
-import { Autosave, type Drafts } from "@/components/call/autosave";
+import { Autosave, type Drafts, type Send } from "@/components/call/autosave";
 import { Call } from "@/components/call/call";
 import { Pane } from "@/components/call/pane";
-import {
-	type Editors,
-	type EditorsLoad,
-	useEditors,
-	useImages,
-} from "@/components/call/preparation";
-import { PreparationFailed, Preparing } from "@/components/call/preparing";
-import {
-	type RepositoryDownload,
-	useRepositoryDownload,
-} from "@/components/call/repository/download";
+import { type Editors, useEditors, useImages, useVoiceAgent } from "@/components/call/preparation";
+import { SLOW_PREPARING, TechnicalPreparation } from "@/components/call/preparing";
+import { useRepositoryDownload } from "@/components/call/repository/download";
 import { RepositoryTabs } from "@/components/call/repository/tabs";
 import { RepositoryTree } from "@/components/call/repository/tree";
 import { Button } from "@/components/common/button";
@@ -40,6 +33,7 @@ import { Tooltip } from "@/components/common/tooltip";
 import { EndAssessmentReviewCommand, HighlightNextLinesCommand } from "@/components/dev/technical";
 import { useData } from "@/hooks/data";
 import { useDirection } from "@/hooks/direction";
+import { useLater } from "@/hooks/later";
 import type { Pane as Resizable } from "@/panes/config";
 import { buildTree } from "@/repository/tree";
 import {
@@ -51,8 +45,7 @@ import {
 	toggleFolder,
 	type Workspace,
 } from "@/repository/workspace";
-import { connectTechnical } from "@/server/calls";
-import { saveCode } from "@/server/code";
+import type { JoinAnswer } from "@/server/calls";
 
 /**
  * The technical interview's call, in two halves over one call: the assessment review, the candidate's
@@ -65,12 +58,20 @@ import { saveCode } from "@/server/code";
  *
  * Nothing of the call shows until it has all it needs, fetched as the page opens: the repository,
  * the question's `images`, then the editors with the colourings the repository's files and the
- * candidate's language use (preparation.ts). Until then the screen says which is still under way
- * (preparing.tsx), or which failed, with the way to try it again.
+ * candidate's language use, and, beside them all, its assistant, woken (preparation.ts). Until then
+ * the screen says which is still under way (TechnicalPreparation), or which failed, with the way to
+ * try it again.
+ *
+ * What it asks the server comes from the page, bound to the application, so the call takes no
+ * server module of its own, and a story can hand it its own: `prepare` wakes the assistant
+ * (prepareVoiceAgent), `connect` opens the call (connectTechnical), `save` keeps the code (saveCode).
  */
 export function TechnicalCall({
 	applicationId,
 	interviewId,
+	prepare,
+	connect,
+	save,
 	saved,
 	question,
 	images,
@@ -82,6 +83,12 @@ export function TechnicalCall({
 }: {
 	applicationId: ApplicationId;
 	interviewId: InterviewId;
+	/** Wakes the call's voice agent: prepareVoiceAgent, bound to the application and "technical". */
+	prepare: () => Promise<void>;
+	/** Opens the call: connectTechnical, bound to the application. */
+	connect: (voice: VoiceSetup) => Promise<JoinAnswer>;
+	/** Keeps the candidate's code: saveCode, bound to the application. */
+	save: Send;
 	saved: Drafts;
 	question: ReactNode;
 	/** The question's images' links, fetched before it shows. */
@@ -93,19 +100,23 @@ export function TechnicalCall({
 	back: string;
 	userAgent: string | null;
 }) {
-	const autosave = useAutosave({ applicationId, interviewId, saved });
+	const autosave = useAutosave({ interviewId, save, saved });
 	const { download, retry } = useRepositoryDownload({ applicationId, review });
 	const { load, reload } = useEditors({ download, language: saved.language });
 	const pictured = useImages(images);
+	const assistant = useVoiceAgent(prepare);
+	const slow = useLater(!assistant, SLOW_PREPARING);
 	const [reviewEnded, setReviewEnded] = useState(false);
-	if (download.kind !== "ready" || !pictured || load.kind !== "ready")
+	if (download.kind !== "ready" || !pictured || load.kind !== "ready" || !assistant)
 		return (
-			<Preparation
+			<TechnicalPreparation
 				download={download}
 				pictured={pictured}
+				slow={slow}
 				load={load}
 				retry={retry}
 				reload={reload}
+				back={back}
 			/>
 		);
 
@@ -116,7 +127,7 @@ export function TechnicalCall({
 	return (
 		<Call
 			task="technical-interview"
-			connect={(voice) => connectTechnical(applicationId, voice)}
+			connect={connect}
 			title={title}
 			progress={progress}
 			topics={reviewing}
@@ -143,44 +154,6 @@ export function TechnicalCall({
 			}}
 		/>
 	);
-}
-
-/**
- * The screen while the call gets ready: the first step that failed, with the way to try it again;
- * otherwise the first still under way, in the order they come (the editors wait on the repository,
- * whose files say which colourings to fetch).
- *
- *   repository downloading                       → "Loading your repository…"
- *   repository here, images on their way          → "Loading the question…"
- *   repository and images here, editors loading   → "Loading the editor…"
- *   repository failed                             → "We couldn't download your repository." (Try again)
- */
-function Preparation({
-	download,
-	pictured,
-	load,
-	retry,
-	reload,
-}: {
-	download: RepositoryDownload;
-	/** Whether the question's images are here. */
-	pictured: boolean;
-	load: EditorsLoad;
-	retry: () => void;
-	reload: () => void;
-}) {
-	const t = useTranslations("call");
-	if (download.kind === "failed")
-		return (
-			<PreparationFailed message={t("repository.failed")} retry={retry} track="repository-retry" />
-		);
-	if (load.kind === "failed")
-		return (
-			<PreparationFailed message={t("preparing.failed")} retry={reload} track="editor-retry" />
-		);
-	if (download.kind === "downloading") return <Preparing step="repository" />;
-	if (!pictured) return <Preparing step="question" />;
-	return <Preparing step="editor" />;
 }
 
 /**
@@ -406,24 +379,19 @@ function Gap({ pane, edge }: { pane: Resizable; edge: "start" | "end" | "top" })
 
 /**
  * The interview's code, kept as it is typed (autosave.ts), until the page is left: in the browser's
- * storage under the interview, and through server/code.ts.
+ * storage under the interview, and through `save` (server/code.ts, saveCode).
  */
 function useAutosave({
-	applicationId,
 	interviewId,
+	save,
 	saved,
 }: {
-	applicationId: ApplicationId;
 	interviewId: InterviewId;
+	save: Send;
 	saved: Drafts;
 }): Autosave {
 	const [autosave] = useState(
-		() =>
-			new Autosave({
-				save: (code) => saveCode(applicationId, code),
-				stored: browserStorage.code(interviewId),
-				saved,
-			}),
+		() => new Autosave({ save, stored: browserStorage.code(interviewId), saved }),
 	);
 	useEffect(() => {
 		const stop = autosave.start();

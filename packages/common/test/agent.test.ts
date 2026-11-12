@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { AgentMetadataSchema } from "@/agent";
+import { AgentMetadataSchema, VoiceAgentAnswerSchema, VoiceAgentRequestSchema } from "@/agent";
 import { DEFAULT_SETUP } from "@/voice";
 
 const applicationId = "0b6f2c9e-1d4a-4c8e-9f3b-5a7d2e1c4b60";
 
 const interviewId = "7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c";
 
-/** A candidate named Sara, as their Clerk account has it. */
-const candidate = { name: "Sara" };
+/** A candidate named Galal, as their Clerk account has it. */
+const candidate = { name: "Galal" };
 
 /** The call on what every call runs on by default. */
 const voice = DEFAULT_SETUP;
@@ -90,5 +90,17 @@ describe("AgentMetadataSchema", () => {
 		const { candidate: _, ...nameless } = call;
 		expect(AgentMetadataSchema.safeParse(nameless).success).toBe(false);
 		expect(AgentMetadataSchema.safeParse({ ...call, candidate: { name: "" } }).success).toBe(false);
+	});
+});
+
+describe("VoiceAgentRequestSchema and VoiceAgentAnswerSchema", () => {
+	it("ask for a call's room, and answer with its container", () => {
+		expect(VoiceAgentRequestSchema.parse({ room: interviewId })).toEqual({ room: interviewId });
+		expect(VoiceAgentAnswerSchema.parse({ container })).toEqual({ container });
+	});
+
+	it("refuse a room that is not a UUID, and a container that is not a voice agent's", () => {
+		expect(VoiceAgentRequestSchema.safeParse({ room: "room-1" }).success).toBe(false);
+		expect(VoiceAgentAnswerSchema.safeParse({ container: "engine-v1" }).success).toBe(false);
 	});
 });

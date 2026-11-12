@@ -25,7 +25,7 @@ export const SAVE_MS = 30_000;
 export type Drafts = { language: CodeLanguage; code: Partial<Record<CodeLanguage, string>> };
 
 /** Sends the code to the server (server/code.ts). */
-type Send = (code: Code) => Promise<Kept>;
+export type Send = (code: Code) => Promise<Kept>;
 
 export class Autosave {
 	/** The code open, which the editor starts from each time it mounts. */

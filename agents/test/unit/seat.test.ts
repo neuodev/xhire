@@ -28,7 +28,7 @@ function dispatch(container: VoiceAgentContainerId | null): string {
 		locale: "ar",
 		voice: DEFAULT_SETUP,
 		container,
-		candidate: { name: "Sara" },
+		candidate: { name: "Galal" },
 	});
 }
 

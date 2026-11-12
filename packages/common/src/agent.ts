@@ -4,6 +4,7 @@ import {
 	type ApplicationId,
 	ApplicationIdSchema,
 	InterviewIdSchema,
+	LiveKitRoomIdSchema,
 	VoiceAgentContainerIdSchema,
 } from "@/ids";
 import { VoiceSetupSchema } from "@/voice";
@@ -21,6 +22,27 @@ export const AGENT_NAME = "agent";
  *   3 calls → the 4th room seats on a new container
  */
 export const CALLS_PER_CONTAINER = 3;
+
+/**
+ * Where web asks the containers Worker's VoiceAgentSeats entrypoint for a call's voice agent, on
+ * its host (hosts().containers): https://containers.xhire.net/voice-agents/assign. Web reaches it
+ * over a service binding, which ignores the host, but the entrypoint answers this path alone.
+ */
+export const VOICE_AGENT_ASSIGN_PATH = "/voice-agents/assign";
+
+/**
+ * What web asks the containers Worker's VoiceAgentSeats entrypoint (containers/src/voice/seats.ts):
+ * a voice agent for the call held in `room`.
+ *   { "room": "7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c" }
+ */
+export const VoiceAgentRequestSchema = z.strictObject({ room: LiveKitRoomIdSchema });
+
+/**
+ * Its answer, once the container's agent is registered with LiveKit: the container the call is
+ * seated on, which its dispatch names (AgentMetadata.container).
+ *   { "container": "voice-agent-0" }
+ */
+export const VoiceAgentAnswerSchema = z.strictObject({ container: VoiceAgentContainerIdSchema });
 
 /**
  * The topic the interviewer tells the candidate's call how the interview goes on

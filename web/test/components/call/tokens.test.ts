@@ -1,8 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { joinTokens } from "@/components/call/tokens";
 
+/** A join's connection, as `connect` answers it. */
 const CONNECTION = { serverUrl: "wss://livekit.test", participantToken: "token" };
+
+/** Another join's, to tell the two apart. */
+const NEXT = { serverUrl: "wss://livekit.test", participantToken: "next" };
 
 /** Whether a fetch is still waiting once everything ready to run has run. */
 async function isWaiting(fetch: Promise<unknown>): Promise<boolean> {
@@ -12,55 +16,37 @@ async function isWaiting(fetch: Promise<unknown>): Promise<boolean> {
 }
 
 describe("joinTokens", () => {
-	it("opens no call as the page mounts", async () => {
-		const connect = vi.fn(async () => CONNECTION);
-		const tokens = joinTokens(connect);
+	it("hands nothing out as the page mounts", async () => {
+		const tokens = joinTokens();
 
 		expect(await isWaiting(tokens.source.fetch())).toBe(true);
-		expect(connect).not.toHaveBeenCalled();
 	});
 
-	it("opens the call once for a join, and not as it ends", async () => {
-		const connect = vi.fn(async () => CONNECTION);
-		const tokens = joinTokens(connect);
+	it("hands out the join's connection once, and nothing as it ends", async () => {
+		const tokens = joinTokens();
 
-		tokens.arm();
+		tokens.arm(CONNECTION);
 		await expect(tokens.source.fetch()).resolves.toEqual(CONNECTION);
 
 		expect(await isWaiting(tokens.source.fetch())).toBe(true);
-		expect(connect).toHaveBeenCalledTimes(1);
 	});
 
-	it("rejects a join to an interview that is over, and nothing after it", async () => {
-		const connect = vi.fn(() => Promise.reject(new Error("The screening interview is not open")));
-		const tokens = joinTokens(connect);
+	it("hands out each join's own connection", async () => {
+		const tokens = joinTokens();
 
-		tokens.arm();
-		await expect(tokens.source.fetch()).rejects.toThrow("not open");
-
-		expect(await isWaiting(tokens.source.fetch())).toBe(true);
-	});
-
-	it("opens the call again for each join", async () => {
-		const connect = vi.fn(async () => CONNECTION);
-		const tokens = joinTokens(connect);
-
-		tokens.arm();
+		tokens.arm(CONNECTION);
 		await tokens.source.fetch();
-		tokens.arm();
-		await tokens.source.fetch();
+		tokens.arm(NEXT);
 
-		expect(connect).toHaveBeenCalledTimes(2);
+		await expect(tokens.source.fetch()).resolves.toEqual(NEXT);
 	});
 
-	it("opens no call once disarmed", async () => {
-		const connect = vi.fn(async () => CONNECTION);
-		const tokens = joinTokens(connect);
+	it("hands nothing out once disarmed", async () => {
+		const tokens = joinTokens();
 
-		tokens.arm();
+		tokens.arm(CONNECTION);
 		tokens.disarm();
 
 		expect(await isWaiting(tokens.source.fetch())).toBe(true);
-		expect(connect).not.toHaveBeenCalled();
 	});
 });

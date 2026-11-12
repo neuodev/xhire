@@ -19,6 +19,8 @@ import { Closed } from "@/components/call/closed";
 import { Question } from "@/components/call/question";
 import { TechnicalCall } from "@/components/call/technical";
 import { startingLanguage } from "@/editor/code";
+import { connectTechnical, prepareVoiceAgent } from "@/server/calls";
+import { saveCode } from "@/server/code";
 import { candidateImages } from "@/server/questions/statement";
 
 /** The page's title, as the tab shows it. */
@@ -80,6 +82,9 @@ export default async function TechnicalPage({ params }: { params: Promise<{ id: 
 		<TechnicalCall
 			applicationId={id}
 			interviewId={interview.id}
+			prepare={prepareVoiceAgent.bind(null, id, "technical")}
+			connect={connectTechnical.bind(null, id)}
+			save={saveCode.bind(null, id)}
 			saved={saved}
 			question={<Question question={question} applicationId={id} />}
 			images={candidateImages(question.statement, id)}
