@@ -1,0 +1,22 @@
+{
+	"short": {
+		"question": "[warmly] Tell me about your last role.",
+		"answer": "Sure. I led the payments team at a fintech in Cairo for three years."
+	},
+	"long": {
+		"question": "[curious] You mentioned that you moved the settlement service from a nightly batch to a stream of events. Walk me through how you made that decision: what the batch was costing you at the time, which options you weighed against each other, how you convinced the rest of the team and the finance people who depended on the nightly reports, and, looking back now, what you would do differently if you had to make the same move again tomorrow with the team you have today.",
+		"answer": "So the batch took almost four hours every night, and whenever it failed we only found out in the morning, which meant finance was working from yesterday's numbers. I wrote a short proposal comparing a faster batch, change data capture and a proper event stream, and we ran the stream next to the batch for a whole month, comparing the totals every day, until finance trusted it. If I did it again, I would bring finance in from the first week instead of the third."
+	},
+	"arabic": {
+		"question": "[warmly] احكِ لي عن آخر وظيفة عملت بها.",
+		"answer": "أكيد. كنت قائد فريق المدفوعات في شركة fintech في القاهرة لمدة ثلاث سنوات."
+	},
+	"mixed": {
+		"question": "[curious] ذكرت أنك نقلت خدمة التسويات من batch يعمل كل ليلة إلى stream من الأحداث. احكِ لي كيف وصلت إلى هذا القرار: ماذا كان يكلفكم الـ batch وقتها، وما الخيارات التي قارنت بينها، وكيف أقنعت باقي الفريق وفريق المالية الذي كان يعتمد على تقارير كل ليلة، ولو رجعت بالزمن وكان عليك أن تأخذ نفس القرار غدًا مع فريقك الحالي، ما الذي كنت ستفعله بشكل مختلف؟",
+		"answer": "الـ batch كان ياخد تقريبًا أربع ساعات كل ليلة، ولما كان بيفشل ماكناش بنعرف غير الصبح، يعني المالية كانت بتشتغل على أرقام امبارح. كتبت proposal صغير قارنت فيه بين batch أسرع وchange data capture وevent stream حقيقي، وشغلنا الـ stream جنب الـ batch شهر كامل وبنقارن الأرقام كل يوم لحد ما المالية وثقت فيه. لو هعملها تاني، كنت هدخل المالية من أول أسبوع مش من الأسبوع التالت."
+	},
+	"review": {
+		"question": "[curious] Look at the take method I highlighted. What happens when two requests from the same client arrive at the same moment?",
+		"answer": "Both read the same count before either writes it back, so the client can get one more request than its capacity."
+	}
+}
