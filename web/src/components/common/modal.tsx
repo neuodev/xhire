@@ -10,11 +10,13 @@ import {
 	type RefObject,
 	type SubmitEvent,
 	useLayoutEffect,
+	useRef,
 } from "react";
 
 import { Button } from "@/components/common/button";
 import { dialogBackdrop, dialogSurface } from "@/components/common/dialog";
 import { Form } from "@/components/common/form";
+import { useGrow } from "@/hooks/grow";
 
 /**
  * A dialog as Linear opens one, 126px down the page (DESIGN.md §7, Modal): where it acts, its
@@ -284,6 +286,64 @@ export function ModalLine({
 			className="w-full bg-transparent text-start text-body-md text-ink outline-none placeholder:text-faint data-[mono=true]:font-mono data-[secret=true]:[-webkit-text-security:disc]"
 		/>
 	);
+}
+
+/**
+ * ModalLine for a text that runs over several lines, a PEM key or a JWKS: a text area with no
+ * box, which grows a line at a time as it is written up to max-h-48 (about eight lines), then
+ * scrolls. Enter adds a line, as in any text area; ⌘Enter (Ctrl+Enter) sends its form. `mono` and
+ * `secret` are ModalLine's, a secret's characters drawn as dots the same way.
+ *   <ModalText label="Value" value={pem} onValue={setPem} placeholder="-----BEGIN KEY-----" mono />
+ */
+export function ModalText({
+	label,
+	value,
+	onValue,
+	placeholder,
+	invalid,
+	mono = false,
+	secret = false,
+}: {
+	label: string;
+	value: string;
+	onValue(value: string): void;
+	placeholder: string;
+	invalid: boolean;
+	mono?: boolean;
+	secret?: boolean;
+}) {
+	/** The text area, which grows with its text. */
+	const area = useRef<HTMLTextAreaElement>(null);
+	useGrow(area, value);
+
+	return (
+		<textarea
+			ref={area}
+			rows={1}
+			aria-label={label}
+			aria-invalid={invalid}
+			value={value}
+			onChange={(event) => onValue(event.target.value)}
+			onKeyDown={sendOnModEnter}
+			placeholder={placeholder}
+			autoComplete="off"
+			spellCheck={false}
+			data-1p-ignore
+			data-lpignore="true"
+			dir={mono ? "ltr" : "auto"}
+			data-mono={mono}
+			data-secret={secret}
+			className="max-h-48 w-full resize-none overflow-y-auto bg-transparent text-start text-body-md text-ink outline-none placeholder:text-faint data-[mono=true]:font-mono data-[secret=true]:[-webkit-text-security:disc]"
+		/>
+	);
+}
+
+/** Sends the text area's form on ⌘Enter (Ctrl+Enter elsewhere); a plain Enter adds a line. */
+function sendOnModEnter(event: KeyboardEvent<HTMLTextAreaElement>) {
+	const modified = event.metaKey || event.ctrlKey;
+	if (event.key !== "Enter" || !modified) return;
+	event.preventDefault();
+	event.currentTarget.form?.requestSubmit();
 }
 
 /** The row of property chips under a dialog's fields, as Linear's sit under an issue's text. */

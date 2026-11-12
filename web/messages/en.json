@@ -735,7 +735,7 @@
 				"variable": "Variable"
 			},
 			"kindHints": {
-				"secret": "Never shown again once saved. It can be replaced, not read.",
+				"secret": "Hidden in the list. Every reveal is logged.",
 				"variable": "Shown here to every admin."
 			},
 			"add": "Add",
@@ -748,6 +748,9 @@
 			"hidden": "Hidden",
 			"emptyValue": "Empty",
 			"copyValue": "Copy {name}'s value",
+			"reveal": "Reveal {name}",
+			"hide": "Hide {name}",
+			"revealFailed": "We couldn't reveal it. Try again.",
 			"count": "{count, plural, =0 {No settings} one {# setting} other {# settings}}",
 			"order": "{env}'s, by name.",
 			"changedBy": "Changed by {who} {when}",
@@ -850,7 +853,6 @@
 				"required": "Fill this in.",
 				"nameFormat": "Use capital letters, digits and underscores, starting with a letter.",
 				"workspaceFormat": "Use small letters, digits and hyphens, starting with a letter.",
-				"oneLine": "Keep it on one line.",
 				"tooLong": "This is too long.",
 				"taken": "{env} already has a setting by this name for one of these workspaces.",
 				"missing": "This setting was removed meanwhile.",
@@ -869,6 +871,7 @@
 				"unknownToken": "Unknown token",
 				"actions": {
 					"view": "Viewed",
+					"reveal": "Revealed",
 					"pull": "Pulled",
 					"create": "Added",
 					"update": "Changed",

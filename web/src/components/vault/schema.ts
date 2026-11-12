@@ -16,13 +16,7 @@ import { z } from "zod";
  */
 
 /** What can be wrong with a field, as the key of its message (vault.errors.*). */
-export const VAULT_ERRORS = [
-	"required",
-	"nameFormat",
-	"workspaceFormat",
-	"oneLine",
-	"tooLong",
-] as const;
+export const VAULT_ERRORS = ["required", "nameFormat", "workspaceFormat", "tooLong"] as const;
 
 export type VaultError = (typeof VAULT_ERRORS)[number];
 
@@ -39,11 +33,37 @@ const NameField = z
 	.max(MAX_NAME_LENGTH, error("tooLong"))
 	.regex(/^[A-Z][A-Z0-9_]*$/u, error("nameFormat"));
 
-/** A value on one line, as an env file holds it; a pasted one keeps its spaces. */
+/**
+ * A value as its field holds it, line breaks and all (a PEM key, a JWKS); a pasted one keeps its
+ * spaces. It is sent with its breaks escaped (escapeBreaks), so it fits the vault's one line, and
+ * its length is counted as sent: each break is two characters there.
+ *   "a\nb" → 4 characters ("a\\nb")
+ */
 const ValueField = z
 	.string()
-	.max(MAX_VALUE_LENGTH, error("tooLong"))
-	.regex(/^[^\r\n]*$/u, error("oneLine"));
+	.refine((value) => escapeBreaks(value).length <= MAX_VALUE_LENGTH, error("tooLong"));
+
+/**
+ * A value as the vault keeps it, on one line as an env file holds it: each line break typed in its
+ * field written as \n, the way a PEM key goes in an env file.
+ *   "-----BEGIN KEY-----⏎MIIB…⏎-----END KEY-----"
+ *     → "-----BEGIN KEY-----\nMIIB…\n-----END KEY-----"
+ *   "a\r\nb" (a Windows break) → "a\nb", one escaped break
+ *   "https://xhire.net"         → "https://xhire.net", as it is
+ */
+export function escapeBreaks(value: string): string {
+	return value.replace(/\r\n|\r|\n/gu, "\\n");
+}
+
+/**
+ * A value as its field shows it: each \n the vault keeps written as the line break it stands for,
+ * so a multi-line value opens on its lines. escapeBreaks() undoes it, so a value saved again
+ * unchanged is saved as it was.
+ *   "-----BEGIN KEY-----\nMIIB…" → "-----BEGIN KEY-----⏎MIIB…"
+ */
+export function unescapeBreaks(value: string): string {
+	return value.replaceAll("\\n", "\n");
+}
 
 const NoteField = z.string().trim().max(MAX_NOTE_LENGTH, error("tooLong"));
 
@@ -72,8 +92,12 @@ export const NEW_ENTRY: EntryForm = {
 	note: "",
 };
 
-/** A change to an entry, as its form holds it: the value field's text, its workspaces, its note. */
+/**
+ * A change to an entry, as its form holds it: its name, the value field's text, its workspaces,
+ * its note.
+ */
 export const ChangeFormSchema = z.strictObject({
+	name: NameField,
 	value: ValueField,
 	workspaces: WorkspacesField,
 	note: NoteField,
@@ -82,10 +106,12 @@ export const ChangeFormSchema = z.strictObject({
 export type ChangeForm = z.infer<typeof ChangeFormSchema>;
 
 /**
- * A change as the form sends it: the new value, or null to keep the saved one (a secret's empty
- * field, as its value is never shown to start from), its workspaces, and the note.
+ * A change as the form sends it: its name (the one it has, or a new one), the new value, or null
+ * to keep the saved one (a secret's empty field, as its value is never shown to start from), its
+ * workspaces, and the note.
  */
 export const ChangeSchema = z.strictObject({
+	name: NameField,
 	value: ValueField.nullable(),
 	workspaces: WorkspacesField,
 	note: NoteField,

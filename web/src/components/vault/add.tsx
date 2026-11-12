@@ -14,13 +14,14 @@ import {
 	ModalLine,
 	ModalNote,
 	ModalProperties,
+	ModalText,
 	ModalTitleInput,
 	noteOf,
 } from "@/components/common/modal";
 import { useErrorMessage } from "@/components/vault/fields";
 import { KindChips } from "@/components/vault/kind";
 import { WorkspacesProperty } from "@/components/vault/picker";
-import { EntryFormSchema, NEW_ENTRY } from "@/components/vault/schema";
+import { EntryFormSchema, escapeBreaks, NEW_ENTRY } from "@/components/vault/schema";
 import { useForm } from "@/hooks/form";
 import { addEntry } from "@/server/vault";
 
@@ -53,14 +54,15 @@ export function AddEntry({ env, workspaces }: { env: VaultEnv; workspaces: Vault
 
 /**
  * The setting as Linear writes an issue: its name as the title, in mono and upper case as it is
- * typed; its value and note on the lines under it; what its kind means, or why it can't be saved;
- * then its kind and workspaces as chips. The samples follow the kind, so the name, value and note
- * read as one setting.
+ * typed; its value, over as many lines as it runs (a PEM key), and its note under it; what its
+ * kind means, or why it can't be saved; then its kind and workspaces as chips. The samples follow
+ * the kind, so the name, value and note read as one setting. The value is sent with its line
+ * breaks escaped (escapeBreaks), as the vault keeps a value on one line.
  *   (Vault) › (Production) › Add a setting
  *   ANTHROPIC_API_KEY
  *   sk-ant-api03-…
  *   The team key, from Anthropic's console
- *   Never shown again once saved. It can be replaced, not read.
+ *   Hidden in the list. Every reveal is logged.
  *   [⚿ Secret] [◇ Variable]   [agents] [engine] [web]  Every workspace
  *                                            (Save)
  */
@@ -87,7 +89,8 @@ function AddForm({
 		schema: EntryFormSchema,
 		defaults: NEW_ENTRY,
 		onSubmit: async (values) => {
-			const added = await safe(addEntry({ env, form: values }));
+			const sent = { ...values, value: escapeBreaks(values.value) };
+			const added = await safe(addEntry({ env, form: sent }));
 			if (added.errored()) return setFailure(t("errors.failed"));
 			if (added.unwrap() === "taken")
 				return setFailure(t("errors.taken", { env: t(`envs.${env}`) }));
@@ -126,7 +129,7 @@ function AddForm({
 				invalid={errors.at(0) !== undefined}
 				mono
 			/>
-			<ModalLine
+			<ModalText
 				label={t("form.value")}
 				value={form.state.value}
 				onValue={(value) => form.set("value", value)}
