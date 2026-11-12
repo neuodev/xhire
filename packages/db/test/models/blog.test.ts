@@ -1,5 +1,4 @@
-import { newUserId } from "@test/fixtures";
-import { newBlogTokenId } from "@xhire/common";
+import { newBlogTokenId, newUserId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { db } from "@/db";

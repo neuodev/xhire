@@ -1,8 +1,7 @@
 /** Drafts and jobs asking questions, and edits to them, for the tests. */
 
-import { newUserId } from "@test/fixtures";
 import { job } from "@test/seed";
-import type { OrgId, QuestionId } from "@xhire/common";
+import { newUserId, type OrgId, type QuestionId } from "@xhire/common";
 
 import type { JobScope } from "@/models/drafts";
 import { Jobs } from "@/models/jobs";

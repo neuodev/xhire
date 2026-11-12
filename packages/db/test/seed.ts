@@ -1,17 +1,12 @@
-import {
-	newCuratedAssessment,
-	newOrgId,
-	newQuestion,
-	newSha256,
-	newUserId,
-	newWord,
-} from "@test/fixtures";
+import { newCuratedAssessment, newQuestion, newSha256, newWord } from "@test/fixtures";
 import {
 	type ApplicationId,
 	type AssessmentId,
 	type InterviewId,
 	type JobId,
 	newInterviewId,
+	newOrgId,
+	newUserId,
 	type OrgId,
 	type SkillId,
 	type UserId,

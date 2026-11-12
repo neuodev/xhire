@@ -1,7 +1,6 @@
 import { env } from "cloudflare:workers";
-import { newOrgId, newUserId } from "@test/fixtures";
 import { application } from "@test/seed";
-import { type ApplicationId, STAGES } from "@xhire/common";
+import { type ApplicationId, newOrgId, newUserId, STAGES } from "@xhire/common";
 import { beforeEach, describe, expect, it } from "vitest";
 
 /**

@@ -1,4 +1,4 @@
-import { newOrgId, newSha256 } from "@test/fixtures";
+import { newSha256 } from "@test/fixtures";
 import { application, candidate, job, type Profile } from "@test/seed";
 import {
 	type ApplicationId,
@@ -8,6 +8,7 @@ import {
 	newApplicationId,
 	newInterviewId,
 	newLocationId,
+	newOrgId,
 	newTransactionId,
 	type OrgId,
 	STAGES,

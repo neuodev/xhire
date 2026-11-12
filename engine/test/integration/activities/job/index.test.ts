@@ -1,6 +1,6 @@
 import { ApplicationFailure } from "@temporalio/activity";
 import { application, memoryDb } from "@test/db";
-import { egp, newApplicationId, newJobId, newTransactionId, UserIdSchema } from "@xhire/common";
+import { egp, newApplicationId, newJobId, newTransactionId, newUserId } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -35,7 +35,7 @@ async function analyzedApplication() {
 	const { jobId, orgId } = await loadApplication(applicationId);
 	await models.transactions.grant({
 		orgId,
-		actorId: UserIdSchema.parse("user_2Zadmin"),
+		actorId: newUserId(),
 		amount: CREDIT,
 		note: "Pilot",
 	});
@@ -74,7 +74,7 @@ describe("readJobDbState", () => {
 		const { orgId } = await loadApplication(applicationId);
 		await models.transactions.grant({
 			orgId,
-			actorId: UserIdSchema.parse("user_2Zadmin"),
+			actorId: newUserId(),
 			amount: CREDIT,
 			note: "Pilot",
 		});
@@ -151,7 +151,7 @@ describe("decideNextRound", () => {
 		const { jobId, orgId } = await loadApplication(applicationId);
 		await models.transactions.grant({
 			orgId,
-			actorId: UserIdSchema.parse("user_2Zadmin"),
+			actorId: newUserId(),
 			amount: CREDIT,
 			note: "Pilot",
 		});

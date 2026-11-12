@@ -1,7 +1,6 @@
-import { newOrgId, newUserId } from "@test/fixtures";
 import { companyCopy, draftAsking, edit, publishedAsking } from "@test/questions";
 import { ourQuestion } from "@test/seed";
-import type { QuestionId } from "@xhire/common";
+import { newOrgId, newUserId, type QuestionId } from "@xhire/common";
 import { describe, expect, it, vi } from "vitest";
 import { ZodError } from "zod";
 

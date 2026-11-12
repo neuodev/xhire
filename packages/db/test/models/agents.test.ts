@@ -1,9 +1,10 @@
-import { newOrgId, newUserId } from "@test/fixtures";
 import {
 	asJobId,
 	asSkillId,
 	newEventId,
+	newOrgId,
 	newSessionId,
+	newUserId,
 	type OrgId,
 	type SessionId,
 	type UserId,

@@ -1,6 +1,6 @@
 import { curated, customCopy, draftUsing, publishedUsing } from "@test/assessments";
-import { newCuratedAssessment, newOrgId, newUserId, newWord } from "@test/fixtures";
-import { newAssessmentId } from "@xhire/common";
+import { newCuratedAssessment, newWord } from "@test/fixtures";
+import { newAssessmentId, newOrgId, newUserId } from "@xhire/common";
 import { times } from "remeda";
 import { describe, expect, it } from "vitest";
 

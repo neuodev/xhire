@@ -1,6 +1,5 @@
-import { newOrgId, newUserId } from "@test/fixtures";
 import { type Applied, application, candidate } from "@test/seed";
-import { egp, newTransactionId, type Stage } from "@xhire/common";
+import { egp, newOrgId, newTransactionId, newUserId, type Stage } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { db } from "@/db";

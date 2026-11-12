@@ -10,21 +10,15 @@ import {
 	type Locale,
 	type LocationId,
 	newAssessmentId,
-	OrgIdSchema,
+	newOrgId,
+	newUserId,
 	type QuestionId,
 	type UserId,
-	UserIdSchema,
 } from "@xhire/common";
 import { local, models, setDb } from "@xhire/db/node";
 
 /** The schema D1 runs, as numbered SQL files. */
 const MIGRATIONS = new URL("../../packages/db/migrations/", import.meta.url);
-
-/** A Clerk id's random part: 27 base62 characters. */
-const CLERK_ID_LENGTH = 27;
-
-/** The characters of a Clerk id's random part. */
-const BASE62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 
 /**
  * A fresh database in memory, built from the very migrations D1 runs, and plugged in for the
@@ -39,12 +33,6 @@ export function memoryDb(): void {
 	for (const file of migrations) sqlite.exec(readFileSync(new URL(file, MIGRATIONS), "utf8"));
 	const database = local(sqlite);
 	setDb(() => database);
-}
-
-/** A Clerk id with this prefix: org_2Z8sQ8…, fresh every call. */
-function clerkId(prefix: string): string {
-	const bytes = crypto.getRandomValues(new Uint8Array(CLERK_ID_LENGTH));
-	return prefix + Array.from(bytes, (byte) => BASE62.charAt(byte % BASE62.length)).join("");
 }
 
 /** A curated backend assessment with one check, indexed: what a job needs to be published. */
@@ -129,7 +117,7 @@ async function onboardCandidate({
 
 /** Another candidate's application to a job that already exists, with no LinkedIn or GitHub. */
 export async function applicant(jobId: JobId): Promise<ApplicationId> {
-	const userId = UserIdSchema.parse(clerkId("user_"));
+	const userId = newUserId();
 	const maadi = await models.locations.find(null, "Maadi");
 	if (maadi === null) throw new Error("Maadi should be seeded");
 	const cvId = await onboardCandidate({
@@ -159,8 +147,8 @@ export async function application({
 	locale?: Locale;
 }): Promise<ApplicationId> {
 	/** The company and its recruiter, and the place, skill and assessment their job uses. */
-	const orgId = OrgIdSchema.parse(clerkId("org_"));
-	const userId = UserIdSchema.parse(clerkId("user_"));
+	const orgId = newOrgId();
+	const userId = newUserId();
 	const [maadi, react, assessmentId, questionId] = await Promise.all([
 		models.locations.find(null, "Maadi"),
 		models.skills.find(orgId, "React"),

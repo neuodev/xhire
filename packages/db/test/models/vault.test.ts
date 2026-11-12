@@ -1,5 +1,4 @@
-import { newUserId } from "@test/fixtures";
-import { newVaultEntryId, newVaultTokenId } from "@xhire/common";
+import { newUserId, newVaultEntryId, newVaultTokenId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { unseal, vaultKey } from "@/cipher";

@@ -14,10 +14,10 @@ import {
 	newApplicationId,
 	newJobId,
 	newTransactionId,
+	newUserId,
 	type OrgId,
 	points,
 	safe,
-	UserIdSchema,
 } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import {
@@ -226,7 +226,7 @@ async function countSignals(applicationId: ApplicationId, name: string): Promise
 async function grantCredit(orgId: OrgId): Promise<void> {
 	await models.transactions.grant({
 		orgId,
-		actorId: UserIdSchema.parse("user_2Zadmin"),
+		actorId: newUserId(),
 		amount: CREDIT,
 		note: "Pilot",
 	});

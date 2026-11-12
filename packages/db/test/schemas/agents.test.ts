@@ -1,5 +1,5 @@
-import { newOrgId } from "@test/fixtures";
 import { job } from "@test/seed";
+import { newOrgId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { Budgets } from "@/models/budgets";

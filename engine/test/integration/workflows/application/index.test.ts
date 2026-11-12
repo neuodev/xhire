@@ -28,9 +28,9 @@ import {
 	JobIdSchema,
 	newApplicationId,
 	newInterviewQuestionId,
+	newOrgId,
 	newSectionId,
 	newTransactionId,
-	OrgIdSchema,
 	PRICE_BY_STAGE,
 	points,
 	pricesFor,
@@ -136,7 +136,7 @@ afterAll(async () => {
 });
 
 /** The organisation hiring, which what analysis spends is charged to. */
-const ORG = OrgIdSchema.parse("org_2ZhireAcme");
+const ORG = newOrgId();
 
 /** The organisation's job the application is for. */
 const JOB = JobIdSchema.parse("7c9e6679-7425-40de-944b-e07fc1f90ae7");

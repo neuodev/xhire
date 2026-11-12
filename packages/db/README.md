@@ -61,9 +61,8 @@ A migration is never edited once applied anywhere; change the schema with a new 
 - **Timestamps** are `INTEGER` milliseconds since the epoch (`Date.now()`).
 - **Enums** are kebab-case `TEXT` with a `CHECK`. The allowed values are mirrored in `src/`
   as `const` arrays, the source of the TypeScript unions.
-- **Our own IDs** are random UUIDs.
-- **Users and organizations live in Clerk only.** We store their IDs and fetch everything
-  else from Clerk. In TypeScript they are the branded `OrgId` and `UserId` from
-  `@xhire/common`, which only `asOrgId()` and `asUserId()` can produce from a string. That keeps
-  validation in one place and stops a user ID from being passed where an organization ID
-  belongs. The SQL columns are plain `TEXT`.
+- **IDs** are random UUIDs, branded per kind in `@xhire/common` (`UserId`, `OrgId`, `JobId`…),
+  which only `asUserId()` and its siblings produce from a string. That keeps validation in one
+  place and stops a user ID from being passed where an organization ID belongs. The SQL columns
+  are plain `TEXT`.
+- **Users** live in `users` (`0070_auth.sql`).

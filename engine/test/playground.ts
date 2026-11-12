@@ -15,7 +15,7 @@ import {
 import { models } from "@xhire/db/node";
 
 /** The member of our team who makes every call: Galal, by his Clerk id. */
-export const TESTER = UserIdSchema.parse("user_2ZGalalTester000000000000a");
+export const TESTER = UserIdSchema.parse("9e3b5d71-2a4c-4e6f-b8d0-1c3e5f7a9b2d");
 
 /** When every call is made, in ms since the epoch. */
 export const CREATED_AT = 1_790_000_000_000;

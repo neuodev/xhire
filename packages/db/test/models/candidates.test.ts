@@ -1,5 +1,5 @@
-import { newOrgId, newSha256, newUserId } from "@test/fixtures";
-import { newSkillId, type SkillId } from "@xhire/common";
+import { newSha256 } from "@test/fixtures";
+import { newOrgId, newSkillId, newUserId, type SkillId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 import { Candidates } from "@/models/candidates";
 import { Cvs } from "@/models/cvs";

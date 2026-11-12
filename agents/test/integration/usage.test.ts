@@ -13,7 +13,7 @@ import {
 	ApplicationIdSchema,
 	asJobId,
 	newInterviewId,
-	OrgIdSchema,
+	newOrgId,
 	PlaygroundCallIdSchema,
 	type VoiceModels,
 } from "@xhire/common";
@@ -114,7 +114,7 @@ afterAll(() => {
 describe("buildUsageRow", () => {
 	it("prices each model by what it bills, and lets a metric of no model go", () => {
 		const charged = {
-			orgId: OrgIdSchema.parse("org_test"),
+			orgId: newOrgId(),
 			jobId: asJobId("6b1f0c1e-2a4d-4c7e-9a3b-5d8e7f6a1b2c"),
 			applicationId: ApplicationIdSchema.parse("0b6f3d2a-1c4e-4f7a-8b9c-2d3e4f5a6b7c"),
 		};

@@ -1,5 +1,4 @@
-import { newUserId } from "@test/fixtures";
-import { type Locale, newPostId, type PostId, type RevisionId } from "@xhire/common";
+import { type Locale, newPostId, newUserId, type PostId, type RevisionId } from "@xhire/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { db } from "@/db";

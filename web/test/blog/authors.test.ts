@@ -1,13 +1,13 @@
-import { asUserId } from "@xhire/common";
+import { newUserId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { bylineOf, namesOf, type Someone } from "@/blog/authors";
 
 /** The authors the tests name, and one who never gave a name, and one the provider lost. */
-const USER_2A = asUserId("user_2a");
-const USER_9F = asUserId("user_9f");
-const NAMELESS = asUserId("user_nameless");
-const GONE = asUserId("user_gone");
+const GALAL_ID = newUserId();
+const OMAR_ID = newUserId();
+const NAMELESS = newUserId();
+const GONE = newUserId();
 
 describe("bylineOf", () => {
 	const galal: Someone = { name: "Galal Adel", imageUrl: "https://img.example.com/galal.jpg" };
@@ -15,24 +15,24 @@ describe("bylineOf", () => {
 
 	it("names the authors in their order, each by their name", () => {
 		const people = new Map([
-			[USER_2A, galal],
-			[USER_9F, omar],
+			[GALAL_ID, galal],
+			[OMAR_ID, omar],
 		]);
 
-		expect(bylineOf([USER_9F, USER_2A], people)).toEqual([
-			{ id: "user_9f", name: "Omar Nabil" },
-			{ id: "user_2a", name: "Galal Adel" },
+		expect(bylineOf([OMAR_ID, GALAL_ID], people)).toEqual([
+			{ id: OMAR_ID, name: "Omar Nabil" },
+			{ id: GALAL_ID, name: "Galal Adel" },
 		]);
 	});
 
 	it("leaves out an author the provider no longer knows, or who never gave a name", () => {
 		const people = new Map([
-			[USER_2A, galal],
+			[GALAL_ID, galal],
 			[NAMELESS, { name: null, imageUrl: "https://img.example.com/x.jpg" }],
 		]);
 
-		expect(bylineOf([GONE, NAMELESS, USER_2A], people)).toEqual([
-			{ id: "user_2a", name: "Galal Adel" },
+		expect(bylineOf([GONE, NAMELESS, GALAL_ID], people)).toEqual([
+			{ id: GALAL_ID, name: "Galal Adel" },
 		]);
 		expect(bylineOf([], people)).toEqual([]);
 	});

@@ -1,4 +1,4 @@
-import { newSessionId, OrgIdSchema, UserIdSchema } from "@xhire/common";
+import { newOrgId, newSessionId, newUserId } from "@xhire/common";
 import type { AgentSession } from "@xhire/db/schemas";
 import { describe, expect, it } from "vitest";
 
@@ -12,9 +12,9 @@ function at(day: number, hours: number, minutes = 0): number {
 	return new Date(2026, 9, day, hours, minutes).getTime();
 }
 
-/** Every session's recruiter, in Clerk's shape: a prefix and 27 base62 characters. */
-const ORG_ID = OrgIdSchema.parse("org_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXa");
-const USER_ID = UserIdSchema.parse("user_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXa");
+/** Every session's recruiter. */
+const ORG_ID = newOrgId();
+const USER_ID = newUserId();
 
 /** A session that last moved at `updatedAt`. */
 function session(updatedAt: number): AgentSession {

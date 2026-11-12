@@ -313,7 +313,7 @@ const CALL_FOLDER = storage.playground.folder(
 );
 
 /** The member of our team who tested the call. */
-const TESTER = UserIdSchema.parse("user_2ZGalalTester000000000000a");
+const TESTER = UserIdSchema.parse("9e3b5d71-2a4c-4e6f-b8d0-1c3e5f7a9b2d");
 
 describe("storeUserSlate", () => {
 	beforeEach(() => vi.stubEnv("CLERK_SECRET_KEY", "sk_test"));

@@ -1,5 +1,4 @@
-import { newOrgId, newUserId } from "@test/fixtures";
-import { newLocationId } from "@xhire/common";
+import { newLocationId, newOrgId, newUserId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 import { Jobs } from "@/models/jobs";
 import { Locations } from "@/models/locations";

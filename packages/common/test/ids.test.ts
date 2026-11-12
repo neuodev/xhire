@@ -2,21 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import * as ids from "@/ids";
 
-const ORG = "org_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXa";
-const USER = "user_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXa";
 const UUID = "0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90";
-
-describe("an organization's id", () => {
-	it("takes a Clerk organization id", () => {
-		expect(ids.asOrgId(ORG)).toBe(ORG);
-		expect(ids.isOrgId(ORG)).toBe(true);
-	});
-
-	it.each([USER, "org_", "org_with-dash"])("refuses %s", (value) => {
-		expect(() => ids.asOrgId(value)).toThrow();
-		expect(ids.isOrgId(value)).toBe(false);
-	});
-});
 
 describe("a LiveKit room's id", () => {
 	it("takes a UUID, as an interview's id names its room", () => {
@@ -50,19 +36,9 @@ describe("a Claude batch's id", () => {
 	});
 });
 
-describe("a user's id", () => {
-	it("takes a Clerk user id", () => {
-		expect(ids.asUserId(USER)).toBe(USER);
-		expect(ids.isUserId(USER)).toBe(true);
-	});
-
-	it.each([ORG, "user_"])("refuses %s", (value) => {
-		expect(() => ids.asUserId(value)).toThrow();
-		expect(ids.isUserId(value)).toBe(false);
-	});
-});
-
 describe.each([
+	["organization", ids.asOrgId, ids.isOrgId],
+	["user", ids.asUserId, ids.isUserId],
 	["application", ids.asApplicationId, ids.isApplicationId],
 	["job", ids.asJobId, ids.isJobId],
 	["interview", ids.asInterviewId, ids.isInterviewId],
@@ -90,13 +66,15 @@ describe.each([
 		expect(is(UUID)).toBe(true);
 	});
 
-	it.each(["anything", "", ORG])("refuses %j", (value) => {
+	it.each(["anything", "", "org_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXa"])("refuses %j", (value) => {
 		expect(() => as(value)).toThrow();
 		expect(is(value)).toBe(false);
 	});
 });
 
 describe.each([
+	["organization", ids.newOrgId, ids.isOrgId],
+	["user", ids.newUserId, ids.isUserId],
 	["application", ids.newApplicationId, ids.isApplicationId],
 	["job", ids.newJobId, ids.isJobId],
 	["interview", ids.newInterviewId, ids.isInterviewId],

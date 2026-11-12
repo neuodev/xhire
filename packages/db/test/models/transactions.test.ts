@@ -1,11 +1,12 @@
-import { newOrgId, newUserId } from "@test/fixtures";
 import { type Applied, application, candidate } from "@test/seed";
 import {
 	type Egp,
 	type EgpQ,
 	egp,
 	newApplicationId,
+	newOrgId,
 	newTransactionId,
+	newUserId,
 	type OrgId,
 	type Stage,
 } from "@xhire/common";
