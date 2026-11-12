@@ -1,7 +1,8 @@
 {
 	"compilerOptions": {
 		"target": "es2024",
-		"lib": ["es2024"],
+		// esnext.array for Array.fromAsync, which the Node the scripts run on (24) has.
+		"lib": ["es2024", "esnext.array"],
 		"module": "es2022",
 		"moduleResolution": "bundler",
 		"rootDir": "./src",

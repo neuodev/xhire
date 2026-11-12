@@ -12,31 +12,17 @@
  *
  * Usage: pnpm scripts assessments:backup
  */
-
-import { batch } from "@xhire/common";
-
-import { ARCHIVE, libraryFiles, onDisk, upload } from "@/assessments/buckets";
+import { ARCHIVE, keepOnDisk, listAssessments, uploadAssessment } from "@/assessments/buckets";
 import { LIBRARY } from "@/assessments/copy";
 import { uploadArchive } from "@/lib/archive";
-import { chooseBucket, each } from "@/lib/buckets";
-
-/** Files per progress line. */
-const FILES_PER_LINE = 200;
+import { chooseBucket, uploadAll } from "@/lib/buckets";
 
 /** The bucket the assessments go into, and every assessment.json on disk. */
 const bucket = chooseBucket();
-const files = onDisk(await libraryFiles());
+const files = keepOnDisk(await listAssessments());
 
-/**
- * Every file uploaded, a progress line per FILES_PER_LINE: 450 files print
- * "uploaded 200 of 450", "uploaded 400 of 450", then "uploaded 450 of 450".
- */
-for (const [index, chunk] of batch(files, FILES_PER_LINE).entries()) {
-	await each(chunk, (file) => upload(bucket, file));
-	console.log(
-		`uploaded ${Math.min((index + 1) * FILES_PER_LINE, files.length)} of ${files.length}`,
-	);
-}
+/** Every file uploaded, with a line of progress every so often. */
+await uploadAll({ files, upload: (file) => uploadAssessment(bucket, file) });
 
 /** The archive sync downloads, with this machine's assessments in it. */
 await uploadArchive({ bucket, dir: LIBRARY, files, key: ARCHIVE });

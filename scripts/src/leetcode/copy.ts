@@ -9,11 +9,11 @@
  *                                  links pointing at the images beside it, and its templates in
  *                                  the languages we offer; what indexing reads
  */
-
 import { existsSync } from "node:fs";
 import path from "node:path";
 import type { leetcode } from "@xhire/api";
 import { QuestionTemplatesSchema } from "@xhire/db/schemas";
+import { filter, flatMap, isNonNull, map, pipe, unique } from "remeda";
 import { z } from "zod";
 
 import { ROOT } from "@/lib/root";
@@ -33,20 +33,11 @@ export const PLAYGROUNDS = "playgrounds.json";
 /** The code a fetched question's editor starts with, per language; empty when it has none. */
 export const TEMPLATES = "templates.json";
 
-/** The fetched questions among these with no templates saved yet. */
-export function withoutTemplates(slugs: string[]): string[] {
-	return slugs.filter(
-		(slug) =>
-			existsSync(path.join(FETCHED, slug, QUESTION)) &&
-			!existsSync(path.join(FETCHED, slug, TEMPLATES)),
-	);
-}
-
 /** The image file each link in a fetched question shows, by link; null for one not downloaded. */
 export const IMAGES = "images.json";
 
-/** The image types we keep, by extension. */
-export const IMAGE_TYPES: Record<string, string> = {
+/** Each image type we keep, by its extension. */
+export const IMAGE_TYPE_BY_EXTENSION: Record<string, string> = {
 	png: "image/png",
 	jpg: "image/jpeg",
 	gif: "image/gif",
@@ -60,6 +51,19 @@ export const PLAYGROUND =
 
 /** An image's link, in HTML (`<img src="…"`) or Markdown (`![…](…)`): what precedes it, then it. */
 export const IMAGE = /(<img\b[^>]*?\bsrc="|!\[[^\]]*\]\(\s*<?)([^"\s)>]+)/gi;
+
+/**
+ * The fetched questions among these with no templates saved yet:
+ *   two-sum with question.json and no templates.json → kept; one with both, or with neither → not
+ */
+export function withoutTemplates(slugs: string[]): string[] {
+	return filter(
+		slugs,
+		(slug) =>
+			existsSync(path.join(FETCHED, slug, QUESTION)) &&
+			!existsSync(path.join(FETCHED, slug, TEMPLATES)),
+	);
+}
 
 /** A community solution, as its source has it. */
 const CommunitySolutionSchema = z.strictObject({
@@ -88,6 +92,9 @@ const StatementSchema = z.strictObject({ html: z.string(), md: z.string() });
 /** A solution as package writes it: as fetched, and as tidied Markdown. */
 const SolutionSchema = z.strictObject({ original: z.string(), md: z.string() });
 
+/** A statement or a solution as package writes it. */
+type Converted = z.output<typeof StatementSchema | typeof SolutionSchema>;
+
 /**
  * A question as tmp/leetcode/raw's question.json holds it: as fetched, text by text, or as converted
  * there by the conversion package now runs, whose Markdown it writes anew.
@@ -107,21 +114,15 @@ export type Question = z.output<typeof QuestionSchema>;
  * A question as package writes it, and indexing reads it. Its templates are keyed by our
  * language ids, only those we offer: `{ cpp: "class Solution {…};", go: "func twoSum(…) {…}" }`.
  */
-export const ConvertedSchema = FetchedSchema.extend({
+export const PackagedSchema = FetchedSchema.extend({
 	statement: StatementSchema,
 	officialSolution: SolutionSchema.nullable(),
 	communitySolutions: z.array(CommunitySolutionSchema.extend({ content: SolutionSchema })),
 	templates: QuestionTemplatesSchema,
 });
 
-/** See ConvertedSchema. */
-export type Converted = z.output<typeof ConvertedSchema>;
-
-/** A text as its source has it, converted or not. */
-export function original(text: string | z.output<typeof StatementSchema | typeof SolutionSchema>) {
-	if (typeof text === "string") return text;
-	return "html" in text ? text.html : text.original;
-}
+/** See PackagedSchema. */
+export type Packaged = z.output<typeof PackagedSchema>;
 
 /** playgrounds.json: each playground's code per language by id, null for one deleted. */
 export const PlaygroundsSchema = z.record(
@@ -137,21 +138,50 @@ export const TemplatesSchema = z.array(
 /** images.json: each image link's file, null for one not downloaded. */
 export const ImagesSchema = z.record(z.string(), z.string().nullable());
 
-/** The text of the question's solutions: its official one, if any, then the community's. */
-function solutions(question: Question): string[] {
-	return [question.officialSolution, ...question.communitySolutions.map(({ content }) => content)]
-		.filter((text) => text !== null)
-		.map(original);
+/**
+ * A text as its source has it, converted or not:
+ *   "<p>Given…</p>" → itself;  { html: "<p>Given…</p>", md } → its html;  { original, md } → its original
+ */
+export function readOriginal(text: string | Converted): string {
+	if (typeof text === "string") return text;
+	if ("html" in text) return text.html;
+	return text.original;
 }
 
-/** Every image link the question's statement and solutions hold, once each. */
+/** The text of the question's solutions as their source has them: its official one, if any, then the community's. */
+function listSolutions(question: Question): string[] {
+	return pipe(
+		[question.officialSolution, ...map(question.communitySolutions, (each) => each.content)],
+		filter(isNonNull),
+		map(readOriginal),
+	);
+}
+
+/**
+ * Every image link the texts hold, once each:
+ *   ["![](a.png)", '<img src="a.png"> ![](b.png)'] → ["a.png", "b.png"]
+ */
+export function findImageLinks(texts: string[]): string[] {
+	return pipe(
+		texts,
+		flatMap((text) => Array.from(text.matchAll(IMAGE), ([, , link]) => link)),
+		unique(),
+	);
+}
+
+/** Every image link the question's statement and solutions hold, once each (findImageLinks). */
 export function imageLinks(question: Question): string[] {
-	const texts = [original(question.statement), ...solutions(question)];
-	return [...new Set(texts.flatMap((text) => [...text.matchAll(IMAGE)].map(([, , link]) => link)))];
+	return findImageLinks([readOriginal(question.statement), ...listSolutions(question)]);
 }
 
-/** Every playground the question's solutions embed, once each. */
+/**
+ * Every playground the question's solutions embed, once each, by id:
+ *   two solutions embedding playground/aB3dE9/shared → ["aB3dE9"]
+ */
 export function playgroundIds(question: Question): string[] {
-	const texts = solutions(question);
-	return [...new Set(texts.flatMap((text) => [...text.matchAll(PLAYGROUND)].map(([, id]) => id)))];
+	return pipe(
+		listSolutions(question),
+		flatMap((text) => Array.from(text.matchAll(PLAYGROUND), ([, id]) => id)),
+		unique(),
+	);
 }

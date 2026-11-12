@@ -1,15 +1,18 @@
 /**
- * A folder kept in the bucket as one archive (.tar.gz), next to its files, so that sync fetches
- * it whole with `wrangler r2 object get`: one object, no listing, and no keys, only wrangler's
- * login for production's bucket and nothing for the local one. Backup merges this machine's items into it; sync downloads it and adds what the folder
- * lacks. Both work in the folder's archive and .part folder beside it, removed after.
+ * A folder kept in the bucket as one archive (.tar.gz), next to its files, so that sync fetches it
+ * whole with `wrangler r2 object get`: one object, no listing, and no keys, only wrangler's login
+ * for production's bucket and nothing for the local one. Backup merges this machine's items into
+ * it; sync downloads it and adds what the folder lacks. Both work in the folder's archive and .part
+ * folder beside it, removed after.
  *
  *   backup: xhire/questions/leetcode.tar.gz + tmp/leetcode/raw → tmp/leetcode/raw.part
  *           → tmp/leetcode/raw.tar.gz → xhire/questions/leetcode.tar.gz
  *   sync:   xhire/questions/leetcode.tar.gz → tmp/leetcode/raw.tar.gz → tmp/leetcode/raw.part
  *           → the files tmp/leetcode/raw lacks
+ *
+ * Files are copied and moved one at a time (lib/sequence.ts), as a folder holds thousands (every
+ * question's images), more than a process may hold open at once.
  */
-
 import { execFile } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import { copyFile, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
@@ -17,21 +20,19 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
-import { safe } from "@xhire/common";
+import { CLOUDFLARE, safe } from "@xhire/common";
+import { entries, filter, groupBy, map, pipe, unique } from "remeda";
 
-import { BUCKET, type Bucket } from "@/lib/buckets";
-import { accountId, WEB_CONFIG } from "@/lib/cloudflare";
+import type { Bucket } from "@/lib/buckets";
 import { PART } from "@/lib/files";
-import { ROOT } from "@/lib/root";
+import { mapInSequence } from "@/lib/sequence";
+import { LOCAL_STATE, WEB_CONFIG } from "@/lib/web";
 
 /** Runs a program to its end; throws its stderr when it fails. */
 const runProgram = promisify(execFile);
 
 /** What an archive is served as. */
 const CONTENT_TYPE = "application/gzip";
-
-/** Where wrangler keeps web's local bindings, the local bucket among them, as r2dev does. */
-const LOCAL_STATE = path.join(ROOT, "web/.wrangler/state");
 
 /** S3's name for a key the bucket lacks, as R2 and r2dev both answer it. */
 const NO_SUCH_KEY = "NoSuchKey";
@@ -68,6 +69,26 @@ function findItem(file: string): string {
 }
 
 /**
+ * Copies the file, relative to both folders, from one into the other, making its folders:
+ *   { from: tmp/leetcode/raw, to: tmp/leetcode/raw.part, file: two-sum/e16f.png }
+ *   → tmp/leetcode/raw.part/two-sum/e16f.png
+ */
+async function copyInto({ from, to, file }: { from: string; to: string; file: string }) {
+	await mkdir(path.dirname(path.join(to, file)), { recursive: true });
+	await copyFile(path.join(from, file), path.join(to, file));
+}
+
+/**
+ * Moves the file, relative to both folders, from one into the other, making its folders:
+ *   { from: tmp/leetcode/raw.part, to: tmp/leetcode/raw, file: two-sum/e16f.png }
+ *   → tmp/leetcode/raw/two-sum/e16f.png
+ */
+async function moveInto({ from, to, file }: { from: string; to: string; file: string }) {
+	await mkdir(path.dirname(path.join(to, file)), { recursive: true });
+	await rename(path.join(from, file), path.join(to, file));
+}
+
+/**
  * Writes the bucket's archive under the key to the path, when it has one; false when it has
  * none yet (S3's NoSuchKey), e.g. before the first backup. Any other failure throws.
  */
@@ -87,9 +108,9 @@ async function fetchPrevious({
 	if (got.errored() && got.error().name === NO_SUCH_KEY) return false;
 
 	/** Its body, written whole to the archive's path. */
-	const { Body } = got.unwrap();
-	if (Body === undefined) throw new Error(`the bucket sent no body for ${key}`);
-	await writeFile(archive, await Body.transformToByteArray());
+	const object = got.unwrap();
+	if (object.Body === undefined) throw new Error(`the bucket sent no body for ${key}`);
+	await writeFile(archive, await object.Body.transformToByteArray());
 	return true;
 }
 
@@ -120,13 +141,11 @@ export async function uploadArchive({
 	const fetched = await fetchPrevious({ bucket, key, archive });
 	if (fetched) await runProgram("tar", ["-xzf", archive, "-C", merged]);
 
-	/** Each of this machine's items in place of the archive's copy. */
-	for (const item of new Set(files.map(findItem)))
-		await rm(path.join(merged, item), { recursive: true, force: true });
-	for (const file of files) {
-		await mkdir(path.dirname(path.join(merged, file)), { recursive: true });
-		await copyFile(path.join(dir, file), path.join(merged, file));
-	}
+	/** Each of this machine's items in place of the archive's copy, one file at a time. */
+	await mapInSequence(unique(map(files, findItem)), (item) =>
+		rm(path.join(merged, item), { recursive: true, force: true }),
+	);
+	await mapInSequence(files, (file) => copyInto({ from: dir, to: merged, file }));
 
 	/**
 	 * The merged folder, packed and uploaded. COPYFILE_DISABLE keeps macOS's tar from adding a ._
@@ -208,9 +227,9 @@ function showProgress({ key, archive }: { key: string; archive: string }): () =>
 /**
  * Downloads the archive under the key with wrangler, from production's bucket or the local one,
  * into the folder's archive on disk, showing its progress as it goes; returns its path. The
- * account is web's, as a login can reach several.
+ * account is ours (CLOUDFLARE.account), as a login can reach several.
  */
-async function download({
+async function downloadWithWrangler({
 	dir,
 	key,
 	remote,
@@ -227,8 +246,9 @@ async function download({
 	const archive = locateArchive(dir);
 	await mkdir(path.dirname(archive), { recursive: true });
 	await rm(archive, { force: true });
-	const args = [WRANGLER, "r2", "object", "get", `${BUCKET}/${key}`, ...chooseStorage(remote)];
-	const options = { env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: accountId() } };
+	const object = `${CLOUDFLARE.bucket}/${key}`;
+	const args = [WRANGLER, "r2", "object", "get", object, ...chooseStorage(remote)];
+	const options = { env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: CLOUDFLARE.account } };
 
 	/** wrangler run with the progress shown, its line ended before any failure is thrown. */
 	const stop = showProgress({ key, archive });
@@ -246,10 +266,11 @@ async function download({
  *   → ["two-sum/question.json", "two-sum/e16f.png"]
  */
 async function listFiles(dir: string): Promise<string[]> {
-	const entries = await readdir(dir, { recursive: true, withFileTypes: true });
-	return entries
-		.filter((entry) => entry.isFile())
-		.map((entry) => path.relative(dir, path.join(entry.parentPath, entry.name)));
+	return pipe(
+		await readdir(dir, { recursive: true, withFileTypes: true }),
+		filter((entry) => entry.isFile()),
+		map((entry) => path.relative(dir, path.join(entry.parentPath, entry.name))),
+	);
 }
 
 /**
@@ -275,10 +296,7 @@ async function moveMissing({
 		return rename(path.join(unpacked, item), path.join(dir, item));
 
 	/** An item it has, given each missing file on its own. */
-	for (const file of files) {
-		await mkdir(path.dirname(path.join(dir, file)), { recursive: true });
-		await rename(path.join(unpacked, file), path.join(dir, file));
-	}
+	await mapInSequence(files, (file) => moveInto({ from: unpacked, to: dir, file }));
 }
 
 /**
@@ -297,7 +315,7 @@ export async function downloadArchive({
 	remote: boolean;
 }): Promise<{ added: number; total: number }> {
 	/** The archive, unpacked beside the folder, so each move into it is a rename. */
-	const archive = await download({ dir, key, remote });
+	const archive = await downloadWithWrangler({ dir, key, remote });
 	const unpacked = `${dir}${PART}`;
 	await rm(unpacked, { recursive: true, force: true });
 	await mkdir(unpacked, { recursive: true });
@@ -305,11 +323,12 @@ export async function downloadArchive({
 
 	/** The files the folder lacks, moved in item by item: two-sum/question.json is two-sum's. */
 	const files = await listFiles(unpacked);
-	const missing = files.filter((file) => !existsSync(path.join(dir, file)));
-	const byItem = Map.groupBy(missing, findItem);
+	const missing = filter(files, (file) => !existsSync(path.join(dir, file)));
+	const filesByItem = groupBy(missing, findItem);
 	await mkdir(dir, { recursive: true });
-	for (const [item, itemFiles] of byItem)
-		await moveMissing({ unpacked, dir, item, files: itemFiles });
+	await mapInSequence(entries(filesByItem), ([item, itemFiles]) =>
+		moveMissing({ unpacked, dir, item, files: itemFiles }),
+	);
 
 	/** What is left of the archive, removed. */
 	await rm(unpacked, { recursive: true, force: true });

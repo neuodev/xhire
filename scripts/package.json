@@ -7,7 +7,7 @@
 		"clean": "rm -rf dist coverage .turbo",
 		"typecheck": "tsc --noEmit && tsc --noEmit -p test",
 		"test": "vitest run --coverage",
-		"temporal-token": "node dist/temporal-token.js",
+		"temporal-token": "node dist/temporal/token.js",
 		"call": "node dist/call.js",
 		"vault": "node dist/vault.js",
 		"leetcode:scrape": "node dist/leetcode/scrape.js",
@@ -39,6 +39,7 @@
 		"livekit-server-sdk": "2.19.1",
 		"mdast-util-gfm": "3.1.0",
 		"mdast-util-to-markdown": "2.2.0",
+		"remeda": "2.59.0",
 		"wrangler": "4.144.0",
 		"zod": "4.6.5"
 	}

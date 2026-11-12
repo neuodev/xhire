@@ -5,7 +5,7 @@ import { Workflows } from "@xhire/workflows/client";
 import { z } from "zod";
 
 /**
- * The JWT Temporal's server requires (scripts/src/temporal-token.ts), from TEMPORAL_API_KEY.
+ * The JWT Temporal's server requires (scripts/src/temporal/token.ts), from TEMPORAL_API_KEY.
  * Where its HTTP API is comes with the environment (@xhire/common, hosts.ts):
  * https://temporal.xhire.net, or http://localhost:7243 locally.
  */

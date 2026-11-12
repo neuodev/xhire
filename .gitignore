@@ -51,7 +51,7 @@ cloudflare-env.d.ts
 # Cloudflare wake credential, mounted from a secret store in production
 credential.json
 
-# Local Temporal signing key (scripts/src/temporal-token.ts)
+# Local Temporal signing key (scripts/src/temporal/token.ts)
 .temporal/
 
 # Editors, agent tooling and OS

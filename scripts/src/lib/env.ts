@@ -10,14 +10,20 @@
  * Reading gives the settings. Writing changes a setting on the line where it stands and adds a
  * new one at the end, so comments, blank lines and the order of the file stay as they were.
  */
-
 import { existsSync } from "node:fs";
+import path from "node:path";
+import { filter, isNonNull, map, pipe } from "remeda";
 import { z } from "zod";
+
+import { ROOT } from "@/lib/root";
 
 /** A line that sets something: a key (letters, digits, underscores, not from a digit), `=`, a value. */
 const SETTING = /^[A-Za-z_][A-Za-z0-9_]*=/u;
 
-/** A setting, as [key, value]. */
+/** The scripts' own env file, which readSettings loads: scripts/.env. */
+const SCRIPTS_ENV = path.join(ROOT, "scripts/.env");
+
+/** A setting, as [key, value]: ["APP_URL", "http://localhost:3000"]. */
 type Setting = [key: string, value: string];
 
 /**
@@ -28,11 +34,7 @@ type Setting = [key: string, value: string];
  *   "A=1\nA=2\n" → { A: "2" }
  */
 export function readEnv(text: string): Map<string, string> {
-	return new Map(
-		linesOf(text)
-			.map(settingOf)
-			.filter((setting) => setting !== null),
-	);
+	return new Map(pipe(splitLines(text), map(parseSetting), filter(isNonNull)));
 }
 
 /**
@@ -42,11 +44,18 @@ export function readEnv(text: string): Map<string, string> {
  *   "A=1" (no final newline), { B: "2" }  → "A=1\nB=2\n"
  *   "", { A: "1" }                        → "A=1\n"
  */
-export function writeEnv(text: string, updates: ReadonlyMap<string, string>): string {
-	const present = readEnv(text);
-	const changed = linesOf(text).map((line) => updated(line, updates));
-	const added = [...updates].filter(([key]) => !present.has(key)).map(lineOf);
-	return fileOf([...changed, ...added]);
+export function writeEnv(text: string, valueByKey: ReadonlyMap<string, string>): string {
+	/** The file's lines, each setting the updates change given its new value. */
+	const changed = map(splitLines(text), (line) => updateLine(line, valueByKey));
+
+	/** The updates to keys the file lacks, as lines to add at its end. */
+	const currentByKey = readEnv(text);
+	const added = pipe(
+		[...valueByKey],
+		filter(([key]) => !currentByKey.has(key)),
+		map(formatSetting),
+	);
+	return joinLines([...changed, ...added]);
 }
 
 /**
@@ -55,7 +64,7 @@ export function writeEnv(text: string, updates: ReadonlyMap<string, string>): st
  *   "A=1\n\nB=2" → ["A=1", "", "B=2"]   (a blank line inside is kept)
  *   ""           → []
  */
-function linesOf(text: string): string[] {
+function splitLines(text: string): string[] {
 	const body = text.endsWith("\n") ? text.slice(0, -1) : text;
 	if (body === "") return [];
 	return body.split("\n");
@@ -65,7 +74,7 @@ function linesOf(text: string): string[] {
  * The text of a file made of these lines, ending with a newline; an empty file has none.
  *   ["A=1", "B=2"] → "A=1\nB=2\n";  [] → ""
  */
-function fileOf(lines: string[]): string {
+function joinLines(lines: string[]): string {
 	if (lines.length === 0) return "";
 	return `${lines.join("\n")}\n`;
 }
@@ -77,14 +86,14 @@ function fileOf(lines: string[]): string {
  *   "EMPTY="                 → ["EMPTY", ""]
  *   "# A comment", "", "export A=1", "2FA=1" → null
  */
-function settingOf(line: string): Setting | null {
+function parseSetting(line: string): Setting | null {
 	if (!SETTING.test(line)) return null;
 	const equals = line.indexOf("=");
 	return [line.slice(0, equals), line.slice(equals + 1)];
 }
 
 /** A setting as its line: ["APP_URL", "http://localhost:3000"] → "APP_URL=http://localhost:3000". */
-function lineOf([key, value]: Setting): string {
+function formatSetting([key, value]: Setting): string {
 	return `${key}=${value}`;
 }
 
@@ -94,22 +103,23 @@ function lineOf([key, value]: Setting): string {
  *   "A=1",  { B: "2" } → "A=1"
  *   "# B",  { B: "2" } → "# B"
  */
-function updated(line: string, updates: ReadonlyMap<string, string>): string {
-	const setting = settingOf(line);
+function updateLine(line: string, valueByKey: ReadonlyMap<string, string>): string {
+	const setting = parseSetting(line);
 	if (setting === null) return line;
 	const [key] = setting;
-	const value = updates.get(key);
+	const value = valueByKey.get(key);
 	if (value === undefined) return line;
-	return lineOf([key, value]);
+	return formatSetting([key, value]);
 }
 
 /**
- * Settings from scripts/.env: loads it, then parses what `read` takes from process.env with the
- * schema. Exits naming what is missing.
+ * Settings from scripts/.env: loads it when it is there, then parses what `read` takes from
+ * process.env with the schema. Exits naming what is missing:
+ *   CLOUDFLARE_API_TOKEN unset → prints "✖ Invalid input … → at token" and
+ *   "fill in scripts/.env (see .env.example)", and exits with 1
  */
-export function settings<T extends z.ZodType>(schema: T, read: () => unknown): z.output<T> {
-	const file = new URL("../../.env", import.meta.url);
-	if (existsSync(file)) process.loadEnvFile(file);
+export function readSettings<T extends z.ZodType>(schema: T, read: () => unknown): z.output<T> {
+	if (existsSync(SCRIPTS_ENV)) process.loadEnvFile(SCRIPTS_ENV);
 	const parsed = schema.safeParse(read());
 	if (parsed.success) return parsed.data;
 	console.error(`${z.prettifyError(parsed.error)}\nfill in scripts/.env (see .env.example)`);

@@ -15,7 +15,7 @@ export interface Env {
 	/** What Temporal's Worker Controller (its cloudflare-container compute provider) presents. */
 	WORKER_CONTROLLER_TOKEN: string;
 
-	/** The JWT the engine presents to Temporal (scripts/src/temporal-token.ts). */
+	/** The JWT the engine presents to Temporal (scripts/src/temporal/token.ts). */
 	TEMPORAL_API_KEY: string;
 
 	/** The engine's token for Cloudflare's REST API: D1, Workers AI and Email Sending. */
