@@ -66,9 +66,14 @@ export const VaultAccessIdSchema = z.uuid().brand("VaultAccessId");
 export const UsageIdSchema = z.uuid().brand("UsageId");
 /**
  * A LiveKit room our agent is called into, named by the call it holds: an interview's id, the same
- * each time its candidate joins (web/src/server/livekit.ts).
+ * each time its candidate joins, or a playground call's (web/src/server/livekit.ts).
  */
 export const LiveKitRoomIdSchema = z.uuid().brand("LiveKitRoomId");
+/**
+ * One test call of our voice agent, made from the admin's playground (/admin/playground/call) to
+ * check the system works end to end: its container, the agent, Egress and the render.
+ */
+export const PlaygroundCallIdSchema = z.uuid().brand("PlaygroundCallId");
 
 /**
  * A container of our LiveKit voice agent (agents/), as its pool names it
@@ -103,6 +108,7 @@ export type VaultTokenId = z.infer<typeof VaultTokenIdSchema>;
 export type VaultAccessId = z.infer<typeof VaultAccessIdSchema>;
 export type UsageId = z.infer<typeof UsageIdSchema>;
 export type LiveKitRoomId = z.infer<typeof LiveKitRoomIdSchema>;
+export type PlaygroundCallId = z.infer<typeof PlaygroundCallIdSchema>;
 export type VoiceAgentContainerId = z.infer<typeof VoiceAgentContainerIdSchema>;
 
 /**

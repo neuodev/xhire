@@ -7,5 +7,6 @@ export * from "@/agent";
 export * from "@/application";
 export * from "@/job";
 export * from "@/payloads";
+export * from "@/playground";
 export * from "@/stream";
 export * from "@/temporal";

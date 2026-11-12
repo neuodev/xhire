@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ApplicationIdSchema, asCvId, asSessionId, asUserId } from "@/ids";
+import { ApplicationIdSchema, asCvId, asSessionId, asUserId, PlaygroundCallIdSchema } from "@/ids";
 import { storage } from "@/storage";
 
 /** An application's id, in the paths below. */
@@ -8,6 +8,9 @@ const APPLICATION = ApplicationIdSchema.parse("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6
 
 /** A session with the agent, in the paths below. */
 const SESSION = asSessionId("8e76c2f1-1a2b-4c3d-8e9f-0a1b2c3d4e5f");
+
+/** A playground call, in the paths below. */
+const CALL = PlaygroundCallIdSchema.parse("5d1c8e2a-7b3f-4a9e-b6c1-2e8f4a7d9b03");
 
 /** A candidate, and one of their CVs, in the paths below. */
 const USER = asUserId("user_2Z");
@@ -152,6 +155,16 @@ describe("storage", () => {
 		expect(storage.agent.folder(SESSION)).toBe(`agent/${SESSION}`);
 		expect(storage.agent.prompts.folder(SESSION)).toBe(`agent/${SESSION}/prompts`);
 		expect(storage.agent.prompts.turn(SESSION, 12)).toBe(`agent/${SESSION}/prompts/turn-12.json`);
+	});
+
+	it("keeps each playground call in its own folder, which belongs to no application", () => {
+		const folder = `playground/calls/${CALL}`;
+		expect(storage.playground.folder(CALL)).toBe(folder);
+		expect(storage.playground.record(CALL, "transcript", "RM_9kFi")).toBe(
+			`${folder}/transcript-RM_9kFi.json`,
+		);
+		expect(storage.playground.audio(CALL)).toBe(`${folder}/audio-{utc}`);
+		expect(storage.playground.camera(CALL, "TR_1")).toBe(`${folder}/camera-TR_1-{utc}`);
 	});
 
 	it("keeps CVs, the libraries and Temporal's payloads under their own folders", () => {

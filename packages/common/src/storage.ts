@@ -1,4 +1,4 @@
-import type { ApplicationId, CvId, SessionId, UserId } from "@/ids";
+import type { ApplicationId, CvId, PlaygroundCallId, SessionId, UserId } from "@/ids";
 import type { InterviewKind } from "@/interview";
 
 /**
@@ -43,10 +43,14 @@ import type { InterviewKind } from "@/interview";
  *
  *   agent/8e76…/prompts              turn-1.json, turn-2.json, …
  *
+ *   playground/calls/5d1c…           transcript-…, request-…, audio-…, camera-…, final.mp4 and what
+ *                                    builds it
+ *
  * A request to Clef keeps what it read (prompt.txt), the questions it answered (questions.json) and, once
  * it answers, what it answered (answer.json); one to Claude for a plan keeps what Sonnet read, the JSON
  * schema it answered in, and each attempt's whole request as sent. An application has one interview of
- * each kind, so its interviews go by kind; the recruiter's agent sessions belong to no application.
+ * each kind, so its interviews go by kind; the recruiter's agent sessions and the admin's playground
+ * calls belong to no application.
  *
  * Every key is joined onto its folder's (`join`), never pasted together, and every file has a function
  * named for it, so no caller writes a path.
@@ -57,6 +61,9 @@ const APPLICATIONS = "applications";
 
 /** The folder of the recruiter's agent sessions, which belong to no application. */
 const AGENT = "agent";
+
+/** The folder of the admin's playground, whose test calls belong to no application. */
+const PLAYGROUND = "playground";
 
 /** The folder, within a part's, of the requests a model was sent about it. */
 const PROMPTS = "prompts";
@@ -350,6 +357,25 @@ export const storage = {
 				},
 			},
 		},
+	},
+
+	/**
+	 * The admin's playground calls, which test our voice agent end to end and belong to no
+	 * application, in the private bucket: each call's folder holds what an interview's calls folder
+	 * does (its records, its recordings, and its final video and what builds it, `video` above).
+	 */
+	playground: {
+		/** One call's: playground/calls/5d1c… */
+		folder: (callId: PlaygroundCallId): string => join(PLAYGROUND, "calls", callId),
+		/** A record written again as the call goes on, by its room's sid: …/transcript-RM_9kFi.json */
+		record: (callId: PlaygroundCallId, record: CallRecord, room: string): string =>
+			join(storage.playground.folder(callId), `${record}-${room}.json`),
+		/** Both voices, mixed, as Egress names them, {utc} its own: …/audio-{utc} */
+		audio: (callId: PlaygroundCallId): string =>
+			join(storage.playground.folder(callId), "audio-{utc}"),
+		/** The caller's camera, as Egress names it: …/camera-TR_1-{utc} */
+		camera: (callId: PlaygroundCallId, track: string): string =>
+			join(storage.playground.folder(callId), `camera-${track}-{utc}`),
 	},
 
 	/** The recruiter's agent sessions, which belong to no application, in the private bucket. */

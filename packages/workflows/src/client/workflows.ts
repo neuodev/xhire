@@ -1,6 +1,7 @@
 import { AgentWorkflow } from "@/client/agent";
 import { ApplicationWorkflow } from "@/client/application";
 import { JobWorkflow } from "@/client/job";
+import { PlaygroundWorkflow } from "@/client/playground";
 import { type Connection, Temporal } from "@/client/temporal";
 
 /**
@@ -10,6 +11,7 @@ import { type Connection, Temporal } from "@/client/temporal";
  *   await workflows.job.signal(jobId, "applied", { applicationId });
  *   await workflows.application.signal(applicationId, "assessment-submitted", {});
  *   await workflows.agent.send(args, { kind: "message", id, text });
+ *   await workflows.playground.end({ callId });
  *
  * It holds no connection (each call is one HTTPS request), so it is cheap to make per
  * request, as a Worker must.
@@ -18,11 +20,13 @@ export class Workflows {
 	readonly job: JobWorkflow;
 	readonly application: ApplicationWorkflow;
 	readonly agent: AgentWorkflow;
+	readonly playground: PlaygroundWorkflow;
 
 	constructor(connection: Connection) {
 		const temporal = new Temporal(connection);
 		this.job = new JobWorkflow(temporal);
 		this.application = new ApplicationWorkflow(temporal);
 		this.agent = new AgentWorkflow(temporal);
+		this.playground = new PlaygroundWorkflow(temporal);
 	}
 }

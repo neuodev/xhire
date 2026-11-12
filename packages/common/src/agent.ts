@@ -5,6 +5,7 @@ import {
 	ApplicationIdSchema,
 	InterviewIdSchema,
 	LiveKitRoomIdSchema,
+	PlaygroundCallIdSchema,
 	VoiceAgentContainerIdSchema,
 } from "@/ids";
 import { VoiceSetupSchema } from "@/voice";
@@ -124,6 +125,23 @@ export const AgentMetadataSchema = z.discriminatedUnion("task", [
 	/** The screening interview the candidate was invited to, which the call holds by its plan. */
 	z.strictObject(callShape("screening-interview")),
 	z.strictObject(callShape("technical-interview")),
+	/**
+	 * A test call from the admin's playground (/admin/playground/call): a short system check with a
+	 * member of our team, recorded and rendered as an interview's call is, about no application.
+	 */
+	z.strictObject({
+		task: z.literal("playground-call"),
+		/** The test call; its id is the call's LiveKit room, and names its folder in the bucket. */
+		callId: PlaygroundCallIdSchema,
+		/** The language the call is held in, as the tester picks it. */
+		locale: z.enum(LOCALES),
+		/** What the call talks through, as the tester picks it: any setup, in every environment. */
+		voice: VoiceSetupSchema,
+		/** The voice agent container the call is seated on; null in development (see callShape). */
+		container: VoiceAgentContainerIdSchema.nullable(),
+		/** The tester's first name, from their Clerk account; null when their account has none. */
+		caller: z.strictObject({ name: z.string().min(1).nullable() }),
+	}),
 ]);
 
 export type AgentMetadata = z.infer<typeof AgentMetadataSchema>;

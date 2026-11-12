@@ -942,6 +942,31 @@ export type Tables = {
 		/** When it happened, in milliseconds. */
 		createdAt: number;
 	};
+	/** The admin's playground test calls, one row per call (0067_playground_calls.sql). */
+	playgroundCalls: {
+		/** The call, and its LiveKit room. */
+		id: string;
+		/** Who made it: their Clerk user id. */
+		createdBy: string;
+		/** The language it was held in. */
+		locale: Locale;
+		/** JSON: what it talked through (PlaygroundCallRowSchema). */
+		voice: string;
+		/** The voice agent container it was seated on; null in development. */
+		container: string | null;
+		/** When it was made, in ms. */
+		createdAt: number;
+		/** When the agent's session started; null until it does. */
+		joinedAt: number | null;
+		/** When the call closed; null until it does. */
+		endedAt: number | null;
+		/** When its recordings were written; null until they are. */
+		recordedAt: number | null;
+		/** Its final video's key; null until it is built. */
+		video: string | null;
+		/** Why building its video failed; null unless it did. */
+		failure: string | null;
+	};
 	/** The companies waiting for an invite, one row per email (0045_waitlist.sql). */
 	waitlist: {
 		/** Trimmed and lower case: "galal@xhire.net". */
