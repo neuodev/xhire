@@ -25,6 +25,9 @@
  *      deleted just before the deploy, as Cloudflare takes no variable and secret of one name: the
  *      running code goes without it for those seconds, once.
  *
+ * With --check (`node scripts/deploy.ts --check`), it stops after step 1, having changed nothing:
+ * the whole release (scripts/src/release.ts) checks web's settings so before deploying anything.
+ *
  * D1's commands ignore wrangler.jsonc's account_id and stop when the login reaches several
  * accounts, so every step gets it as CLOUDFLARE_ACCOUNT_ID.
  */
@@ -36,6 +39,7 @@ import path from "node:path";
 import { parseEnv } from "node:util";
 import { route, safe } from "@xhire/common";
 import { type VaultKind, type VaultPull, VaultPullSchema } from "@xhire/db/schemas";
+import { Command as Program } from "commander";
 import { unstable_readConfig } from "wrangler";
 import { z } from "zod";
 
@@ -91,6 +95,12 @@ const EMPTY_NEXT_ENV = [
 const PRIVATE = 0o600;
 
 /**
+ * The options commander parsed, which it types loosely, so they are checked here:
+ *   --check → { check: true };  none → { check: false }
+ */
+const OptionsSchema = z.strictObject({ check: z.boolean() });
+
+/**
  * Production's checked values: Clerk's must be production's, as a development key would be the
  * vault's mistake. Not strict: every other value goes as it is. No address is a setting (they are
  * @xhire/common's hosts.ts, by NODE_ENV), so none can point at this machine.
@@ -130,10 +140,32 @@ type Settings = { variables: Record<string, string>; secrets: Record<string, str
 /** A command and its arguments, run from web/. */
 type Command = [command: string, ...args: string[]];
 
+/**
+ * Its command line, as commander parses it: no option deploys, --check only pulls and checks. Any
+ * other option, or any argument, stops it with its usage before it does anything:
+ *   node scripts/deploy.ts --check  → { check: true }
+ *   node scripts/deploy.ts --chek   → "error: unknown option '--chek'"
+ */
+const options = OptionsSchema.parse(
+	new Program()
+		.name("deploy")
+		.description("Deploys web to production with its settings from the vault.")
+		.option("--check", "only pull and check production's settings, deploying nothing", false)
+		.allowExcessArguments(false)
+		.parse()
+		.opts(),
+);
+
 const accountId = accountOf();
 
-/** 1. Production's settings, pulled and checked. */
+/** 1. Production's settings, pulled and checked; with --check, nothing more. */
 const settings = checkedSettings(await pulled(sourceOf()));
+if (options.check) {
+	console.log(
+		`web: production's settings are all in the vault (${Object.keys(SETTINGS).join(", ")})`,
+	);
+	process.exit(0);
+}
 
 /** 2–4. The migrations, the build with the variables, and no .env value left in the Worker. */
 step(["wrangler", "d1", "migrations", "apply", "xhire", "--remote"], UNATTENDED);

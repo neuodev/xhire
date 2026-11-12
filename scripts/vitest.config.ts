@@ -13,8 +13,10 @@ export default defineConfig({
 			include: [
 				"src/lib/archive.ts",
 				"src/lib/env.ts",
+				"src/lib/images.ts",
 				"src/lib/pull.ts",
 				"src/lib/resolve.ts",
+				"src/lib/settings.ts",
 				"src/leetcode/markdown.ts",
 			],
 			/** Every line is tested; the run fails below 100%. */

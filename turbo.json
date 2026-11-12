@@ -68,6 +68,17 @@
 				"VAULT_URL"
 			]
 		},
+		"@xhire/scripts#release": {
+			"dependsOn": ["build"],
+			"cache": false,
+			"passThroughEnv": [
+				"CLOUDFLARE_ACCOUNT_ID",
+				"CLOUDFLARE_API_TOKEN",
+				"VAULT_TOKEN",
+				"VAULT_URL",
+				"DOCKER_HOST"
+			]
+		},
 		"plan": {
 			"dependsOn": ["build", "typecheck", "test"],
 			"cache": false,
