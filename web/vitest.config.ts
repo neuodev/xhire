@@ -43,7 +43,7 @@ export default defineConfig({
 				"src/components/call/orb.ts",
 				"src/hooks/send.ts",
 				"src/components/call/signal.ts",
-				"src/components/playground/steps.ts",
+				"src/components/call/steps.ts",
 			],
 			thresholds: { 100: true },
 		},

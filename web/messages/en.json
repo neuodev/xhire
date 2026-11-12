@@ -34,12 +34,20 @@
 	},
 	"video": {
 		"label": "Xhire explained",
+		"player": "Video player",
 		"play": "Play the video",
 		"pause": "Pause the video",
 		"mute": "Mute",
 		"unmute": "Unmute",
 		"seek": "Position",
-		"fullscreen": "Full screen"
+		"fullscreen": "Full screen",
+		"exitFullscreen": "Exit full screen",
+		"volume": "Volume",
+		"speed": "Playback speed",
+		"or": "or",
+		"download": "Download",
+		"pip": "Picture in picture",
+		"file": "xhire.mp4"
 	},
 	"journey": {
 		"eyebrow": "How it works",
@@ -222,7 +230,7 @@
 		"vaultTokens": "Tokens",
 		"vaultWorkspaces": "Workspaces",
 		"vaultLog": "Access log",
-		"testCall": "Test call"
+		"testCalls": "Test calls"
 	},
 	"openings": {
 		"title": "Jobs",
@@ -391,20 +399,26 @@
 		"playground": {
 			"call": {
 				"title": "Test call",
-				"intro": "Talk to the assistant on any setup, then follow the call to its video.",
+				"list": "Test calls",
+				"new": "New test call",
+				"empty": "No test calls yet. Start one to check the assistant, its recording and its video.",
 				"voice": "Voice",
-				"call": "Call",
 				"progress": "Steps",
 				"recording": "Video",
 				"language": "Language",
-				"languageHint": "The language the assistant speaks, from greeting to goodbye.",
 				"languages": { "ar": "Arabic", "en": "English" },
 				"start": "Start call",
 				"failed": "We couldn't wake the assistant. Try again.",
 				"loading": "Loading the playground",
 				"failure": "The render failed: {failure}",
 				"video": "The test call's video",
-				"again": "New test call",
+				"watch": "Watch video",
+				"delete": {
+					"label": "Delete",
+					"title": "Delete this test call?",
+					"description": "Its recordings, transcript and video go with it. This can't be undone.",
+					"action": "Delete the call"
+				},
 				"steps": {
 					"names": {
 						"container": "Container",
@@ -427,6 +441,7 @@
 						"failed": "failed"
 					},
 					"local": "This machine's assistant",
+					"failedStep": "{step} failed",
 					"after": "after {seconds, number} s"
 				}
 			}

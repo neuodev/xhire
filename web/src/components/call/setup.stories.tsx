@@ -1,26 +1,35 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { fn } from "storybook/test";
 
-import { PlaygroundForm } from "@/components/playground/setup";
+import { PlaygroundDialog } from "@/components/call/setup";
 
 /**
- * The playground's form before a test call: the setup it talks through, starting on the one every
- * candidate's call runs on, and its language; starting it shows in the actions panel. Languages
- * and themes come from the toolbar.
+ * The dialog a test call starts from, open: the setup it talks through, starting on the one every
+ * candidate's call runs on, and its language; Start in the actions panel. Its states: ready, its
+ * assistant waking (Start spinning, and after 10 s the note that it can take up to a minute), and a
+ * start that failed. Languages and themes come from the toolbar.
  */
 const meta = {
-	title: "Playground/Form",
-	component: PlaygroundForm,
-	args: { failed: false, start: fn().mockName("start") },
-} satisfies Meta<typeof PlaygroundForm>;
+	title: "Call/Test/Dialog",
+	component: PlaygroundDialog,
+	args: {
+		open: true,
+		onOpenChange: fn().mockName("onOpenChange"),
+		state: "idle",
+		start: fn().mockName("start"),
+	},
+} satisfies Meta<typeof PlaygroundDialog>;
 
 export default meta;
 
-/** A story of the form. */
+/** A story of the dialog. */
 type Story = StoryObj<typeof meta>;
 
 /** As it opens: the default pipeline, in Arabic. */
-export const Default: Story = {};
+export const Ready: Story = {};
 
-/** After a start whose assistant could not wake: the way to try again. */
-export const Failed: Story = { args: { failed: true } };
+/** Its assistant waking: Start spins; after 10 s it says it can take up to a minute. */
+export const Waking: Story = { args: { state: "waking" } };
+
+/** A start whose assistant could not wake: the way to try again. */
+export const Failed: Story = { args: { state: "failed" } };

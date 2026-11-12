@@ -59,8 +59,22 @@ export function buildSteps(call: PlaygroundCall): Step[] {
 	return STEP_NAMES.map((name, index) => ({
 		name,
 		status: readStatus({ index, firstMissing, failed: call.failure !== null }),
-		seconds: readSeconds(reachedAt[name], readBefore(reachedAt, index)),
+		seconds: readTook(name, reachedAt, index),
 	}));
+}
+
+/**
+ * What the step at `index` took, in whole seconds after the one before: none for the container (the
+ * first, made with the call) or the rendered video, which keeps no time of its own (it counts as
+ * reached at the recording's), so would always read 0.
+ */
+function readTook(
+	name: StepName,
+	reachedAt: Record<StepName, number | null>,
+	index: number,
+): number | null {
+	if (name === "rendered") return null;
+	return readSeconds(reachedAt[name], readBefore(reachedAt, index));
 }
 
 /** When the step before the one at `index` was reached; null for the first. */
@@ -89,6 +103,20 @@ function readStatus({
 	if (index > firstMissing) return "todo";
 	if (failed) return "failed";
 	return "in-progress";
+}
+
+/**
+ * Where the call stands as a whole, for its row in the list: the step it is on (under way, or the
+ * one that failed), or its last step once every one is done.
+ *   joined, nothing more → { name: "ended", status: "in-progress" }
+ *   the render failed    → { name: "recorded", status: "failed" }
+ *   rendered             → { name: "rendered", status: "done" }
+ */
+export function readCurrentStep(call: PlaygroundCall): Step {
+	const steps = buildSteps(call);
+	const current = steps.find((step) => step.status === "in-progress" || step.status === "failed");
+	if (current !== undefined) return current;
+	return { name: "rendered", status: "done", seconds: null };
 }
 
 /**

@@ -5,20 +5,24 @@ import {
 	LOCALES,
 	type PlaygroundCallId,
 	PlaygroundCallIdSchema,
+	route,
+	storage,
 	VoiceSetupSchema,
 } from "@xhire/common";
-import type { PlaygroundCall } from "@xhire/db/schemas";
-import { models } from "@xhire/db/worker";
+import { CursorSchema, models, type Page, type PlaygroundCall } from "@xhire/db/worker";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { readIdentity } from "@/auth/identity";
 import { requireManagement } from "@/auth/management";
+import { deleteAll } from "@/server/bucket";
 import type { JoinAnswer } from "@/server/calls";
 import { agentConnection } from "@/server/livekit";
 import { assignVoiceAgent } from "@/server/voice";
+import { workflows } from "@/server/workflows";
 
 /**
- * The admin's voice agent playground (/admin/playground/call): a member of our team makes a test
+ * The admin's voice agent test calls (/admin/calls): a member of our team makes a test
  * call on any setup, in any environment, to check the system works end to end. Making it wakes a
  * voice agent's container for it, joining it dispatches the agent with the `playground-call` task,
  * and each part of the system marks its step on the call's row as it reaches it (schemas/
@@ -78,16 +82,44 @@ export async function connectPlaygroundCall(
 }
 
 /**
- * The test call as it stands now, each step it reached, for the page to follow until its video is
- * built or failed; null for a call that is not the signed-in member's.
+ * A test call as it stands now, each step it reached, for its steps' page to follow until its video
+ * is built or failed: any of our team's, as the list shows them all; null for an id that is no
+ * call's. Only its maker joins it (connectPlaygroundCall).
  */
 export async function readPlaygroundCall(callId: unknown): Promise<PlaygroundCall | null> {
-	const userId = await requireManagement();
+	await requireManagement();
 	const id = PlaygroundCallIdSchema.safeParse(callId);
 	if (!id.success) return null;
-	const call = await models.playground.byId(id.data);
-	if (call === null || call.createdBy !== userId) return null;
-	return call;
+	return models.playground.byId(id.data);
+}
+
+/**
+ * Deletes a test call, all of it, for any member of our team: its workflow stopped first, so its
+ * render writes nothing more (none running is fine), then every file in its folder (recordings,
+ * transcript, video and what built it), then its row. Each step can run again after one that failed,
+ * so a delete tried again finishes what the last left.
+ *   deletePlaygroundCall("5d1c…") → playground/calls/5d1c…/ emptied, the row gone, the list without it
+ */
+export async function deletePlaygroundCall(callId: unknown): Promise<void> {
+	const userId = await requireManagement();
+	const id = PlaygroundCallIdSchema.parse(callId);
+	await workflows().callPlayground.terminate({ callId: id }, `Deleted by ${userId}`);
+	await deleteAll([storage.playground.folder(id)]);
+	await models.playground.delete(id);
+	revalidatePath(route("adminCalls"));
+}
+
+/** How many test calls a page of the list holds: more than a screen's rows. */
+const PAGE_SIZE = 30;
+
+/**
+ * A page of our team's test calls, the latest made first, after the cursor the page before gave
+ * (null for the first), for the list's infinite scroll (usePages).
+ *   loadPlaygroundCalls(null) → { items: [30 calls], next: "eyJ…" }
+ */
+export async function loadPlaygroundCalls(after: string | null): Promise<Page<PlaygroundCall>> {
+	await requireManagement();
+	return models.playground.page({ limit: PAGE_SIZE, after: CursorSchema.nullable().parse(after) });
 }
 
 /** The member's own test call; throws for one that does not exist or is someone else's. */

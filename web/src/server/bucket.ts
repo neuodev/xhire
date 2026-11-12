@@ -28,7 +28,11 @@ export function publicBucket(): R2Bucket {
 	return getCloudflareContext().env.PUBLIC_BUCKET;
 }
 
-/** Deletes every object in our bucket under the prefixes. Development's rewinds only. */
+/**
+ * Deletes every object in our bucket under the prefixes: development's rewinds, and a test call
+ * deleted (server/playground.ts), its folder playground/calls/<id>, which no other call's matches as
+ * every id is a whole UUID of the same length.
+ */
 export async function deleteAll(prefixes: string[]): Promise<void> {
 	const found = await Promise.all(prefixes.map((prefix) => listAll(prefix)));
 	const keys = found.flat().map(({ key }) => key);

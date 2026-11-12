@@ -122,14 +122,14 @@ export const ROUTES = {
 	adminPost: "/admin/blog/:id",
 	adminBlogTokens: "/admin/blog/tokens",
 	/**
-	 * The voice agent's test call, where the team checks the system works: its form, one call's
-	 * lobby and call, its steps to its video once it ended, and that video, the MP4 itself, for its
-	 * player. Each its own page, so the browser's back goes from one to the one before.
+	 * The voice agent's test calls, where the team checks the system works, named as GitHub names
+	 * its lists and items: their list (/calls; ?call=<id> opens a call's row on its details), one
+	 * call's lobby and call (/call/:id; /call alone goes to the list), and its final video, the MP4
+	 * itself, for its player.
 	 */
-	adminPlaygroundCall: "/admin/playground/call",
-	adminPlaygroundRoom: "/admin/playground/call/:id",
-	adminPlaygroundSteps: "/admin/playground/call/:id/steps",
-	adminPlaygroundVideo: "/admin/playground/call/:id/video",
+	adminCalls: "/admin/calls",
+	adminCall: "/admin/call/:id",
+	adminCallVideo: "/admin/call/:id/video",
 	/** Where a vault token pulls its environment's settings, as ./start.sh does (GET, Bearer). */
 	vault: "/vault",
 	/**
@@ -194,9 +194,8 @@ export const ROUTE_PARAMS = {
 	adminAssessment: { id: AssessmentIdSchema },
 	adminQuestion: { id: QuestionIdSchema },
 	adminPost: { id: PostIdSchema },
-	adminPlaygroundRoom: { id: PlaygroundCallIdSchema },
-	adminPlaygroundSteps: { id: PlaygroundCallIdSchema },
-	adminPlaygroundVideo: { id: PlaygroundCallIdSchema },
+	adminCall: { id: PlaygroundCallIdSchema },
+	adminCallVideo: { id: PlaygroundCallIdSchema },
 	posting: { code: z.string() },
 } satisfies {
 	[Name in ParamRouteName]: Record<ParamNames<(typeof ROUTES)[Name]>, z.ZodType<unknown, string>>;

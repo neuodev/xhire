@@ -7,7 +7,7 @@ import {
 import type { PlaygroundCall } from "@xhire/db/schemas";
 import { describe, expect, it } from "vitest";
 
-import { buildSteps, isSettled } from "@/components/playground/steps";
+import { buildSteps, isSettled, readCurrentStep } from "@/components/call/steps";
 
 /** A call just made, on the first container, at 1,000 ms: every step after it still to come. */
 const MADE: PlaygroundCall = {
@@ -49,7 +49,7 @@ describe("buildSteps", () => {
 			{ name: "joined", status: "done", seconds: 12 },
 			{ name: "ended", status: "done", seconds: 184 },
 			{ name: "recorded", status: "done", seconds: 6 },
-			{ name: "rendered", status: "done", seconds: 0 },
+			{ name: "rendered", status: "done", seconds: null },
 		]);
 	});
 
@@ -61,6 +61,19 @@ describe("buildSteps", () => {
 	it("fails the step the render stopped at, and leaves the rest to come", () => {
 		const failed = { ...RENDERED, recordedAt: null, video: null, failure: "no recordings" };
 		expect(readStatuses(failed)).toEqual(["done", "done", "done", "failed", "todo"]);
+	});
+});
+
+describe("readCurrentStep", () => {
+	it("is the step under way, the one that failed, or the last once all are done", () => {
+		expect(readCurrentStep({ ...MADE, joinedAt: 13_400 })).toMatchObject({
+			name: "ended",
+			status: "in-progress",
+		});
+		expect(
+			readCurrentStep({ ...RENDERED, recordedAt: null, video: null, failure: "no recordings" }),
+		).toMatchObject({ name: "recorded", status: "failed" });
+		expect(readCurrentStep(RENDERED)).toEqual({ name: "rendered", status: "done", seconds: null });
 	});
 });
 
