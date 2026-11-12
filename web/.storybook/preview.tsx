@@ -6,6 +6,7 @@ import { type ReactNode, useEffect } from "react";
 
 import { direction, type Locale, locales, toLocale } from "@/i18n/config";
 import { paneSizes } from "@/panes/config";
+import { PreferencesProvider } from "@/preferences/switch";
 import { type Theme, themes, toTheme } from "@/theme/config";
 import ar from "../messages/ar.json";
 import en from "../messages/en.json";
@@ -36,7 +37,7 @@ function readCookie(name: string): string | undefined {
 
 /**
  * What the root layout gives every page, for a story: its language, direction, theme and fonts
- * on <html>, and its copy. Language and theme come from the toolbar at the top of Storybook.
+ * on <html>, its copy, and its language and theme switches (preferences/switch.tsx). Language and theme come from the toolbar at the top of Storybook.
  */
 function Frame({ locale, theme, children }: { locale: Locale; theme: Theme; children: ReactNode }) {
 	const dir = direction(locale);
@@ -65,7 +66,9 @@ function Frame({ locale, theme, children }: { locale: Locale; theme: Theme; chil
 				messages={MESSAGES_BY_LOCALE[locale]}
 				timeZone="Africa/Cairo"
 			>
-				<div className="min-h-dvh bg-canvas font-sans text-ink antialiased">{children}</div>
+				<PreferencesProvider>
+					<div className="min-h-dvh bg-canvas font-sans text-ink antialiased">{children}</div>
+				</PreferencesProvider>
 			</NextIntlClientProvider>
 		</DirectionProvider>
 	);

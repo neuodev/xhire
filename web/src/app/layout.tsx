@@ -18,6 +18,7 @@ import { Toaster } from "@/components/common/toaster";
 import { Commands } from "@/components/dev/commands";
 import { direction, isLocale, type Locale, toLocale } from "@/i18n/config";
 import { paneSizes } from "@/panes/config";
+import { PreferencesProvider } from "@/preferences/switch";
 import { appOrigin } from "@/server/links";
 import { THEME_COOKIE, toTheme } from "@/theme/config";
 
@@ -79,8 +80,9 @@ export async function generateMetadata(): Promise<Metadata> {
  * Every page, in the visitor's language and its direction, and in their theme (data-theme;
  * globals.css follows the system's for "system"). Clerk's components speak that language and
  * wear the page's theme; Base UI's menus and popups position and navigate the page's way.
- * In development, every page has the command palette (⌘K). Analytics watches every page, and
- * every page can show a toast, at its bottom end.
+ * Every page can switch its language and theme from anywhere, saying so while the language
+ * switches (preferences/switch.tsx). In development, every page has the command palette (⌘K).
+ * Analytics watches every page, and every page can show a toast, at its bottom end.
  *
  * Signing up lands a recruiter on onboarding, to set up their company. Signing in lands every
  * user on the recruiter's jobs, which send each where they belong (see requireRecruiter): a
@@ -127,7 +129,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
 					<NextIntlClientProvider>
 						<Analytics />
 						<DirectionProvider direction={dir}>
-							<Commands>{children}</Commands>
+							<PreferencesProvider>
+								<Commands>{children}</Commands>
+							</PreferencesProvider>
 						</DirectionProvider>
 						<Toaster dir={dir} />
 					</NextIntlClientProvider>

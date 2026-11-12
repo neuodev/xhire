@@ -23,10 +23,9 @@ import { dialogBackdrop, dialogPopup } from "@/components/common/dialog";
 import { menuItem, menuList } from "@/components/common/select";
 import { Spinner } from "@/components/common/spinner";
 import { useLatest } from "@/hooks/latest";
-import { setLocale } from "@/i18n/actions";
 import { locales } from "@/i18n/config";
+import { usePreferences } from "@/preferences/switch";
 import { type Account, listAccounts, signInUrl } from "@/server/accounts";
-import { setTheme } from "@/theme/actions";
 import { themes } from "@/theme/config";
 
 /**
@@ -220,13 +219,14 @@ function readReason(error: unknown): string | null {
 }
 
 /**
- * The commands of every page. Theme and language call the settings page's server actions,
- * which set their cookie and re-render the page already switched; sign out shows only when
- * someone is signed in.
+ * The commands of every page. Theme and language switch as the settings page does
+ * (preferences/switch.tsx): the theme at once, the language with a notice until the page comes
+ * back in it, the palette closed by then; sign out shows only when someone is signed in.
  */
 function useGlobalCommands(): Command[] {
 	const t = useTranslations();
 	const { isSignedIn, signOut } = useAuth();
+	const { switchLocale, switchTheme } = usePreferences();
 
 	const preferences: Command[] = [
 		...themes.map(
@@ -234,7 +234,7 @@ function useGlobalCommands(): Command[] {
 				id: `theme-${theme}`,
 				section: "preferences",
 				label: t("commands.theme", { theme: t(`settings.themes.${theme}`) }),
-				run: () => setTheme(theme),
+				run: () => switchTheme(theme),
 			}),
 		),
 		...locales.map(
@@ -242,7 +242,7 @@ function useGlobalCommands(): Command[] {
 				id: `language-${locale}`,
 				section: "preferences",
 				label: t("commands.language", { language: t(`settings.locales.${locale}`) }),
-				run: () => setLocale(locale),
+				run: () => switchLocale(locale),
 			}),
 		),
 	];

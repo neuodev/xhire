@@ -2,19 +2,18 @@
 
 import { type LucideIcon, Monitor, Moon, Sun } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 
 import { type Option, Select } from "@/components/common/select";
-import { setLocale } from "@/i18n/actions";
-import { type Locale, locales } from "@/i18n/config";
-import { setTheme } from "@/theme/actions";
-import { type Theme, themes } from "@/theme/config";
+import { isLocale, type Locale, locales } from "@/i18n/config";
+import { usePreferences } from "@/preferences/switch";
+import { isTheme, type Theme, themes } from "@/theme/config";
 
 /**
  * The settings page's Interface controls, as Linear sets its preferences: a select at the row's
  * end (DESIGN.md §7, Select), its current value in it, the others in its menu. Picking one shows
- * it at once, then saves it (a server action setting its cookie), which re-renders the page in
- * the new language or theme with no reload.
+ * it at once and switches to it (preferences/switch.tsx): the theme on the spot, the language
+ * with a notice until the page comes back in it.
  */
 
 /**
@@ -27,7 +26,10 @@ const SELECT_PLACE = "shrink-0";
 export function LanguageSelect({ locale }: { locale: Locale }) {
 	const t = useTranslations("settings");
 	const options: Option[] = locales.map((each) => ({ value: each, label: t(`locales.${each}`) }));
-	const { shown, pick } = useSaved(locale, setLocale);
+	const { switchLocale } = usePreferences();
+	const { shown, pick } = usePicked(locale, (value) => {
+		if (isLocale(value)) switchLocale(value);
+	});
 	return (
 		<Select
 			value={shown}
@@ -51,7 +53,10 @@ export function ThemeSelect({ theme }: { theme: Theme }) {
 		label: t(`themes.${each}`),
 		icon: THEME_ICONS[each],
 	}));
-	const { shown, pick } = useSaved(theme, setTheme);
+	const { switchTheme } = usePreferences();
+	const { shown, pick } = usePicked(theme, (value) => {
+		if (isTheme(value)) switchTheme(value);
+	});
 	return (
 		<Select
 			value={shown}
@@ -65,19 +70,19 @@ export function ThemeSelect({ theme }: { theme: Theme }) {
 }
 
 /**
- * A setting shown as picked the moment it is (`shown`), then saved by `save`, the server action
- * keeping it, in a transition: the page re-renders with it once saved. A select's null (nothing
- * picked) saves nothing, as each setting always holds a value.
+ * A setting shown as picked the moment it is (`shown`), then switched by `switchTo`
+ * (preferences/switch.tsx: the theme at once, the language with its notice until the page comes
+ * back in it). A select's null (nothing picked) switches nothing, as each setting always holds a
+ * value.
  */
-function useSaved(current: string, save: (value: string) => Promise<void>) {
+function usePicked(current: string, switchTo: (value: string) => void) {
 	const [shown, setShown] = useState(current);
-	const [, startTransition] = useTransition();
 
-	/** Shows the value picked, and saves it. */
+	/** Shows the value picked, and switches to it. */
 	function pick(value: string | null) {
 		if (value === null || value === shown) return;
 		setShown(value);
-		startTransition(() => save(value));
+		switchTo(value);
 	}
 
 	return { shown, pick };
