@@ -95,7 +95,7 @@ export const invokeRequestSchema = z
 	.object({
 		/** The Temporal namespace. */
 		namespace: z.string().min(1),
-		/** The Worker Deployment: engine or engine-media. */
+		/** The Worker Deployment: engine-main or engine-media. */
 		deployment: z.string().min(1),
 		/** The build: v1. */
 		build_id: z.string().min(1),
