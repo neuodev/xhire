@@ -3,7 +3,7 @@
 # its own file, then `docker compose up`.
 #
 # It runs again whenever any of that changes (a file in vps/, an image's tag, a secret in the
-# vault), and only then. Compose then recreates only the services whose configuration changed;
+# vault), or the droplet is a new one, and only then. Compose then recreates only the services whose configuration changed;
 # the rest keep running. SSH authenticates with the key in your SSH agent, one of
 # SSH_PUBLIC_KEYS.
 
@@ -26,6 +26,8 @@ locals {
     LIVEKIT_API_KEY         = var.services.livekit.key
     LIVEKIT_API_SECRET      = var.services.livekit.secret
     WORKER_CONTROLLER_TOKEN = var.services.wake
+    TEMPORAL_UI_USER        = var.services.temporal.ui.user
+    TEMPORAL_UI_PASSWORD    = var.services.temporal.ui.password
     R2_ENDPOINT             = local.r2
     R2_ACCESS_KEY_ID        = var.r2.key
     R2_SECRET_ACCESS_KEY    = var.r2.secret
@@ -64,7 +66,11 @@ locals {
 }
 
 resource "terraform_data" "services" {
-  triggers_replace = local.delivery
+  # What it delivers, and the droplet it delivers to: a new droplet starts with none of it.
+  triggers_replace = {
+    delivery = local.delivery
+    droplet  = digitalocean_droplet.vps.id
+  }
 
   # Let's Encrypt checks each host over port 80 before it issues the certificate: the hosts must
   # already point here, and the firewall let it in.
@@ -109,12 +115,25 @@ resource "terraform_data" "services" {
   # the delivery if that fails: Temporal's schema migrations only go forward. Then brings every
   # service to what compose.yaml says. nginx cannot start without its certificate, so the first
   # delivery gets it before nginx runs, with certbot answering Let's Encrypt on port 80 itself;
-  # every later one asks again through nginx, which only does something when the hosts changed,
-  # and reloads nginx to serve the result.
+  # every later one asks again through nginx, which only does something when the hosts changed.
+  # Then nginx restarts, rather than reloads: the delivery replaced /opt/xhire, and a running
+  # container's file mounts still show the files it replaced, so only a restart serves the new
+  # nginx.conf, htpasswd and certificate. An apply runs only when LiveKit holds no calls
+  # (scripts/terraform.ts), so no call's signalling is cut.
+  #
+  # Before any of it, the Temporal UI's sign-in is written for nginx (nginx/htpasswd), from the
+  # .env, the password hashed (Apache's MD5, which nginx reads), never kept in the clear:
+  #   TEMPORAL_UI_USER='galal', TEMPORAL_UI_PASSWORD='…' → galal:$apr1$Xy3k…$…
+  #
+  # The lines run as one script, which goes on past a failing line unless told otherwise: `set -e`
+  # stops it at the first, so a failed pull is reported as itself, not as the restart at the end.
   provisioner "remote-exec" {
     inline = [
+      "set -e",
       "chmod 600 ${local.home}/.env",
       "cd ${local.home}",
+      "set -a && . ./.env && set +a",
+      "printf '%s:%s\\n' \"$TEMPORAL_UI_USER\" \"$(printf '%s' \"$TEMPORAL_UI_PASSWORD\" | openssl passwd -apr1 -stdin)\" > nginx/htpasswd",
       "echo '${var.registry.password}' | docker login registry.cloudflare.com --username '${var.registry.username}' --password-stdin",
       "docker compose pull --quiet --ignore-buildable",
       "docker logout registry.cloudflare.com",
@@ -123,7 +142,7 @@ resource "terraform_data" "services" {
       "[ -f ${local.certificate} ] || ${local.certbot} --publish 80:80 certbot ${local.certonly} --standalone",
       "docker compose up --detach --remove-orphans",
       "${local.certbot} certbot ${local.certonly} --webroot -w /var/www/certbot",
-      "docker compose exec nginx nginx -s reload",
+      "docker compose restart nginx",
     ]
   }
 }

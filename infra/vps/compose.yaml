@@ -204,6 +204,8 @@ services:
       - while :; do sleep 6h; nginx -s reload; done & exec nginx -g 'daemon off;'
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      # The Temporal UI's sign-in, which each delivery writes (services.tf).
+      - ./nginx/htpasswd:/etc/nginx/htpasswd:ro
       - /mnt/data/letsencrypt:/etc/letsencrypt:ro
       - challenges:/var/www/certbot:ro
 

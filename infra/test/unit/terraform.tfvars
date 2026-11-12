@@ -20,6 +20,9 @@ services = {
   # {"keys":[{"kty":"OKP","crv":"Ed25519","x":"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"}]}, base64-encoded.
   jwks = "eyJrZXlzIjpbeyJrdHkiOiJPS1AiLCJjcnYiOiJFZDI1NTE5IiwieCI6IjExcVlBWUt4Q3JmVlNfN1R5V1FIT2c3aGN2UGFwaU1scndJYWFQY0hVUm8ifV19"
   wake = "wake-token"
+  temporal = {
+    ui = { user = "galal", password = "ui-password" }
+  }
 }
 
 r2 = {

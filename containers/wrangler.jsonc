@@ -20,7 +20,9 @@
 	// environment (env(), from NODE_ENV, which wrangler writes in as it bundles): `wrangler deploy`
 	// is production, `wrangler dev` development.
 	//
-	// Only secrets are set, through `wrangler secret put` (locally .dev.vars):
+	// Only secrets are set: in production by `pnpm scripts release`, from the vault's production
+	// settings for the containers workspace (scripts/src/release/containers.ts), never by hand, as
+	// the release deletes any secret the vault does not have; locally from .dev.vars:
 	//   WORKER_CONTROLLER_TOKEN  what Temporal's Worker Controller presents
 	//   EGRESS_TOKEN             what our agent presents to POST /egress
 	//   TEMPORAL_API_KEY, CLOUDFLARE_API_TOKEN (Workers AI Read, Email Sending Edit, D1 Edit),
@@ -52,11 +54,11 @@
 	// expects that build's artifact never to change.
 	//
 	// Releasing a new version:
-	//   1. add the build to engine/build.json (`latest`: v2), then
-	//      pnpm engine image:build && pnpm engine image:push
+	//   1. add the build to engine/build.json (`latest`: v2)
 	//   2. add its containers + bindings + a NEW migration tag below, for both deployments, and
 	//      rows in containerBindings (src/index.ts) and Env (src/types.ts)
-	//   3. wrangler deploy          (rebuilds nothing)
+	//   3. pnpm scripts release     (builds and pushes v2's images, then deploys this Worker;
+	//                                it stops if build.json's latest has no container here)
 	//   4. register both Temporal Worker Deployment Versions with build ID v2
 	//   5. once v1's pinned workflows drain, drop its entries here
 	//
