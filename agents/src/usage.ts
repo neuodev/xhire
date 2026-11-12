@@ -17,9 +17,13 @@
  * call's task (`screening-interview`, `technical-interview`), at the price list's prices now
  * (@xhire/common, MODELS). A row that fails to record is tried again, three times in all, then
  * logged, and the call goes on: the interview matters more than its cost.
+ *
+ * Only an interview's call on our pipeline is recorded (loadCallUsage): a playground test call is our
+ * own, about no application, so no one is charged for it.
  */
 import { type JobContext, log, type metrics } from "@livekit/agents";
 import {
+	type AgentMetadata,
 	type ApplicationId,
 	type CallTask,
 	costOf,
@@ -172,6 +176,27 @@ export function buildCallUsage({
 		const write = record(row).finally(() => writing.delete(write));
 		writing.add(write);
 	};
+}
+
+/** A call's usage that records nothing, for a call no one is charged for. */
+const recordNothing: CallUsage = () => {};
+
+/**
+ * What the call's models use, recorded, charged to the application's job (readChargedParty, read
+ * once now). Recorded for nothing:
+ *   a playground test call         ours, about no application: no one to charge
+ *   a call on OpenAI's or Gemini's  model_usage has no such provider, and they are development's
+ *   speech-to-speech models         experiment, never billed to a job
+ */
+export async function loadCallUsage(ctx: JobContext, metadata: AgentMetadata): Promise<CallUsage> {
+	if (metadata.task === "playground-call") return recordNothing;
+	if (metadata.voice.kind !== "pipeline") return recordNothing;
+	return buildCallUsage({
+		ctx,
+		charged: await readChargedParty(metadata.applicationId),
+		task: metadata.task,
+		models: metadata.voice,
+	});
 }
 
 /**

@@ -36,7 +36,7 @@ const ROOM = "screening-interview-9c1e";
 /** The key of the call's folder its files go in, beside its request and transcript (archive.ts). */
 const CALLS = "applications/0b6f/interviews/screening/calls";
 
-/** That folder's keys, as buildCallFolder gives them (archive.ts). */
+/** That folder's keys, as buildInterviewFolder gives them (archive.ts). */
 const FOLDER: CallFolder = {
 	record: (record, room) => `${CALLS}/${record}-${room}.json`,
 	audio: () => `${CALLS}/audio-{utc}`,

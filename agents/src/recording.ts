@@ -26,6 +26,8 @@ import { config } from "@/config";
  *   applications/<application id>/interviews/<kind>/calls/audio-<start>.ogg               both voices, mixed
  *   applications/<application id>/interviews/<kind>/calls/camera-<track id>-<start>.webm  the candidate's camera
  *
+ * A playground test call's go in its own folder, by the same names: playground/calls/<call id>/.
+ *
  * <start> is when Egress started the file, in UTC to the millisecond (Egress's `{utc}`):
  * 20261017153012345 for 2026-10-17 15:30:12.345. It keeps every file apart, as each time the
  * candidate joins the interview's room again its calls are recorded into the same folder; a name

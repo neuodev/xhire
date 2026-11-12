@@ -2,11 +2,17 @@ import { EventEmitter } from "node:events";
 import { log, voice } from "@livekit/agents";
 import { migratedFile, seededInvitation } from "@test/db";
 import { made } from "@test/livekit";
-import { ApplicationIdSchema, type InterviewId, newInterviewId } from "@xhire/common";
+import {
+	ApplicationIdSchema,
+	DEFAULT_SETUP,
+	type InterviewId,
+	newInterviewId,
+	PlaygroundCallIdSchema,
+} from "@xhire/common";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { models } from "@/database";
-import { trackSession } from "@/interview/session";
+import { trackInterviewSession, trackSession } from "@/interview/session";
 
 /**
  * A call's session kept in D1: a real SQLite file and our own models, the session a LiveKit one in all
@@ -167,5 +173,76 @@ describe("trackSession", () => {
 		track(newInterviewId());
 
 		await vi.waitFor(() => expect(warn).toHaveBeenCalled());
+	});
+});
+
+describe("trackInterviewSession", () => {
+	/** A session whose Close the test fires, and what its job was told to wait for. */
+	function closable() {
+		const events = new EventEmitter();
+		const session = made(voice.AgentSession.prototype, { on: events.on.bind(events) });
+		const closings: Promise<void>[] = [];
+		return {
+			events,
+			session,
+			closings,
+			onClose: (closing: Promise<void>) => closings.push(closing),
+		};
+	}
+
+	it("keeps an interview's call in D1, and tells its workflow to look as it closes", async () => {
+		const seeded = seededInvitation(FILE);
+		const call = closable();
+
+		trackInterviewSession({
+			metadata: {
+				task: "screening-interview",
+				applicationId: seeded.applicationId,
+				interviewId: seeded.interviewId,
+				locale: "ar",
+				voice: DEFAULT_SETUP,
+				container: null,
+				candidate: { name: "Galal" },
+			},
+			session: call.session,
+			roomSid: "RM_interview",
+			onClose: call.onClose,
+		});
+		call.events.emit(voice.AgentSessionEventTypes.Close, {
+			reason: voice.CloseReason.PARTICIPANT_DISCONNECTED,
+		});
+		await Promise.all(call.closings);
+
+		await vi.waitFor(async () => {
+			expect(await models.interviews.readSessions(seeded.interviewId)).toMatchObject([
+				{ roomSid: "RM_interview", closeReason: "participant-disconnected" },
+			]);
+		});
+		expect(fetch).toHaveBeenCalledTimes(1);
+	});
+
+	it("leaves a playground call alone, which keeps its own record", async () => {
+		const call = closable();
+
+		trackInterviewSession({
+			metadata: {
+				task: "playground-call",
+				callId: PlaygroundCallIdSchema.parse("5d1c8e2a-3b4f-4a6d-9c7e-1f2a3b4c5d6e"),
+				locale: "en",
+				voice: DEFAULT_SETUP,
+				container: null,
+				caller: { name: "Galal" },
+			},
+			session: call.session,
+			roomSid: "RM_playground",
+			onClose: call.onClose,
+		});
+		call.events.emit(voice.AgentSessionEventTypes.Close, {
+			reason: voice.CloseReason.USER_INITIATED,
+		});
+
+		expect(call.events.listenerCount(voice.AgentSessionEventTypes.Close)).toBe(0);
+		expect(call.closings).toEqual([]);
+		expect(fetch).not.toHaveBeenCalled();
 	});
 });

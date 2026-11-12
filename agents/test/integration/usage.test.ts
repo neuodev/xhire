@@ -3,12 +3,20 @@
  * it for these tests alone, charged and recorded against, and taken out again after. Needs the
  * file migrated (`pnpm web migrate:local`).
  */
+import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { log, type metrics } from "@livekit/agents";
 import { removeApplication, type Seeded, seededApplication } from "@test/db";
 import { job } from "@test/livekit";
-import { ApplicationIdSchema, asJobId, OrgIdSchema, type VoiceModels } from "@xhire/common";
+import {
+	ApplicationIdSchema,
+	asJobId,
+	newInterviewId,
+	OrgIdSchema,
+	PlaygroundCallIdSchema,
+	type VoiceModels,
+} from "@xhire/common";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { config } from "@/config";
@@ -17,6 +25,7 @@ import {
 	buildCallUsage,
 	buildUsageRow,
 	type LlmUsage,
+	loadCallUsage,
 	readChargedParty,
 	type UsageReport,
 } from "@/usage";
@@ -196,5 +205,63 @@ describe("buildCallUsage", () => {
 			expect.objectContaining({ model: "elevenlabs/eleven-v4-turbo" }),
 			"could not record the call's usage",
 		);
+	});
+});
+
+describe("loadCallUsage", () => {
+	it("records an interview's call on our pipeline in the local D1, charged to its application", async () => {
+		const application = seed();
+		const { ctx, later } = job({ name: "screening-interview-3", people: [] });
+		const usage = await loadCallUsage(ctx, {
+			task: "screening-interview",
+			applicationId: application.applicationId,
+			interviewId: newInterviewId(),
+			locale: "ar",
+			voice: { kind: "pipeline", ...ELEVEN_MODELS },
+			container: null,
+			candidate: { name: "Galal" },
+		});
+
+		usage(said);
+		await Promise.all(later.shutdown.map((callback) => callback()));
+
+		expect(await models.usage.ofApplication(application.applicationId)).toEqual([
+			expect.objectContaining({ orgId: application.orgId, model: "elevenlabs/eleven-v4-turbo" }),
+		]);
+	});
+
+	it("records nothing of a call on a speech-to-speech model", async () => {
+		const application = seed();
+		const { ctx, later } = job({ name: "technical-interview-1", people: [] });
+		const usage = await loadCallUsage(ctx, {
+			task: "technical-interview",
+			applicationId: application.applicationId,
+			interviewId: newInterviewId(),
+			locale: "en",
+			voice: { kind: "realtime", voice: "cedar" },
+			container: null,
+			candidate: { name: null },
+		});
+
+		usage(heard);
+
+		expect(later.shutdown).toEqual([]);
+		expect(await models.usage.ofApplication(application.applicationId)).toEqual([]);
+	});
+
+	it("records nothing of a playground call, which no one is charged for", async () => {
+		const { ctx, later } = job({ name: "playground-call-1", people: [] });
+		const usage = await loadCallUsage(ctx, {
+			task: "playground-call",
+			callId: PlaygroundCallIdSchema.parse(randomUUID()),
+			locale: "en",
+			voice: { kind: "pipeline", ...ELEVEN_MODELS },
+			container: null,
+			caller: { name: "Galal" },
+		});
+
+		usage(heard);
+
+		expect(later.shutdown).toEqual([]);
 	});
 });

@@ -1,11 +1,24 @@
 import { log } from "@livekit/agents";
-import { ApplicationIdSchema } from "@xhire/common";
+import {
+	ApplicationIdSchema,
+	DEFAULT_SETUP,
+	InterviewIdSchema,
+	PlaygroundCallIdSchema,
+} from "@xhire/common";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { buildCallArchive, buildCallFolder } from "@/archive";
+import {
+	buildCallArchive,
+	buildCallFolder,
+	buildInterviewFolder,
+	buildPlaygroundFolder,
+} from "@/archive";
 
 /** The application whose calls are filed. */
 const APPLICATION = ApplicationIdSchema.parse("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90");
+
+/** The playground test call whose files are filed. */
+const CALL_ID = PlaygroundCallIdSchema.parse("5d1c8e2a-3b4f-4a6d-9c7e-1f2a3b4c5d6e");
 
 /** R2's S3 API, faked: what each archived file sends it. */
 const s3 = vi.hoisted(() => ({ send: vi.fn() }));
@@ -19,7 +32,7 @@ vi.mock("@aws-sdk/client-s3", async (importOriginal) => {
 });
 
 /** The folder of the application's screening interview's calls. */
-const FOLDER = buildCallFolder({ applicationId: APPLICATION, task: "screening-interview" });
+const FOLDER = buildInterviewFolder({ applicationId: APPLICATION, task: "screening-interview" });
 
 /** Its key, as the files below are named in it. */
 const CALLS = `applications/${APPLICATION}/interviews/screening/calls`;
@@ -41,17 +54,61 @@ beforeEach(() => {
 	s3.send.mockResolvedValue({});
 });
 
-describe("buildCallFolder", () => {
+describe("buildInterviewFolder", () => {
 	it.each([
 		["screening-interview", "screening"],
 		["technical-interview", "technical"],
 	] as const)("files a %s's calls in its application's %s folder", (task, kind) => {
-		const folder = buildCallFolder({ applicationId: APPLICATION, task });
+		const folder = buildInterviewFolder({ applicationId: APPLICATION, task });
 		const calls = `applications/${APPLICATION}/interviews/${kind}/calls`;
 
 		expect(folder.record("transcript", ROOM)).toBe(`${calls}/transcript-${ROOM}.json`);
 		expect(folder.audio()).toBe(`${calls}/audio-{utc}`);
 		expect(folder.camera("TR_1")).toBe(`${calls}/camera-TR_1-{utc}`);
+	});
+});
+
+describe("buildPlaygroundFolder", () => {
+	it("files a playground call's files in its own folder, under no application", () => {
+		const folder = buildPlaygroundFolder(CALL_ID);
+		const calls = `playground/calls/${CALL_ID}`;
+
+		expect(folder.record("request", ROOM)).toBe(`${calls}/request-${ROOM}.json`);
+		expect(folder.audio()).toBe(`${calls}/audio-{utc}`);
+		expect(folder.camera("TR_1")).toBe(`${calls}/camera-TR_1-{utc}`);
+	});
+});
+
+describe("buildCallFolder", () => {
+	it("files an interview's call under its application, by its kind", () => {
+		const folder = buildCallFolder({
+			task: "technical-interview",
+			applicationId: APPLICATION,
+			interviewId: InterviewIdSchema.parse("7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c"),
+			locale: "ar",
+			voice: DEFAULT_SETUP,
+			container: null,
+			candidate: { name: "Galal" },
+		});
+
+		expect(folder.audio()).toBe(
+			`applications/${APPLICATION}/interviews/technical/calls/audio-{utc}`,
+		);
+	});
+
+	it("files a playground call in its own folder", () => {
+		const folder = buildCallFolder({
+			task: "playground-call",
+			callId: CALL_ID,
+			locale: "en",
+			voice: DEFAULT_SETUP,
+			container: null,
+			caller: { name: "Galal" },
+		});
+
+		expect(folder.record("transcript", ROOM)).toBe(
+			`playground/calls/${CALL_ID}/transcript-${ROOM}.json`,
+		);
 	});
 });
 
