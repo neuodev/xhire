@@ -9,6 +9,7 @@ import {
 	locationLabel,
 	SALARY_RANGES,
 } from "@xhire/db/schemas";
+import { Banknote, BriefcaseBusiness, MapPin } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 
 import { type FilterProps, useStageFilter, useStatusFilter } from "@/components/common/filters";
@@ -45,6 +46,7 @@ export function useApplicantFilters({
 			{
 				id: "places",
 				name: t("fields.governorate"),
+				icon: MapPin,
 				is: t("filters.is.places"),
 				chosen: filters.places,
 				choices: places.map((place) => ({
@@ -56,6 +58,7 @@ export function useApplicantFilters({
 			{
 				id: "experience",
 				name: t("fields.experience"),
+				icon: BriefcaseBusiness,
 				is: t("filters.is.experience"),
 				chosen: filters.experience,
 				choices: EXPERIENCE_RANGES.map((value) => ({
@@ -67,6 +70,7 @@ export function useApplicantFilters({
 			{
 				id: "salary",
 				name: t("fields.salary"),
+				icon: Banknote,
 				is: t("filters.is.salary"),
 				chosen: filters.salary,
 				choices: SALARY_RANGES.map((value) => ({
