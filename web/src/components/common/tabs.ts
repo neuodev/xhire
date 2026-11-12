@@ -7,12 +7,9 @@
  * The toolbar, the tabs and their skeleton alike: across the panel, pinned under the navbar as the
  * page scrolls, its content 24px from the panel's edge as the navbar's and the list's under it. 44px
  * high as the navbar, a 28px tab with 8px above and below; the applicants' group headers stick under
- * it (GroupHeader's `below`), above them. With no line under it, as over an application.
+ * it (GroupHeader's `below`), above them. No line runs under it.
  */
-export const OPEN_BAR = "sticky top-11 z-[6] flex h-11 shrink-0 items-center gap-2 bg-panel px-6";
-
-/** The toolbar with its hairline under it, as over a list. */
-export const BAR = `${OPEN_BAR} border-b-[0.5px] border-panel-edge`;
+export const BAR = "sticky top-11 z-[6] flex h-11 shrink-0 items-center gap-2 bg-panel px-6";
 
 /** The row of tabs in the bar, 4px apart as Linear's view tabs. */
 export const TABS = "flex items-center gap-1";

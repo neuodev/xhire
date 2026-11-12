@@ -22,7 +22,6 @@ export type JobTab = PublishedTab | "applicants";
  * switch). Each links to its page: the job's, with the tab in ?tab=, which reads only that tab.
  *
  *   (Overview) (Assessment) (Technical question) (Applicants 12)  [⌕ Ahmed   ]  (≡) (⇄) │ (☰) (▥)
- *   ──────────────────────────────────────────────────────────────────────────────────────
  */
 export function JobTabs({
 	jobId,

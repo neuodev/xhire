@@ -24,7 +24,7 @@ import { AddressLink, useAddress } from "@/components/applicants/application/ope
 import { Skeleton } from "@/components/common/skeleton";
 import { StageIcon } from "@/components/common/stage";
 import { StatusIcon, statusOf } from "@/components/common/status";
-import { OPEN_BAR, TAB, TABS } from "@/components/common/tabs";
+import { BAR, TAB, TABS } from "@/components/common/tabs";
 import { Tooltip } from "@/components/common/tooltip";
 
 /** The address of a part of this application. */
@@ -47,7 +47,7 @@ export function ApplicationTabs({
 	const hrefOf: HrefOf = (tab, view) => addressHref({ id: jobId, applicationId }, tab, view);
 
 	return (
-		<div className={OPEN_BAR}>
+		<div className={BAR}>
 			<nav aria-label={t("label")} className={TABS}>
 				{APPLICATION_TABS.map((tab) => (
 					<TabLink
@@ -166,7 +166,7 @@ export function ApplicationTabsSkeleton({
 	const address = useAddress();
 	return (
 		<>
-			<div aria-hidden className={OPEN_BAR}>
+			<div aria-hidden className={BAR}>
 				<span className={TABS}>
 					{APPLICATION_TABS.map((tab) => (
 						<PillSkeleton key={tab} current={address.tab === tab}>
