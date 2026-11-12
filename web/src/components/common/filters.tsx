@@ -1,26 +1,34 @@
 "use client";
 
 /**
- * A list's filters, as Linear's: the filter button beside the list's other controls lists each
- * filter, its values a submenu away, each checked while chosen; each filter set shows as a chip in
- * its own row under the toolbar, opening its values, removed by its ×, with + to add another. A
- * change applies at once. What can be filtered comes from the list using them (FilterProps): a
- * job's applicants (applicants/filters.tsx), a candidate's applications (applications/filters.tsx).
+ * A list's filters, as Linear's, without its search box: the filter button beside the list's other
+ * controls lists each filter by its icon and name, its values a submenu away, each with its mark
+ * and a checkbox shown while it is highlighted or chosen; each filter set shows as a chip in its
+ * own row under the toolbar, opening its values, removed by its ×, with + to add another. A change
+ * applies at once. What can be filtered comes from the list using them (FilterProps): a job's
+ * applicants (applicants/filters.tsx), a candidate's applications (applications/filters.tsx).
  *
- *                                                                 (≡) (⇄)
- *                                               ┌ Add filter      ┐
- *                                               │ Stage           │
- *                  ┌ ☐ ○ Waiting on applicant ┐─│ State           │
- *                  │ ☑ ◐ In progress          │ │ Governorate     │
- *                  │ ☐ ● Done                 │ │ Experience      │
- *                  └ ☐ ⊗ Stopped              ┘ └ Salary          ┘
+ *                                                                (≡) (⇄)
+ *                                              ┌ ⑂ Stage        › ┐
+ *                 ┌    ○ Waiting on applicant ┐─│ ◌ State        › │
+ *                 │ ☑ ◐ In progress           │ │ ⌖ Governorate  › │
+ *                 │    ● Done                 │ │ ▣ Experience   › │
+ *                 └    ⊗ Stopped              ┘ └ ▭ Salary       › ┘
  *   [State is In progress ×] [Governorate is Cairo +1 ×] (+)
  */
 
 import { Menu } from "@base-ui/react/menu";
 import { STAGES, type Stage } from "@xhire/common";
 import { cx } from "class-variance-authority";
-import { ListFilter, type LucideIcon, Plus, X } from "lucide-react";
+import {
+	ChevronRight,
+	CircleDashed,
+	ListFilter,
+	type LucideIcon,
+	Plus,
+	Workflow,
+	X,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
@@ -50,6 +58,8 @@ type Filter = {
 	id: string;
 	/** Its name in the menu: "State". */
 	name: string;
+	/** Its icon in the menu, before its name. */
+	icon: LucideIcon;
 	/** What its chip says before its values: "State is". */
 	is: string;
 	/** Every value it can take, in the menu's order. */
@@ -75,6 +85,7 @@ export function useStageFilter(chosen: readonly Stage[]): Filter {
 	return {
 		id: "stages",
 		name: t("names.stages"),
+		icon: Workflow,
 		is: t("is.stages"),
 		chosen,
 		choices: STAGES.map((value) => ({
@@ -99,6 +110,7 @@ export function useStatusFilter<T extends Status>({
 	return {
 		id: "statuses",
 		name: t("names.statuses"),
+		icon: CircleDashed,
 		is: t("is.statuses"),
 		chosen,
 		choices: statuses.map((value) => ({
@@ -182,7 +194,6 @@ function AddMenu({
 	edge,
 	...props
 }: FilterProps & { icon: LucideIcon; label: string; analytics: string; edge: Edge }) {
-	const t = useTranslations("filters");
 	return (
 		<Menu.Root>
 			<Tooltip content={label}>
@@ -195,14 +206,11 @@ function AddMenu({
 			<Menu.Portal>
 				<Menu.Positioner align={edge} sideOffset={6} className="z-50">
 					<Menu.Popup className={cx(menuSurface, "w-48")}>
-						<Menu.Group className={menuList}>
-							<Menu.GroupLabel className="px-2 py-1.5 text-body-sm text-mute">
-								{t("add")}
-							</Menu.GroupLabel>
+						<div className={menuList}>
 							{props.filters.map((filter) => (
 								<FieldMenu key={filter.id} {...props} filter={filter} edge={edge} />
 							))}
-						</Menu.Group>
+						</div>
 					</Menu.Popup>
 				</Menu.Positioner>
 			</Menu.Portal>
@@ -213,12 +221,20 @@ function AddMenu({
 /** What a filter's own parts are given: the filters' props, and which filter. */
 type FieldProps = FilterProps & { filter: Filter };
 
-/** A filter in the menu, opening its values beside it, away from its button's `edge`. */
+/**
+ * A filter in the menu: its icon and name, then the chevron pointing where its values open, beside
+ * it, away from its button's `edge`.
+ */
 function FieldMenu({ edge, ...props }: FieldProps & { edge: Edge }) {
+	const Icon = props.filter.icon;
 	return (
 		<Menu.SubmenuRoot>
 			<Menu.SubmenuTrigger className={menuItem({ columns: "trailing" })}>
-				{props.filter.name}
+				<span className="flex min-w-0 items-center gap-2.5">
+					<Icon className="size-3.5 shrink-0 text-mute" aria-hidden />
+					<span className="truncate">{props.filter.name}</span>
+				</span>
+				<ChevronRight className="size-3 text-mute rtl:-scale-x-100" aria-hidden />
 			</Menu.SubmenuTrigger>
 			<Menu.Portal>
 				<Menu.Positioner side={SIDE_BY_EDGE[edge]} sideOffset={4} className="z-50">
@@ -310,7 +326,7 @@ export function NoFilterMatches({
 	);
 }
 
-/** A value's row: its checkbox, then its mark and name. */
+/** A value's row: its checkbox, shown while the row is highlighted or chosen, then its mark and name. */
 function ChoiceItem({
 	choice,
 	checked,
@@ -329,7 +345,9 @@ function ChoiceItem({
 			data-track={`toggle-${track}-filter`}
 			className={menuItem({ columns: "icon", className: "group" })}
 		>
-			<MenuCheckbox />
+			<span className="opacity-0 group-data-checked:opacity-100 group-data-highlighted:opacity-100">
+				<MenuCheckbox />
+			</span>
 			<span className="flex min-w-0 items-center gap-2.5">
 				{choice.mark}
 				<span className="truncate leading-5">{choice.label}</span>
