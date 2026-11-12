@@ -222,8 +222,7 @@
 		"vaultTokens": "مفاتيح الوصول",
 		"vaultWorkspaces": "مساحات العمل",
 		"vaultLog": "سجل الوصول",
-		"playground": "بيئة التجربة",
-		"playgroundCall": "مكالمة تجريبية"
+		"testCall": "مكالمة تجريبية"
 	},
 	"openings": {
 		"title": "الوظائف",

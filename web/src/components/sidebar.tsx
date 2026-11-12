@@ -9,7 +9,6 @@ import {
 	ClipboardCheck,
 	CodeXml,
 	FileText,
-	FlaskConical,
 	KeyRound,
 	LayoutGrid,
 	Newspaper,
@@ -91,9 +90,9 @@ export function CandidateSidebar() {
 /**
  * Our own team's navigation (/admin): the companies, our assessments and technical questions, our
  * vault with its tokens, workspaces and access log under it, our blog with its publishing tokens
- * under it, our playgrounds with each under them (the voice agent's test call first), and the
- * admin's settings. It belongs to no company, so our logo heads it, leading back to the companies;
- * the way back to the platform sits at the foot of the links.
+ * under it, the voice agent's test call, and the admin's settings. It belongs to no company, so
+ * our logo heads it, leading back to the companies; the way back to the platform sits at the foot
+ * of the links.
  */
 export function AdminSidebar() {
 	const t = useTranslations("sidebar");
@@ -157,17 +156,9 @@ export function AdminSidebar() {
 			<NavLink
 				to="adminPlaygroundCall"
 				current={["adminPlaygroundCall"]}
-				icon={FlaskConical}
-				label={t("playground")}
+				icon={Phone}
+				label={t("testCall")}
 			/>
-			<SubLinks>
-				<NavLink
-					to="adminPlaygroundCall"
-					current={["adminPlaygroundCall"]}
-					icon={Phone}
-					label={t("playgroundCall")}
-				/>
-			</SubLinks>
 			<NavLink
 				to="adminSettings"
 				current={["adminSettings"]}

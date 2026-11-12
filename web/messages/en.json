@@ -222,8 +222,7 @@
 		"vaultTokens": "Tokens",
 		"vaultWorkspaces": "Workspaces",
 		"vaultLog": "Access log",
-		"playground": "Playground",
-		"playgroundCall": "Test call"
+		"testCall": "Test call"
 	},
 	"openings": {
 		"title": "Jobs",
