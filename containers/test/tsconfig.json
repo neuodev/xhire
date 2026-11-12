@@ -1,0 +1,14 @@
+{
+	"extends": "../tsconfig.json",
+	"compilerOptions": {
+		"noEmit": true,
+		// Replaces the base `paths`, so `@/` is restated; `@test/` reaches test helpers.
+		"paths": {
+			"@/*": ["../src/*"],
+			"@test/*": ["./*"]
+		},
+		// Tests run inside workerd, through Cloudflare's Vitest plugin.
+		"types": ["@cloudflare/workers-types", "@cloudflare/vitest-plugin/types"]
+	},
+	"include": ["./**/*.ts", "../src/**/*.ts"]
+}

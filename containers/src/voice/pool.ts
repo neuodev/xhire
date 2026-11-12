@@ -186,13 +186,28 @@ export class VoiceAgentPool extends DurableObject<Env> {
 	 *   assignVoiceAgent("7c1e…") → "voice-agent-0"
 	 */
 	async assignVoiceAgent(room: LiveKitRoomId): Promise<VoiceAgentContainerId> {
+		const container = await this.ctx.blockConcurrencyWhile(() => this.takeSeat(room));
+		if (container === null) throw new Error("Every agent container is full");
+		await this.env.VOICE_AGENTS.getByName(container).wake(container);
+		return container;
+	}
+
+	/**
+	 * Takes `room`'s seat (its own, or chooseContainer's) and keeps it, with no other call to the
+	 * pool running meanwhile (assignVoiceAgent's blockConcurrencyWhile): reading the seats, choosing
+	 * and writing them back is one step, so two rooms arriving together never both take a container's
+	 * last seat. Waking the container stays outside it, so a cold start never holds other rooms up.
+	 * Null when every container is full: it never throws, as a throw inside blockConcurrencyWhile
+	 * resets the whole object, failing every other room's call in flight.
+	 *   voice-agent-0 holding 2, two rooms at once → one takes voice-agent-0, the other voice-agent-1
+	 */
+	private async takeSeat(room: LiveKitRoomId): Promise<VoiceAgentContainerId | null> {
 		const seatByRoom = await this.readSeats();
 		const seated = seatByRoom[room];
 		const container = seated === undefined ? chooseContainer(seatByRoom) : seated.container;
-		if (container === null) throw new Error("Every agent container is full");
+		if (container === null) return null;
 		await this.writeSeats(set(seatByRoom, room, { container, taken: Date.now() }));
 		await this.scheduleSweep();
-		await this.env.VOICE_AGENTS.getByName(container).wake(container);
 		return container;
 	}
 
