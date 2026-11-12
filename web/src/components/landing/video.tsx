@@ -1,15 +1,16 @@
 "use client";
 
-import { DirectionProvider } from "@base-ui/react/direction-provider";
-import { safe } from "@xhire/common";
-import { cx } from "class-variance-authority";
-import { Maximize, Pause, Play, Volume2, VolumeX } from "lucide-react";
+/**
+ * The landing page's video: a cover until the visitor presses play, then our player
+ * (common/player.tsx) on the render in the page's language and theme, each watch reported.
+ */
+
+import { Play } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { type ComponentProps, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { track } from "@/analytics/client";
-import { Button } from "@/components/common/button";
-import { Slider } from "@/components/common/slider";
+import { VideoPlayer } from "@/components/common/player";
 import { type Scheme, VIDEO } from "@/components/landing/assets";
 import { Mesh } from "@/components/landing/mesh";
 import { Logo } from "@/components/logo";
@@ -26,6 +27,7 @@ export function Video() {
 	const [requests, setRequests] = useState(0);
 	const request = () => setRequests((count) => count + 1);
 
+	/** Counts each click on a link to #video, anywhere on the page, as a request to play. */
 	useEffect(() => {
 		const watch = (event: MouseEvent) => {
 			const link = event.target instanceof Element && event.target.closest('a[href="#video"]');
@@ -50,6 +52,7 @@ export function Video() {
 	);
 }
 
+/** The cover until the first request to play, the player after it. */
 function Screen({ requests, onStart }: { requests: number; onStart(): void }) {
 	if (requests === 0) return <Cover onStart={onStart} />;
 	return <Player requests={requests} />;
@@ -84,129 +87,29 @@ function Cover({ onStart }: { onStart(): void }) {
 }
 
 /**
- * The video, under a pill of controls that steps aside only once it is actually playing and
- * returns on hover, focus or pause; if the browser refuses to play, or the file fails, they
- * stay to try again. Four details:
- *   - The render follows the page's language and, at play, its theme; it keeps playing if
- *     either changes.
- *   - The pill is opaque, since the captions are burned into the footage right under it.
- *   - The seek bar gets its own left-to-right provider: Base UI ignores `dir`, and on the
- *     Arabic page its thumb would sit a thumb's width past the fill.
- *   - Behind the footage is the page's canvas, the render's own, so a frame a pixel off 16:9,
- *     or full screen, shows no bars.
+ * The render in the page's language and, as of the first press, its theme, in our player, bare
+ * inside the card that frames it, each request playing it; it keeps playing if either changes.
+ * Each watch is reported (useReport).
  */
 function Player({ requests }: { requests: number }) {
 	const t = useTranslations("video");
 	const locale = toLocale(useLocale());
-	const frame = useRef<HTMLDivElement>(null);
-	const video = useRef<HTMLVideoElement>(null);
 	const [src] = useState(() => VIDEO.src(locale, scheme()));
-	const [playing, setPlaying] = useState(false);
-	const [muted, setMuted] = useState(false);
-	const [time, setTime] = useState({ at: 0, length: 0 });
 	const report = useReport();
-
-	// biome-ignore lint/correctness/useExhaustiveDependencies: each new request plays the video.
-	useEffect(() => {
-		void play(video.current);
-	}, [requests]);
-
-	function sync() {
-		const element = video.current;
-		if (!element) return;
-		const length = Number.isFinite(element.duration) ? element.duration : 0;
-		setTime({ at: element.currentTime, length });
-	}
-
-	function toggle() {
-		const element = video.current;
-		if (!element) return;
-		if (element.paused) void play(element);
-		else element.pause();
-	}
-
-	function mute() {
-		const element = video.current;
-		if (!element) return;
-		element.muted = !element.muted;
-		setMuted(element.muted);
-	}
-
-	function seek(at: number) {
-		const element = video.current;
-		if (element) element.currentTime = at;
-	}
-
 	return (
-		<div ref={frame} className="group relative size-full bg-canvas">
-			<Footage
-				ref={video}
-				src={src}
-				onClick={toggle}
-				onPlay={report.played}
-				onPlaying={() => setPlaying(true)}
-				onPause={() => setPlaying(false)}
-				onEnded={report.ended}
-				onError={() => setPlaying(false)}
-				onTimeUpdate={(event) => {
-					sync();
-					report.progressed(event.currentTarget);
-				}}
-				onLoadedMetadata={sync}
-			/>
-			<div
-				dir="ltr"
-				className={cx(
-					"absolute inset-x-4 bottom-4 flex h-12 items-center gap-3 rounded-pill border border-hairline bg-canvas-elevated px-2 shadow-float transition-opacity duration-300 group-hover:opacity-100 focus-within:opacity-100",
-					playing ? "opacity-0" : "opacity-100",
-				)}
-			>
-				<Button
-					variant="ghost"
-					size="icon"
-					onClick={toggle}
-					aria-label={t(playing ? "pause" : "play")}
-					track="toggle-play"
-				>
-					<PlayIcon playing={playing} />
-				</Button>
-				<span className="min-w-24 font-mono text-body-md text-body">
-					{clock(time.at)} / {clock(time.length)}
-				</span>
-				<DirectionProvider direction="ltr">
-					<Slider
-						label={t("seek")}
-						value={time.at}
-						min={0}
-						max={time.length}
-						step={0.1}
-						look="scrubber"
-						onChange={seek}
-					/>
-				</DirectionProvider>
-				<Button
-					variant="ghost"
-					size="icon"
-					onClick={mute}
-					aria-label={t(muted ? "unmute" : "mute")}
-					track="toggle-sound"
-				>
-					<SoundIcon muted={muted} />
-				</Button>
-				<Button
-					variant="ghost"
-					size="icon"
-					onClick={() => void frame.current?.requestFullscreen()}
-					aria-label={t("fullscreen")}
-					track="fullscreen"
-				>
-					<Maximize className="size-4" aria-hidden />
-				</Button>
-			</div>
-		</div>
+		<VideoPlayer
+			src={src}
+			download={t("file")}
+			requests={requests}
+			bare
+			onPlay={report.played}
+			onEnded={report.ended}
+			onProgress={report.progressed}
+		/>
 	);
 }
 
+/** The marks a watch is reported at, in percent of the video. */
 const MARKS = [25, 50, 75] as const;
 
 /**
@@ -239,11 +142,6 @@ function useReport() {
 	};
 }
 
-/** The video itself. It has no caption track, since the captions are burned in. */
-function Footage(props: ComponentProps<"video">) {
-	return <video playsInline className="size-full" {...props} />;
-}
-
 /**
  * The page's theme as drawn: <html>'s data-theme, or the device's under "system". Client only,
  * since Player mounts after a press.
@@ -253,28 +151,4 @@ function scheme(): Scheme {
 	if (theme !== "system") return theme;
 	if (matchMedia("(prefers-color-scheme: dark)").matches) return "dark";
 	return "light";
-}
-
-/**
- * Plays the video. A refusal (no sound allowed yet, or a missing file) is expected, not an
- * error: the video simply stays paused, and its pause state keeps the controls in view.
- */
-async function play(element: HTMLVideoElement | null) {
-	if (element) await safe(element.play());
-}
-
-function PlayIcon({ playing }: { playing: boolean }) {
-	if (playing) return <Pause className="size-4 fill-current" aria-hidden />;
-	return <Play className="size-4 fill-current" aria-hidden />;
-}
-
-function SoundIcon({ muted }: { muted: boolean }) {
-	if (muted) return <VolumeX className="size-4" aria-hidden />;
-	return <Volume2 className="size-4" aria-hidden />;
-}
-
-/** Seconds as m:ss. */
-function clock(seconds: number): string {
-	const whole = Math.floor(seconds);
-	return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 }
