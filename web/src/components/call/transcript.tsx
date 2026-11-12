@@ -1,29 +1,22 @@
 "use client";
 
-import { type ReceivedMessage, useSessionMessages } from "@livekit/components-react";
-import { cx } from "class-variance-authority";
-import { Mic } from "lucide-react";
-
 /**
  * The call's captions: the agent's latest question and the candidate's live answer to it, on the
- * screening call's stage (Transcript) or in the technical interview's call pane (Caption). Neither
- * is a live region: the call's audio already speaks every word.
+ * screening call's stage (Transcript) or in the technical interview's call pane (Caption), from the
+ * call's speech (live.tsx). Neither is a live region: the call's audio already speaks every word.
  */
 
-/** A line of the call's speech, from either side. */
-type Line = Extract<ReceivedMessage, { type: "userTranscript" | "agentTranscript" }>;
+import { cva } from "class-variance-authority";
+import { Mic } from "lucide-react";
+
+import { type Line, useLive } from "@/components/call/live";
 
 /** The agent's latest question, and what the candidate has said since, as one text. */
 type Turn = { lines: Line[]; question: Line | undefined; answer: string };
 
-/** Whether a message is speech, not chat. */
-function isLine(message: ReceivedMessage): message is Line {
-	return message.type === "userTranscript" || message.type === "agentTranscript";
-}
-
 /** Whether a line is the agent's. */
 function isQuestion(line: Line): boolean {
-	return line.type === "agentTranscript";
+	return line.speaker === "agent";
 }
 
 /**
@@ -33,10 +26,10 @@ function isQuestion(line: Line): boolean {
  *   user "Hello." → no question, answer "Hello."
  */
 function useTurn(): Turn {
-	const lines = useSessionMessages().messages.filter(isLine);
+	const lines = useLive("lines");
 	const answer = lines
 		.slice(lines.findLastIndex(isQuestion) + 1)
-		.map((line) => line.message)
+		.map((line) => line.text)
 		.join(" ");
 	return { lines, question: lines.findLast(isQuestion), answer };
 }
@@ -73,7 +66,7 @@ const AUDIO_TAG = /\[[^\]]*\]\s*/gu;
  */
 function said(line: Line | undefined): string | null {
 	if (line === undefined) return null;
-	return line.message.replace(AUDIO_TAG, "").trim();
+	return line.text.replace(AUDIO_TAG, "").trim();
 }
 
 /** What the candidate has said since the question, under a microphone; nothing until they speak. */
@@ -109,16 +102,16 @@ export function Caption({ shown }: { shown: boolean }) {
  * The agent's question in the pane, its last four lines, or its last two once the candidate
  * answers, so both fit the pane's default 224px: 2 × 20 + 8 + 4 × 20 + 26 = 154 of its 164px.
  */
+const asked = cva(
+	"flex shrink-0 flex-col justify-end overflow-hidden text-start text-body-md text-ink",
+	{ variants: { answering: { true: "max-h-[2lh]", false: "max-h-[4lh]" } } },
+);
+
+/** The agent's question in the pane (asked); nothing before its first. */
 function Asked({ question, answering }: { question: Line | undefined; answering: boolean }) {
 	if (question === undefined) return null;
 	return (
-		<p
-			dir="auto"
-			className={cx(
-				"flex shrink-0 flex-col justify-end overflow-hidden text-start text-body-md text-ink",
-				answering ? "max-h-[2lh]" : "max-h-[4lh]",
-			)}
-		>
+		<p dir="auto" className={asked({ answering })}>
 			<span>{said(question)}</span>
 		</p>
 	);

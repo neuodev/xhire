@@ -1,6 +1,7 @@
 "use client";
 
-import { useLocalParticipant } from "@livekit/components-react";
+/** The pause that covers the call while the candidate's camera is off (Pause). */
+
 import { safe } from "@xhire/common";
 import { Video } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -9,6 +10,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { Ending } from "@/components/call/call";
 import { Drawing, Paused } from "@/components/call/drawing";
 import { Remedy, Title } from "@/components/call/help";
+import { useLive } from "@/components/call/live";
 import { diagnose, type Problem, trouble, watch } from "@/components/call/problems";
 import { Scene } from "@/components/call/scene";
 import { Button } from "@/components/common/button";
@@ -29,9 +31,11 @@ const MS_PER_SECOND = 1000;
  * 1:30, on, then off again, the call ends 30 s later.
  */
 export function Pause({ end }: { end: (ending: Ending) => Promise<void> }) {
-	const { isCameraEnabled } = useLocalParticipant();
-	const paused = useEver(isCameraEnabled) && !isCameraEnabled;
+	const on = useLive("candidate").camera.on;
+	const paused = useEver(on) && !on;
 	const left = useBudget(paused);
+
+	/** Ends the call once the budget is spent. */
 	useEffect(() => {
 		if (left === 0) void end("paused");
 	}, [left, end]);
@@ -46,21 +50,25 @@ export function Pause({ end }: { end: (ending: Ending) => Promise<void> }) {
 function Cover({ left }: { left: number }) {
 	const t = useTranslations("call.pause");
 	const title = useId();
-	const { localParticipant } = useLocalParticipant();
+	const enable = useLive("candidate").camera.enable;
 	const [problem, setProblem] = useState<Problem | null>(null);
 	const [turning, setTurning] = useState(false);
 
+	/** Why the camera went off, if the browser says: blocked or unplugged; null when turned off. */
 	useEffect(() => {
 		void trouble("camera").then(setProblem);
 	}, []);
+
+	/** Turns the camera back on each time the problem may have cleared. */
 	useEffect(() => {
 		if (problem === null) return;
-		return watch(problem, () => void safe(localParticipant.setCameraEnabled(true)));
-	}, [problem, localParticipant]);
+		return watch(problem, () => void safe(enable()));
+	}, [problem, enable]);
 
+	/** Turns the camera on as asked, or says why it would not. */
 	async function turnOn() {
 		setTurning(true);
-		const turned = await safe(localParticipant.setCameraEnabled(true));
+		const turned = await safe(enable());
 		setTurning(false);
 		if (turned.errored()) setProblem(await diagnose({ error: turned.error(), elapsed: 0 }));
 	}

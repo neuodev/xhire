@@ -1,5 +1,8 @@
-import type { useAgent } from "@livekit/components-react";
+/** Whether the agent is working on something the candidate cannot hear yet (useDigesting). */
+
 import { useEffect, useState } from "react";
+
+import type { AgentState } from "@/components/call/live";
 
 /**
  * How long after the candidate goes quiet the agent can still be deciding their turn has ended,
@@ -21,7 +24,7 @@ const MAX_TURN_WAIT_MS = 3_000;
  *
  * `state` is the agent's, and `speaking` whether LiveKit hears the candidate.
  */
-export function useDigesting(state: ReturnType<typeof useAgent>["state"], speaking: boolean) {
+export function useDigesting(state: AgentState, speaking: boolean): boolean {
 	const [heard, setHeard] = useState(false);
 	const listening = state === "listening";
 

@@ -1,6 +1,8 @@
 "use client";
 
-import { useIsRecording, useSessionContext } from "@livekit/components-react";
+/** That the call is being recorded, as its badge (RecordingBadge). */
+
+import { useIsRecording } from "@livekit/components-react";
 import { useTranslations } from "next-intl";
 
 /**
@@ -10,11 +12,11 @@ import { useTranslations } from "next-intl";
  * alone, with the word for screen readers.
  *
  * It says what LiveKit says of the room, not what we mean to do: nothing until the recording has
- * started (agents/src/recording.ts), and nothing if it could not start.
+ * started (agents/src/recording.ts), and nothing if it could not start. It reads the room's own
+ * recording status events, which a story emits on a room not connected.
  */
 export function RecordingBadge() {
-	const { room } = useSessionContext();
-	const recording = useIsRecording(room);
+	const recording = useIsRecording();
 	const t = useTranslations("call");
 	if (!recording) return null;
 	return (

@@ -1,11 +1,10 @@
 "use client";
 
-import {
-	RoomAudioRenderer,
-	useAgent,
-	useLocalParticipant,
-	useSessionContext,
-} from "@livekit/components-react";
+/**
+ * The call's room, once the candidate joined: what they see and act on, read from the live call
+ * (live.tsx), which LiveKit gives in a call and a story fakes (fake.tsx).
+ */
+
 import { type InterviewEndReason, type InterviewProgress, TECHNICAL_MINUTES } from "@xhire/common";
 import { cva, type VariantProps } from "class-variance-authority";
 import { Phone } from "lucide-react";
@@ -18,6 +17,7 @@ import { Camera, CameraTile } from "@/components/call/camera";
 import type { ClockReading } from "@/components/call/clock";
 import { ConnectionSignal } from "@/components/call/connection";
 import { CallButtons, type CallButtonsProps, Controls } from "@/components/call/controls";
+import { useLive } from "@/components/call/live";
 import { MicrophoneHelp, useMicrophoneTrouble } from "@/components/call/microphone";
 import { Pane } from "@/components/call/pane";
 import { Pause } from "@/components/call/pause";
@@ -58,8 +58,9 @@ export function Room({
 	const [problem, setProblem] = useState<Problem | null>(null);
 	const close = useCallback(() => setProblem(null), []);
 	const interview = useInterview(progress);
-	useEndOnDrop(end, interview.ended);
 	useMicrophoneTrouble(setProblem);
+
+	/** What the buttons act on; a mic that fails to turn on opens its help, as one that stops does. */
 	const buttons: CallButtonsProps = {
 		leave,
 		captions,
@@ -72,8 +73,8 @@ export function Room({
 			<Topics progress={interview.progress} shown={topics} size={TOPIC_SIZES[layout]} />
 			<Stage title={title} clock={interview.clock} panel={panel} end={end} buttons={buttons} />
 			<MicrophoneHelp problem={problem} close={close} />
-			<RoomAudioRenderer />
 			<PublishedRecorder />
+			<EndOnDrop end={end} ended={interview.ended} />
 		</main>
 	);
 }
@@ -101,8 +102,8 @@ function readLayout(panel: Panel | null): Layout {
 
 /** The palette's mic recording, of the mic the call publishes once it does. */
 function PublishedRecorder() {
-	const { microphoneTrack } = useLocalParticipant();
-	return <Recorder microphone={microphoneTrack?.track?.mediaStreamTrack} />;
+	const microphone = useLive("candidate").microphone;
+	return <Recorder microphone={microphone.track} />;
 }
 
 /**
@@ -178,22 +179,34 @@ function CallPane({ clock, buttons }: { clock: ClockReading | null; buttons: Cal
 
 /**
  * Ends the call when the agent never joins or leaves, or the connection drops. The agent leaving
- * after it ended the interview (`ended`), once its goodbye is said, finishes the call instead.
+ * after it ended the interview (`ended`), once its goodbye is said, finishes the call instead. A
+ * component of its own, drawing nothing, so the agent's and the connection's changes it reads
+ * redraw only it, not the room.
+ *
+ *   connected, then not; the agent in the room, then not → dropped
+ *   dropped, the interview ended → finished;  the agent never joined → unavailable
+ *   dropped otherwise → failed
  */
-function useEndOnDrop(
-	end: (ending: Ending) => Promise<void>,
-	ended: InterviewEndReason | null,
-): void {
-	const session = useSessionContext();
-	const agent = useAgent();
-	const connected = useEver(session.isConnected);
-	const agentJoined = useEver(agent.isConnected);
+function EndOnDrop({
+	end,
+	ended,
+}: {
+	end: (ending: Ending) => Promise<void>;
+	ended: InterviewEndReason | null;
+}) {
+	const connection = useLive("connection");
+	const agent = useLive("agent");
+	const connected = useEver(connection.open);
+	const agentJoined = useEver(agent.joined);
 	const unavailable = agent.state === "failed";
-	const dropped = (connected && !session.isConnected) || (agentJoined && !agent.isConnected);
+	const dropped = (connected && !connection.open) || (agentJoined && !agent.joined);
 	const finished = ended !== null;
+
+	/** Ends the call as it stands, once it drops or the agent cannot come. */
 	useEffect(() => {
 		if (dropped && finished) void end("finished");
 		else if (unavailable) void end("unavailable");
 		else if (dropped) void end("failed");
 	}, [unavailable, dropped, finished, end]);
+	return null;
 }

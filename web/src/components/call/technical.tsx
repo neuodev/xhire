@@ -1,6 +1,11 @@
 "use client";
 
-import { useSessionContext } from "@livekit/components-react";
+/**
+ * The technical interview's page (TechnicalCall): getting ready, the lobby, then the call between
+ * its panes, the assessment review's or the coding question's (buildTechnicalPanel).
+ */
+
+import { useRoomContext } from "@livekit/components-react";
 import {
 	type ApplicationId,
 	HIGHLIGHT_TOPIC,
@@ -27,6 +32,7 @@ import { SLOW_PREPARING, TechnicalPreparation } from "@/components/call/preparin
 import { useRepositoryDownload } from "@/components/call/repository/download";
 import { RepositoryTabs } from "@/components/call/repository/tabs";
 import { RepositoryTree } from "@/components/call/repository/tree";
+import type { Panel } from "@/components/call/room";
 import { Button } from "@/components/common/button";
 import { ResizeHandle } from "@/components/common/resize";
 import { Tooltip } from "@/components/common/tooltip";
@@ -121,7 +127,6 @@ export function TechnicalCall({
 		);
 
 	const files = download.files;
-	const editors = load.editors;
 	/** Whether the review is on screen: its topics are the review's, so they show only with it. */
 	const reviewing = files !== null && !reviewEnded;
 	return (
@@ -133,27 +138,61 @@ export function TechnicalCall({
 			topics={reviewing}
 			back={back}
 			userAgent={userAgent}
-			panel={(call) => {
-				if (files === null || !reviewing)
-					return (
-						<Panes
-							side={{ pane: "question", icon: FileText, content: question }}
-							main={<editors.CodeEditor autosave={autosave} />}
-							call={call}
-						/>
-					);
-				return (
-					<AssessmentReview
-						applicationId={applicationId}
-						files={files}
-						viewer={editors.RepositoryViewer}
-						endReview={() => setReviewEnded(true)}
-						call={call}
-					/>
-				);
-			}}
+			panel={buildTechnicalPanel({
+				applicationId,
+				files,
+				editors: load.editors,
+				autosave,
+				question,
+				reviewing,
+				endReview: () => setReviewEnded(true),
+			})}
 		/>
 	);
+}
+
+/**
+ * The technical interview's panes around the call's own (Room's `panel`): the assessment review
+ * while `reviewing` its repository's `files`, the coding question beside the candidate's code
+ * otherwise (no repository, or the review ended, `endReview` saying so). Built from what the page
+ * fetched, so a story can lay them out around a call of its own.
+ */
+export function buildTechnicalPanel({
+	applicationId,
+	files,
+	editors,
+	autosave,
+	question,
+	reviewing,
+	endReview,
+}: {
+	applicationId: ApplicationId;
+	files: RepositoryFile[] | null;
+	editors: Editors;
+	autosave: Autosave;
+	question: ReactNode;
+	reviewing: boolean;
+	endReview: () => void;
+}): Panel {
+	return (call) => {
+		if (files === null || !reviewing)
+			return (
+				<Panes
+					side={{ pane: "question", icon: FileText, content: question }}
+					main={<editors.CodeEditor autosave={autosave} />}
+					call={call}
+				/>
+			);
+		return (
+			<AssessmentReview
+				applicationId={applicationId}
+				files={files}
+				viewer={editors.RepositoryViewer}
+				endReview={endReview}
+				call={call}
+			/>
+		);
+	};
 }
 
 /**
@@ -176,7 +215,7 @@ function AssessmentReview({
 	call: ReactNode;
 }) {
 	const t = useTranslations("call.repository");
-	const session = useSessionContext();
+	const room = useRoomContext();
 	const nodes = useMemo(() => buildTree(files), [files]);
 	const byPath = useMemo(() => new Map(files.map((file) => [file.path, file])), [files]);
 	const [workspace, setWorkspace] = useState<Workspace>(() =>
@@ -188,14 +227,17 @@ function AssessmentReview({
 		if (byPath.has(lines.path)) setWorkspace((now) => applyHighlight(now, lines));
 	}
 
+	/** The agent's highlights, as it sends them on the room's HIGHLIGHT_TOPIC. */
 	useData({
-		room: session.room,
+		room,
 		topic: HIGHLIGHT_TOPIC,
 		schema: RepositoryHighlightSchema,
 		onMessage: highlight,
 	});
+
+	/** The review's end, as the agent tells it on INTERVIEW_TOPIC. */
 	useData({
-		room: session.room,
+		room,
 		topic: INTERVIEW_TOPIC,
 		schema: InterviewUpdateSchema,
 		onMessage: (update) => {
@@ -203,6 +245,7 @@ function AssessmentReview({
 		},
 	});
 
+	/** Opens a file in its tab; the file on screen, null with none open. */
 	const open = (path: string) => setWorkspace((now) => openFile(now, path));
 	const active = workspace.active === null ? null : (byPath.get(workspace.active) ?? null);
 

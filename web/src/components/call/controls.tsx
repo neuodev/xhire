@@ -1,8 +1,12 @@
 "use client";
 
-import { useTrackToggle } from "@livekit/components-react";
-import { SCREENING_MINUTES } from "@xhire/common";
-import { Track } from "livekit-client";
+/**
+ * The call's controls: its mic, camera, captions and leave buttons, in a floating dock under the
+ * screening's stage (Controls) or small in the technical call's pane header (CallButtons).
+ */
+
+import { SCREENING_MINUTES, safe } from "@xhire/common";
+import { cva, type VariantProps } from "class-variance-authority";
 import {
 	Captions as CaptionsIcon,
 	CaptionsOff,
@@ -18,6 +22,7 @@ import { useState } from "react";
 
 import type { ClockReading } from "@/components/call/clock";
 import { ConnectionSignal } from "@/components/call/connection";
+import { useLive } from "@/components/call/live";
 import { RecordingBadge } from "@/components/call/recording";
 import { Timer } from "@/components/call/timer";
 import { Button } from "@/components/common/button";
@@ -35,17 +40,20 @@ export type CallButtonsProps = {
 	onMicError: (error: Error) => void;
 };
 
-/**
- * The buttons' look by size, with their icon's size and their fill while not red: large and
- * secondary in the dock, small and ghost in a pane's header, as DESIGN.md's panel controls.
- */
-const SIZES = {
-	"icon-lg": { icon: "size-5", variant: "secondary" },
-	icon: { icon: "size-4", variant: "ghost" },
-} as const;
+/** A button's icon by the button's size: 20px in the dock, 16px in a pane's header. */
+const glyph = cva("", { variants: { size: { "icon-lg": "size-5", icon: "size-4" } } });
 
 /** A button size the call's buttons take. */
-type Size = keyof typeof SIZES;
+type Size = NonNullable<VariantProps<typeof glyph>["size"]>;
+
+/**
+ * The buttons' fill while not red, by their size: secondary in the dock, ghost in a pane's header,
+ * as DESIGN.md's panel controls.
+ */
+const VARIANT_BY_SIZE = { "icon-lg": "secondary", icon: "ghost" } as const satisfies Record<
+	Size,
+	string
+>;
 
 /**
  * The time left, the user's connection, that the call is being recorded and its title, as a
@@ -84,7 +92,7 @@ export function CallButtons({
 	return (
 		<>
 			<DeviceToggle
-				source={Track.Source.Microphone}
+				device="microphone"
 				icons={{ on: Mic, off: MicOff }}
 				labels={{ on: t("micOff"), off: t("micOn") }}
 				track="toggle-microphone"
@@ -92,7 +100,7 @@ export function CallButtons({
 				onError={onMicError}
 			/>
 			<DeviceToggle
-				source={Track.Source.Camera}
+				device="camera"
 				icons={{ on: Video, off: VideoOff }}
 				labels={{ on: t("cameraOff"), off: t("cameraOn") }}
 				track="toggle-camera"
@@ -114,7 +122,7 @@ export function CallButtons({
 					aria-label={t("leave")}
 					onClick={() => setConfirming(true)}
 				>
-					<PhoneOff className={SIZES[size].icon} aria-hidden />
+					<PhoneOff className={glyph({ size })} aria-hidden />
 				</Button>
 			</Tooltip>
 			<LeaveConfirm open={confirming} leave={leave} onClose={() => setConfirming(false)} />
@@ -162,17 +170,31 @@ type ToggleProps = {
 	size: Size;
 };
 
-/** Turns the microphone or camera on and off; red while off. */
+/**
+ * Turns the microphone or camera on and off, as the call has it (live.tsx); red while off. A
+ * toggle that fails goes to `onError`; with none, it is thrown, as LiveKit's own toggle throws it.
+ */
 function DeviceToggle({
-	source,
+	device,
 	onError,
 	...props
 }: ToggleProps & {
-	source: Track.Source.Microphone | Track.Source.Camera;
+	device: "microphone" | "camera";
 	onError?: (error: Error) => void;
 }) {
-	const { enabled, pending, toggle } = useTrackToggle({ source, onDeviceError: onError });
-	return <Toggle {...props} on={enabled} pending={pending} alarm onToggle={() => toggle()} />;
+	const state = useLive("candidate")[device];
+
+	/** Toggles the device, handing a failure to `onError`. */
+	async function toggle() {
+		const toggled = await safe(state.toggle());
+		if (!toggled.errored()) return;
+		if (onError === undefined) throw toggled.error();
+		onError(toggled.error());
+	}
+
+	return (
+		<Toggle {...props} on={state.on} pending={state.pending} alarm onToggle={() => void toggle()} />
+	);
 }
 
 /** A round on/off button. `alarm` turns it red while off, for a device the call needs. */
@@ -188,7 +210,7 @@ function Toggle({
 }: ToggleProps & { on: boolean; onToggle: () => void; pending?: boolean; alarm?: boolean }) {
 	const Icon = on ? icons.on : icons.off;
 	const label = on ? labels.on : labels.off;
-	const variant = !on && alarm ? "danger" : SIZES[size].variant;
+	const variant = !on && alarm ? "danger" : VARIANT_BY_SIZE[size];
 	return (
 		<Tooltip content={label}>
 			<Button
@@ -199,7 +221,7 @@ function Toggle({
 				disabled={pending}
 				onClick={onToggle}
 			>
-				<Icon className={SIZES[size].icon} aria-hidden />
+				<Icon className={glyph({ size })} aria-hidden />
 			</Button>
 		</Tooltip>
 	);

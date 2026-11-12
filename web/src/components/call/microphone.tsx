@@ -1,7 +1,12 @@
 "use client";
 
+/**
+ * The mic's problems during the call: noticing that it stopped (useMicrophoneTrouble), and the
+ * help that says how to fix it (MicrophoneHelp).
+ */
+
 import { Dialog } from "@base-ui/react/dialog";
-import { useLocalParticipant } from "@livekit/components-react";
+import { useRoomContext } from "@livekit/components-react";
 import { safe } from "@xhire/common";
 import { ParticipantEvent, Track, type TrackPublication } from "livekit-client";
 import { X } from "lucide-react";
@@ -10,17 +15,20 @@ import { useEffect } from "react";
 
 import { Drawing } from "@/components/call/drawing";
 import { Remedy, Title } from "@/components/call/help";
+import { useLive } from "@/components/call/live";
 import { type Problem, trouble, watch } from "@/components/call/problems";
 import { Button } from "@/components/common/button";
 import { dialogBackdrop, dialogPopup } from "@/components/common/dialog";
 
 /**
  * Reports the mic's problem when LiveKit mutes it mid-call, as it does a mic blocked or unplugged.
- * A mic the candidate muted reports nothing.
+ * A mic the candidate muted reports nothing. It listens to the room's own participant, which a
+ * room not connected (a story's) has too, and which then never mutes.
  */
 export function useMicrophoneTrouble(report: (problem: Problem) => void): void {
-	const { localParticipant } = useLocalParticipant();
+	const localParticipant = useRoomContext().localParticipant;
 	useEffect(() => {
+		/** The mic muted: why, once the browser says, unless the candidate muted it. */
 		const muted = (publication: TrackPublication) => {
 			if (publication.source !== Track.Source.Microphone) return;
 			void trouble("microphone").then((problem) => {
@@ -35,14 +43,16 @@ export function useMicrophoneTrouble(report: (problem: Problem) => void): void {
 /** The mic's problem and its steps over the call; it closes itself once the mic works again. */
 export function MicrophoneHelp({ problem, close }: { problem: Problem | null; close: () => void }) {
 	const t = useTranslations("call.help");
-	const { localParticipant } = useLocalParticipant();
+	const enable = useLive("candidate").microphone.enable;
+
+	/** Turns the mic back on each time the problem may have cleared, and closes once it is. */
 	useEffect(() => {
 		if (problem === null) return;
 		return watch(problem, async () => {
-			const enabled = await safe(localParticipant.setMicrophoneEnabled(true));
+			const enabled = await safe(enable());
 			if (enabled.succeeded()) close();
 		});
-	}, [problem, localParticipant, close]);
+	}, [problem, enable, close]);
 	return (
 		<Dialog.Root open={problem !== null} onOpenChange={(open) => open || close()}>
 			<Dialog.Portal>

@@ -1,18 +1,13 @@
 "use client";
 
 import markWhite from "@brand/white/mark.svg";
-import {
-	useAgent,
-	useIsSpeaking,
-	useLocalParticipant,
-	useTrackVolume,
-} from "@livekit/components-react";
 import { PerlinNoise } from "@paper-design/shaders-react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { useTranslations } from "next-intl";
 import type { CSSProperties } from "react";
 
 import { useDigesting } from "@/components/call/digesting";
+import { useLive } from "@/components/call/live";
 import { type OrbState, orbMotion, readOrbState, useLoudness } from "@/components/call/orb";
 import { useReducedMotion } from "@/hooks/motion";
 import { useScheme } from "@/hooks/scheme";
@@ -93,17 +88,18 @@ const CONNECTING_ARC: CSSProperties = {
 type AgentSize = NonNullable<VariantProps<typeof disc>["size"]>;
 
 /**
- * The agent in the call: its disc in ink until it joins, then its disc, read from the room. Its
- * state holds through a whole reply and drops the moment it is interrupted, so the X never stops
- * between words.
+ * The agent in the call: its disc in ink until its voice is in the room, then its disc, read from
+ * the call (live.tsx). Its state holds through a whole reply and drops the moment it is
+ * interrupted, so the X never stops between words. The candidate counts as speaking only while
+ * their mic is on, so a muted cough never reads as an answer.
  */
 export function Agent({ size }: { size: AgentSize }) {
-	const agent = useAgent();
-	const level = useTrackVolume(agent.microphoneTrack);
-	const { localParticipant, isMicrophoneEnabled } = useLocalParticipant();
-	const candidateSpeaking = useIsSpeaking(localParticipant) && isMicrophoneEnabled;
+	const agent = useLive("agent");
+	const level = useLive("level");
+	const candidate = useLive("candidate");
+	const candidateSpeaking = candidate.speaking && candidate.microphone.on;
 	const digesting = useDigesting(agent.state, candidateSpeaking);
-	if (agent.microphoneTrack === undefined) return <AgentConnecting size={size} />;
+	if (!agent.voice) return <AgentConnecting size={size} />;
 	return (
 		<AgentDisc
 			size={size}

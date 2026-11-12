@@ -1,6 +1,11 @@
 "use client";
 
-import { useSessionContext } from "@livekit/components-react";
+/**
+ * The interview's progress in the call: its state, as the agent tells it on INTERVIEW_TOPIC
+ * (useInterview), and its topics above the call (Topics).
+ */
+
+import { useRoomContext } from "@livekit/components-react";
 import {
 	INTERVIEW_TOPIC,
 	type InterviewEndReason,
@@ -37,7 +42,7 @@ export type InterviewState = {
  * that is no interview (the technical call, for now) has no initial progress and shows none.
  */
 export function useInterview(initial: InterviewProgress | null): InterviewState {
-	const { room } = useSessionContext();
+	const room = useRoomContext();
 	const [state, setState] = useState<InterviewState>({
 		progress: initial,
 		clock: null,

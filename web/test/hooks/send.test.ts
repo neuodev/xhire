@@ -1,37 +1,43 @@
 // @vitest-environment jsdom
 import { renderHook } from "@testing-library/react";
-import { ConnectionState } from "livekit-client";
+import { ConnectionState, Encryption_Type, Room } from "livekit-client";
+import { createElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { FakeCall } from "@/components/call/fake";
+import type { AgentState } from "@/components/call/live";
 import { useSendToAgent } from "@/hooks/send";
 
 /**
- * The call's room and agent as LiveKit's hooks give them, faked: the room's connection, whether an agent
- * is in it, and what each send does and was asked.
+ * The call the hook sends in: a LiveKit Room that never connects, whose state each test sets, and
+ * whose sends are faked, inside the call our stories use (FakeCall), with the agent in the room
+ * (`listening`) unless a test says otherwise.
  */
-const livekit = vi.hoisted(() => ({
-	state: "connected",
-	agent: true,
-	sendText: vi.fn(async (_text: string, _options: { topic: string }) => ({})),
-}));
+let room: Room;
+let agent: AgentState;
 
-vi.mock("@livekit/components-react", () => ({
-	useSessionContext: () => ({
-		room: {
-			get state() {
-				return livekit.state;
-			},
-			localParticipant: { sendText: livekit.sendText },
-		},
-	}),
-	useAgent: () => ({ isConnected: livekit.agent }),
-}));
+/** What a send that went answers: the text stream LiveKit opened for it. */
+const SENT = {
+	id: "stream-1",
+	mimeType: "text/plain",
+	topic: "xhire-code",
+	timestamp: 1_762_500_000_000,
+	encryptionType: Encryption_Type.NONE,
+};
+
+/** The hook on `topic`, inside the call. */
+function renderSend(topic: string) {
+	return renderHook(() => useSendToAgent(topic), {
+		wrapper: ({ children }: { children: ReactNode }) =>
+			createElement(FakeCall, { room, agent, children }),
+	});
+}
 
 beforeEach(() => {
-	livekit.state = ConnectionState.Connected;
-	livekit.agent = true;
-	livekit.sendText.mockReset();
-	livekit.sendText.mockResolvedValue({});
+	room = new Room();
+	room.state = ConnectionState.Connected;
+	agent = "listening";
+	vi.spyOn(room.localParticipant, "sendText").mockResolvedValue(SENT);
 });
 
 afterEach(() => {
@@ -40,10 +46,12 @@ afterEach(() => {
 
 describe("useSendToAgent", () => {
 	it("sends on its topic while the room is connected and an agent is in it", async () => {
-		const { result } = renderHook(() => useSendToAgent("xhire-code"));
+		const { result } = renderSend("xhire-code");
 
 		expect(await result.current('{"code":"x"}')).toBe(true);
-		expect(livekit.sendText).toHaveBeenCalledWith('{"code":"x"}', { topic: "xhire-code" });
+		expect(room.localParticipant.sendText).toHaveBeenCalledWith('{"code":"x"}', {
+			topic: "xhire-code",
+		});
 	});
 
 	it.each([
@@ -52,35 +60,37 @@ describe("useSendToAgent", () => {
 		ConnectionState.SignalReconnecting,
 		ConnectionState.Disconnected,
 	])("sends nothing while the room is %s, so no send can deafen the agent", async (state) => {
-		livekit.state = state;
-		const { result } = renderHook(() => useSendToAgent("xhire-code"));
+		room.state = state;
+		const { result } = renderSend("xhire-code");
 
 		expect(await result.current("{}")).toBe(false);
-		expect(livekit.sendText).not.toHaveBeenCalled();
+		expect(room.localParticipant.sendText).not.toHaveBeenCalled();
 	});
 
 	it("sends nothing with no agent in the room to hear it", async () => {
-		livekit.agent = false;
-		const { result } = renderHook(() => useSendToAgent("xhire-code"));
+		agent = "connecting";
+		const { result } = renderSend("xhire-code");
 
 		expect(await result.current("{}")).toBe(false);
-		expect(livekit.sendText).not.toHaveBeenCalled();
+		expect(room.localParticipant.sendText).not.toHaveBeenCalled();
 	});
 
 	it("reads the room when it sends, not when the page rendered, so a room dropped since sends nothing", async () => {
-		const { result } = renderHook(() => useSendToAgent("xhire-code"));
+		const { result } = renderSend("xhire-code");
 		const send = result.current;
 
-		livekit.state = ConnectionState.Reconnecting;
+		room.state = ConnectionState.Reconnecting;
 
 		expect(await send("{}")).toBe(false);
-		expect(livekit.sendText).not.toHaveBeenCalled();
+		expect(room.localParticipant.sendText).not.toHaveBeenCalled();
 	});
 
 	it("logs a send that fails, and says it did not go", async () => {
 		const error = vi.spyOn(console, "error").mockImplementation(() => {});
-		livekit.sendText.mockRejectedValue(new Error("PC manager is closed"));
-		const { result } = renderHook(() => useSendToAgent("xhire-editor"));
+		vi.spyOn(room.localParticipant, "sendText").mockRejectedValue(
+			new Error("PC manager is closed"),
+		);
+		const { result } = renderSend("xhire-editor");
 
 		expect(await result.current("{}")).toBe(false);
 		expect(error).toHaveBeenCalledWith(

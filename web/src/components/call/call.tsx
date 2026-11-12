@@ -1,5 +1,10 @@
 "use client";
 
+/**
+ * A voice call with our agent (Call): the lobby, the room once joined, its LiveKit session read
+ * through the live call (live.tsx, LiveKitCall), and the screens it ends on.
+ */
+
 import { SessionProvider, type UseSessionReturn, useSession } from "@livekit/components-react";
 import { type CallTask, type InterviewProgress, safe, type VoiceSetup } from "@xhire/common";
 import { Room as LiveKitRoom, type RoomOptions } from "livekit-client";
@@ -10,6 +15,7 @@ import { useEffect, useRef, useState } from "react";
 import { track } from "@/analytics/client";
 import { MICROPHONE, type Tracks } from "@/components/call/devices";
 import { Notice, Over } from "@/components/call/endings";
+import { LiveKitCall } from "@/components/call/live";
 import { Lobby } from "@/components/call/lobby";
 import { type Panel, Room } from "@/components/call/room";
 import { joinTokens } from "@/components/call/tokens";
@@ -66,7 +72,10 @@ export function Call({
 }) {
 	/** What the call talks through: the default, unless development's voice dialog picks another. */
 	const [voice, setVoice] = useVoiceSetup();
-	// Made once: a re-render must not start a new session and end the call.
+	/**
+	 * The tokens, room and session, made once: a re-render must not start a new session and end
+	 * the call.
+	 */
 	const [tokens] = useState(joinTokens);
 	const [room] = useState(() => new LiveKitRoom(ROOM_OPTIONS));
 	const session = useSession(tokens.source, { room });
@@ -74,9 +83,11 @@ export function Call({
 	const joinedAt = useRef(0);
 	const router = useRouter();
 
-	// Leaving the page by a link or the back button ends the call too; LiveKit itself handles a
-	// reload or a closed tab.
-	const { end: endSession } = session;
+	/**
+	 * Leaving the page by a link or the back button ends the call too; LiveKit itself handles a
+	 * reload or a closed tab.
+	 */
+	const endSession = session.end;
 	useEffect(() => () => void endSession(), [endSession]);
 
 	/**
@@ -125,7 +136,7 @@ export function Call({
 		return Math.round((Date.now() - joinedAt.current) / MS_PER_SECOND);
 	}
 
-	// Leaves the room screen first, so closing the connection does not read as a drop.
+	/** Ends the call, leaving the room screen first, so closing the connection does not read as a drop. */
 	async function end(ending: Ending) {
 		setStage(ending);
 		trackEnding(ending);
@@ -211,14 +222,16 @@ function Screen({
 	if (stage === "in-call")
 		return (
 			<SessionProvider session={session}>
-				<Room
-					title={title}
-					end={end}
-					leave={leave}
-					progress={progress}
-					topics={topics}
-					panel={panel}
-				/>
+				<LiveKitCall>
+					<Room
+						title={title}
+						end={end}
+						leave={leave}
+						progress={progress}
+						topics={topics}
+						panel={panel}
+					/>
+				</LiveKitCall>
 			</SessionProvider>
 		);
 	if (stage === "finished" || stage === "filled") return <Over message={t(stage)} back={back} />;
