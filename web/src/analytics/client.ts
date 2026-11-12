@@ -1,4 +1,4 @@
-import type { CallTask, CodeLanguage } from "@xhire/common";
+import type { AgentTask, CodeLanguage } from "@xhire/common";
 import type { Config, OverridedMixpanel } from "mixpanel-browser";
 
 import type { Role } from "@/auth/metadata";
@@ -31,9 +31,9 @@ type Events = {
 	/** `labelled` is false when the element had no data-track and the label is its text. */
 	"button-clicked": { label: string; section: string; page: string; labelled: boolean };
 	/** The lobby could not open the devices; `browser` is null when we do not support it. */
-	"lobby-blocked": { task: CallTask; reason: Reason; device: Device; browser: Browser | null };
+	"lobby-blocked": { task: AgentTask; reason: Reason; device: Device; browser: Browser | null };
 	/** The lobby's checks passed, so the candidate can join. */
-	"lobby-ready": { task: CallTask };
+	"lobby-ready": { task: AgentTask };
 	/**
 	 * The technical interview could not start: its assessment review is still to hold, and its
 	 * repository is not in the bucket. Ours to fix, so it is counted.
@@ -43,16 +43,16 @@ type Events = {
 	 * The assistant joined the call; `seconds` from clicking join, its container waking included:
 	 * about 2 for one already running, 10 to 60 for one starting cold.
 	 */
-	"call-joined": { task: CallTask; seconds: number };
+	"call-joined": { task: AgentTask; seconds: number };
 	/** `seconds` from clicking join to leaving. */
-	"call-left": { task: CallTask; seconds: number };
+	"call-left": { task: AgentTask; seconds: number };
 	/** The agent finished the interview and left; `seconds` from clicking join. */
-	"call-finished": { task: CallTask; seconds: number };
+	"call-finished": { task: AgentTask; seconds: number };
 	/**
 	 * LiveKit unreachable, a drop mid-call, the agent never joining, or the camera off too long.
 	 */
 	"call-failed": {
-		task: CallTask;
+		task: AgentTask;
 		reason: "unreachable" | "dropped" | "unavailable" | "paused" | "filled";
 	};
 	/** The user's connection turned weak or dropped mid-call, as LiveKit's server rated it. */

@@ -34,7 +34,18 @@ export function readCallRoom(interviewId: InterviewId): LiveKitRoomId {
 }
 
 /**
- * A token for a user to join the interview's room (readCallRoom) with our agent, dispatched with the
+ * The LiveKit room a call's metadata names: the interview's (readCallRoom), or the playground
+ * call's own id, which is its room too:
+ *   { task: "screening-interview", interviewId: "7c1e…" } → room 7c1e…
+ *   { task: "playground-call", callId: "5d1c…" }          → room 5d1c…
+ */
+export function readMetadataRoom(metadata: AgentMetadata): LiveKitRoomId {
+	if (metadata.task === "playground-call") return LiveKitRoomIdSchema.parse(metadata.callId);
+	return readCallRoom(metadata.interviewId);
+}
+
+/**
+ * A token for a user to join the call's room (readMetadataRoom) with our agent, dispatched with the
  * metadata that names its task and the voice agent container it is seated on.
  */
 export async function agentConnection(
@@ -43,7 +54,7 @@ export async function agentConnection(
 ): Promise<Connection> {
 	const livekit = config.livekit();
 	const token = new AccessToken(livekit.apiKey, livekit.apiSecret, { identity: userId, ttl: "1h" });
-	const room = readCallRoom(metadata.interviewId);
+	const room = readMetadataRoom(metadata);
 	token.addGrant({ room, roomJoin: true, canPublish: true, canSubscribe: true });
 	token.roomConfig = new RoomConfiguration({
 		departureTimeout: ROOM_DEPARTURE_SECONDS,

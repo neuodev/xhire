@@ -1,6 +1,6 @@
 "use client";
 
-import type { CallTask } from "@xhire/common";
+import type { AgentTask } from "@xhire/common";
 import type { Room } from "livekit-client";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useRef } from "react";
@@ -21,7 +21,7 @@ import { Skeleton } from "@/components/common/skeleton";
 
 type Props = {
 	title: string;
-	task: CallTask;
+	task: AgentTask;
 	room: Room;
 	userAgent: string | null;
 	join: (tracks: Tracks) => void;
@@ -43,7 +43,7 @@ export function Lobby({ title, task, room, userAgent, join }: Props) {
 }
 
 /** Reports each new problem once, not every retry that meets it again. */
-function useBlocked(task: CallTask, problem: Problem | null): void {
+function useBlocked(task: AgentTask, problem: Problem | null): void {
 	const reported = useRef<string | null>(null);
 	useEffect(() => {
 		if (problem === null) return;

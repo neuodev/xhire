@@ -6,7 +6,7 @@
  */
 
 import { SessionProvider, type UseSessionReturn, useSession } from "@livekit/components-react";
-import { type CallTask, type InterviewProgress, safe, type VoiceSetup } from "@xhire/common";
+import { type AgentTask, type InterviewProgress, safe, type VoiceSetup } from "@xhire/common";
 import { Room as LiveKitRoom, type RoomOptions } from "livekit-client";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -61,7 +61,7 @@ export function Call({
 	userAgent,
 	panel,
 }: {
-	task: CallTask;
+	task: AgentTask;
 	connect: (voice: VoiceSetup) => Promise<JoinAnswer>;
 	title: string;
 	progress: InterviewProgress | null;
@@ -204,7 +204,7 @@ function Screen({
 }: {
 	stage: Stage;
 	session: UseSessionReturn;
-	task: CallTask;
+	task: AgentTask;
 	title: string;
 	progress: InterviewProgress | null;
 	topics: boolean;

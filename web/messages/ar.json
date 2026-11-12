@@ -221,7 +221,9 @@
 		"blogTokens": "مفاتيح النشر",
 		"vaultTokens": "مفاتيح الوصول",
 		"vaultWorkspaces": "مساحات العمل",
-		"vaultLog": "سجل الوصول"
+		"vaultLog": "سجل الوصول",
+		"playground": "بيئة التجربة",
+		"playgroundCall": "مكالمة تجريبية"
 	},
 	"openings": {
 		"title": "الوظائف",
@@ -387,6 +389,44 @@
 		}
 	},
 	"admin": {
+		"playground": {
+			"call": {
+				"title": "مكالمة تجريبية",
+				"intro": "تحدّث مع ال Agent بأي إعداد، ثم تابع المكالمة حتى الفيديو: الـ Container الذي يعمل عليه، وانضمام ال Agent، والتسجيل، وتجهيز الفيديو.",
+				"language": "اللغة",
+				"languages": { "ar": "العربية", "en": "الإنجليزية" },
+				"start": "ابدأ مكالمة تجريبية",
+				"failed": "لم نتمكن من تجهيز ال Agent. حاول مرة أخرى.",
+				"loading": "جارٍ تحميل بيئة التجربة",
+				"failure": "فشل تجهيز الفيديو: {failure}",
+				"video": "فيديو المكالمة التجريبية",
+				"again": "مكالمة تجريبية جديدة",
+				"steps": {
+					"names": {
+						"container": "الـ Container",
+						"joined": "انضم ال Agent",
+						"ended": "انتهت المكالمة",
+						"recorded": "حُفظ التسجيل",
+						"rendered": "اكتمل الفيديو"
+					},
+					"waiting": {
+						"container": "جارٍ تشغيل الـ Container…",
+						"joined": "في انتظار ال Agent…",
+						"ended": "المكالمة جارية…",
+						"recorded": "جارٍ حفظ التسجيل…",
+						"rendered": "جارٍ تجهيز الفيديو…"
+					},
+					"statuses": {
+						"done": "تم",
+						"in-progress": "جارٍ",
+						"todo": "لاحقًا",
+						"failed": "فشل"
+					},
+					"local": "ال Agent على هذا الجهاز",
+					"after": "بعد {seconds, number} ث"
+				}
+			}
+		},
 		"blog": {
 			"title": "المدونة",
 			"loading": "جارٍ تحميل المقالات",

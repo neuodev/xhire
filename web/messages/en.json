@@ -221,7 +221,9 @@
 		"blogTokens": "Publishing tokens",
 		"vaultTokens": "Tokens",
 		"vaultWorkspaces": "Workspaces",
-		"vaultLog": "Access log"
+		"vaultLog": "Access log",
+		"playground": "Playground",
+		"playgroundCall": "Test call"
 	},
 	"openings": {
 		"title": "Jobs",
@@ -387,6 +389,44 @@
 		}
 	},
 	"admin": {
+		"playground": {
+			"call": {
+				"title": "Test call",
+				"intro": "Talk to the assistant on any setup, then follow the call to its video: the container it runs in, the assistant joining, the recording and the render.",
+				"language": "Language",
+				"languages": { "ar": "Arabic", "en": "English" },
+				"start": "Start a test call",
+				"failed": "We couldn't wake the assistant. Try again.",
+				"loading": "Loading the playground",
+				"failure": "The render failed: {failure}",
+				"video": "The test call's video",
+				"again": "New test call",
+				"steps": {
+					"names": {
+						"container": "Container",
+						"joined": "Assistant joined",
+						"ended": "Call ended",
+						"recorded": "Recording saved",
+						"rendered": "Video rendered"
+					},
+					"waiting": {
+						"container": "Waking the container…",
+						"joined": "Waiting for the assistant…",
+						"ended": "In the call…",
+						"recorded": "Saving the recording…",
+						"rendered": "Rendering the video…"
+					},
+					"statuses": {
+						"done": "done",
+						"in-progress": "under way",
+						"todo": "to come",
+						"failed": "failed"
+					},
+					"local": "This machine's assistant",
+					"after": "after {seconds, number} s"
+				}
+			}
+		},
 		"blog": {
 			"title": "Blog",
 			"loading": "Loading the posts",
