@@ -130,6 +130,9 @@ entry in the root `package.json` scripts.
 - Run anything that takes a while (tests, typechecking, linting, builds) in the background, and keep
   working on the tasks left, or take the user's next message, while it runs. Never sit waiting on
   it; read its result once it finishes.
+- Look at pages (a Storybook build, a screenshot) in headless Chrome, never a window on the user's
+  screen, and close the browser the moment you are done looking (Playwright's `browser_close`).
+  Stop any static server you started for it at the same time.
 
 ## Docs and tickets
 
