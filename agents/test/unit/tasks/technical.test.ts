@@ -120,10 +120,8 @@ describe("an interview with a plan", () => {
 	/** A seeded interview given a plan, prepared with the bucket answering as `answer` says. */
 	async function preparePlanned(answer: () => Promise<object>) {
 		s3.send.mockImplementationOnce(answer);
-		vi.stubEnv("R2_S3_ENDPOINT", "http://localhost:9100");
 		vi.stubEnv("R2_ACCESS_KEY_ID", "devkey");
 		vi.stubEnv("R2_SECRET_ACCESS_KEY", "secret");
-		vi.stubEnv("R2_BUCKET", "xhire");
 		const seeded = seededInterview(FILE);
 		seedPlan(FILE, seeded.interviewId);
 		const { ctx } = job({ name: "room", people: [] });
@@ -352,10 +350,8 @@ describe("both halves", () => {
 	}
 
 	beforeEach(() => {
-		vi.stubEnv("R2_S3_ENDPOINT", "http://localhost:9100");
 		vi.stubEnv("R2_ACCESS_KEY_ID", "devkey");
 		vi.stubEnv("R2_SECRET_ACCESS_KEY", "secret");
-		vi.stubEnv("R2_BUCKET", "xhire");
 	});
 
 	describe("instructions", () => {

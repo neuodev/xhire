@@ -36,10 +36,8 @@ function storedKeys(): unknown[] {
 }
 
 beforeEach(() => {
-	vi.stubEnv("R2_S3_ENDPOINT", "http://localhost:9100");
 	vi.stubEnv("R2_ACCESS_KEY_ID", "devkey");
 	vi.stubEnv("R2_SECRET_ACCESS_KEY", "secret");
-	vi.stubEnv("R2_BUCKET", "xhire");
 	s3.send.mockResolvedValue({});
 });
 

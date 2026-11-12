@@ -36,6 +36,8 @@ import {
 } from "@/activities/interview/technical";
 import { PLAN_FORMAT } from "@/interview/technical/request";
 
+vi.mock("@aws-sdk/client-s3", () => import("@test/s3"));
+
 /** The local bucket the engine reads and writes, set before the first read. */
 const { put, text, stubEnv } = await localBucket("xhire");
 
@@ -520,7 +522,6 @@ describe("readTechnicalEvidence", () => {
 
 describe("judgeTechnical", () => {
 	beforeEach(() => {
-		vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "abc123");
 		vi.stubEnv("CLOUDFLARE_API_TOKEN", "cf_test");
 	});
 

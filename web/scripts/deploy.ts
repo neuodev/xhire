@@ -8,7 +8,8 @@
  *   1. Pulls the settings SETTINGS names from the vault (GET /vault?env=production&workspace=web),
  *      with VAULT_TOKEN, the shell's or else the root .env's (a token pulling production, alone or
  *      with local), and checks them before anything is sent: every one there and of the kind
- *      SETTINGS says, Clerk's keys the production instance's, no address on this machine.
+ *      SETTINGS says, Clerk's keys the production instance's. No address is among them: each is
+ *      @xhire/common's hosts.ts, which the build reads as production's (NODE_ENV).
  *   2. Applies the database migrations, so the new code never runs against an old schema, without
  *      asking first (UNATTENDED).
  *   3. Builds, the variables in the build's environment: Next bakes NEXT_PUBLIC_* into the browser
@@ -46,11 +47,7 @@ import { z } from "zod";
 const SETTINGS: Record<string, VaultKind> = {
 	NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "variable",
 	NEXT_PUBLIC_MIXPANEL_TOKEN: "variable",
-	APP_URL: "variable",
 	MANAGEMENT_ORG_ID: "variable",
-	LIVEKIT_URL: "variable",
-	TEMPORAL_HTTP_URL: "variable",
-	STREAM_URL: "variable",
 	CLERK_SECRET_KEY: "secret",
 	LIVEKIT_API_KEY: "secret",
 	LIVEKIT_API_SECRET: "secret",
@@ -94,11 +91,11 @@ const EMPTY_NEXT_ENV = [
 const PRIVATE = 0o600;
 
 /**
- * Production's checked values: Clerk's must be production's, and no value may be an address on
- * this machine, as a development value would be. Not strict: every other value goes as it is.
- *   CLERK_SECRET_KEY=sk_test_…                   → stops: "must be the production instance's key"
- *   TEMPORAL_HTTP_URL=http://localhost:7243      → stops: "points at this machine"
- *   TEMPORAL_HTTP_URL=https://temporal.xhire.net → goes
+ * Production's checked values: Clerk's must be production's, as a development key would be the
+ * vault's mistake. Not strict: every other value goes as it is. No address is a setting (they are
+ * @xhire/common's hosts.ts, by NODE_ENV), so none can point at this machine.
+ *   CLERK_SECRET_KEY=sk_test_… → stops: "must be the production instance's key"
+ *   CLERK_SECRET_KEY=sk_live_… → goes
  */
 const ProductionSchema = z
 	.object({
@@ -109,10 +106,7 @@ const ProductionSchema = z
 			.string()
 			.startsWith("sk_live_", "must be the production instance's key (sk_live_…)"),
 	})
-	.catchall(z.string().refine((value) => !onThisMachine(value), "points at this machine"));
-
-/** The names a URL uses for this machine, which production cannot reach. */
-const THIS_MACHINE = ["localhost", "127.0.0.1", "0.0.0.0", "[::1]"];
+	.catchall(z.string());
 
 /** What the vault answers a request it refuses. */
 const RefusalSchema = z.object({ error: z.string() });
@@ -149,8 +143,8 @@ writeFileSync(NEXT_ENV, EMPTY_NEXT_ENV);
 /**
  * 5–6. The Worker's secrets the vault no longer gives it; those that are variables now go before
  * the deploy, the rest after it.
- *   Worker: APP_URL, CODEC_SECRET, OLD_KEY, VAULT_KEY; vault: APP_URL a variable, CODEC_SECRET a
- *   secret → APP_URL deleted before, OLD_KEY after, VAULT_KEY kept
+ *   Worker: MANAGEMENT_ORG_ID, CODEC_SECRET, OLD_KEY, VAULT_KEY; vault: MANAGEMENT_ORG_ID a
+ *   variable, CODEC_SECRET a secret → MANAGEMENT_ORG_ID deleted before, OLD_KEY after, VAULT_KEY kept
  */
 const stale = workerSecrets().filter((name) => !(name in settings.secrets) && !KEPT.includes(name));
 const clashing = stale.filter((name) => name in settings.variables);
@@ -231,8 +225,8 @@ function reasonOf(body: unknown): string {
 /**
  * Production's settings, split into variables and secrets, once every one SETTINGS names is there,
  * of its kind, and its value passes ProductionSchema; stops naming every problem at once.
- *   APP_URL missing, CODEC_SECRET a variable →
- *   "APP_URL is not in the vault's production settings for web
+ *   MANAGEMENT_ORG_ID missing, CODEC_SECRET a variable →
+ *   "MANAGEMENT_ORG_ID is not in the vault's production settings for web
  *    CODEC_SECRET must be a secret in the vault, not a variable"
  */
 function checkedSettings({ values, kinds }: VaultPull): Settings {
@@ -264,16 +258,6 @@ function problemsOf({
 	return [];
 }
 
-/**
- * Whether the value is a URL on this machine.
- *   "http://localhost:7243" → true;  "https://xhire.net", "sk_live_…" → false
- */
-function onThisMachine(value: string): boolean {
-	const url = safe(() => new URL(value));
-	if (url.errored()) return false;
-	return THIS_MACHINE.includes(url.unwrap().hostname);
-}
-
 /** The names of the Worker's secrets now, as `wrangler secret list` prints them. */
 function workerSecrets(): string[] {
 	const { status, stdout } = run({
@@ -293,7 +277,7 @@ function workerSecrets(): string[] {
  * Deploys the built Worker with its variables and secrets in one version. The secrets file is
  * removed whether the deploy succeeds or not, before the release stops on a failure.
  *   opennextjs-cloudflare deploy --secrets-file '/tmp/xhire-release-3f9a/secrets.json'
- *     --var 'APP_URL:https://xhire.net' --var 'LIVEKIT_URL:wss://livekit.xhire.net' …
+ *     --var 'MANAGEMENT_ORG_ID:org_2x…' --var 'NEXT_PUBLIC_MIXPANEL_TOKEN:9c4e…' …
  */
 function deploy({ variables, secrets }: Settings) {
 	const folder = mkdtempSync(path.join(tmpdir(), "xhire-release-"));
@@ -319,7 +303,7 @@ function deploy({ variables, secrets }: Settings) {
  * A value as one word for a POSIX shell: OpenNext runs wrangler through one, joining the arguments
  * it is given with spaces, so each must arrive quoted. In single quotes nothing is special but a
  * single quote, which closes them, is escaped, and opens them again.
- *   APP_URL:https://xhire.net → 'APP_URL:https://xhire.net';  it's → 'it'\''s'
+ *   MANAGEMENT_ORG_ID:org_2x → 'MANAGEMENT_ORG_ID:org_2x';  it's → 'it'\''s'
  */
 function shellQuoted(value: string): string {
 	return `'${value.replaceAll("'", `'\\''`)}'`;

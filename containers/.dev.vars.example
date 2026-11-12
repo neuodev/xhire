@@ -1,27 +1,21 @@
-# The containers Worker's local settings (`pnpm containers dev`, wrangler's env.local), for the
-# Egress containers it starts: every value it reads locally, plain or secret. ./start.sh copies
-# this file to .dev.vars on the first run, adds any setting a .dev.vars from before lacks, and
-# fills EGRESS_TOKEN with one made for this machine, the same as agents/.env's, so the agent can
-# wake Egress.
+# The containers Worker's local secrets (`pnpm containers dev`, wrangler's env.local), for the
+# Egress containers it starts. Where LiveKit, Redis and r2dev are is not set here: the Worker reads
+# the local stack's addresses from @xhire/common's hosts.ts, as Egress reaches them from its
+# container (host.docker.internal). ./start.sh copies this file to .dev.vars on the first run, adds
+# any setting a .dev.vars from before lacks, and fills EGRESS_TOKEN with one made for this machine,
+# the same as agents/.env's, so the agent can wake Egress.
 #
-# The engine's settings are not here: locally the engine runs on this machine (engine/.env), and
+# The engine's secrets are not here: locally the engine runs on this machine (engine/.env), and
 # nothing starts its container.
 EGRESS_TOKEN=
 
-# The local LiveKit server from docker-compose.yml, as Egress reaches it from its container, and
-# its dev key pair.
-LIVEKIT_URL=ws://host.docker.internal:7880
+# The local LiveKit server's dev key pair, from docker-compose.yml.
 LIVEKIT_API_KEY=devkey
 LIVEKIT_API_SECRET=secret
 
-# The local Redis LiveKit hands recordings over: plaintext, with no password.
-REDIS_ADDRESS=host.docker.internal:6379
-REDIS_TLS=false
+# The local Redis LiveKit hands recordings over has no password.
 REDIS_PASSWORD=
 
-# r2dev, the local R2 over the S3 API, and web's bucket. It checks no credentials, but the S3
-# client signs every request, so it needs a pair.
-R2_S3_ENDPOINT=http://host.docker.internal:9100
-R2_BUCKET=xhire
+# r2dev checks no credentials, but the S3 client signs every request, so it needs a pair.
 R2_ACCESS_KEY_ID=devkey
 R2_SECRET_ACCESS_KEY=secret

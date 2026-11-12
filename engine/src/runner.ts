@@ -24,9 +24,9 @@ export async function runWorker({
 	const payloads = payloadCodec();
 
 	/** The connection to the server, over TLS unless the settings say otherwise. */
-	const temporal = config.temporal.grpc();
+	const temporal = config.temporal();
 	const connection = await NativeConnection.connect({
-		address: temporal.address,
+		address: temporal.grpc,
 		apiKey: temporal.apiKey,
 		tls: temporal.tls,
 	});

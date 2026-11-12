@@ -14,7 +14,6 @@ async function freshWorkflows() {
 }
 
 it("reaches the engine's workflows over Temporal's HTTP API, made once", async () => {
-	vi.stubEnv("TEMPORAL_HTTP_URL", "http://localhost:7243");
 	vi.stubEnv("TEMPORAL_API_KEY", "jwt");
 	const { workflows, Workflows } = await freshWorkflows();
 	const client = workflows();
@@ -23,7 +22,6 @@ it("reaches the engine's workflows over Temporal's HTTP API, made once", async (
 });
 
 it("is not made without Temporal's settings", async () => {
-	vi.stubEnv("TEMPORAL_HTTP_URL", undefined);
 	vi.stubEnv("TEMPORAL_API_KEY", undefined);
 	const { workflows } = await freshWorkflows();
 	expect(() => workflows()).toThrow();

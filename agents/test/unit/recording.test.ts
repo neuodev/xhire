@@ -63,10 +63,8 @@ async function freshRecording() {
 }
 
 beforeEach(() => {
-	vi.stubEnv("LIVEKIT_URL", "ws://localhost:7880");
 	vi.stubEnv("LIVEKIT_API_KEY", "devkey");
 	vi.stubEnv("LIVEKIT_API_SECRET", "secret");
-	vi.stubEnv("CONTAINERS_URL", "http://localhost:8788");
 	vi.stubEnv("EGRESS_TOKEN", "egress-token");
 	vi.stubGlobal(
 		"fetch",

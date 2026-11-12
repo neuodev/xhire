@@ -11,7 +11,6 @@ afterEach(() => {
 describe("main", () => {
 	it("serves the bucket its settings name, logging each request", async () => {
 		vi.stubEnv("R2_DIR", localState("xhire").dir);
-		vi.stubEnv("R2_BUCKET", "xhire");
 		vi.stubEnv("PORT", "0");
 		const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
 
@@ -29,7 +28,6 @@ describe("main", () => {
 
 	it("logs the code it exits with", async () => {
 		vi.stubEnv("R2_DIR", localState("xhire").dir);
-		vi.stubEnv("R2_BUCKET", "xhire");
 		vi.stubEnv("PORT", "0");
 		const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
 
@@ -43,7 +41,6 @@ describe("main", () => {
 
 	it("refuses to start without its settings", async () => {
 		vi.stubEnv("R2_DIR", "");
-		vi.stubEnv("R2_BUCKET", "xhire");
 		vi.stubEnv("PORT", "9100");
 
 		await expect(import("@/main")).rejects.toThrow();

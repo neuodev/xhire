@@ -2,8 +2,8 @@
 # registers with LiveKit and takes the calls the containers Worker seats on it. Built from the
 # repository root, so the workspace packages it imports (@xhire/common, @xhire/db,
 # @xhire/workflows) are in context, tagged with this workspace's version:
-#   CLOUDFLARE_ACCOUNT_ID=... pnpm agents image:build
-#   CLOUDFLARE_ACCOUNT_ID=... pnpm agents image:push
+#   pnpm agents image:build
+#   pnpm agents image:push    (needs CLOUDFLARE_API_TOKEN, or `wrangler login`)
 #
 # node:24-slim (Debian), not Alpine: LiveKit's native modules (@livekit/rtc-node,
 # @livekit/local-inference, onnxruntime-node) are built for glibc. Cloudflare runs linux/amd64

@@ -4,6 +4,7 @@ import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { Dialog } from "@base-ui/react/dialog";
 import { useAuth } from "@clerk/nextjs";
+import { isDev } from "@xhire/common";
 import { Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
@@ -16,13 +17,11 @@ import {
 	useState,
 } from "react";
 import { toast } from "sonner";
-
 import { browserStorage } from "@/browser/storage";
 import { Button } from "@/components/common/button";
 import { dialogBackdrop, dialogPopup } from "@/components/common/dialog";
 import { menuItem, menuList } from "@/components/common/select";
 import { Spinner } from "@/components/common/spinner";
-import { isDev } from "@/env";
 import { useLatest } from "@/hooks/latest";
 import { setLocale } from "@/i18n/actions";
 import { locales } from "@/i18n/config";

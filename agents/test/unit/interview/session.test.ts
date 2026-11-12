@@ -45,7 +45,6 @@ function track(interviewId: InterviewId) {
 
 beforeEach(() => {
 	vi.stubEnv("D1_FILE", FILE);
-	vi.stubEnv("TEMPORAL_HTTP_URL", "http://localhost:7243");
 	vi.stubEnv("TEMPORAL_API_KEY", "jwt");
 	vi.stubGlobal(
 		"fetch",

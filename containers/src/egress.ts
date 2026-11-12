@@ -1,5 +1,5 @@
 import { Container } from "@cloudflare/containers";
-import { safe } from "@xhire/common";
+import { CLOUDFLARE, hosts, reachFromDocker, safe } from "@xhire/common";
 import { z } from "zod";
 
 import type { Env } from "@/types";
@@ -49,23 +49,25 @@ const HealthSchema = z.looseObject({ CpuLoad: z.number() });
 /**
  * Egress's settings, as the YAML it reads from EGRESS_CONFIG_BODY: JSON is YAML, so no YAML
  * library is needed. Recordings go over the S3 API to the bucket web and the engine use, in each
- * call's folder under applications/ (the agent names each file). The Worker's vars say where
- * everything is:
+ * call's folder under applications/ (the agent names each file). Where everything is comes from
+ * this environment's hosts (@xhire/common, hosts: wrangler writes NODE_ENV in as it bundles,
+ * production on deploy, development on dev), as Egress reaches them from its container
+ * (reachFromDocker); only the keys and passwords are the Worker's secrets:
  *
- *                 production (wrangler.jsonc)                local (.dev.vars)
- *   LiveKit       wss://<the VPS>                            ws://host.docker.internal:7880
- *   Redis         <the VPS>:6380, REDIS_TLS "true"           host.docker.internal:6379, "false"
+ *                 production                                 development (local Docker)
+ *   LiveKit       wss://livekit.xhire.net                    ws://host.docker.internal:7880
+ *   Redis         redis.xhire.net:6380, TLS                  host.docker.internal:6379, plaintext
  *   S3 endpoint   https://<account>.r2.cloudflarestorage.com http://host.docker.internal:9100 (r2dev)
  */
 export function egressConfig(env: Env): string {
 	return JSON.stringify({
 		api_key: env.LIVEKIT_API_KEY,
 		api_secret: env.LIVEKIT_API_SECRET,
-		ws_url: env.LIVEKIT_URL,
+		ws_url: reachFromDocker(hosts().livekit),
 		redis: {
-			address: env.REDIS_ADDRESS,
+			address: reachFromDocker(hosts().redis.address),
 			password: env.REDIS_PASSWORD,
-			use_tls: env.REDIS_TLS === "true",
+			use_tls: hosts().redis.tls,
 		},
 		health_port: HEALTH_PORT,
 		session_limits: { file_output_max_duration: MAX_RECORDING },
@@ -76,8 +78,8 @@ export function egressConfig(env: Env): string {
 				secret: env.R2_SECRET_ACCESS_KEY,
 				// R2 has one region, which the S3 API calls auto; r2dev takes any.
 				region: "auto",
-				endpoint: env.R2_S3_ENDPOINT,
-				bucket: env.R2_BUCKET,
+				endpoint: reachFromDocker(hosts().r2),
+				bucket: CLOUDFLARE.bucket,
 				force_path_style: true,
 			},
 		},
@@ -94,7 +96,9 @@ export function activeRecordings(health: unknown): number {
 	return Object.keys(HealthSchema.parse(health)).filter((key) => EGRESS_ID.test(key)).length;
 }
 
+/** One interview's Egress, named by its LiveKit room (src/index.ts, wakeEgress). */
 export class EgressContainer extends Container<Env> {
+	/** The port the container is up on once it answers: Egress's health check. */
 	defaultPort = HEALTH_PORT;
 
 	/**
@@ -126,6 +130,7 @@ export class EgressContainer extends Container<Env> {
 		await this.stop();
 	}
 
+	/** Logs an Egress that failed, and passes the error on. */
 	override onError(error: unknown): unknown {
 		console.error("egress container failed", error);
 		return error;

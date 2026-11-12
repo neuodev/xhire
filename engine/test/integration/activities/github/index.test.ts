@@ -158,12 +158,13 @@ function sara(found: Record<string, Found> = {}, repositories?: unknown[]) {
 	};
 }
 
+vi.mock("@aws-sdk/client-s3", () => import("@test/s3"));
+
 /** The local bucket the text Clef reads is kept in. */
 const { text, stubEnv } = await localBucket("xhire");
 
 beforeEach(() => {
 	vi.stubEnv("GITHUB_TOKEN", "github-token");
-	vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "account");
 	vi.stubEnv("CLOUDFLARE_API_TOKEN", "cloudflare-token");
 	stubEnv();
 });

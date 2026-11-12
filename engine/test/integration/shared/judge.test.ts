@@ -5,6 +5,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 
 import { judge } from "@/shared/judge";
 
+vi.mock("@aws-sdk/client-s3", () => import("@test/s3"));
+
 /** The local bucket the text Clef reads is kept in, set before the first write. */
 const { text, stubEnv } = await localBucket("xhire");
 
@@ -15,7 +17,6 @@ function filesOf(application: string) {
 
 beforeAll(() => {
 	stubEnv();
-	vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "account");
 	vi.stubEnv("CLOUDFLARE_API_TOKEN", "cloudflare-token");
 });
 

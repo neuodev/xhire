@@ -7,13 +7,13 @@ describe("assetUrl", () => {
 		vi.unstubAllEnvs();
 	});
 
-	it("is the file's address in xhire-assets", () => {
+	it("is the file's address in xhire-assets in production", () => {
+		vi.stubEnv("NODE_ENV", "production");
+
 		expect(assetUrl("blog/a/b.png")).toBe("https://assets.xhire.net/blog/a/b.png");
 	});
 
-	it("is its local copy's under next dev", () => {
-		vi.stubEnv("NODE_ENV", "development");
-
+	it("is its local copy's in development", () => {
 		expect(assetUrl("blog/a/b.png")).toBe("/dev/assets/blog/a/b.png");
 	});
 });

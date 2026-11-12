@@ -2,20 +2,21 @@
 # each: engine (src/worker.ts) and engine-media (src/media.ts), the engine's with ffmpeg, which
 # only it needs. Built from the repository root, so the workspace packages they import
 # (@xhire/api, @xhire/common, @xhire/db, @xhire/email, @xhire/workflows) are in context:
-#   CLOUDFLARE_ACCOUNT_ID=... pnpm engine image:build
+#   pnpm engine image:build
 #   docker build -f engine/Dockerfile --target engine-media .    (one image alone)
 #
 # node:24-slim (Debian), not Alpine: the Temporal SDK's native core needs glibc.
-# Cloudflare runs linux/amd64 only.
+# Cloudflare runs linux/amd64 only, which image:build asks for (`docker build --platform
+# linux/amd64`), so every stage runs on it.
 
 # Only the engine and the workspace packages it depends on, split into manifests (json/)
 # and sources (full/) so dependencies install in a layer that sources do not invalidate.
-FROM --platform=linux/amd64 node:24-slim AS prune
+FROM node:24-slim AS prune
 WORKDIR /app
 COPY . .
 RUN npx -y turbo@2.11.5 prune @xhire/engine --docker
 
-FROM --platform=linux/amd64 node:24-slim AS build
+FROM node:24-slim AS build
 WORKDIR /app
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable
@@ -29,7 +30,7 @@ COPY --from=prune /app/out/full/ ./
 RUN pnpm turbo run build --filter=@xhire/engine
 
 # The engine: production dependencies only, plus the compiled output.
-FROM --platform=linux/amd64 node:24-slim AS engine
+FROM node:24-slim AS engine
 WORKDIR /app
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 NODE_ENV=production
 RUN corepack enable

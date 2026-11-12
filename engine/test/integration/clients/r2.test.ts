@@ -8,6 +8,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 
 import { downloadObject, getObject, listKeys, putObject } from "@/clients/r2";
 
+vi.mock("@aws-sdk/client-s3", () => import("@test/s3"));
+
 /** The bucket the client reaches over S3, set before the first request. */
 const { put, text, stubEnv, fail } = await localBucket("xhire");
 
@@ -65,7 +67,7 @@ describe("downloadObject", () => {
 describe("listKeys", () => {
 	it("lists every key under the prefix, across S3's pages", async () => {
 		const paged = await localBucket("xhire", { pageSize: 1 });
-		vi.stubEnv("R2_S3_ENDPOINT", paged.endpoint);
+		paged.stubEnv();
 		// The client is made once, for the first bucket: this one is reached in a fresh module.
 		vi.resetModules();
 		const fresh = await import("@/clients/r2");

@@ -1,6 +1,13 @@
 import { ApplicationFailure } from "@temporalio/activity";
 import { application, memoryDb } from "@test/db";
-import { type EgpQ, egp, newApplicationId, newTransactionId, UserIdSchema } from "@xhire/common";
+import {
+	type EgpQ,
+	egp,
+	newApplicationId,
+	newTransactionId,
+	PRICE_BY_STAGE,
+	UserIdSchema,
+} from "@xhire/common";
 import { models, NO_CAPS } from "@xhire/db/node";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -14,6 +21,12 @@ beforeAll(() => {
 /** The admin who gives the test organisations their credit. */
 const ADMIN = UserIdSchema.parse("user_2ZhireAdmin");
 
+/** The credit each test organisation is given: 100 EGP, 10,000 piastres. */
+const CREDIT = egp(100);
+
+/** What the analysis stage costs, in piastres: 20 EGP → 2,000. */
+const PRICE = PRICE_BY_STAGE.analysis.units;
+
 /** A fresh application, its organisation given `credit`. */
 async function funded(credit: EgpQ) {
 	const { applicationId, orgId } = await loadApplication(await application({ linkedin: null }));
@@ -23,7 +36,7 @@ async function funded(credit: EgpQ) {
 
 describe("holdCharge", () => {
 	it("holds the stage's price from the organisation's credit, once however often", async () => {
-		const { applicationId, orgId } = await funded(egp(100));
+		const { applicationId, orgId } = await funded(CREDIT);
 		const args: Parameters<typeof holdCharge>[0] = {
 			id: newTransactionId(),
 			applicationId,
@@ -33,15 +46,17 @@ describe("holdCharge", () => {
 		const charge = await holdCharge(args);
 
 		expect(await holdCharge(args)).toEqual(charge);
-		expect(charge).toMatchObject({ status: "pending", amount: -800 });
+		expect(charge).toMatchObject({ status: "pending", amount: -PRICE });
+		/** 10,000 − 2,000 = 8,000 piastres left to spend. */
 		expect(await models.transactions.readBalance(orgId)).toMatchObject({
-			held: 800,
-			available: 9_200,
+			held: PRICE,
+			available: CREDIT.units - PRICE,
 		});
 	});
 
 	it("fails as InsufficientCredit, without retry, when the credit falls short", async () => {
-		const { applicationId } = await funded(egp(7.99));
+		/** A piastre short of the price: 1,999 for 2,000. */
+		const { applicationId } = await funded(egp((PRICE - 1) / 100));
 
 		const failure = await holdCharge({
 			id: newTransactionId(),
@@ -98,11 +113,12 @@ describe("settleCharge and cancelCharge", () => {
 
 		await settleCharge(charge.id);
 
+		/** 10,000 − 2,000 = 8,000 piastres, spent for good. */
 		expect(await models.transactions.readBalance(orgId)).toEqual({
 			orgId,
-			balance: 9_200,
+			balance: CREDIT.units - PRICE,
 			held: 0,
-			available: 9_200,
+			available: CREDIT.units - PRICE,
 		});
 	});
 

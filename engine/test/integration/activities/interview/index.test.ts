@@ -12,6 +12,8 @@ import { cvReport, githubReport, linkedinReport, plan } from "@test/interview";
 import { pdf } from "@test/pdf";
 import {
 	ApplicationIdSchema,
+	CLOUDFLARE,
+	HOSTS_BY_ENVIRONMENT,
 	InterviewIdSchema,
 	newInterviewId,
 	newInterviewQuestionId,
@@ -42,6 +44,8 @@ import {
 import { outputFormat } from "@/clients/anthropic";
 import { callPlan, callSections, PlanSchema, StoredPlanSchema } from "@/interview/screening/plan";
 import { revision } from "@/interview/shared";
+
+vi.mock("@aws-sdk/client-s3", () => import("@test/s3"));
 
 /** The local bucket the engine reads and writes, set before the first read. */
 const { put, text, stubEnv } = await localBucket("xhire");
@@ -79,7 +83,7 @@ vi.mock("livekit-server-sdk", async (original) => ({
 const EXPIRES_AT = 1;
 
 /** Cloudflare's endpoint for sending from the test account. */
-const SEND_URL = "https://api.cloudflare.com/client/v4/accounts/abc123/email/sending/send";
+const SEND_URL = `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE.account}/email/sending/send`;
 
 /** What the bucket keeps under the key, which must be there. */
 function kept(key: string): string {
@@ -226,10 +230,7 @@ beforeAll(() => {
 	vi.stubEnv("ANTHROPIC_API_KEY", "anthropic-key");
 	vi.stubEnv("ANTHROPIC_MODE", "direct");
 	vi.stubEnv("CLERK_SECRET_KEY", "sk_test");
-	vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "abc123");
 	vi.stubEnv("CLOUDFLARE_API_TOKEN", "cf_test");
-	vi.stubEnv("APP_URL", "https://xhire.net");
-	vi.stubEnv("LIVEKIT_URL", "ws://localhost:7880");
 	vi.stubEnv("LIVEKIT_API_KEY", "devkey");
 	vi.stubEnv("LIVEKIT_API_SECRET", "secret");
 });
@@ -270,7 +271,7 @@ describe("sendInterviewReminder", () => {
 			name: "Galal",
 			role: "Senior Backend Engineer",
 			company: "Xhire",
-			link: `https://xhire.net/c/applications/${applicationId}/${page}`,
+			link: `${HOSTS_BY_ENVIRONMENT.development.app}/c/applications/${applicationId}/${page}`,
 		});
 		const call = fetch.mock.calls.find(([url]) => String(url) === SEND_URL);
 		if (call === undefined) throw new Error("no email was sent");
@@ -303,7 +304,7 @@ describe("sendInterviewInvitation", () => {
 				name: "Galal",
 				role: "Senior Backend Engineer",
 				company: "Xhire",
-				link: `https://xhire.net/c/applications/${applicationId}/${page}`,
+				link: `${HOSTS_BY_ENVIRONMENT.development.app}/c/applications/${applicationId}/${page}`,
 			});
 			const call = fetch.mock.calls.find(([url]) => String(url) === SEND_URL);
 			if (call === undefined) throw new Error("no email was sent");

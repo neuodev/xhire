@@ -5,6 +5,7 @@ import {
 	ApplicationIdSchema,
 	DEFAULT_SETUP,
 	type InterviewKind,
+	isDev,
 	type Locale,
 	newTransactionId,
 	type UserId,
@@ -17,7 +18,6 @@ import { after } from "next/server";
 
 import { requireApplication } from "@/auth/candidate";
 import { readIdentity } from "@/auth/identity";
-import { isDev } from "@/env";
 import { agentConnection, type Connection } from "@/server/livekit";
 import { workflows } from "@/server/workflows";
 

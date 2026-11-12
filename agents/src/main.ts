@@ -2,7 +2,8 @@
  * Xhire's agent: one LiveKit worker for every task, each a voice call with a candidate. Web
  * dispatches it into a room with metadata naming the task.
  *
- *   pnpm agents dev     connects to LiveKit (LIVEKIT_URL) and waits for dispatches
+ *   pnpm agents dev     connects to the local LiveKit (ws://localhost:7880) and waits for dispatches
+ *   node dist/main.js start   in its container, connects to wss://livekit.xhire.net likewise
  */
 import { Agent as HttpsAgent } from "node:https";
 import { fileURLToPath } from "node:url";
@@ -35,6 +36,7 @@ import {
 	GEMINI_MODEL,
 	type GeminiThinking,
 	geminiVoiceName,
+	hosts,
 	LIVE_MODEL,
 	type LlmModel,
 	type Locale,
@@ -667,10 +669,16 @@ export default defineAgent({
 	},
 });
 
+/**
+ * The worker, on the environment's LiveKit server (@xhire/common, hosts) rather
+ * than LIVEKIT_URL's: the CLI takes the server from its --url or LIVEKIT_URL when given, neither of
+ * which we set, and from wsURL otherwise. Its key pair it still reads from the environment.
+ */
 cli.runApp(
 	new ServerOptions({
 		agent: fileURLToPath(import.meta.url),
 		agentName: AGENT_NAME,
 		numIdleProcesses: IDLE_PROCESSES,
+		wsURL: hosts().livekit,
 	}),
 );

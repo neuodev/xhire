@@ -1,8 +1,7 @@
+import { isDev } from "@xhire/common";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-
 import { Simulator } from "@/components/dev/pricing/simulator";
-import { isDev } from "@/env";
 
 export const metadata: Metadata = { title: "Pricing simulator" };
 

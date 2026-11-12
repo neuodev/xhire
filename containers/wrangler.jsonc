@@ -11,40 +11,26 @@
 	"compatibility_date": "2026-09-11",
 	"observability": { "enabled": true },
 
-	// Plain config; secrets (WORKER_CONTROLLER_TOKEN, TEMPORAL_API_KEY, CLOUDFLARE_API_TOKEN,
-	// APIFY_TOKEN, GITHUB_TOKEN, ANTHROPIC_API_KEY, CLERK_SECRET_KEY, STREAM_SECRET) go through
-	// `wrangler secret put`. Everything but WORKER_CONTROLLER_TOKEN is passed on to the engine.
-	// APP_URL and STREAM_URL are both web's Worker: the agent links jobs on it, and publishes to
-	// its live stream, with the STREAM_SECRET web has.
-	// TEMPORAL_ADDRESS, TEMPORAL_HTTP_URL, LIVEKIT_URL and REDIS_ADDRESS are the VPS's hosts
-	// (infra/), each behind nginx's TLS: TEMPORAL_ADDRESS must be TLS in front of Temporal's
-	// plaintext :7233, as the engine connects with TLS unless TEMPORAL_TLS is "false", which only
-	// the local stack sets.
-	// The account is the one holding the xhire.net zone; the database and the bucket are web's
-	// `xhire`. The engine reaches the database over Cloudflare's REST API (the token needs
-	// Workers AI Read and D1 Edit), and the bucket over R2's S3 API, with Egress's R2_S3_ENDPOINT
-	// and R2 keys: it reads the CVs, writes prompts and plans, and offloads Temporal payloads,
-	// cached in Egress's Redis (passed as REDIS_URL, built from REDIS_ADDRESS, REDIS_PASSWORD
-	// and REDIS_TLS).
+	// Where production reaches this Worker (@xhire/common's hosts.ts, `containers`): our agent wakes
+	// Egress on it. A custom domain, so Cloudflare makes its DNS record and certificate itself.
+	"routes": [{ "pattern": "containers.xhire.net", "custom_domain": true }],
+
+	// No vars: where every service is (LiveKit, Temporal, Redis, R2's S3 API, web), and the
+	// account, database and bucket, are written in @xhire/common's hosts.ts, picked by the
+	// environment (env(), from NODE_ENV, which wrangler writes in as it bundles): `wrangler deploy`
+	// is production, `wrangler dev` development.
 	//
-	// Egress (src/egress.ts) gets LIVEKIT_URL, REDIS_ADDRESS, REDIS_TLS, R2_S3_ENDPOINT and the
-	// secrets EGRESS_TOKEN (the agent's, for POST /egress), LIVEKIT_API_KEY, LIVEKIT_API_SECRET,
-	// REDIS_PASSWORD, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY (an R2 API token with Object Read
-	// & Write on `xhire`, for its S3 API). REDIS_ADDRESS is the VPS's Redis behind TLS, host:port.
-	// The engine gets LiveKit's too, to read the interviews' rooms and recordings.
-	"vars": {
-		"TEMPORAL_ADDRESS": "temporal.xhire.net:443",
-		"TEMPORAL_HTTP_URL": "https://temporal.xhire.net",
-		"CLOUDFLARE_ACCOUNT_ID": "71ff617ac9880739917258ea4cde751b",
-		"D1_DATABASE_ID": "2d45adc9-2496-4b3f-b501-8a7b380b3a5d",
-		"R2_BUCKET": "xhire",
-		"R2_S3_ENDPOINT": "https://71ff617ac9880739917258ea4cde751b.r2.cloudflarestorage.com",
-		"LIVEKIT_URL": "wss://livekit.xhire.net",
-		"REDIS_ADDRESS": "redis.xhire.net:6380",
-		"REDIS_TLS": "true",
-		"APP_URL": "https://xhire.net",
-		"STREAM_URL": "https://xhire.net"
-	},
+	// Only secrets are set, through `wrangler secret put` (locally .dev.vars):
+	//   WORKER_CONTROLLER_TOKEN  what Temporal's Worker Controller presents
+	//   EGRESS_TOKEN             what our agent presents to POST /egress
+	//   TEMPORAL_API_KEY, CLOUDFLARE_API_TOKEN (Workers AI Read, Email Sending Edit, D1 Edit),
+	//   APIFY_TOKEN, GITHUB_TOKEN, ANTHROPIC_API_KEY, CLERK_SECRET_KEY, STREAM_SECRET
+	//                            the engine's alone
+	//   LIVEKIT_API_KEY, LIVEKIT_API_SECRET, REDIS_PASSWORD, R2_ACCESS_KEY_ID,
+	//   R2_SECRET_ACCESS_KEY     Egress's and the engine's: the R2 pair is an API token with Object
+	//                            Read & Write on `xhire`, for its S3 API
+	// Every one but the two tokens is passed on to the container that needs it (src/container.ts,
+	// src/egress.ts).
 
 	// One entry per live Worker Deployment Version. Cloudflare fixes the image per
 	// container class, so a new build ID means a new entry here plus a redeploy of
@@ -145,9 +131,9 @@
 		// containers, as production runs it. The engine runs on this machine without this Worker,
 		// and its image sits in Cloudflare's registry, which wrangler would pull on start, so its
 		// classes are bound with no container: nothing local invokes them. Containers and Durable Objects
-		// are not inherited, so they are restated. Vars are not inherited either: every local value,
-		// plain or secret, comes from .dev.vars (.dev.vars.example, which ./start.sh copies and
-		// keeps filled in), so `vars` is empty to say none comes from here.
+		// are not inherited, so they are restated. There are no vars, here as above: every local
+		// secret comes from .dev.vars (.dev.vars.example, which ./start.sh copies and keeps filled
+		// in), and every address from @xhire/common's development hosts.
 		"local": {
 			"containers": [
 				{

@@ -8,20 +8,22 @@
  *   locale  ar or en. Default: ar
  */
 
-import { AGENT_NAME, AgentMetadataSchema } from "@xhire/common";
+import { AGENT_NAME, AgentMetadataSchema, hosts } from "@xhire/common";
 import { AccessToken, RoomAgentDispatch, RoomConfiguration } from "livekit-server-sdk";
 import { z } from "zod";
 
+/** LiveKit's page that joins any server with a token. */
 const TEST_PAGE = "https://meet.livekit.io/custom";
 
 process.loadEnvFile(new URL("../../agents/.env", import.meta.url));
-const livekit = z
-	.strictObject({ url: z.url(), apiKey: z.string().min(1), apiSecret: z.string().min(1) })
-	.parse({
-		url: process.env.LIVEKIT_URL,
-		apiKey: process.env.LIVEKIT_API_KEY,
-		apiSecret: process.env.LIVEKIT_API_SECRET,
-	});
+
+/** The environment's LiveKit server (@xhire/common, hosts), and the agent's key pair to sign with. */
+const livekit = {
+	url: hosts().livekit,
+	...z
+		.strictObject({ apiKey: z.string().min(1), apiSecret: z.string().min(1) })
+		.parse({ apiKey: process.env.LIVEKIT_API_KEY, apiSecret: process.env.LIVEKIT_API_SECRET }),
+};
 
 const [task = "screening-interview", locale = "ar"] = process.argv.slice(2);
 const metadata = AgentMetadataSchema.parse({ task, applicationId: crypto.randomUUID(), locale });

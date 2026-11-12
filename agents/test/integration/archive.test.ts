@@ -65,8 +65,11 @@ describe("a call's record", () => {
 	});
 });
 
-it("logs a file it cannot store when the bucket does not answer, and the call goes on", async () => {
-	vi.stubEnv("R2_S3_ENDPOINT", "http://127.0.0.1:9");
+it("logs a file it cannot store when the bucket refuses it, and the call goes on", async () => {
+	/** R2's own bucket, with keys it does not know. */
+	vi.stubEnv("NODE_ENV", "production");
+	vi.stubEnv("R2_ACCESS_KEY_ID", "not-a-key");
+	vi.stubEnv("R2_SECRET_ACCESS_KEY", "not-a-secret");
 	const error = vi.spyOn(log(), "error");
 	const { buildCallArchive, buildCallFolder } = await freshArchive();
 	const folder = buildCallFolder({

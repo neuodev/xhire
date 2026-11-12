@@ -1,14 +1,14 @@
 import "server-only";
 
-import { route } from "@xhire/common";
-import { z } from "zod";
+import { hosts, route } from "@xhire/common";
 
 /**
- * This app's public origin, from APP_URL: https://xhire.net in production, http://localhost:3000
- * locally. Throws when APP_URL is missing or not an http(s) URL.
+ * This app's public origin, by the environment (@xhire/common, hosts.ts):
+ *   next build (production) → https://xhire.net
+ *   next dev                → http://localhost:3000
  */
 export function appOrigin(): string {
-	return z.url({ protocol: /^https?$/ }).parse(process.env.APP_URL);
+	return hosts().app;
 }
 
 /** The public link to a job, xhire.net/<code>, which the recruiter shares with candidates. */

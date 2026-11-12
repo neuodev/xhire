@@ -22,6 +22,8 @@ const PHOTO = "https://media.licdn.com/photo.jpg";
 /** The CV the candidate applied with, which LinkedIn is compared with. */
 const cv = document("Sara Ahmed\nSenior Backend Engineer at Paymob, 2022 to present");
 
+vi.mock("@aws-sdk/client-s3", () => import("@test/s3"));
+
 /** The local bucket the text Clef reads is kept in. */
 const { text, stubEnv } = await localBucket("xhire");
 
@@ -76,7 +78,6 @@ function asked(sent: readonly Sent[]) {
 
 beforeEach(() => {
 	vi.stubEnv("APIFY_TOKEN", "apify-token");
-	vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "account");
 	vi.stubEnv("CLOUDFLARE_API_TOKEN", "cloudflare-token");
 	stubEnv();
 });

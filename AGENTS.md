@@ -15,8 +15,7 @@ A pnpm + turbo monorepo, linted and formatted by Biome. Each workspace name is a
 - `web`: Next.js on Cloudflare via OpenNext. The landing page and the dashboard, with its own server-side
   logic (auth, CRUD on D1, validation), starting engine workflows and reading their results.
 - `agents`: our real-time LiveKit agents (`agents-js`), one folder each under `src/`: the
-  job-creation agent first, the interviewer later. Ships as a Cloudflare container image
-  (`agents/Dockerfile`), which `containers` starts on demand.
+  job-creation agent first, the interviewer later. A Cloudflare container `containers` starts.
 - `containers`: Cloudflare Worker (`xhire-containers`) that starts our containers on demand: the
   engine's when Temporal's Worker Controller asks for one, and an interview's LiveKit Egress when
   our agent does, in local Docker during development.
@@ -100,6 +99,9 @@ entry in the root `package.json` scripts.
 
 ## Backend
 
+- **Addresses are code:** services' URLs and our Cloudflare account, D1 and bucket live in
+  `packages/common/src/hosts.ts`, per environment (`hosts()`, by `env()`: localhost in development,
+  `*.xhire.net` in production). Environment variables hold only secrets.
 - **Temporal:** minimise workflow queries. A query is answered by a workflow worker, which replays
   the run's history when it is not cached: its cost grows with the run, and it takes the worker slots
   that move workflows forward. Read state where it is written instead: D1, which activities update,
@@ -144,7 +146,7 @@ entry in the root `package.json` scripts.
 
 - Import local modules through `@/` with no extension: `@/config`, not `./config.js`.
 - A single-statement `if` goes on one line, without braces:
-  `if (!value) throw new Error("TEMPORAL_ADDRESS must be set");`
+  `if (!value) throw new Error("TEMPORAL_API_KEY must be set");`
 - A condition never does the work it tests. A call that changes something or is awaited goes into a
   `const` named for what it answers, and the `if` or ternary reads that name:
   `const applied = state.apply(signal, payload); if (!applied) log.info(…);`, never

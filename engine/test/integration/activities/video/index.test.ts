@@ -22,6 +22,8 @@ import { FPS, TimelineSchema } from "@/video/timeline";
 
 const execFileAsync = promisify(execFile);
 
+vi.mock("@aws-sdk/client-s3", () => import("@test/s3"));
+
 /** The local bucket the engine reads and writes, set before the first read. */
 const { put, bytes, text, stubEnv } = await localBucket("xhire");
 

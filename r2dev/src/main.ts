@@ -2,15 +2,16 @@
  * r2dev: the local stack's R2, over the S3 API. It stores into, and reads from, the very files
  * `pnpm web dev` keeps its local bucket in, so what LiveKit Egress uploads (interview
  * recordings) is in the same `xhire` bucket web's Worker and the engine use. In production,
- * R2's own S3 API takes its place. Its settings, all required:
+ * R2's own S3 API takes its place. It serves the one bucket every workspace uses (@xhire/common,
+ * CLOUDFLARE.bucket: xhire), and its settings, both required, say where:
  *
  *   R2_DIR     the state's r2/ folder (web/.wrangler/state/v3/r2, mounted into the container)
- *   R2_BUCKET  the bucket's name, as web's wrangler.jsonc binds it: xhire
  *   PORT       the port it answers on: 9100 in docker-compose.yml; 0 for any free one
  */
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { CLOUDFLARE } from "@xhire/common";
 import { z } from "zod";
 
 import { Bucket } from "@/bucket";
@@ -20,14 +21,18 @@ import { Uploads } from "@/uploads";
 /** The highest TCP port. */
 const MAX_PORT = 65_535;
 
-const settings = z
-	.strictObject({
-		dir: z.string().min(1),
-		name: z.string().min(1),
-		port: z.coerce.number().int().min(0).max(MAX_PORT),
-	})
-	.parse({ dir: process.env.R2_DIR, name: process.env.R2_BUCKET, port: process.env.PORT });
+/** Where it serves the bucket from: its state's folder, the bucket's name, and its port. */
+const settings = {
+	name: CLOUDFLARE.bucket,
+	...z
+		.strictObject({
+			dir: z.string().min(1),
+			port: z.coerce.number().int().min(0).max(MAX_PORT),
+		})
+		.parse({ dir: process.env.R2_DIR, port: process.env.PORT }),
+};
 
+/** The S3 API over the bucket's files, with multipart uploads staged in the system's temp folder. */
 const serve = s3({
 	bucket: new Bucket(settings),
 	name: settings.name,
@@ -43,6 +48,7 @@ export const server = createServer((request, response) => {
 	void serve(request, response);
 });
 
+/** Starts serving, saying where from: "r2dev serves /r2 (xhire) at {"port":9100,…}". */
 server.listen(settings.port, () =>
 	console.log(
 		`r2dev serves ${settings.dir} (${settings.name}) at ${JSON.stringify(server.address())}`,

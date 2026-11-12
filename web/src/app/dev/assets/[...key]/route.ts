@@ -1,4 +1,4 @@
-import { isDev } from "@/env";
+import { isDev } from "@xhire/common";
 import { publicBucket } from "@/server/bucket";
 
 /**

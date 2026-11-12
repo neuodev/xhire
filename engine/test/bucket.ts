@@ -2,6 +2,13 @@ import { createServer, type IncomingMessage } from "node:http";
 import { vi } from "vitest";
 
 /**
+ * The environment variable stubEnv names the bucket's endpoint in, for s3.ts's client: a test's
+ * own, not one of the engine's settings, so vi.unstubAllEnvs clears it, and a client made in a
+ * module loaded afresh (vi.resetModules) still finds it.
+ */
+export const BUCKET_ENDPOINT_ENV = "TEST_BUCKET_ENDPOINT";
+
+/**
  * A bucket for tests that read and write R2 (clients/r2.ts): a small S3 server, in memory, in
  * the test's own process, answering the calls the engine makes, as r2dev and R2 answer them:
  * PUT and GET of an object, path style (/<bucket>/<key>), S3's NoSuchKey for a key it does not
@@ -9,10 +16,12 @@ import { vi } from "vitest";
  * over HTTP, as it reaches R2.
  *
  * `put` stores an object as web would upload it; `text` reads one back as text, such as a
- * prompt the engine stored, and `bytes` as it is, such as a zip; `stubEnv` points the engine's
- * settings at it; `fail` makes every request answer an error status, as a bucket refusing the keys
- * would.
+ * prompt the engine stored, and `bytes` as it is, such as a zip; `stubEnv` gives the engine R2's
+ * keys and points every S3 client made from then on at it (s3.ts, which the test mocks the SDK
+ * with, as the engine's settings name r2dev's endpoint); `fail` makes every request answer an
+ * error status, as a bucket refusing the keys would.
  *
+ *   vi.mock("@aws-sdk/client-s3", () => import("@test/s3"));
  *   const { put, text, stubEnv } = await localBucket("xhire");
  *   beforeAll(stubEnv);
  *   put("cvs/user_2Z…/cv.pdf", pdf({ pages: [["Sara Ahmed"]] }));
@@ -78,10 +87,9 @@ export async function localBucket(
 		},
 		bytes: (key) => objects.get(key) ?? null,
 		stubEnv: () => {
-			vi.stubEnv("R2_S3_ENDPOINT", endpoint);
+			vi.stubEnv(BUCKET_ENDPOINT_ENV, endpoint);
 			vi.stubEnv("R2_ACCESS_KEY_ID", "devkey");
 			vi.stubEnv("R2_SECRET_ACCESS_KEY", "secret");
-			vi.stubEnv("R2_BUCKET", bucket);
 		},
 		fail: (status) => {
 			failing = status;

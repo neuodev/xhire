@@ -6,6 +6,7 @@ import {
 	ApplicationIdSchema,
 	asUserId,
 	cached,
+	isDev,
 	JobIdSchema,
 	type OrgId,
 	type RetryPolicy,
@@ -18,7 +19,6 @@ import { z } from "zod";
 
 import { requireCandidate } from "@/auth/candidate";
 import { firstOrganization, requireRecruiter } from "@/auth/recruiter";
-import { isDev } from "@/env";
 
 /**
  * Development only: the command palette's "Sign in as …" commands (components/dev/commands.tsx),

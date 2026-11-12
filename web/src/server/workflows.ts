@@ -1,27 +1,24 @@
 import "server-only";
 
+import { hosts } from "@xhire/common";
 import { Workflows } from "@xhire/workflows/client";
 import { z } from "zod";
 
 /**
- * Where web reaches Temporal's HTTP API, from the environment:
- *
- *   TEMPORAL_HTTP_URL  the frontend's HTTP API: http://localhost:7243 locally
- *   TEMPORAL_API_KEY   the JWT the server requires (scripts/src/temporal-token.ts)
+ * The JWT Temporal's server requires (scripts/src/temporal-token.ts), from TEMPORAL_API_KEY.
+ * Where its HTTP API is comes with the environment (@xhire/common, hosts.ts):
+ * https://temporal.xhire.net, or http://localhost:7243 locally.
  */
-const ConnectionSchema = z.strictObject({
-	url: z.url({ protocol: /^https?$/ }),
-	apiKey: z.string().min(1),
-});
+const CredentialsSchema = z.strictObject({ apiKey: z.string().min(1) });
 
 /**
  * Web's client for the engine's workflows (see packages/workflows). It holds no connection, so
  * one is made per call.
  */
 export function workflows(): Workflows {
-	const connection = ConnectionSchema.parse({
-		url: process.env.TEMPORAL_HTTP_URL,
-		apiKey: process.env.TEMPORAL_API_KEY,
+	const credentials = CredentialsSchema.parse({ apiKey: process.env.TEMPORAL_API_KEY });
+	return new Workflows({
+		url: hosts().temporal.http,
+		apiKey: credentials.apiKey,
 	});
-	return new Workflows(connection);
 }

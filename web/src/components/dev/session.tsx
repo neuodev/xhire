@@ -1,7 +1,7 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import type { SessionId } from "@xhire/common";
+import { isDev, type SessionId } from "@xhire/common";
 import { X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -23,7 +23,6 @@ import {
 	useLoaded,
 } from "@/components/dev/inspector";
 import { FoldAll, Json, useFold } from "@/components/dev/json";
-import { isDev } from "@/env";
 import { type AgentInspection, inspectAgent } from "@/server/agent";
 
 /**

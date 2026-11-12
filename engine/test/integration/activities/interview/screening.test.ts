@@ -28,6 +28,8 @@ import {
  * code, with only Clef stood in for at `fetch`.
  */
 
+vi.mock("@aws-sdk/client-s3", () => import("@test/s3"));
+
 const bucket = await localBucket("xhire");
 
 /** When the candidate was invited, and when it runs out, in ms since the epoch. */
@@ -105,7 +107,6 @@ beforeAll(() => {
 
 beforeEach(() => {
 	memoryDb();
-	vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "abc123");
 	vi.stubEnv("CLOUDFLARE_API_TOKEN", "cf_test");
 });
 

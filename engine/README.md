@@ -62,8 +62,8 @@ to `build.json` (newest first, with what it changes for in-flight workflows) and
 at it, then:
 
 ```sh
-CLOUDFLARE_ACCOUNT_ID=... pnpm engine image:build
-CLOUDFLARE_ACCOUNT_ID=... pnpm engine image:push
+pnpm engine image:build
+pnpm engine image:push    # needs CLOUDFLARE_API_TOKEN, or `wrangler login`
 ```
 
 and follow the rest of the procedure in `containers/wrangler.jsonc`. Bump the build ID whenever

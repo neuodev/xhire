@@ -2,9 +2,7 @@
  * How a published post reaches its reader: which of its languages they read, whether it is
  * public yet, and where its images are. Used on the server and in the browser alike.
  */
-import { LOCALES, type Locale } from "@xhire/common";
-
-import { isDev } from "@/env";
+import { isDev, LOCALES, type Locale } from "@xhire/common";
 
 /** The public xhire-assets bucket's address, where every image a post shows is served from. */
 export const ASSETS_ORIGIN = "https://assets.xhire.net";

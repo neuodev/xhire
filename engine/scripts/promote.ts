@@ -26,9 +26,9 @@ const INTERVAL_MS = 1_000;
 const DEADLINE = Date.now() + TIMEOUT_MS;
 
 /** The connection to the local server. */
-const temporal = config.temporal.grpc();
+const temporal = config.temporal();
 const connection = await Connection.connect({
-	address: temporal.address,
+	address: temporal.grpc,
 	apiKey: temporal.apiKey,
 	tls: temporal.tls,
 });

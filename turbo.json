@@ -153,12 +153,11 @@
 			"cache": false
 		},
 		"image:build": {
-			"cache": false,
-			"passThroughEnv": ["CLOUDFLARE_ACCOUNT_ID"]
+			"cache": false
 		},
 		"image:push": {
 			"cache": false,
-			"passThroughEnv": ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN"]
+			"passThroughEnv": ["CLOUDFLARE_API_TOKEN"]
 		},
 		"dev:promote": {
 			"dependsOn": ["^build"],
