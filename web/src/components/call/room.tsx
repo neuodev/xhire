@@ -183,9 +183,12 @@ function CallPane({ clock, buttons }: { clock: ClockReading | null; buttons: Cal
  * component of its own, drawing nothing, so the agent's and the connection's changes it reads
  * redraw only it, not the room.
  *
+ * LiveKit reports the agent `failed` as soon as it leaves the room, so `failed` means it never
+ * came only while it has not joined yet; once it has, leaving is a drop like any other.
+ *
  *   connected, then not; the agent in the room, then not → dropped
- *   dropped, the interview ended → finished;  the agent never joined → unavailable
- *   dropped otherwise → failed
+ *   dropped, the interview ended → finished;  the agent failed before it joined → unavailable
+ *   dropped otherwise (the agent leaving with no word of the end) → failed
  */
 function EndOnDrop({
 	end,
@@ -198,7 +201,7 @@ function EndOnDrop({
 	const agent = useLive("agent");
 	const connected = useEver(connection.open);
 	const agentJoined = useEver(agent.joined);
-	const unavailable = agent.state === "failed";
+	const unavailable = agent.state === "failed" && !agentJoined;
 	const dropped = (connected && !connection.open) || (agentJoined && !agent.joined);
 	const finished = ended !== null;
 

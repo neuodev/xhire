@@ -40,7 +40,8 @@ import {
 
 /**
  * The agent's state, as LiveKit's agents report it: `connecting` until it is in the room, then
- * `listening`, `thinking` and `speaking` as it works, and `failed` when it never joined.
+ * `listening`, `thinking` and `speaking` as it works, and `failed` when it never joined, or once
+ * it left.
  */
 export type AgentState =
 	| "disconnected"

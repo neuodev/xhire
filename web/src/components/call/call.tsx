@@ -29,8 +29,11 @@ import type { JoinAnswer } from "@/server/calls";
  */
 export type Ending = "finished" | "left" | "failed" | "unavailable" | "paused";
 
-/** Where the call is: before joining, in it, or out of it, and why. */
-type Stage = "lobby" | "in-call" | "filled" | Ending;
+/**
+ * Where the call is: before joining, in it, or out of it, and why; or `closed`, on its way to the
+ * page a call with `afterCall` goes to once it ends, drawing nothing meanwhile.
+ */
+type Stage = "lobby" | "in-call" | "filled" | "closed" | Ending;
 
 /** Milliseconds in a second. */
 const MS_PER_SECOND = 1000;
@@ -58,6 +61,7 @@ export function Call({
 	progress,
 	topics = true,
 	back,
+	afterCall,
 	userAgent,
 	panel,
 }: {
@@ -67,6 +71,11 @@ export function Call({
 	progress: InterviewProgress | null;
 	topics?: boolean;
 	back: string;
+	/**
+	 * Where the call goes once it ends, however it ended, instead of its ending's screen: a test
+	 * call's steps. None for an interview, whose endings each say their own.
+	 */
+	afterCall?: string;
 	userAgent: string | null;
 	panel: Panel | null;
 }) {
@@ -136,11 +145,18 @@ export function Call({
 		return Math.round((Date.now() - joinedAt.current) / MS_PER_SECOND);
 	}
 
-	/** Ends the call, leaving the room screen first, so closing the connection does not read as a drop. */
+	/**
+	 * Ends the call, leaving the room screen first, so closing the connection does not read as a
+	 * drop: to the ending's own screen, or, for a call with `afterCall`, to that page, whatever the
+	 * ending.
+	 *   an interview the agent finished → "The interview is over…"
+	 *   a test call, however it ended   → its steps (?call=5d1c…)
+	 */
 	async function end(ending: Ending) {
-		setStage(ending);
+		setStage(readEndStage(ending, afterCall));
 		trackEnding(ending);
 		await session.end();
+		if (afterCall !== undefined) router.push(afterCall);
 	}
 
 	/**
@@ -182,6 +198,16 @@ export function Call({
 			/>
 		</div>
 	);
+}
+
+/**
+ * The stage a call ends in: its ending's own, or `closed` on the way to `afterCall`:
+ *   "finished", no afterCall   → "finished"
+ *   "unavailable", "?call=5d1c" → "closed"
+ */
+function readEndStage(ending: Ending, afterCall: string | undefined): Stage {
+	if (afterCall === undefined) return ending;
+	return "closed";
 }
 
 /** The screen for the call's stage. Rejoining goes through the lobby, so the devices are checked again. */
@@ -234,6 +260,7 @@ function Screen({
 				</LiveKitCall>
 			</SessionProvider>
 		);
+	if (stage === "closed") return null;
 	if (stage === "finished" || stage === "filled") return <Over message={t(stage)} back={back} />;
 	if (stage === "lobby")
 		return (

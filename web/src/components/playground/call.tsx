@@ -82,6 +82,8 @@ function TestCall({
 	userAgent: string | null;
 }) {
 	const t = useTranslations("admin.playground.call");
+	/** The call's steps, where it goes once it ends however it ended, or the tester leaves it. */
+	const steps = route("adminPlaygroundCall", {}, { query: { call: id } });
 	return (
 		<FullScreen>
 			<Call
@@ -89,7 +91,8 @@ function TestCall({
 				connect={(voice) => connect(id, voice)}
 				title={t("title")}
 				progress={null}
-				back={route("adminPlaygroundCall", {}, { query: { call: id } })}
+				back={steps}
+				afterCall={steps}
 				userAgent={userAgent}
 				panel={null}
 			/>
