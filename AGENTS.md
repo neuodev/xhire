@@ -15,7 +15,8 @@ A pnpm + turbo monorepo, linted and formatted by Biome. Each workspace name is a
 - `web`: Next.js on Cloudflare via OpenNext. The landing page and the dashboard, with its own server-side
   logic (auth, CRUD on D1, validation), starting engine workflows and reading their results.
 - `agents`: our real-time LiveKit agents (`agents-js`), one folder each under `src/`: the
-  job-creation agent first, the interviewer later. Runs on the VPS next to LiveKit.
+  job-creation agent first, the interviewer later. Ships as a Cloudflare container image
+  (`agents/Dockerfile`), which `containers` starts on demand.
 - `containers`: Cloudflare Worker (`xhire-containers`) that starts our containers on demand: the
   engine's when Temporal's Worker Controller asks for one, and an interview's LiveKit Egress when
   our agent does, in local Docker during development.

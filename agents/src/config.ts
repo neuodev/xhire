@@ -3,8 +3,9 @@ import { once } from "@xhire/common";
 import { z } from "zod";
 
 /**
- * Locally the settings come from agents/.env (see .env.example); on the VPS they are real
- * environment variables. loadEnvFile never overwrites a variable that is already set, so a
+ * Locally the settings come from agents/.env (see .env.example); in production they are its
+ * container's environment variables (agents/Dockerfile), which the containers Worker sets as it
+ * starts it. loadEnvFile never overwrites a variable that is already set, so a
  * real environment variable wins over the file. It runs when this module is first imported,
  * before main.ts starts LiveKit's CLI, which reads its own settings (LIVEKIT_URL and its key
  * pair) from the environment.

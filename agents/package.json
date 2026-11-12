@@ -1,5 +1,6 @@
 {
 	"name": "@xhire/agents",
+	"version": "1.0.0",
 	"private": true,
 	"type": "module",
 	"scripts": {
@@ -7,6 +8,8 @@
 		"clean": "rm -rf dist coverage .turbo",
 		"dev": "tsx src/main.ts dev",
 		"start": "node dist/main.js start",
+		"image:build": "docker build --platform linux/amd64 -f Dockerfile -t registry.cloudflare.com/$CLOUDFLARE_ACCOUNT_ID/agents:$npm_package_version ..",
+		"image:push": "pnpm --dir ../containers exec wrangler containers push registry.cloudflare.com/$CLOUDFLARE_ACCOUNT_ID/agents:$npm_package_version",
 		"typecheck": "tsc --noEmit && tsc --noEmit -p test",
 		"test": "vitest run --coverage --project unit --coverage.reportsDirectory=coverage/unit && vitest run --coverage --project integration --coverage.reportsDirectory=coverage/integration && vitest run --coverage --project e2e --coverage.reportsDirectory=coverage/e2e"
 	},
