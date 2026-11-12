@@ -84,7 +84,9 @@ function LanguageSelect({
 		const known = languageOf(id);
 		return known === null ? [] : [{ value: id, label: known.label }];
 	});
-	return <Select value={language} options={options} onChange={onPick} aria-label={t("language")} />;
+	return (
+		<Select value={language} options={options} onChange={onPick} aria-label={t("language")} fit />
+	);
 }
 
 /** The solution, its math set: its lines while it loads, or why it could not. */

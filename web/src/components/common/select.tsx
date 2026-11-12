@@ -57,7 +57,10 @@ type Props = {
 	"aria-label"?: string;
 	/** The trigger's analytics id, as `data-track` (choose-theme). */
 	track?: string;
-	/** Widens the menu to fit long options, such as device names, up to 20rem. */
+	/**
+	 * Sizes the menu to its options, at least its field's width and up to 20rem, instead of at
+	 * least 192px: narrow for short ones ("Java"), wide for long ones (device names).
+	 */
 	fit?: boolean;
 };
 
@@ -340,7 +343,7 @@ export const menuSurface =
  */
 export const menuPopup = `${menuSurface} w-(--anchor-width) min-w-48`;
 
-/** The menu for `fit`: at least as wide as its field, and wider for long options, up to 20rem. */
+/** The menu for `fit`: as wide as its options, at least its field's width, up to 20rem. */
 export const fittedPopup = `${menuSurface} w-max min-w-(--anchor-width) max-w-[min(20rem,var(--available-width))]`;
 
 /**
