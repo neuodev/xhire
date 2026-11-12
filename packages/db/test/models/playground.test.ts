@@ -91,6 +91,39 @@ describe("Playground", () => {
 		await expect(playground.fail({ id: call.id, failure: "" })).rejects.toThrow();
 	});
 
+	it("pages the calls the latest first, ties by id, each page after the last one's cursor", async () => {
+		const ids = ["1", "2", "3"].map((digit) =>
+			PlaygroundCallIdSchema.parse(`00000000-0000-4000-8000-00000000000${digit}`),
+		);
+		const [first, second, third] = ids;
+		if (first === undefined || second === undefined || third === undefined) throw new Error("ids");
+		/** Later than every call the other tests made (at 1,000 ms), so these three lead the list. */
+		await playground.create({ ...newCall(), id: first, createdAt: 5_000 });
+		await playground.create({ ...newCall(), id: second, createdAt: 9_000 });
+		await playground.create({ ...newCall(), id: third, createdAt: 9_000 });
+
+		const top = await playground.page({ limit: 2, after: null });
+		expect(top.items.map((call) => call.id)).toEqual([second, third]);
+		const next = await playground.page({ limit: 1, after: top.next });
+		expect(next.items.map((call) => call.id)).toEqual([first]);
+		const all = await playground.page({ limit: 100, after: null });
+		expect(all.next).toBeNull();
+	});
+
+	it("deletes a call, and changes nothing when it is gone already", async () => {
+		const call = newCall();
+		await playground.create(call);
+		await playground.delete(call.id);
+		expect(await playground.byId(call.id)).toBeNull();
+		await expect(playground.delete(call.id)).resolves.toBeUndefined();
+	});
+
+	it("refuses a cursor that is not this list's", async () => {
+		await expect(playground.page({ limit: 2, after: "nope" })).rejects.toThrow(
+			"Not a cursor of this list",
+		);
+	});
+
 	it("fails a row whose voice is not a setup", async () => {
 		const call = newCall();
 		await playground.create(call);
