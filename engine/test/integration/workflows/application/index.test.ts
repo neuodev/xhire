@@ -745,6 +745,7 @@ function stub(overrides: Partial<Activities> = {}) {
 		awaitRecordings: async () => {},
 		planVideo: async () => SEGMENTS,
 		storeSlate: async () => {},
+		storeUserSlate: async () => {},
 		renderSegment: async () => {},
 		renderAudio: async () => {},
 		composeVideo: async () => {},

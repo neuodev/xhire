@@ -1,16 +1,17 @@
 /**
- * The activities that build an interview's final video, each one step of the application workflow,
- * each writing one object under a key the interview's folder fixes, so a retry overwrites what the
- * last attempt wrote. They pass keys, never media; the media goes through a temporary folder, deleted
- * after each.
+ * The activities that build a call's final video, each one step of a workflow: an interview's, in the
+ * application workflow, or an admin's playground call's, in the playground workflow. Each writes one
+ * object under a key the call's folder fixes, so a retry overwrites what the last attempt wrote. They
+ * pass keys, never media; the media goes through a temporary folder, deleted after each.
  *
- *   planVideo → storeSlate → renderSegment, for each segment → renderAudio → composeVideo
+ *   planVideo → storeSlate (an interview) or storeUserSlate (a playground call)
+ *   → renderSegment, for each segment → renderAudio → composeVideo
  */
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { ApplicationFailure, Context, log } from "@temporalio/activity";
-import { type ApplicationId, safe, storage } from "@xhire/common";
+import { type ApplicationId, safe, storage, type UserId } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { z } from "zod";
 
@@ -175,8 +176,9 @@ async function readPhoto(url: string): Promise<string | null> {
 }
 
 /**
- * Keeps the picture for where the candidate's camera is off, from their Clerk profile. A deleted
- * account's shows a plain circle and no name; a photo in a format SVG cannot hold, a plain circle.
+ * Keeps the picture for where the candidate's camera is off, from their Clerk profile, as
+ * storeUserSlate does for the person who applied:
+ *   { applicationId: "0b6f…", folder } → the slate of the application's user, at …/slate.svg
  */
 export async function storeSlate({
 	applicationId,
@@ -188,7 +190,23 @@ export async function storeSlate({
 	const application = await models.applications.byId(applicationId);
 	if (application === null)
 		throw ApplicationFailure.nonRetryable(`No application ${applicationId}`, "ApplicationNotFound");
-	const profile = await readProfile(application.userId);
+	await storeUserSlate({ userId: application.userId, folder });
+}
+
+/**
+ * Keeps the picture for where a person's camera is off, from their Clerk profile: a candidate's in an
+ * interview, a member of our team's in a playground call. A deleted account's shows a plain circle and
+ * no name; a photo in a format SVG cannot hold, a plain circle.
+ *   { userId: "user_2Z…", folder: "playground/calls/5d1c…" } → playground/calls/5d1c…/slate.svg
+ */
+export async function storeUserSlate({
+	userId,
+	folder,
+}: {
+	userId: UserId;
+	folder: string;
+}): Promise<void> {
+	const profile = await readProfile(userId);
 	const photo = profile.imageUrl === null ? null : await readPhoto(profile.imageUrl);
 	const slate = await buildSlate({ name: profile.name, photo });
 	await putObject({

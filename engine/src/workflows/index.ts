@@ -20,6 +20,7 @@ import type * as activities from "@/activities";
 export { agent } from "@/workflows/agent";
 export { application } from "@/workflows/application";
 export { job } from "@/workflows/job";
+export { playground } from "@/workflows/playground";
 
 /**
  * Temporal refuses to schedule an activity with no timeout: a lost worker would otherwise

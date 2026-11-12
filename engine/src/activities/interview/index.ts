@@ -9,7 +9,7 @@ import type { Applicant } from "@/activities/application";
 import { readPdf } from "@/activities/cv/pdf";
 import { type StagePage, sendStageEmail } from "@/activities/email";
 import { answerOf, type ClaudeRequest, outputFormat, received, send } from "@/clients/anthropic";
-import { countActiveRecordings } from "@/clients/livekit";
+import { countActiveRecordings, type RoomId } from "@/clients/livekit";
 import { getObject, putObject } from "@/clients/r2";
 import {
 	type Feedback,
@@ -340,13 +340,14 @@ export async function endInterview(ended: {
 }
 
 /**
- * Waits for every recording of the interview's call to end, each in its own file by then. Throws the
- * retryable RecordingsPending while any runs: the activity's retry policy is the poll.
+ * Waits for every recording of the call in this room to end, each in its own file by then: an
+ * interview's, or a playground call's (the playground workflow). Throws the retryable
+ * RecordingsPending while any runs: the activity's retry policy is the poll.
  *
  *   2 still uploading → RecordingsPending, tried again
  *   none              → returns
  */
-export async function awaitRecordings(id: InterviewId): Promise<void> {
+export async function awaitRecordings(id: RoomId): Promise<void> {
 	const active = await countActiveRecordings(id);
 	if (active > 0)
 		throw ApplicationFailure.retryable(`${active} recordings of ${id} run`, "RecordingsPending");
