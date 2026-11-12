@@ -1,10 +1,10 @@
-import { auth } from "@clerk/nextjs/server";
-import { asUserId, route } from "@xhire/common";
+import { route } from "@xhire/common";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
 import { hasEarlyAccess } from "@/auth/access";
+import { auth } from "@/auth/session";
 import { Join } from "@/components/join/join";
 
 /**
@@ -34,9 +34,9 @@ export default async function JoinPage() {
  * has it goes on to their jobs.
  */
 async function isWaiting(): Promise<boolean> {
-	const { userId, orgId } = await auth();
-	if (!userId || !orgId) return false;
-	const user = asUserId(userId);
-	if (await hasEarlyAccess(user)) redirect(route("rJobs"));
+	const session = await auth();
+	if (session === null || session.orgId === null) return false;
+	const admitted = await hasEarlyAccess(session.userId);
+	if (admitted) redirect(route("rJobs"));
 	return true;
 }

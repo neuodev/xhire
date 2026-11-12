@@ -16,10 +16,12 @@ import { Posts } from "@/models/posts";
 import { Questions } from "@/models/questions";
 import { Rounds } from "@/models/rounds";
 import { Scores } from "@/models/scores";
+import { Sessions } from "@/models/sessions";
 import { Skills } from "@/models/skills";
 import { Summaries } from "@/models/summaries";
 import { Transactions } from "@/models/transactions";
 import { Usage } from "@/models/usage";
+import { Users } from "@/models/users";
 import { Vault } from "@/models/vault";
 import { Waitlist } from "@/models/waitlist";
 
@@ -53,10 +55,12 @@ export {
 	Questions,
 	Rounds,
 	Scores,
+	Sessions,
 	Skills,
 	Summaries,
 	Transactions,
 	Usage,
+	Users,
 	Vault,
 	Waitlist,
 };
@@ -81,9 +85,11 @@ export const models = {
 	questions: new Questions(),
 	rounds: new Rounds(),
 	scores: new Scores(),
+	sessions: new Sessions(),
 	skills: new Skills(),
 	summaries: new Summaries(),
 	transactions: new Transactions(),
+	users: new Users(),
 	usage: new Usage(),
 	vault: new Vault(),
 	waitlist: new Waitlist(),

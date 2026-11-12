@@ -16,9 +16,16 @@ import { addCv, removeCv, saveProfileField } from "@/server/candidates";
 /**
  * The candidate's profile on their profile page: the fields they filled in at onboarding, as
  * Linear's account profile, a settings row each (ProfileFields' settings layout), each saving
- * itself a moment after it changes (see useAutosave), with no form and no Save button.
+ * itself a moment after it changes (see useAutosave), with no form and no Save button. `photo` is
+ * their photo's key, null for none.
  */
-export function ProfileEditor({ defaults }: { defaults: ProfileForm }) {
+export function ProfileEditor({
+	defaults,
+	photo,
+}: {
+	defaults: ProfileForm;
+	photo: string | null;
+}) {
 	const fields: ProfileFieldStates = {
 		firstName: useProfileField("firstName", defaults.firstName),
 		lastName: useProfileField("lastName", defaults.lastName),
@@ -30,7 +37,7 @@ export function ProfileEditor({ defaults }: { defaults: ProfileForm }) {
 		linkedin: useProfileField("linkedin", defaults.linkedin),
 		portfolio: useProfileField("portfolio", defaults.portfolio),
 	};
-	return <ProfileFields fields={fields} layout="settings" />;
+	return <ProfileFields fields={fields} photo={photo} layout="settings" />;
 }
 
 /**

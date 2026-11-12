@@ -1,6 +1,6 @@
 /**
- * A candidate's photo, round, as DESIGN.md's user avatar (§7): edged with a 0.5px ring rather
- * than a border, so it stays light at the 18px of a list's line as at a profile's 32px.
+ * Someone's photo, round, as DESIGN.md's user avatar (§7): edged with a 0.5px ring rather than a
+ * border, so it stays light at the 18px of a list's line as at a profile's 32px.
  */
 
 import { cx } from "class-variance-authority";
@@ -16,21 +16,21 @@ const avatar = "shrink-0 rounded-full object-cover shadow-card";
 const ICON_SHARE = 2 / 3;
 
 /**
- * A candidate's Clerk photo, `size` px across, or a person icon for a deleted account.
+ * Someone's photo, `size` px across, or a person icon for one with no photo or a deleted account.
  * Decorative: their name sits beside it.
  */
 export function Avatar({ person, size }: { person: Person | null; size: number }) {
-	if (person === null) return <NoPhoto size={size} />;
+	if (person === null || person.imageUrl === null) return <EmptyAvatar size={size} />;
 	return (
 		<Image src={person.imageUrl} alt="" width={size} height={size} unoptimized className={avatar} />
 	);
 }
 
 /**
- * A grey person icon in a deleted account's photo's place, as large as a photo would be, as the
- * call's camera tile shows a missing face.
+ * A grey person icon in a missing photo's place, as large as a photo would be, as the call's
+ * camera tile shows a missing face.
  */
-function NoPhoto({ size }: { size: number }) {
+export function EmptyAvatar({ size }: { size: number }) {
 	return (
 		<span
 			style={{ width: size, height: size }}

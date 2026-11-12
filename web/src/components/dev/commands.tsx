@@ -3,7 +3,8 @@
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { Dialog } from "@base-ui/react/dialog";
-import { useAuth } from "@clerk/nextjs";
+import { route } from "@xhire/common";
+import type { User } from "@xhire/db/schemas";
 import { Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
@@ -16,6 +17,8 @@ import {
 	useState,
 } from "react";
 import { toast } from "sonner";
+
+import { signOut } from "@/auth/actions";
 import { browserStorage } from "@/browser/storage";
 import { Button } from "@/components/common/button";
 import { dialogBackdrop, dialogPopup } from "@/components/common/dialog";
@@ -24,7 +27,7 @@ import { Spinner } from "@/components/common/spinner";
 import { useLatest } from "@/hooks/latest";
 import { setLocale } from "@/i18n/actions";
 import { locales } from "@/i18n/config";
-import { type Account, listAccounts, signInUrl } from "@/server/accounts";
+import { listAccounts, signInAs } from "@/server/accounts";
 import { themes } from "@/theme/config";
 import { switchTheme } from "@/theme/switch";
 
@@ -234,14 +237,13 @@ function readReason(error: unknown): string | null {
 /**
  * The commands of every page. Theme and language save as the settings page does, the palette
  * showing each running until its save is done: the theme also shows on the page at once
- * (theme/switch.ts), the language with the page re-rendered in it. Sign out shows only when
- * someone is signed in.
+ * (theme/switch.ts), the language with the page re-rendered in it. Sign out ends this browser's
+ * session, if any, and goes home.
  */
 function useGlobalCommands(): Command[] {
 	const t = useTranslations();
-	const { isSignedIn, signOut } = useAuth();
 
-	const preferences: Command[] = [
+	return [
 		...themes.map(
 			(theme): Command => ({
 				id: `theme-${theme}`,
@@ -258,70 +260,53 @@ function useGlobalCommands(): Command[] {
 				run: () => setLocale(locale),
 			}),
 		),
-	];
-	if (!isSignedIn) return preferences;
-	return [
-		...preferences,
 		{ id: "sign-out", section: "account", label: t("commands.signOut"), run: () => signOut() },
 	];
 }
 
 /**
- * "Sign in as …" for each account of Clerk's development instance (see server/accounts.ts),
- * a recruiter and a candidate say: signs out of the current one and into the chosen one, with
- * no email or code to type. The list is fetched each time the palette opens, so an account
- * made since shows up, and the one signed in now drops out. The palette lists these last, so
- * however many accounts there are, the page's commands and the preferences stay on top.
+ * "Sign in as …" for each user in D1 (see server/accounts.ts): signs out of this browser's session
+ * and into the chosen user's, with no email or code to type,
+ * then goes to the jobs, which send each user where they belong. The list is fetched each time
+ * the palette opens, so a user made since shows up, and the one signed in now drops out. The
+ * palette lists these last, so the page's commands and the preferences stay on top.
  */
 function useAccountCommands(open: boolean): Command[] {
 	const t = useTranslations("commands");
-	const { isSignedIn, signOut } = useAuth();
-	const [accounts, setAccounts] = useState<Account[]>([]);
+	const [users, setUsers] = useState<User[]>([]);
 
 	useEffect(() => {
 		if (!open) return;
-		listAccounts().then(setAccounts, (error: unknown) => {
+		listAccounts().then(setUsers, (error: unknown) => {
 			console.error("could not list the accounts", error);
 		});
 	}, [open]);
 
-	async function switchTo(account: Account) {
-		const url = await signInUrl(account.id);
-		if (isSignedIn) return signOut({ redirectUrl: url });
-		window.location.assign(url);
+	/** Signs in as the user, then reloads on the jobs. */
+	async function switchTo(user: User) {
+		await signInAs(user.id);
+		window.location.assign(route("rJobs"));
 	}
 
 	/**
-	 * By name and email, or by email alone for an account without a name:
-	 *   Sign in as Galal Ali (galal@example.com)
-	 *   Sign in as hesham@example.com
+	 * By name and email, or by email alone for a user without a name:
+	 *   Sign in as Omar Hassan (omar@xhire.net)
+	 *   Sign in as ahmed@xhire.net
 	 */
-	function labelAccount({ name, email }: Account): string {
-		if (name === null) return t("signInAs", { email });
+	function labelUser({ firstName, lastName, email }: User): string {
+		const name = [firstName, lastName].filter((part) => part !== null).join(" ");
+		if (name === "") return t("signInAs", { email });
 		return t("signInAsNamed", { name, email });
 	}
 
-	return accounts.map(
-		(account): Command => ({
-			id: `sign-in-${account.id}`,
+	return users.map(
+		(user): Command => ({
+			id: `sign-in-${user.id}`,
 			section: "account",
-			label: labelAccount(account),
-			...buildOrganizationsHint(account),
-			run: () => switchTo(account),
+			label: labelUser(user),
+			run: () => switchTo(user),
 		}),
 	);
-}
-
-/**
- * The account's organizations as its command's hint, so the palette shows whose company each
- * recruiter is in, and typing a company's name finds them; none for an account in none:
- *   ["Nile Labs"]            → { hint: "Nile Labs" }
- *   ["Nile Labs", "Acme"]    → { hint: "Nile Labs, Acme" }
- *   []                       → {}
- */
-function buildOrganizationsHint({ organizations }: Account): { hint?: string } {
-	if (organizations.length === 0) return {};
-	return { hint: organizations.join(", ") };
 }
 
 /**

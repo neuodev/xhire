@@ -1,6 +1,6 @@
 "use client";
 
-import { OrganizationSwitcher, UserButton, useAuth } from "@clerk/nextjs";
+import { OrganizationSwitcher } from "@clerk/nextjs";
 import { kebab, matchRoute, type RouteName, route, type StaticRouteName } from "@xhire/common";
 import {
 	Boxes,
@@ -27,7 +27,6 @@ import { useTranslations } from "next-intl";
 import type { ComponentProps, ComponentType, ReactNode } from "react";
 
 import { AgentCursor } from "@/components/agent/cursor";
-import { ButtonLink } from "@/components/common/button";
 import { Pending } from "@/components/common/pending";
 import { ResizeHandle } from "@/components/common/resize";
 import { Logo } from "@/components/logo";
@@ -68,13 +67,14 @@ function ToAdmin({ show }: { show: boolean }) {
 
 /**
  * The candidate's navigation. Candidates belong to no company, so our logo heads it. A job's
- * public page counts as browsing the jobs.
+ * public page counts as browsing the jobs. `foot` holds the ways in for a visitor
+ * (candidates/signup.tsx).
  */
-export function CandidateSidebar() {
+export function CandidateSidebar({ foot }: { foot: ReactNode }) {
 	const t = useTranslations("sidebar");
 
 	return (
-		<Frame head={<Brand />}>
+		<Frame head={<Brand />} foot={foot}>
 			<NavLink to="cJobs" current={["cJobs", "cJob"]} icon={Search} label={t("openings")} />
 			<NavLink
 				to="cApplications"
@@ -176,10 +176,18 @@ export function AdminSidebar() {
 /**
  * Either side's sidebar, at the start of the line: the right in Arabic, the left in English. It
  * sits on the app's surface (bg-app) with no edge of its own, beside the page's panel (shell.tsx): its
- * head, its links, and the user's menu (profile, sign out) at its foot. It is as wide as the user
- * left it (--sidebar-width, 192 to 320px, panes/config.ts), dragged by its end edge.
+ * head, its links, and what its side puts at its foot. It is as wide as the user left it
+ * (--sidebar-width, 192 to 320px, panes/config.ts), dragged by its end edge.
  */
-function Frame({ head, children }: { head: ReactNode; children: ReactNode }) {
+function Frame({
+	head,
+	foot,
+	children,
+}: {
+	head: ReactNode;
+	foot?: ReactNode;
+	children: ReactNode;
+}) {
 	const t = useTranslations("sidebar");
 
 	return (
@@ -189,49 +197,10 @@ function Frame({ head, children }: { head: ReactNode; children: ReactNode }) {
 			<nav aria-label={t("navigation")} className="flex flex-1 flex-col gap-px px-3 py-1">
 				{children}
 			</nav>
-			<div className="p-3">
-				<Account />
-			</div>
+			<div className="p-3">{foot}</div>
 		</aside>
 	);
 }
-
-/**
- * The sidebar's foot: the user's menu, or for a signed-out visitor to the candidate's side, the ways
- * to create an account or sign in. A candidate's account, as only that side is open to visitors.
- */
-function Account() {
-	const t = useTranslations("sidebar");
-	const { isSignedIn } = useAuth();
-	if (isSignedIn !== false) return <UserButton showName appearance={userButtonAppearance} />;
-	return (
-		<div className="flex flex-col gap-1">
-			<ButtonLink href={route("cSignUp")} track="sidebar-sign-up">
-				{t("signUp")}
-			</ButtonLink>
-			<ButtonLink
-				href={route("signIn", {}, { query: { redirect_url: route("cJobs") } })}
-				variant="ghost"
-				track="sidebar-sign-in"
-			>
-				{t("signIn")}
-			</ButtonLink>
-		</div>
-	);
-}
-
-/**
- * The user's button fills the sidebar's width and no more: a long name, or the email shown
- * before a candidate has given one, ends in an ellipsis rather than running into the page.
- */
-const userButtonAppearance = {
-	elements: {
-		rootBox: "w-full! min-w-0!",
-		userButtonTrigger: "w-full! min-w-0! justify-start!",
-		userButtonBox: "min-w-0! gap-2!",
-		userButtonOuterIdentifier: "min-w-0! truncate! ps-0!",
-	},
-};
 
 /** The recruiter's companies, to switch between or create one: Clerk's, as wide as the sidebar. */
 function Switcher() {

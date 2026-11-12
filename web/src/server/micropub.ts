@@ -4,7 +4,6 @@ import { LOCALES, type Locale, route, type UserId } from "@xhire/common";
 import type { BlogPublisher, Post, PostText } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 
-import { inManagement } from "@/auth/management";
 import { imageKeyIn } from "@/blog/images";
 import { assetUrl } from "@/blog/posts";
 import { isReady, postProblems } from "@/blog/publish";
@@ -65,9 +64,9 @@ export function addresses(): { origin: string; bases: AssetBases } {
 }
 
 /**
- * Whom the token acts as: the member of management who made it; refused for no token, an unknown
- * or revoked one, or one whose maker has left management.
- *   "xb_Lr7Wq0aP…" → { tokenId: "9b1e…", userId: "user_2Z8s…" }
+ * Whom the token acts as: the staff member who made it; refused for no token, an unknown or
+ * revoked one, or one whose maker is no longer staff.
+ *   "xb_Lr7Wq0aP…" → { tokenId: "9b1e…", userId: "3f9a…" }
  *   null, "xb_nope" → unauthorized;  its maker left → forbidden
  */
 export async function publisherOf(token: string | null): Promise<BlogPublisher | Refusal> {
@@ -75,8 +74,8 @@ export async function publisherOf(token: string | null): Promise<BlogPublisher |
 		return refused("unauthorized", "Send a publishing token, made in /admin/blog/tokens.");
 	const publisher = await models.blog.publisher(token);
 	if (publisher === null) return refused("unauthorized", "This token is unknown or revoked.");
-	if (!(await inManagement(publisher.userId)))
-		return refused("forbidden", "Whoever made this token is no longer in management.");
+	const member = await models.users.isStaff(publisher.userId);
+	if (!member) return refused("forbidden", "Whoever made this token is no longer staff.");
 	return publisher;
 }
 

@@ -1,3 +1,6 @@
+import { AuthSessionIdSchema, OrgIdSchema, UserIdSchema } from "@xhire/common";
+import { z } from "zod";
+
 /** Who a user is to us: one who applies, one who hires, or our own team, who run /admin. */
 export const USER_TYPES = ["candidate", "recruiter", "staff"] as const;
 
@@ -6,3 +9,36 @@ export const EMAIL_CODE_PURPOSES = ["verify-email", "login", "reset-password"] a
 
 export type UserType = (typeof USER_TYPES)[number];
 export type EmailCodePurpose = (typeof EMAIL_CODE_PURPOSES)[number];
+
+/** A user, as read: who they are, not how they sign in. */
+export const UserSchema = z.strictObject({
+	id: UserIdSchema,
+	/** Trimmed and lower case: "galal@xhire.net". */
+	email: z.email(),
+	firstName: z.string().nullable(),
+	lastName: z.string().nullable(),
+	/** Their photo's key in the public bucket: "photos/3f9a…/8c2e….webp"; null for none. */
+	photo: z.string().nullable(),
+	type: z.enum(USER_TYPES),
+});
+
+export type User = z.infer<typeof UserSchema>;
+
+/** A user's name, null while they have given none: sign-up does not ask for it. */
+export type UserName = Pick<User, "firstName" | "lastName">;
+
+/** A signed-in browser, as read: everything but its token's hash, which never leaves the database. */
+export const SessionSchema = z.strictObject({
+	id: AuthSessionIdSchema,
+	userId: UserIdSchema,
+	/** The organization they work in; null for a candidate, or a recruiter with none yet. */
+	orgId: OrgIdSchema.nullable(),
+	/** The browser and system: "Chrome on macOS". */
+	device: z.string(),
+	createdAt: z.number().int(),
+	/** When it was last used, to the day: it is noted at most once a day. */
+	lastSeenAt: z.number().int(),
+	expiresAt: z.number().int(),
+});
+
+export type Session = z.infer<typeof SessionSchema>;

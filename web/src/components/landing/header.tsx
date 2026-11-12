@@ -1,8 +1,8 @@
-import { Show } from "@clerk/nextjs";
 import { route } from "@xhire/common";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 
+import { auth } from "@/auth/session";
 import { ButtonLink } from "@/components/common/button";
 import { Language } from "@/components/landing/language";
 import { Logo } from "@/components/logo";
@@ -85,23 +85,17 @@ function Section({ href, track, label }: { href: string; track: string; label: s
  */
 async function Entry() {
 	const t = await getTranslations("home");
-
+	const session = await auth();
+	if (session !== null) {
+		return (
+			<ButtonLink href={route("rJobs")} track="open-dashboard">
+				{t("dashboard")}
+			</ButtonLink>
+		);
+	}
 	return (
-		<>
-			<Show when="signed-out">
-				<ButtonLink
-					href={route("waitlist")}
-					track="join-waitlist"
-					className="hidden sm:inline-flex"
-				>
-					{t("cta")}
-				</ButtonLink>
-			</Show>
-			<Show when="signed-in">
-				<ButtonLink href={route("rJobs")} track="open-dashboard">
-					{t("dashboard")}
-				</ButtonLink>
-			</Show>
-		</>
+		<ButtonLink href={route("waitlist")} track="join-waitlist" className="hidden sm:inline-flex">
+			{t("cta")}
+		</ButtonLink>
 	);
 }

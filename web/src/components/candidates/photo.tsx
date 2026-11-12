@@ -1,89 +1,73 @@
 "use client";
 
-import { useUser } from "@clerk/nextjs";
 import { safe } from "@xhire/common";
 import { Pencil } from "lucide-react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { type ChangeEvent, useRef, useState } from "react";
+import { type ChangeEvent, useRef, useState, useTransition } from "react";
 
+import { assetUrl } from "@/blog/posts";
+import { EmptyAvatar } from "@/components/applicants/avatar";
 import { Button } from "@/components/common/button";
-import { Skeleton } from "@/components/common/skeleton";
 import { Spinner } from "@/components/common/spinner";
 import { Tooltip } from "@/components/common/tooltip";
-
-/** The image types Clerk takes for a profile photo, and its size limit. */
-const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
-/** Clerk's size limit for a profile photo. */
-const PHOTO_MAX_BYTES = 10 * 1024 * 1024;
-
-/** What can go wrong with a photo, as the key of its message (profile.photo.errors.*). */
-type PhotoProblem = "type" | "size" | "failed";
-
-/**
- * What is wrong with a picked file, or null when Clerk can take it: a JPG, PNG or WebP of up to
- * 10 MB. A 12 MB JPG is "size", a PDF of any size is "type".
- */
-function findPhotoProblem(file: File): PhotoProblem | null {
-	if (!PHOTO_TYPES.includes(file.type)) return "type";
-	if (file.size > PHOTO_MAX_BYTES) return "size";
-	return null;
-}
+import { removePhoto, savePhoto } from "@/server/photos";
+import { findPhotoProblem, PHOTO_EXTENSIONS, type PhotoProblem } from "@/users/photo";
 
 /** The photo's size, in pixels: DESIGN.md's 32px user avatar (size-8). */
 const PHOTO_PX = 32;
 
+/** What went wrong with the last photo, as the key of its message: the file, or saving it. */
+type Problem = PhotoProblem | "failed";
+
 /**
- * The candidate's photo from their Clerk account, at a settings row's end, as Linear's: the photo is
- * the way to change it, darkening under a pencil while hovered, with what it does in a tooltip. It
- * saves at once, straight to Clerk from the browser, apart from the profile form's save, so the user
- * menu shows it too. An account without a photo shows Clerk's default avatar, and no "Remove". The
- * row says what it takes, so only an error shows under it.
+ * The candidate's photo, at a settings row's end, as Linear's: the photo is the way to change it,
+ * darkening under a pencil while hovered, with what it does in a tooltip. A change saves at once
+ * (server/photos.ts), then the page is read again, which brings the new `photo` (its key in the
+ * public bucket; null for none, shown as the empty profile, with no "Remove"). The row says what
+ * it takes, so only an error shows under it.
  *
  *   (Remove photo) (◉)   hovered: ◉ darkened, ✎ over it, "Change photo" above it
  */
-export function Photo() {
+export function Photo({ photo }: { photo: string | null }) {
 	const t = useTranslations("profile.photo");
-	const { isLoaded, user } = useUser();
+	const router = useRouter();
 	const input = useRef<HTMLInputElement>(null);
-	const [busy, setBusy] = useState(false);
-	const [problem, setProblem] = useState<PhotoProblem | null>(null);
+	const [busy, startTransition] = useTransition();
+	const [problem, setProblem] = useState<Problem | null>(null);
 
-	if (!isLoaded || user === null || user === undefined) return <PhotoSkeleton />;
-	const account = user;
-
-	/**
-	 * Sets the photo to `file`, or removes it for null, then reads the account again for the new
-	 * image's URL.
-	 */
-	async function save(file: File | null) {
-		setBusy(true);
-		const saved = await safe(async () => {
-			await account.setProfileImage({ file });
-			await account.reload();
+	/** Saves a change, then reads the page again for the photo as it is now. */
+	function change(save: () => Promise<PhotoProblem | null>) {
+		startTransition(async () => {
+			const saved = await safe(save);
+			if (saved.errored()) return setProblem("failed");
+			setProblem(saved.unwrap());
+			router.refresh();
 		});
-		setBusy(false);
-		setProblem(saved.errored() ? "failed" : null);
 	}
 
-	/** Takes the file picked, saving it if Clerk can; the same one can be picked again after. */
+	/** Takes the file picked, saving it if it can be a photo; the same one can be picked again after. */
 	function pick(event: ChangeEvent<HTMLInputElement>) {
 		const file = event.target.files?.item(0);
 		event.target.value = "";
 		if (file === null || file === undefined) return;
 		const found = findPhotoProblem(file);
 		setProblem(found);
-		if (found === null) void save(file);
+		if (found !== null) return;
+		const data = new FormData();
+		data.set("photo", file);
+		change(() => savePhoto(data));
 	}
 
 	return (
 		<div className="flex flex-col items-end gap-2">
 			<div className="flex items-center gap-2">
-				<Remove show={account.hasImage} disabled={busy} onRemove={() => void save(null)} />
+				<Remove show={photo !== null} disabled={busy} onRemove={() => change(removePhoto)} />
 				<input
 					ref={input}
 					type="file"
-					accept={PHOTO_TYPES.join(",")}
+					accept={Object.keys(PHOTO_EXTENSIONS).join(",")}
 					onChange={pick}
 					className="hidden"
 					aria-label={t("change")}
@@ -97,20 +81,29 @@ export function Photo() {
 						onClick={() => input.current?.click()}
 						className="group relative size-8 shrink-0 cursor-pointer overflow-hidden rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link disabled:cursor-default"
 					>
-						<Image
-							src={account.imageUrl}
-							alt={t("alt")}
-							width={PHOTO_PX}
-							height={PHOTO_PX}
-							unoptimized
-							className="size-8 object-cover"
-						/>
+						<Face photo={photo} />
 						<PhotoOverlay busy={busy} />
 					</button>
 				</Tooltip>
 			</div>
 			<PhotoError problem={problem} />
 		</div>
+	);
+}
+
+/** The photo itself, or the empty profile while there is none. */
+function Face({ photo }: { photo: string | null }) {
+	const t = useTranslations("profile.photo");
+	if (photo === null) return <EmptyAvatar size={PHOTO_PX} />;
+	return (
+		<Image
+			src={assetUrl(photo)}
+			alt={t("alt")}
+			width={PHOTO_PX}
+			height={PHOTO_PX}
+			unoptimized
+			className="size-8 object-cover"
+		/>
 	);
 }
 
@@ -132,7 +125,7 @@ function PhotoOverlay({ busy }: { busy: boolean }) {
 	);
 }
 
-/** Removes the photo, back to Clerk's default avatar; only there while there is one. */
+/** Removes the photo, back to the empty profile; only there while there is one. */
 function Remove({
 	show,
 	disabled,
@@ -152,23 +145,12 @@ function Remove({
 }
 
 /** What went wrong with the last photo; nothing until then, as the row's hint says what it takes. */
-function PhotoError({ problem }: { problem: PhotoProblem | null }) {
+function PhotoError({ problem }: { problem: Problem | null }) {
 	const t = useTranslations("profile.photo");
 	if (problem === null) return null;
 	return (
 		<p role="alert" className="text-body-sm text-error">
 			{t(`errors.${problem}`)}
 		</p>
-	);
-}
-
-/** The photo's shape while Clerk loads the account: a round photo. */
-function PhotoSkeleton() {
-	const t = useTranslations("profile.photo");
-	return (
-		<div role="status">
-			<span className="sr-only">{t("loading")}</span>
-			<Skeleton className="size-8 rounded-full" />
-		</div>
 	);
 }

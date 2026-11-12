@@ -75,6 +75,11 @@ describe.each([
 describe.each([
 	["organization", ids.newOrgId, ids.isOrgId],
 	["user", ids.newUserId, ids.isUserId],
+	[
+		"auth session",
+		ids.newAuthSessionId,
+		(value: string) => ids.AuthSessionIdSchema.safeParse(value).success,
+	],
 	["application", ids.newApplicationId, ids.isApplicationId],
 	["job", ids.newJobId, ids.isJobId],
 	["interview", ids.newInterviewId, ids.isInterviewId],

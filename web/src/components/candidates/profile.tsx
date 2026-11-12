@@ -37,19 +37,21 @@ export type FieldsLayout = "step" | "settings";
 
 /**
  * A candidate's profile, as fields: their photo, who they are and where they live, their
- * experience and skills, then their work online, laid out as `layout` says. The photo saves on
- * its own, straight to Clerk.
+ * experience and skills, then their work online, laid out as `layout` says. The photo (`photo`,
+ * its key, null for none) saves on its own.
  */
 export function ProfileFields({
 	fields,
+	photo,
 	layout = "step",
 }: {
 	fields: ProfileFieldStates;
+	photo: string | null;
 	layout?: FieldsLayout;
 }) {
 	return (
 		<>
-			<AboutFields fields={fields} layout={layout} />
+			<AboutFields fields={fields} photo={photo} layout={layout} />
 			<ExperienceFields fields={fields} layout={layout} />
 			<LinksFields fields={fields} layout={layout} />
 		</>
@@ -62,15 +64,16 @@ type PartProps<Field extends keyof ProfileForm> = {
 	layout?: FieldsLayout;
 };
 
-/** Their photo, who they are and where they live. */
+/** Their photo (its key, null for none), who they are and where they live. */
 export function AboutFields({
 	fields,
+	photo,
 	layout = "step",
-}: PartProps<"firstName" | "lastName" | "phone" | "location">) {
+}: PartProps<"firstName" | "lastName" | "phone" | "location"> & { photo: string | null }) {
 	const t = useTranslations("profile");
 	return (
 		<Group layout={layout} title={t("about")}>
-			<PhotoField />
+			<PhotoField photo={photo} />
 			<TextField name="firstName" state={fields.firstName} autoComplete="given-name" />
 			<TextField name="lastName" state={fields.lastName} autoComplete="family-name" />
 			<PhoneField state={fields.phone} />
@@ -160,11 +163,11 @@ function FieldFrame({
 }
 
 /** The candidate's photo, a row of its own: its hint under its name, the photo and buttons at the end. */
-function PhotoField() {
+function PhotoField({ photo }: { photo: string | null }) {
 	const t = useTranslations("profile.photo");
 	return (
 		<SettingRow label={t("label")} hint={t("hint")}>
-			<Photo />
+			<Photo photo={photo} />
 		</SettingRow>
 	);
 }

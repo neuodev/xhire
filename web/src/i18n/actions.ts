@@ -5,11 +5,11 @@
  * signed-in candidate's choice for the emails we write them.
  */
 
-import { auth } from "@clerk/nextjs/server";
-import { isUserId, safe } from "@xhire/common";
+import { safe } from "@xhire/common";
 import { models } from "@xhire/db/worker";
 import { cookies } from "next/headers";
 
+import { auth } from "@/auth/session";
 import { isLocale, LOCALE_COOKIE } from "@/i18n/config";
 
 /** How long the language cookie lasts, in seconds: 60 × 60 × 24 × 365 = 31,536,000. */
@@ -28,9 +28,9 @@ export async function setLocale(locale: string): Promise<void> {
 		maxAge: ONE_YEAR,
 		sameSite: "lax",
 	});
-	const { userId } = await auth();
-	if (userId === null || !isUserId(userId)) return;
+	const session = await auth();
+	if (session === null) return;
 	/** Saved for the emails we write them; the switch above stands even when this fails. */
-	const saved = await safe(models.candidates.setLocale(userId, locale));
+	const saved = await safe(models.candidates.setLocale(session.userId, locale));
 	if (saved.errored()) console.error("could not save the candidate's language", saved.error());
 }

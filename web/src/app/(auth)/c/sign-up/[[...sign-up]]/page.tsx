@@ -1,10 +1,10 @@
 import { SignUp } from "@clerk/nextjs";
-import { auth } from "@clerk/nextjs/server";
 import { route } from "@xhire/common";
 import { JOB_CODE } from "@xhire/db/schemas";
 import { redirect } from "next/navigation";
 
 import { CANDIDATE_METADATA } from "@/auth/metadata";
+import { auth } from "@/auth/session";
 
 /**
  * A candidate's sign-up: the account is created as a candidate, who then makes their profile
@@ -20,8 +20,8 @@ export default async function CandidateSignUpPage({
 }) {
 	const code = readJobCode((await searchParams).job);
 	const destination = findDestination(code);
-	const { userId } = await auth();
-	if (userId !== null) redirect(destination);
+	const session = await auth();
+	if (session !== null) redirect(destination);
 
 	return (
 		<SignUp

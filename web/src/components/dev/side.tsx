@@ -11,12 +11,11 @@
  * Each signs the one signed in now out first.
  */
 
-import { useAuth } from "@clerk/nextjs";
 import type { ApplicationId, JobId } from "@xhire/common";
 import { useTranslations } from "next-intl";
 
 import { useCommand, useDevTools } from "@/components/dev/commands";
-import { candidateSignInUrl, recruiterSignInUrl } from "@/server/accounts";
+import { viewAsCandidate, viewAsRecruiter } from "@/server/accounts";
 
 /**
  * The application the page shows, and from whose side: the recruiter's page knows the job and the
@@ -34,18 +33,17 @@ export function SideCommand({ target }: { target: Side }) {
 }
 
 /**
- * Registers the command, which asks the server for the other side's sign-in link (a single-use
- * token, then the application's page on that side), and goes there once signed out.
+ * Registers the command, which signs in as the other side on the server, then goes to the
+ * application's page on that side.
  */
 function Command({ target }: { target: Side }) {
 	const t = useTranslations("commands");
-	const { signOut } = useAuth();
 	const other = otherSide(target);
 	useCommand({
 		id: `view-as-${other}`,
 		section: "account",
 		label: t(LABELS[other]),
-		run: async () => signOut({ redirectUrl: await signInUrl(target) }),
+		run: async () => window.location.assign(await switchSide(target)),
 	});
 	return null;
 }
@@ -62,9 +60,9 @@ function otherSide(target: Side): Side["side"] {
 	return "recruiter";
 }
 
-/** The other side's sign-in link, from the server, given the application alone. */
-function signInUrl(target: Side): Promise<string> {
+/** Signs in as the other side, giving the application's page on that side. */
+function switchSide(target: Side): Promise<string> {
 	if (target.side === "recruiter")
-		return candidateSignInUrl({ jobId: target.jobId, applicationId: target.applicationId });
-	return recruiterSignInUrl(target.applicationId);
+		return viewAsCandidate({ jobId: target.jobId, applicationId: target.applicationId });
+	return viewAsRecruiter(target.applicationId);
 }

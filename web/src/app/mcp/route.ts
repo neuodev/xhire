@@ -1,5 +1,3 @@
-import { verifyClerkToken } from "@clerk/mcp-tools/next";
-import { auth } from "@clerk/nextjs/server";
 import type { AuthInfo } from "@modelcontextprotocol/server";
 import { route } from "@xhire/common";
 import { createMcpHandler, withMcpAuth } from "mcp-handler";
@@ -14,20 +12,11 @@ import { listTools, registerTools } from "@/mcp/server";
  */
 
 /**
- * Who is calling: a recruiter's MCP client presents a Clerk OAuth token from the sign-in Claude
- * opened for them. Anything else is a 401 pointing at our protected-resource metadata, which is
- * how a client knows to start that sign-in.
+ * Who is calling: no one yet. Every request is a 401 pointing at our protected-resource metadata
+ * until our own OAuth server issues the tokens a recruiter's MCP client presents.
  */
-async function verify(_request: Request, token?: string): Promise<AuthInfo | undefined> {
-	if (token === undefined) return undefined;
-	const recruiter = verifyClerkToken(await auth({ acceptsToken: "oauth_token" }), token);
-	if (recruiter === undefined) return undefined;
-	return {
-		token,
-		clientId: recruiter.clientId,
-		scopes: recruiter.scopes,
-		extra: { userId: recruiter.extra?.userId },
-	};
+async function verify(): Promise<AuthInfo | undefined> {
+	return undefined;
 }
 
 const handler = withMcpAuth(

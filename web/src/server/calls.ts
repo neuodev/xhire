@@ -18,7 +18,6 @@ import { after } from "next/server";
 import { z } from "zod";
 
 import { requireApplication } from "@/auth/candidate";
-import { readIdentity } from "@/auth/identity";
 import { hasDevTools } from "@/auth/preview";
 import { readCurrentDeployment } from "@/deployment/current";
 import { agentConnection, type Connection, readCallRoom } from "@/server/livekit";
@@ -52,12 +51,12 @@ async function chooseVoiceSetup(voice: unknown): Promise<VoiceSetup> {
 }
 
 /**
- * The candidate as the agent hears of them: their first name from Clerk, a hint at the gender
- * Arabic addresses them in, or null when their account has none.
+ * The candidate as the agent hears of them: their first name, a hint at the gender Arabic
+ * addresses them in, or null when they have given none.
  */
 async function readCandidate(userId: UserId): Promise<{ name: string | null }> {
-	const identity = await readIdentity(userId);
-	return { name: identity.firstName };
+	const name = await models.users.readName(userId);
+	return { name: name.firstName };
 }
 
 /**

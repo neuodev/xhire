@@ -2247,7 +2247,6 @@
 			"change": "Change photo",
 			"remove": "Remove photo",
 			"hint": "A JPG, PNG or WebP image, up to 10 MB. It saves right away.",
-			"loading": "Loading your photo",
 			"errors": {
 				"type": "Upload a JPG, PNG or WebP image.",
 				"size": "Your photo is larger than 10 MB. Choose a smaller one.",
