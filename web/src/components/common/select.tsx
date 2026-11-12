@@ -5,6 +5,7 @@ import { useDirection } from "@base-ui/react/direction-provider";
 import { cva, cx } from "class-variance-authority";
 import { Check, ChevronDown, type LucideIcon, Search, X } from "lucide-react";
 import { useTranslations } from "next-intl";
+import type { KeyboardEvent } from "react";
 
 import { Skeleton } from "@/components/common/skeleton";
 import { Spinner } from "@/components/common/spinner";
@@ -280,10 +281,20 @@ function Clear({ show }: { show: boolean }) {
 }
 
 /**
- * The search box at the top of the menu, shared with MultiSelect: Linear's 36px search row, its
- * icon 14px in from the menu's edge, where the options' icons are (menuItem).
+ * The search box at the top of the menu, shared with MultiSelect and the filters' long lists
+ * (common/filters.tsx): Linear's 36px search row, its icon 14px in from the menu's edge, where the
+ * options' icons are (menuItem). `autoFocus` focuses it as its menu opens; `onKeyDown` sees the
+ * keys typed in it first.
  */
-export function SearchBox({ show }: { show: boolean }) {
+export function SearchBox({
+	show,
+	autoFocus,
+	onKeyDown,
+}: {
+	show: boolean;
+	autoFocus?: boolean;
+	onKeyDown?(event: KeyboardEvent<HTMLInputElement>): void;
+}) {
 	const t = useTranslations("select");
 	if (!show) return null;
 	return (
@@ -292,6 +303,8 @@ export function SearchBox({ show }: { show: boolean }) {
 			<Combobox.Input
 				placeholder={t("search")}
 				aria-label={t("search")}
+				autoFocus={autoFocus}
+				onKeyDown={onKeyDown}
 				className={menuSearchInput}
 			/>
 		</div>

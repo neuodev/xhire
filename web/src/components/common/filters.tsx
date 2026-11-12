@@ -1,9 +1,10 @@
 "use client";
 
 /**
- * A list's filters, as Linear's, without its search box: the filter button beside the list's other
- * controls lists each filter by its icon and name, its values a submenu away, each with its mark
- * and a checkbox shown while it is highlighted or chosen; each filter set shows as a chip in its
+ * A list's filters, as Linear's: the filter button beside the list's other controls lists each
+ * filter by its icon and name, its values a submenu away, each with its mark and a checkbox shown
+ * while it is highlighted or chosen, under a search only for a long list of them (governorates);
+ * each filter set shows as a chip in its
  * own row under the toolbar, opening its values, removed by its ×, with + to add another. A change
  * applies at once. What can be filtered comes from the list using them (FilterProps): a job's
  * applicants (applicants/filters.tsx), a candidate's applications (applications/filters.tsx).
@@ -17,6 +18,7 @@
  *   [State is In progress ×] [Governorate is Cairo +1 ×] (+)
  */
 
+import { Combobox } from "@base-ui/react/combobox";
 import { Menu } from "@base-ui/react/menu";
 import { STAGES, type Stage } from "@xhire/common";
 import { cx } from "class-variance-authority";
@@ -30,7 +32,7 @@ import {
 	X,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import type { ReactNode } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 
 import { Button } from "@/components/common/button";
 import { ChipGroup } from "@/components/common/chip";
@@ -40,10 +42,12 @@ import { Summary } from "@/components/common/multiselect";
 import { Picture } from "@/components/common/picture";
 import {
 	MenuCheckbox,
+	MenuEmpty,
 	menuItem,
 	menuList,
 	menuSurface,
 	propertyTrigger,
+	SearchBox,
 } from "@/components/common/select";
 import { StageIcon } from "@/components/common/stage";
 import { type Status, StatusIcon } from "@/components/common/status";
@@ -62,6 +66,8 @@ type Filter = {
 	icon: LucideIcon;
 	/** What its chip says before its values: "State is". */
 	is: string;
+	/** Adds a search over its values, for a list too long to scan (governorates). */
+	searchable?: boolean;
 	/** Every value it can take, in the menu's order. */
 	choices: readonly FilterChoice[];
 	/** The values chosen; none while it is not set. */
@@ -185,7 +191,8 @@ const SIDE_BY_EDGE = { end: "inline-start", start: "inline-end" } as const;
 
 /**
  * A round icon button, named `label` in its tooltip, opening every filter, lined up with the
- * page's edge its button sits at.
+ * page's edge its button sits at. Hovering a filter only fills it (FieldMenu), without moving the
+ * focus to it, which would take it from its values' search while the pointer rests there.
  */
 function AddMenu({
 	icon: Icon,
@@ -195,7 +202,7 @@ function AddMenu({
 	...props
 }: FilterProps & { icon: LucideIcon; label: string; analytics: string; edge: Edge }) {
 	return (
-		<Menu.Root>
+		<Menu.Root highlightItemOnHover={false}>
 			<Tooltip content={label}>
 				<Menu.Trigger
 					render={<Button variant="ghost" size="icon" track={analytics} aria-label={label} />}
@@ -229,7 +236,12 @@ function FieldMenu({ edge, ...props }: FieldProps & { edge: Edge }) {
 	const Icon = props.filter.icon;
 	return (
 		<Menu.SubmenuRoot>
-			<Menu.SubmenuTrigger className={menuItem({ columns: "trailing" })}>
+			<Menu.SubmenuTrigger
+				className={menuItem({
+					columns: "trailing",
+					className: "hover:bg-hairline-soft data-popup-open:bg-hairline-soft",
+				})}
+			>
 				<span className="flex min-w-0 items-center gap-2.5">
 					<Icon className="size-3.5 shrink-0 text-mute" aria-hidden />
 					<span className="truncate">{props.filter.name}</span>
@@ -278,21 +290,86 @@ function Chip(props: FieldProps) {
 }
 
 /** A filter's values, each checked while chosen; checking one leaves the menu open. */
-function Choices({ filter, onChange, track }: FieldProps) {
+function Choices(props: FieldProps) {
 	return (
 		<Menu.Popup className={cx(menuSurface, "w-56")}>
-			<div className={menuList}>
-				{filter.choices.map((choice) => (
-					<ChoiceItem
-						key={choice.value}
-						choice={choice}
-						checked={filter.chosen.includes(choice.value)}
-						track={track}
-						onToggle={() => onChange(filter.id, toggled(filter, choice.value))}
-					/>
-				))}
-			</div>
+			<ChoiceList {...props} />
 		</Menu.Popup>
+	);
+}
+
+/** The values as the menu's checkbox items, or under a search for a searchable filter. */
+function ChoiceList(props: FieldProps) {
+	if (props.filter.searchable === true) return <SearchedChoices {...props} />;
+	return (
+		<div className={menuList}>
+			{props.filter.choices.map((choice) => (
+				<ChoiceItem
+					key={choice.value}
+					choice={choice}
+					checked={props.filter.chosen.includes(choice.value)}
+					track={props.track}
+					onToggle={() => props.onChange(props.filter.id, toggled(props.filter, choice.value))}
+				/>
+			))}
+		</div>
+	);
+}
+
+/**
+ * The values under the selects' search (SearchBox), as a Combobox listed in the submenu itself
+ * (`inline`), which keeps those whose name holds what is typed: "cai" → Cairo. The search takes
+ * the focus as the submenu opens, so typing goes to it rather than the menu.
+ */
+function SearchedChoices({ filter, onChange, track }: FieldProps) {
+	return (
+		<Combobox.Root
+			inline
+			open
+			multiple
+			items={filter.choices}
+			value={chosenIn(filter)}
+			onValueChange={(chosen: FilterChoice[]) =>
+				onChange(
+					filter.id,
+					chosen.map((choice) => choice.value),
+				)
+			}
+			itemToStringLabel={(choice: FilterChoice) => choice.label}
+			isItemEqualToValue={(item: FilterChoice, chosen: FilterChoice) => item.value === chosen.value}
+		>
+			<SearchBox show autoFocus onKeyDown={keepKeys} />
+			<MenuEmpty show />
+			<Combobox.List className={menuList}>
+				{(choice: FilterChoice) => (
+					<SearchedChoice key={choice.value} choice={choice} track={track} />
+				)}
+			</Combobox.List>
+		</Combobox.Root>
+	);
+}
+
+/** The keys a search leaves to the menu around it: closing it, and moving on. */
+const MENU_KEYS = ["Escape", "Tab"];
+
+/**
+ * Keeps every other key in the search, away from the menu, which would take it: a letter to jump
+ * to a filter, ← or → to close the submenu.
+ */
+function keepKeys(event: KeyboardEvent) {
+	if (!MENU_KEYS.includes(event.key)) event.stopPropagation();
+}
+
+/** A searched value's row, drawn as the menu's (ChoiceRow). */
+function SearchedChoice({ choice, track }: { choice: FilterChoice; track: string }) {
+	return (
+		<Combobox.Item
+			value={choice}
+			data-track={`toggle-${track}-filter`}
+			className={menuItem({ columns: "icon", className: "group" })}
+		>
+			<ChoiceRow choice={choice} />
+		</Combobox.Item>
 	);
 }
 
@@ -326,7 +403,7 @@ export function NoFilterMatches({
 	);
 }
 
-/** A value's row: its checkbox, shown while the row is highlighted or chosen, then its mark and name. */
+/** A value's row in the menu, checked while chosen (ChoiceRow). */
 function ChoiceItem({
 	choice,
 	checked,
@@ -345,13 +422,25 @@ function ChoiceItem({
 			data-track={`toggle-${track}-filter`}
 			className={menuItem({ columns: "icon", className: "group" })}
 		>
-			<span className="opacity-0 group-data-checked:opacity-100 group-data-highlighted:opacity-100">
+			<ChoiceRow choice={choice} />
+		</Menu.CheckboxItem>
+	);
+}
+
+/**
+ * What a value's row shows: its checkbox, only while the row is highlighted or chosen (a Menu
+ * item's data-checked, a Combobox item's data-selected), then its mark and name.
+ */
+function ChoiceRow({ choice }: { choice: FilterChoice }) {
+	return (
+		<>
+			<span className="opacity-0 group-data-checked:opacity-100 group-data-highlighted:opacity-100 group-data-selected:opacity-100">
 				<MenuCheckbox />
 			</span>
 			<span className="flex min-w-0 items-center gap-2.5">
 				{choice.mark}
 				<span className="truncate leading-5">{choice.label}</span>
 			</span>
-		</Menu.CheckboxItem>
+		</>
 	);
 }

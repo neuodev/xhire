@@ -1,14 +1,29 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { newLocationId } from "@xhire/common";
+import type { ApplicantFilters } from "@xhire/db/schemas";
 import { useState } from "react";
 
+import { useApplicantFilters } from "@/components/applicants/filters";
 import { useApplicationFilters } from "@/components/applications/filters";
 import type { ApplicationFilters } from "@/components/applications/query";
-import { FilterChips, FilterMenu } from "@/components/common/filters";
+import { FilterChips, FilterMenu, type FilterProps } from "@/components/common/filters";
 
-/** A candidate's filters from `initial`, the button at the toolbar's end, the chips under it. */
-function Filters({ initial }: { initial: ApplicationFilters }) {
-	const [filters, setFilters] = useState(initial);
-	const filtering = useApplicationFilters({ filters, onChange: setFilters });
+/** The governorates a job's applicants live in, for the recruiter's searchable filter. */
+const PLACES = [
+	{ ar: "القاهرة", en: "Cairo" },
+	{ ar: "الجيزة", en: "Giza" },
+	{ ar: "الإسكندرية", en: "Alexandria" },
+	{ ar: "الدقهلية", en: "Dakahlia" },
+	{ ar: "الشرقية", en: "Sharqia" },
+	{ ar: "القليوبية", en: "Qalyubia" },
+	{ ar: "المنوفية", en: "Monufia" },
+	{ ar: "الغربية", en: "Gharbia" },
+	{ ar: "أسيوط", en: "Asyut" },
+	{ ar: "أسوان", en: "Aswan" },
+].map((name) => ({ id: newLocationId(), name }));
+
+/** The button at the toolbar's end, the chips under it. */
+function Toolbar(filtering: FilterProps) {
 	return (
 		<div className="bg-panel">
 			<div className="flex h-11 items-center justify-end px-4">
@@ -17,6 +32,24 @@ function Filters({ initial }: { initial: ApplicationFilters }) {
 			<FilterChips {...filtering} />
 		</div>
 	);
+}
+
+/** A candidate's filters, from `initial`. */
+function Filters({ initial }: { initial: ApplicationFilters }) {
+	const [filters, setFilters] = useState(initial);
+	return <Toolbar {...useApplicationFilters({ filters, onChange: setFilters })} />;
+}
+
+/** A recruiter's filters, none set, the governorate's values under a search. */
+function ApplicantToolbar() {
+	const [filters, setFilters] = useState<ApplicantFilters>({
+		stages: [],
+		statuses: [],
+		places: [],
+		experience: [],
+		salary: [],
+	});
+	return <Toolbar {...useApplicantFilters({ filters, places: PLACES, onChange: setFilters })} />;
 }
 
 /**
@@ -45,3 +78,6 @@ export const Many: Story = {
 		initial: { stages: ["analysis", "screening", "assessment"], statuses: ["todo", "done"] },
 	},
 };
+
+/** A recruiter's filters: the governorate's long list under a search. */
+export const Searchable: Story = { render: () => <ApplicantToolbar /> };
