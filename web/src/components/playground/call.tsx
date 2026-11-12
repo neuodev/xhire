@@ -1,6 +1,7 @@
 "use client";
 
 import { type PlaygroundCallId, route, safe, type VoiceSetup } from "@xhire/common";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
 
@@ -11,53 +12,48 @@ import { useLater } from "@/hooks/later";
 import type { JoinAnswer } from "@/server/calls";
 
 /**
- * Where the playground's test call is: its form (`failed` once a start failed), its assistant
- * waking, or the call itself, by its id.
+ * The voice agent's test call, each part its own page, so the browser's back goes from one to the
+ * one before:
+ *
+ *   /admin/playground/call            the form (PlaygroundStart), whose start wakes the assistant
+ *   /admin/playground/call/5d1c…      the call's lobby and call (PlaygroundRoom)
+ *   /admin/playground/call/5d1c…/steps its steps to its video, in the room's place once it ends
  */
-type Stage =
-	| { kind: "form"; failed: boolean }
-	| { kind: "waking" }
-	| { kind: "call"; id: PlaygroundCallId };
+
+/** Where the form is: being filled (`failed` once a start failed), or its assistant waking. */
+type Stage = { kind: "form"; failed: boolean } | { kind: "waking" };
 
 /**
- * The voice agent's playground (/admin/playground/call): the form, then, once started, the call over
- * the whole screen as a candidate has it: its assistant waking (`start`: server/playground.ts,
- * startPlaygroundCall, which wakes its container), the lobby, and the call, whose join opens it on
- * the setup picked (`connect`: connectPlaygroundCall). Once it ends, or the tester leaves, the page
- * follows the call's steps to its video (?call=<id>). Both actions come from the page, so a story
- * can hand it its own.
+ * The form, whose start makes the test call and wakes its assistant (`start`:
+ * server/playground.ts, startPlaygroundCall), saying so over the page meanwhile, then opens the
+ * call's own page. A start that fails comes back to the form, saying so. `start` comes from the
+ * page, so a story can hand it its own.
  *
- *   form → "Getting the assistant ready…" → lobby → call → ?call=5d1c… (its steps, then its video)
+ *   form → "Getting the assistant ready…" (about 1 s warm, 10 to 60 s cold) → /admin/playground/call/5d1c…
  */
-export function PlaygroundCall({
+export function PlaygroundStart({
 	start,
-	connect,
-	userAgent,
 }: {
-	/** Makes the test call and wakes its assistant: startPlaygroundCall. */
 	start: (setup: PlaygroundSetup) => Promise<PlaygroundCallId>;
-	/** Opens it: connectPlaygroundCall. */
-	connect: (id: PlaygroundCallId, voice: VoiceSetup) => Promise<JoinAnswer>;
-	userAgent: string | null;
 }) {
 	const [stage, setStage] = useState<Stage>({ kind: "form", failed: false });
+	const router = useRouter();
 
-	/** Starts the call on `setup`, back to the form, saying so, when its assistant cannot wake. */
+	/** Starts the call on `setup`, then goes to its page; back to the form when it cannot wake. */
 	async function startCall(setup: PlaygroundSetup) {
 		setStage({ kind: "waking" });
 		const started = await safe(start(setup));
 		if (started.errored()) return setStage({ kind: "form", failed: true });
-		setStage({ kind: "call", id: started.unwrap() });
+		router.push(route("adminPlaygroundRoom", { id: started.unwrap() }));
 	}
 
 	if (stage.kind === "form") return <PlaygroundForm failed={stage.failed} start={startCall} />;
-	if (stage.kind === "waking") return <Waking />;
-	return <TestCall id={stage.id} connect={connect} userAgent={userAgent} />;
+	return <Waking />;
 }
 
 /**
  * The screen while the test call's assistant wakes, over the page as the call is, saying so once
- * it takes long (a container starting cold: 10 to 60 s).
+ * it takes long (a container starting cold).
  */
 function Waking() {
 	const slow = useLater(true, SLOW_PREPARING);
@@ -69,26 +65,27 @@ function Waking() {
 }
 
 /**
- * The test call, over the whole page, as a candidate has theirs; it leads to its own steps
- * (?call=<id>) once it ends or the tester leaves.
+ * The test call's own page: its lobby and call over the whole page, as a candidate has theirs,
+ * joining on the setup it was made with (`connect`: connectPlaygroundCall, bound to the call). Once
+ * it ends, however it ended, or the tester leaves it, its steps take its place (afterCall).
  */
-function TestCall({
+export function PlaygroundRoom({
 	id,
 	connect,
 	userAgent,
 }: {
 	id: PlaygroundCallId;
-	connect: (id: PlaygroundCallId, voice: VoiceSetup) => Promise<JoinAnswer>;
+	connect: (voice: VoiceSetup) => Promise<JoinAnswer>;
 	userAgent: string | null;
 }) {
 	const t = useTranslations("admin.playground.call");
-	/** The call's steps, where it goes once it ends however it ended, or the tester leaves it. */
-	const steps = route("adminPlaygroundCall", {}, { query: { call: id } });
+	/** The call's steps, where it goes once it ends, or the tester leaves it. */
+	const steps = route("adminPlaygroundSteps", { id });
 	return (
 		<FullScreen>
 			<Call
 				task="playground-call"
-				connect={(voice) => connect(id, voice)}
+				connect={connect}
 				title={t("title")}
 				progress={null}
 				back={steps}

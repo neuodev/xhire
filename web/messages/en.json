@@ -1237,6 +1237,7 @@
 	"call": {
 		"join": "Join now",
 		"recorded": "Please note that this interview will be recorded.",
+		"recordedTest": "This test call is recorded, to check the recording and its video.",
 		"recording": "Recording",
 		"connecting": "Connecting…",
 		"agent": "Assistant",

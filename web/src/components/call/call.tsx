@@ -148,15 +148,15 @@ export function Call({
 	/**
 	 * Ends the call, leaving the room screen first, so closing the connection does not read as a
 	 * drop: to the ending's own screen, or, for a call with `afterCall`, to that page, whatever the
-	 * ending.
+	 * ending, in the call's place in the browser's history, so back skips the call that is over.
 	 *   an interview the agent finished → "The interview is over…"
-	 *   a test call, however it ended   → its steps (?call=5d1c…)
+	 *   a test call, however it ended   → its steps (/admin/playground/call/5d1c…/steps)
 	 */
 	async function end(ending: Ending) {
 		setStage(readEndStage(ending, afterCall));
 		trackEnding(ending);
 		await session.end();
-		if (afterCall !== undefined) router.push(afterCall);
+		if (afterCall !== undefined) router.replace(afterCall);
 	}
 
 	/**
@@ -203,7 +203,7 @@ export function Call({
 /**
  * The stage a call ends in: its ending's own, or `closed` on the way to `afterCall`:
  *   "finished", no afterCall   → "finished"
- *   "unavailable", "?call=5d1c" → "closed"
+ *   "unavailable", "/admin/playground/call/5d1c…/steps" → "closed"
  */
 function readEndStage(ending: Ending, afterCall: string | undefined): Stage {
 	if (afterCall === undefined) return ending;

@@ -122,11 +122,13 @@ export const ROUTES = {
 	adminPost: "/admin/blog/:id",
 	adminBlogTokens: "/admin/blog/tokens",
 	/**
-	 * Our playgrounds, where the team tests the system works: the voice agent's, a test call on any
-	 * setup (?call=<id> follows one call's steps to its video), and that call's final video, the
-	 * MP4 itself, for its player.
+	 * The voice agent's test call, where the team checks the system works: its form, one call's
+	 * lobby and call, its steps to its video once it ended, and that video, the MP4 itself, for its
+	 * player. Each its own page, so the browser's back goes from one to the one before.
 	 */
 	adminPlaygroundCall: "/admin/playground/call",
+	adminPlaygroundRoom: "/admin/playground/call/:id",
+	adminPlaygroundSteps: "/admin/playground/call/:id/steps",
 	adminPlaygroundVideo: "/admin/playground/call/:id/video",
 	/** Where a vault token pulls its environment's settings, as ./start.sh does (GET, Bearer). */
 	vault: "/vault",
@@ -192,6 +194,8 @@ export const ROUTE_PARAMS = {
 	adminAssessment: { id: AssessmentIdSchema },
 	adminQuestion: { id: QuestionIdSchema },
 	adminPost: { id: PostIdSchema },
+	adminPlaygroundRoom: { id: PlaygroundCallIdSchema },
+	adminPlaygroundSteps: { id: PlaygroundCallIdSchema },
 	adminPlaygroundVideo: { id: PlaygroundCallIdSchema },
 	posting: { code: z.string() },
 } satisfies {

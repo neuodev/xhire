@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * A playground test call's steps, as the page follows it after the call (?call=<id>): each part of
+ * A playground test call's steps, as its page follows it after the call (…/call/<id>/steps): each part of
  * the system marks its step on the call's row (schemas/playground.ts), which the page reads again
  * every few seconds until the video is built or its render failed; then the video plays. Laid out
  * as Linear's settings (settings.tsx), "New test call" at the navbar's end.

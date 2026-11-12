@@ -155,7 +155,7 @@ export function AdminSidebar() {
 			</SubLinks>
 			<NavLink
 				to="adminPlaygroundCall"
-				current={["adminPlaygroundCall"]}
+				current={["adminPlaygroundCall", "adminPlaygroundRoom", "adminPlaygroundSteps"]}
 				icon={Phone}
 				label={t("testCall")}
 			/>

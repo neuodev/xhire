@@ -1,16 +1,16 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { type Duration, type PlaygroundCallId, PlaygroundCallIdSchema, sleep } from "@xhire/common";
 
-import { PlaygroundCall } from "@/components/playground/call";
+import { PlaygroundRoom, PlaygroundStart } from "@/components/playground/call";
 import type { PlaygroundSetup } from "@/components/playground/setup";
 import type { JoinAnswer } from "@/server/calls";
 
 /**
- * The voice agent's playground, from its form to the lobby: starting a test call wakes its
- * assistant (fast, cold, or failing), then the lobby with the real camera and microphone. The
- * server is played by the stories: `start` waits, then answers or fails, as startPlaygroundCall
- * would. A join that opens the call needs LiveKit, so none does here: the room's own stories show
- * it (Call/Room). Languages and themes come from the toolbar.
+ * The voice agent's test call: its start, whose assistant wakes (fast, cold, or failing) before the
+ * call's own page opens, and that page, the lobby with the real camera and microphone. The server is
+ * played by the stories: `start` waits, then answers or fails, as startPlaygroundCall would; the
+ * page it opens next is Storybook's to ignore. A join that opens the call needs LiveKit, so none
+ * does here: the room's own stories show it (Call/Room). Languages and themes come from the toolbar.
  */
 const meta = {
 	title: "Playground/Call",
@@ -19,7 +19,7 @@ const meta = {
 
 export default meta;
 
-/** A story of the playground. */
+/** A story of the test call. */
 type Story = StoryObj<typeof meta>;
 
 /** The test call every story makes. */
@@ -52,17 +52,22 @@ function joinWaiting(): Promise<JoinAnswer> {
 	return new Promise(() => {});
 }
 
-/** The assistant wakes in a second, then the lobby. */
-export const Warm: Story = {
-	render: () => <PlaygroundCall start={startIn(WARM)} connect={joinWaiting} userAgent={null} />,
+/** The assistant wakes in a second; the call's page would open next. */
+export const StartWarm: Story = {
+	render: () => <PlaygroundStart start={startIn(WARM)} />,
 };
 
 /** The assistant wakes cold: past 10 s, the screen says it can take up to a minute. */
-export const Cold: Story = {
-	render: () => <PlaygroundCall start={startIn(COLD)} connect={joinWaiting} userAgent={null} />,
+export const StartCold: Story = {
+	render: () => <PlaygroundStart start={startIn(COLD)} />,
 };
 
 /** The assistant cannot wake: back to the form, saying so. */
 export const StartFailed: Story = {
-	render: () => <PlaygroundCall start={failStartIn(WARM)} connect={joinWaiting} userAgent={null} />,
+	render: () => <PlaygroundStart start={failStartIn(WARM)} />,
+};
+
+/** The call's own page: its lobby; joining opens the room, the agent's disc connecting. */
+export const Lobby: Story = {
+	render: () => <PlaygroundRoom id={CALL} connect={joinWaiting} userAgent={null} />,
 };
