@@ -1,4 +1,4 @@
-import { msOf, newAuthSessionId, type UserId } from "@xhire/common";
+import { msOf, newAuthSessionId, safe, type UserId } from "@xhire/common";
 
 import { hashToken, newToken } from "@/cipher";
 import { batch, db } from "@/db";
@@ -55,9 +55,10 @@ export class Sessions {
 	/**
 	 * The live session the token opens, with its user's type joined in the same query, extended to
 	 * 30 days from now when it was last extended a day ago or more; null for an unknown or expired
-	 * one.
-	 *   last seen 3 hours ago  → as it was
-	 *   last seen 2 days ago   → lastSeenAt now, expiresAt now + 30 days
+	 * one. Extending is a nicety: failing to write it does not fail the read.
+	 *   last seen 3 hours ago                → as it was
+	 *   last seen 2 days ago                 → lastSeenAt now, expiresAt now + 30 days
+	 *   last seen 2 days ago, write failing  → as it was; the next request tries again
 	 */
 	async read(token: string): Promise<SignedIn | null> {
 		const now = Date.now();
@@ -84,10 +85,13 @@ export class Sessions {
 
 		/**
 		 * Extended to 30 days from now: seen 2 days ago at 1761500000000 → expiresAt 1761500000000 +
-		 * 2,592,000,000.
+		 * 2,592,000,000. A failed write keeps the session as it was, so the user stays signed in.
 		 */
 		const extended = { lastSeenAt: now, expiresAt: now + LIFETIME_MS };
-		await db.updateTable("sessions").set(extended).where("id", "=", row.id).execute();
+		const written = await safe(
+			db.updateTable("sessions").set(extended).where("id", "=", row.id).execute(),
+		);
+		if (written.errored()) return SignedInSchema.parse(row);
 		return SignedInSchema.parse({ ...row, ...extended });
 	}
 
