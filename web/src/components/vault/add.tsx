@@ -135,7 +135,6 @@ function AddForm({
 				onValue={(value) => form.set("value", value)}
 				placeholder={t(`samples.${kind}.value`)}
 				invalid={errors.at(1) !== undefined}
-				secret={kind === "secret"}
 				mono
 			/>
 			<ModalLine

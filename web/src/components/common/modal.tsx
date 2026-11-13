@@ -242,14 +242,10 @@ export function ModalTitleInput({
 /**
  * A line under the title field, as Linear's description sits under an issue's title: no box, no
  * label on screen (`label` names it for screen readers), its placeholder saying what goes there.
- * `mono` sets it left to right in mono, for a value from an env file; `secret` hides what is
- * typed. Enter sends its form, as an input's does.
+ * `mono` sets it left to right in mono, for a value from an env file. What is typed always shows as
+ * it is, a secret's too, so it can be checked before it is saved. Enter sends its form, as an
+ * input's does.
  *   <ModalLine label="Value" value={value} onValue={setValue} placeholder="https://xhire.net" mono />
- *
- * A secret is still a text input, its characters drawn as dots by CSS (-webkit-text-security),
- * never type="password": password managers offer themselves on any password field, and iCloud
- * Passwords heeds no attribute that says not to (autocomplete, data-1p-ignore, data-lpignore).
- * Firefox draws no dots: a secret shows there as it is typed.
  */
 export function ModalLine({
 	label,
@@ -258,7 +254,6 @@ export function ModalLine({
 	placeholder,
 	invalid,
 	mono = false,
-	secret = false,
 }: {
 	label: string;
 	value: string;
@@ -266,7 +261,6 @@ export function ModalLine({
 	placeholder: string;
 	invalid: boolean;
 	mono?: boolean;
-	secret?: boolean;
 }) {
 	return (
 		<input
@@ -282,8 +276,7 @@ export function ModalLine({
 			data-lpignore="true"
 			dir={mono ? "ltr" : "auto"}
 			data-mono={mono}
-			data-secret={secret}
-			className="w-full bg-transparent text-start text-body-md text-ink outline-none placeholder:text-faint data-[mono=true]:font-mono data-[secret=true]:[-webkit-text-security:disc]"
+			className="w-full bg-transparent text-start text-body-md text-ink outline-none placeholder:text-faint data-[mono=true]:font-mono"
 		/>
 	);
 }
@@ -291,8 +284,8 @@ export function ModalLine({
 /**
  * ModalLine for a text that runs over several lines, a PEM key or a JWKS: a text area with no
  * box, which grows a line at a time as it is written up to max-h-48 (about eight lines), then
- * scrolls. Enter adds a line, as in any text area; ⌘Enter (Ctrl+Enter) sends its form. `mono` and
- * `secret` are ModalLine's, a secret's characters drawn as dots the same way.
+ * scrolls. Enter adds a line, as in any text area; ⌘Enter (Ctrl+Enter) sends its form. `mono` is
+ * ModalLine's, and what is typed shows as it is, as there.
  *   <ModalText label="Value" value={pem} onValue={setPem} placeholder="-----BEGIN KEY-----" mono />
  */
 export function ModalText({
@@ -302,7 +295,6 @@ export function ModalText({
 	placeholder,
 	invalid,
 	mono = false,
-	secret = false,
 }: {
 	label: string;
 	value: string;
@@ -310,7 +302,6 @@ export function ModalText({
 	placeholder: string;
 	invalid: boolean;
 	mono?: boolean;
-	secret?: boolean;
 }) {
 	/** The text area, which grows with its text. */
 	const area = useRef<HTMLTextAreaElement>(null);
@@ -332,8 +323,7 @@ export function ModalText({
 			data-lpignore="true"
 			dir={mono ? "ltr" : "auto"}
 			data-mono={mono}
-			data-secret={secret}
-			className="max-h-48 w-full resize-none overflow-y-auto bg-transparent text-start text-body-md text-ink outline-none placeholder:text-faint data-[mono=true]:font-mono data-[secret=true]:[-webkit-text-security:disc]"
+			className="max-h-48 w-full resize-none overflow-y-auto bg-transparent text-start text-body-md text-ink outline-none placeholder:text-faint data-[mono=true]:font-mono"
 		/>
 	);
 }
