@@ -36,5 +36,11 @@ const withNextIntl = createNextIntlPlugin();
 
 export default withNextIntl(nextConfig);
 
-// Exposes the wrangler.jsonc bindings (D1, R2, KV) to `next dev` through getCloudflareContext.
-initOpenNextCloudflareForDev();
+/**
+ * Exposes the wrangler.jsonc bindings (D1, R2, KV) to `next dev` through getCloudflareContext, each
+ * simulated on this machine; emails are only logged. SEND_EMAILS=true in .env.development.local
+ * sends them for real instead, through Cloudflare (wrangler.jsonc's remote EMAIL binding): it needs
+ * `wrangler login` to xhire's account, and startup takes a few seconds longer to connect, during
+ * which a page fails to reach the bindings until reloaded.
+ */
+initOpenNextCloudflareForDev({ remoteBindings: process.env.SEND_EMAILS === "true" });
