@@ -9,5 +9,8 @@ export const TEMPORAL_NAMESPACE = "default";
 /** The queue of every workflow, and of every activity but the video ones. */
 export const TASK_QUEUE = "main";
 
-/** The engine-media queue: the video activities, so their larger workers run nothing else. */
-export const MEDIA_TASK_QUEUE = "engine-media";
+/**
+ * The media queue: the video activities, so their larger workers (the engine-media deployment's)
+ * run nothing else.
+ */
+export const MEDIA_TASK_QUEUE = "media";

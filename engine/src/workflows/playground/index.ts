@@ -12,7 +12,7 @@
  * - Our voice agent reaches it only through signalWithStart on CALL_PLAYGROUND_SIGNAL, once the call
  *   closes. A call joined again ends again: a second signal to the run is dropped (state.ts), and one
  *   that starts a new run after the first has ended finds the row settled, and the run ends there.
- * - The heavy steps run on the engine-media queue (activities.ts) and pass only keys, in the call's
+ * - The heavy steps run on the media queue (activities.ts) and pass only keys, in the call's
  *   folder: playground/calls/5d1c….
  */
 import { condition, log } from "@temporalio/workflow";

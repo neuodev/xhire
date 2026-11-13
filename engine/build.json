@@ -1,6 +1,11 @@
 {
-	"latest": "v1",
+	"latest": "v2",
 	"builds": [
+		{
+			"date": "2026-11-13",
+			"desc": "The video activities move to the media task queue, from engine-media. A run started on v1 stays pinned to v1, whose engine-media workers keep its renders.",
+			"buildId": "v2"
+		},
 		{
 			"date": "2026-10-02",
 			"desc": "The engine in TypeScript: the Ping workflow and activity, ported from Go.",

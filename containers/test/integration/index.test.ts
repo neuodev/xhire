@@ -97,11 +97,11 @@ describe("the Worker Controller asking for an engine worker", () => {
 	it("gets 404 for a deployment or build with no container class", async () => {
 		const unknown = [
 			{ ...INVOKE, deployment: "engine-gpu" },
-			{ ...INVOKE, build_id: "v2" },
+			{ ...INVOKE, build_id: "v9" },
 		];
 		const responses = await Promise.all(unknown.map((body) => send(invoke(JSON.stringify(body)))));
 		expect(responses.map((response) => response.status)).toEqual([404, 404]);
-		expect(await responses.at(1)?.text()).toBe("no container class for engine-main:v2");
+		expect(await responses.at(1)?.text()).toBe("no container class for engine-main:v9");
 	});
 
 	it("gets 204 to a validation of either deployment, which starts nothing", async () => {
@@ -123,5 +123,15 @@ describe("the Worker Controller asking for an engine worker", () => {
 		expect([engine.status, render.status]).toEqual([202, 202]);
 		expect(readContainerByName(env.ENGINE_MAIN_V1, FIRST_INSTANCE).status).toBe("running");
 		expect(readContainerByName(env.ENGINE_MEDIA_V1, FIRST_INSTANCE).status).toBe("running");
+	});
+
+	it("gets 202 for build v2 too, starting its own classes' workers", async () => {
+		const bodies = ["engine-main", "engine-media"].map((deployment) =>
+			JSON.stringify({ ...INVOKE, deployment, build_id: "v2" }),
+		);
+		const responses = await Promise.all(bodies.map((body) => send(invoke(body))));
+		expect(responses.map((response) => response.status)).toEqual([202, 202]);
+		expect(readContainerByName(env.ENGINE_MAIN_V2, FIRST_INSTANCE).status).toBe("running");
+		expect(readContainerByName(env.ENGINE_MEDIA_V2, FIRST_INSTANCE).status).toBe("running");
 	});
 });

@@ -87,6 +87,22 @@
 			"instance_type": "standard-1",
 			"max_instances": 10
 		},
+		// Build v2 (engine/build.json): its video activities go to the media task queue. The same
+		// instance types and caps as v1's, for the same reasons.
+		{
+			"name": "engine-main-v2",
+			"class_name": "EngineMainV2",
+			"image": "registry.cloudflare.com/71ff617ac9880739917258ea4cde751b/engine-main:v2",
+			"instance_type": "basic",
+			"max_instances": 10
+		},
+		{
+			"name": "engine-media-v2",
+			"class_name": "EngineMediaV2",
+			"image": "registry.cloudflare.com/71ff617ac9880739917258ea4cde751b/engine-media:v2",
+			"instance_type": "standard-1",
+			"max_instances": 10
+		},
 		// LiveKit Egress, one per interview while it records (src/egress.ts). Its public image
 		// on Docker Hub as it is, pinned to a release: no build of ours. "standard-1" (1/2 vCPU,
 		// 4 GiB, 8 GB disk) for the 1.2 GB image and its GStreamer pipelines; memory is billed
@@ -126,6 +142,14 @@
 				"class_name": "EngineMediaV1"
 			},
 			{
+				"name": "ENGINE_MAIN_V2",
+				"class_name": "EngineMainV2"
+			},
+			{
+				"name": "ENGINE_MEDIA_V2",
+				"class_name": "EngineMediaV2"
+			},
+			{
 				"name": "EGRESS",
 				"class_name": "EgressContainer"
 			},
@@ -162,6 +186,11 @@
 		{
 			"tag": "v5",
 			"renamed_classes": [{ "from": "EngineV1", "to": "EngineMainV1" }]
+		},
+		// The engine's build v2: its own classes, as Cloudflare fixes the image per class.
+		{
+			"tag": "v6",
+			"new_sqlite_classes": ["EngineMainV2", "EngineMediaV2"]
 		}
 	],
 
@@ -189,6 +218,8 @@
 				"bindings": [
 					{ "name": "ENGINE_MAIN_V1", "class_name": "EngineMainV1" },
 					{ "name": "ENGINE_MEDIA_V1", "class_name": "EngineMediaV1" },
+					{ "name": "ENGINE_MAIN_V2", "class_name": "EngineMainV2" },
+					{ "name": "ENGINE_MEDIA_V2", "class_name": "EngineMediaV2" },
 					{ "name": "EGRESS", "class_name": "EgressContainer" },
 					{ "name": "VOICE_AGENTS", "class_name": "VoiceAgentContainer" },
 					{ "name": "VOICE_AGENT_POOL", "class_name": "VoiceAgentPool" }

@@ -109,6 +109,19 @@ describe("the compute provider's request", () => {
 		expect(readContainerByName(env.ENGINE_MEDIA_V1, FIRST_INSTANCE).status).toBe("running");
 	});
 
+	it("answers 202 for build v2 too, starting its own classes' workers", async () => {
+		const token = env.WORKER_CONTROLLER_TOKEN;
+		const bodies = ["engine-main", "engine-media"].map((deployment) =>
+			JSON.stringify({ ...INVOKE, deployment, build_id: "v2" }),
+		);
+		const responses = await Promise.all(
+			bodies.map((body) => worker.fetch(buildRequest({ path: "/", token, body }), env)),
+		);
+		expect(responses.map((response) => response.status)).toEqual([202, 202]);
+		expect(readContainerByName(env.ENGINE_MAIN_V2, FIRST_INSTANCE).status).toBe("running");
+		expect(readContainerByName(env.ENGINE_MEDIA_V2, FIRST_INSTANCE).status).toBe("running");
+	});
+
 	it("fails when the worker's container would not start", async () => {
 		vi.spyOn(console, "error").mockImplementation(() => undefined);
 		runtime.failure = new Error("no capacity");

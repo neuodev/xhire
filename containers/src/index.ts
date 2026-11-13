@@ -4,7 +4,13 @@ import type { z } from "zod";
 import type { EngineContainer } from "@/container";
 import { type Env, invokeRequestSchema, wakeEgressSchema } from "@/types";
 
-export { EngineContainer, EngineMainV1, EngineMediaV1 } from "@/container";
+export {
+	EngineContainer,
+	EngineMainV1,
+	EngineMainV2,
+	EngineMediaV1,
+	EngineMediaV2,
+} from "@/container";
 export { EgressContainer } from "@/egress";
 export { VoiceAgentContainer } from "@/voice/container";
 export { VoiceAgentPool } from "@/voice/pool";
@@ -21,6 +27,8 @@ const EGRESS_PATH = "/egress";
 const containerBindings = new Map<string, (env: Env) => DurableObjectNamespace<EngineContainer>>([
 	["ENGINE_MAIN_V1", (env) => env.ENGINE_MAIN_V1],
 	["ENGINE_MEDIA_V1", (env) => env.ENGINE_MEDIA_V1],
+	["ENGINE_MAIN_V2", (env) => env.ENGINE_MAIN_V2],
+	["ENGINE_MEDIA_V2", (env) => env.ENGINE_MEDIA_V2],
 ]);
 
 /**

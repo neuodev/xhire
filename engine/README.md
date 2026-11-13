@@ -19,7 +19,7 @@ assets/video/          the logo, muted mic and camera-off slate drawn on a final
 Dockerfile             node:24-slim images for Cloudflare Containers, built from the repo root
 ```
 
-The namespace (`default`) and task queues (`main`, `engine-media`) are fixed in `@xhire/workflows`,
+The namespace (`default`) and task queues (`main`, `media`) are fixed in `@xhire/workflows`,
 shared with web, which starts workflows; the deployment names (`engine-main`, `engine-media`) are
 fixed in `src/version.ts`. Each deployment has its own image, from one Dockerfile: `engine-main`, and
 `engine-media`, the same with ffmpeg and rsvg-convert, which only the engine-media worker needs
