@@ -122,7 +122,7 @@ async function requireRecruiterApplication({
 	applicationId,
 }: z.infer<typeof RecruiterTargetSchema>): Promise<DevApplication> {
 	/** The active organization, from the session; a user with none active has no such job. */
-	const { orgId } = await protect();
+	const orgId = (await protect()).session.orgId;
 	if (orgId === null) throw new Error("No organization is active in this session");
 	/** D1 reads it only through that organization's job, so another organization's is refused. */
 	const applicant = await models.applications.viewForOrg({ orgId, jobId, id: applicationId });
@@ -133,8 +133,8 @@ async function requireRecruiterApplication({
 /** The signed-in user's own application, as their application page reads it. */
 async function requireCandidateApplication(applicationId: ApplicationId): Promise<DevApplication> {
 	/** D1 reads it only as this user's, from the session, so another candidate's is refused. */
-	const { userId } = await protect();
-	const applicant = await models.applications.view(userId, applicationId);
+	const signedIn = await protect();
+	const applicant = await models.applications.view(signedIn.user.id, applicationId);
 	if (applicant === null) throw new Error("No such application of the candidate's");
 	return { applicationId, jobId: applicant.jobId, applicant };
 }

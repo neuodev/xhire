@@ -59,14 +59,17 @@ describe("Sessions.start", () => {
 });
 
 describe("Sessions.read", () => {
-	it("reads the session its token opens, in its organization, without the hash", async () => {
+	it("reads the session its token opens, in its organization, with its user's type and without the hash", async () => {
 		const userId = await newUser();
 		const orgId = newOrgId();
 		const token = await sessions.start({ userId, orgId, device: "Chrome on macOS" });
 
-		const session = await sessions.read(token);
-		expect(session).toMatchObject({ userId, orgId, device: "Chrome on macOS" });
-		expect(session).not.toHaveProperty("tokenHash");
+		const signedIn = await sessions.read(token);
+		expect(signedIn).toMatchObject({
+			session: { userId, orgId, device: "Chrome on macOS" },
+			user: { id: userId, type: "recruiter" },
+		});
+		expect(signedIn?.session).not.toHaveProperty("tokenHash");
 	});
 
 	it("reads nothing for an unknown token, or after 30 days unused", async () => {
@@ -91,8 +94,7 @@ describe("Sessions.read", () => {
 		vi.setSystemTime(Date.now() + msOf("2d"));
 		const now = Date.now();
 		expect(await sessions.read(token)).toMatchObject({
-			lastSeenAt: now,
-			expiresAt: now + msOf("30d"),
+			session: { lastSeenAt: now, expiresAt: now + msOf("30d") },
 		});
 	});
 });
@@ -127,12 +129,12 @@ describe("Sessions.endOne", () => {
 	it("ends one of the user's sessions, and never another user's", async () => {
 		const [galal, omar] = await Promise.all([newUser(), newUser()]);
 		const token = await sessions.start({ userId: galal, orgId: null, device: "Chrome on macOS" });
-		const session = await sessions.read(token);
-		if (session === null) throw new Error("The session did not start");
+		const signedIn = await sessions.read(token);
+		if (signedIn === null) throw new Error("The session did not start");
 
-		await sessions.endOne({ userId: omar, id: session.id });
+		await sessions.endOne({ userId: omar, id: signedIn.session.id });
 		expect(await sessions.read(token)).not.toBeNull();
-		await sessions.endOne({ userId: galal, id: session.id });
+		await sessions.endOne({ userId: galal, id: signedIn.session.id });
 		expect(await sessions.read(token)).toBeNull();
 	});
 });
@@ -144,10 +146,10 @@ describe("Sessions.endOthers", () => {
 			sessions.start({ userId, orgId: null, device: "Chrome on macOS" }),
 			sessions.start({ userId, orgId: null, device: "Safari on iOS" }),
 		]);
-		const session = await sessions.read(kept);
-		if (session === null) throw new Error("The session did not start");
+		const signedIn = await sessions.read(kept);
+		if (signedIn === null) throw new Error("The session did not start");
 
-		await sessions.endOthers({ userId, id: session.id });
+		await sessions.endOthers({ userId, id: signedIn.session.id });
 		expect(await sessions.read(kept)).not.toBeNull();
 		expect(await sessions.read(ended)).toBeNull();
 	});

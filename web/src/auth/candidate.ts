@@ -11,12 +11,10 @@ export type Candidate = { userId: UserId };
 /** A candidate who finished onboarding, and their profile. */
 export type OnboardedAccount = Candidate & { profile: OnboardedCandidate };
 
-/** Whether the signed-in user is a candidate; false for anyone signed out. */
+/** Whether the signed-in user is a candidate, read with their session; false for anyone signed out. */
 export async function isCandidate(): Promise<boolean> {
-	const session = await auth();
-	if (session === null) return false;
-	const type = await models.users.readType(session.userId);
-	return type === "candidate";
+	const signedIn = await auth();
+	return signedIn?.user.type === "candidate";
 }
 
 /**
@@ -25,11 +23,11 @@ export async function isCandidate(): Promise<boolean> {
  * have an organization.
  */
 export async function requireCandidateAccount(): Promise<Candidate> {
-	const { userId, orgId } = await protect();
-	if (orgId !== null) redirect(route("rJobs"));
-	if (!(await isCandidate())) redirect(route("rOnboarding"));
+	const signedIn = await protect();
+	if (signedIn.session.orgId !== null) redirect(route("rJobs"));
+	if (signedIn.user.type !== "candidate") redirect(route("rOnboarding"));
 
-	return { userId };
+	return { userId: signedIn.user.id };
 }
 
 /**
@@ -37,8 +35,8 @@ export async function requireCandidateAccount(): Promise<Candidate> {
  * anyone signed in is checked as requireCandidateAccount() checks them.
  */
 export async function readCandidateAccount(): Promise<Candidate | null> {
-	const session = await auth();
-	if (session === null) return null;
+	const signedIn = await auth();
+	if (signedIn === null) return null;
 	return requireCandidateAccount();
 }
 
@@ -47,8 +45,8 @@ export async function readCandidateAccount(): Promise<Candidate | null> {
  * signed-out visitor, who stays; anyone signed in is checked as requireCandidate() checks them.
  */
 export async function readCandidate(): Promise<OnboardedAccount | null> {
-	const session = await auth();
-	if (session === null) return null;
+	const signedIn = await auth();
+	if (signedIn === null) return null;
 	return requireCandidate();
 }
 

@@ -19,7 +19,7 @@ import { findPhotoProblem, PHOTO_EXTENSIONS, type PhotoProblem } from "@/users/p
  *   a 2 MB PNG → null, kept at photos/3f9a…/8c2e….png;  a PDF → "type"
  */
 export async function savePhoto(data: FormData): Promise<PhotoProblem | null> {
-	const { userId } = await protect();
+	const userId = (await protect()).user.id;
 	const photo = z.instanceof(File).parse(data.get("photo"));
 	const problem = findPhotoProblem(photo);
 	if (problem !== null) return problem;
@@ -32,8 +32,7 @@ export async function savePhoto(data: FormData): Promise<PhotoProblem | null> {
 
 /** Takes the user's photo off, leaving none; nothing can be wrong with that. */
 export async function removePhoto(): Promise<null> {
-	const { userId } = await protect();
-	await replacePhoto(userId, null);
+	await replacePhoto((await protect()).user.id, null);
 	return null;
 }
 

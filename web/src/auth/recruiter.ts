@@ -26,9 +26,10 @@ export async function requireRecruiter(): Promise<Recruiter> {
  * not set up their company yet, who goes to onboarding.
  */
 async function requireMember(): Promise<Recruiter> {
-	const { userId, orgId } = await protect();
+	const signedIn = await protect();
+	const orgId = signedIn.session.orgId;
 	if (orgId === null) redirect(await withoutOrganization());
-	return { userId, orgId };
+	return { userId: signedIn.user.id, orgId };
 }
 
 /**

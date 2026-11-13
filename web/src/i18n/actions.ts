@@ -28,9 +28,9 @@ export async function setLocale(locale: string): Promise<void> {
 		maxAge: ONE_YEAR,
 		sameSite: "lax",
 	});
-	const session = await auth();
-	if (session === null) return;
+	const signedIn = await auth();
+	if (signedIn === null) return;
 	/** Saved for the emails we write them; the switch above stands even when this fails. */
-	const saved = await safe(models.candidates.setLocale(session.userId, locale));
+	const saved = await safe(models.candidates.setLocale(signedIn.user.id, locale));
 	if (saved.errored()) console.error("could not save the candidate's language", saved.error());
 }

@@ -34,9 +34,9 @@ export default async function JoinPage() {
  * has it goes on to their jobs.
  */
 async function isWaiting(): Promise<boolean> {
-	const session = await auth();
-	if (session === null || session.orgId === null) return false;
-	const admitted = await hasEarlyAccess(session.userId);
+	const signedIn = await auth();
+	if (signedIn === null || signedIn.session.orgId === null) return false;
+	const admitted = await hasEarlyAccess(signedIn.user.id);
 	if (admitted) redirect(route("rJobs"));
 	return true;
 }
