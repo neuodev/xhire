@@ -168,7 +168,6 @@ function EditForm({
 				onValue={(value) => form.set("value", value)}
 				placeholder={t(`samples.${entry.kind}.value`)}
 				invalid={errors.at(1) !== undefined}
-				secret={secret}
 				mono
 			/>
 			<ModalLine
