@@ -59,7 +59,8 @@ Declared in /admin/vault for production, workspace `infra` (`scripts/terraform.t
 - `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` (secrets): the pair web, the agent and Egress sign with,
   and an apply lists LiveKit's rooms with.
 - `TEMPORAL_JWKS` (variable): the public half of the key that signs production's
-  `TEMPORAL_API_KEY`: its JWKS file, base64-encoded (`base64 -i jwks.json`). The delivery decodes
+  `TEMPORAL_API_KEY`: its JWKS file, base64-encoded, under its own heading in what
+  `pnpm -s --filter @xhire/scripts temporal-token --prod` prints. The delivery decodes
   it into `temporal/jwks.json` on the droplet, which Temporal checks every token with.
 - `WORKER_CONTROLLER_TOKEN` (secret): what the Worker Controller presents to the containers Worker.
 - `TEMPORAL_UI_USER` (variable), `TEMPORAL_UI_PASSWORD` (secret): the sign-in nginx asks for at
