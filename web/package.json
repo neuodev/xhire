@@ -53,6 +53,7 @@
 		"@xhire/api": "workspace:*",
 		"@xhire/common": "workspace:*",
 		"@xhire/db": "workspace:*",
+		"@xhire/email": "workspace:*",
 		"@xhire/workflows": "workspace:*",
 		"class-variance-authority": "0.7.1",
 		"github-slugger": "2.0.0",

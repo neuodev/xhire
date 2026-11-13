@@ -33,8 +33,10 @@ export const TAILWIND: TailwindConfig = {
 					"Arial",
 					"sans-serif",
 				],
+				mono: ["ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
 			},
 			fontSize: {
+				"heading-lg": ["32px", { lineHeight: "40px", fontWeight: "600" }],
 				"heading-md": ["20px", { lineHeight: "28px", fontWeight: "600" }],
 				"body-lg": ["16px", { lineHeight: "24px", fontWeight: "400" }],
 				"body-sm": ["12px", { lineHeight: "16px", fontWeight: "400" }],

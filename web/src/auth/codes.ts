@@ -1,0 +1,77 @@
+import "server-only";
+
+import { CODE_LIFETIME_MS, EmailCodeIdSchema, type EmailCodePurpose, safe } from "@xhire/common";
+import type { CodeCheck, User } from "@xhire/db/schemas";
+import { models } from "@xhire/db/worker";
+import { renderEmail } from "@xhire/email";
+import { cookies } from "next/headers";
+import { getLocale } from "next-intl/server";
+
+import { withinLimits } from "@/auth/limit";
+import { serverCookie } from "@/auth/session";
+import { toLocale } from "@/i18n/config";
+import { sendEmail } from "@/server/email";
+
+/**
+ * The one-time codes we email (models/codes.ts): to verify an email, confirm a new browser, or
+ * reset a password. The pending code's id rides in a cookie, so a code works only in the browser
+ * that asked for it. For server actions, which check who is asking first.
+ */
+
+/** The cookie holding the pending code's id. */
+const CODE_COOKIE = "email-code";
+
+/** What sending came to: sent; waiting, as the last code is under a minute old; or limited. */
+export type CodeSend = "sent" | "waiting" | "limited";
+
+/**
+ * Emails the user a new code for `purpose`, in the reader's language. One whose email fails to
+ * send is discarded, so another can be asked for at once, and the failure is thrown.
+ */
+export async function sendCode({
+	user,
+	purpose,
+}: {
+	user: Pick<User, "id" | "email">;
+	purpose: EmailCodePurpose;
+}): Promise<CodeSend> {
+	const allowed = await withinLimits(user.email);
+	if (!allowed) return "limited";
+	const started = await models.emailCodes.start({ userId: user.id, purpose });
+	if (started === null) return "waiting";
+
+	const email = await renderEmail({
+		template: `auth-${purpose}` as const,
+		locale: toLocale(await getLocale()),
+		code: started.code,
+	});
+	/** A failed send is the error thrown, even when discarding its code fails too. */
+	const sent = await safe(sendEmail({ to: user.email, ...email }));
+	if (sent.errored()) await safe(models.emailCodes.discard(started.id));
+	sent.unwrap();
+
+	(await cookies()).set(CODE_COOKIE, started.id, serverCookie(CODE_LIFETIME_MS / 1000));
+	return "sent";
+}
+
+/**
+ * Checks a code typed in this browser against its pending one for `purpose`; an accepted one
+ * clears the cookie.
+ *   right → { status: "accepted", userId };  wrong → { status: "wrong" }
+ *   none pending here, used, or past its time or guesses → { status: "expired" }
+ */
+export async function checkCode({
+	purpose,
+	code,
+}: {
+	purpose: EmailCodePurpose;
+	code: string;
+}): Promise<CodeCheck> {
+	const jar = await cookies();
+	const id = EmailCodeIdSchema.safeParse(jar.get(CODE_COOKIE)?.value);
+	if (!id.success) return { status: "expired" };
+
+	const checked = await models.emailCodes.check({ id: id.data, purpose, code });
+	if (checked.status === "accepted") jar.delete(CODE_COOKIE);
+	return checked;
+}

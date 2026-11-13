@@ -1,6 +1,7 @@
 export * from "@/agent";
 export * from "@/arq";
 export * from "@/array";
+export * from "@/auth";
 export * from "@/cache";
 export * from "@/clef";
 export * from "@/diff";

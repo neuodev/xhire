@@ -55,8 +55,8 @@ type LayoutProps = {
 	locale: Locale;
 	/** The inbox's preview line, shown after the subject. */
 	preview: string;
-	/** The job the email is about, named in the footer. */
-	job: Job;
+	/** The job the email is about, named in the footer; none for one about the account, a code say. */
+	job?: Job;
 	children: ReactNode;
 };
 
@@ -95,8 +95,8 @@ export function Layout({ locale, preview, job, children }: LayoutProps) {
 	);
 }
 
-/** The application the email is about, then our domain, underlined, as `Link` removes it. */
-function Footer({ locale, job }: { locale: Locale; job: Job }) {
+/** The application the email is about, if any, then our domain, underlined, as `Link` removes it. */
+function Footer({ locale, job }: { locale: Locale; job?: Job }) {
 	return (
 		<>
 			<About locale={locale} job={job} />
@@ -109,8 +109,9 @@ function Footer({ locale, job }: { locale: Locale; job: Job }) {
 	);
 }
 
-/** Why the email reached the candidate: the application it is about. */
-function About({ locale, job }: { locale: Locale; job: Job }) {
+/** Why the email reached the candidate: the application it is about; nothing without one. */
+function About({ locale, job }: { locale: Locale; job?: Job }) {
+	if (job === undefined) return null;
 	return (
 		<Text className="mt-0 mb-2 font-sans text-body-sm text-mute">
 			{fill(MESSAGES[locale].layout.about, job)}

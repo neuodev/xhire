@@ -80,6 +80,11 @@ describe.each([
 		ids.newAuthSessionId,
 		(value: string) => ids.AuthSessionIdSchema.safeParse(value).success,
 	],
+	[
+		"email code",
+		ids.newEmailCodeId,
+		(value: string) => ids.EmailCodeIdSchema.safeParse(value).success,
+	],
 	["application", ids.newApplicationId, ids.isApplicationId],
 	["job", ids.newJobId, ids.isJobId],
 	["interview", ids.newInterviewId, ids.isInterviewId],

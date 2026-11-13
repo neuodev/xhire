@@ -1,0 +1,15 @@
+import "server-only";
+
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+import type { RenderedEmail } from "@xhire/email";
+
+/** Our sender, on xhire.net, which Email Service sends for. It takes no replies. */
+const FROM = { email: "noreply@xhire.net", name: "Xhire" };
+
+/**
+ * Sends a rendered email to `to` through Cloudflare Email Service (the EMAIL binding). Under
+ * `next dev` it is only logged to the console.
+ */
+export async function sendEmail(email: RenderedEmail & { to: string }): Promise<void> {
+	await getCloudflareContext().env.EMAIL.send({ from: FROM, ...email });
+}

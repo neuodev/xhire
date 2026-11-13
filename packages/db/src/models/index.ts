@@ -5,6 +5,7 @@ import { Assessments } from "@/models/assessments";
 import { Blog } from "@/models/blog";
 import { Budgets } from "@/models/budgets";
 import { Candidates } from "@/models/candidates";
+import { EmailCodes } from "@/models/codes";
 import { Cvs } from "@/models/cvs";
 import { Dev } from "@/models/dev";
 import { Interviews } from "@/models/interviews";
@@ -32,7 +33,6 @@ import { Waitlist } from "@/models/waitlist";
 
 /** The library's assessments that fit a job best, best first (models/assessments/suggestions.ts). */
 export { type JobTerms, SUGGESTIONS } from "@/models/assessments/suggestions";
-
 /** The vault log's page size and how long it keeps a row, which its pages show. */
 export { ACCESS_PAGE_SIZE, LOG_RETENTION_DAYS } from "@/models/vault";
 
@@ -46,6 +46,7 @@ export {
 	Candidates,
 	Cvs,
 	Dev,
+	EmailCodes,
 	Interviews,
 	Jobs,
 	Linkedin,
@@ -76,6 +77,7 @@ export const models = {
 	candidates: new Candidates(),
 	cvs: new Cvs(),
 	dev: new Dev(),
+	emailCodes: new EmailCodes(),
 	interviews: new Interviews(),
 	jobs: new Jobs(),
 	linkedin: new Linkedin(),

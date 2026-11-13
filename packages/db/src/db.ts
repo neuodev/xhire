@@ -5,6 +5,7 @@
  */
 import {
 	type CodeLanguage,
+	type EmailCodePurpose,
 	type Locale,
 	type SolutionApproach,
 	type SolutionStatus,
@@ -32,7 +33,7 @@ import { d1, MAX_PARAMETERS, prepare } from "@/dialect";
 import type { AgentBlockKind } from "@/schemas/agents";
 import type { Analysis } from "@/schemas/analyses";
 import type { Assessment, AssessmentKind, CuratedStatus } from "@/schemas/assessments";
-import type { EmailCodePurpose, UserType } from "@/schemas/auth";
+import type { UserType } from "@/schemas/auth";
 import type { Interview, InterviewQuestion, InterviewSession } from "@/schemas/interviews";
 import type { Job } from "@/schemas/jobs";
 import type { LinkedinEmploymentType } from "@/schemas/linkedin";
