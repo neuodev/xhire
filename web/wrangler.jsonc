@@ -142,8 +142,9 @@
 		{ "name": "AUTH_EMAIL_LIMIT", "namespace_id": "1002", "simple": { "limit": 5, "period": 60 } }
 	],
 	// Cloudflare Email Service, which sends our emails from xhire.net (src/server/email.ts) with no
-	// token to keep. Under `next dev` it only logs each email to the console, sending nothing.
-	"send_email": [{ "name": "EMAIL" }]
+	// token to keep. Under `next dev` it only logs each email, unless SEND_EMAILS=true asks for it to
+	// send for real (`remote`, next.config.ts).
+	"send_email": [{ "name": "EMAIL", "remote": true }]
 	// KV bindings are added here as the features that need them land; run `pnpm cf-typegen`
 	// afterwards to refresh cloudflare-env.d.ts.
 }
