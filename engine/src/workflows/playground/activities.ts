@@ -40,7 +40,7 @@ const RECORDINGS: ActivityOptions = {
 };
 
 /**
- * Rendering the final video, on the engine-media queue. Each step's time limit is the 15 minutes a
+ * Rendering the final video, on the media queue. Each step's time limit is the 15 minutes a
  * container lives; a container that stops mid-step misses its heartbeats, so the step soon runs on
  * another. Each step gives up after 3 hours, even with no engine-media worker to take it, so the
  * playground waits at most:
@@ -62,7 +62,7 @@ const RENDERING: ActivityOptions = {
 /** Waiting for the call's recordings to end, in its room, named for the call. */
 export const { awaitRecordings } = proxyActivities<typeof activities>(RECORDINGS);
 
-/** Building the call's final video, on the engine-media queue. */
+/** Building the call's final video, on the media queue. */
 export const { planVideo, storeUserSlate, renderSegment, renderAudio, composeVideo } =
 	proxyActivities<typeof video>(RENDERING);
 

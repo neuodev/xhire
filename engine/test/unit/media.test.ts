@@ -7,14 +7,14 @@ vi.mock("@temporalio/worker", () => import("@test/worker"));
 vi.mock("ioredis", () => import("@test/worker"));
 
 describe("the engine-media worker", () => {
-	it("polls the engine-media queue for the video activities, one at a time", async () => {
+	it("polls the media queue for the video activities, one at a time", async () => {
 		stubWorkerEnv();
 
 		await import("@/media");
 
 		expect(Worker.create).toHaveBeenCalledWith(
 			expect.objectContaining({
-				taskQueue: "engine-media",
+				taskQueue: "media",
 				maxConcurrentActivityTaskExecutions: 1,
 				activities: expect.objectContaining({
 					storeSlate: expect.any(Function),

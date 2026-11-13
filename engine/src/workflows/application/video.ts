@@ -1,6 +1,6 @@
 /**
  * The rendering sub-phase, of either interview: builds its final video once its call is over, and
- * records it. The heavy steps run on the engine-media queue (activities.ts, RENDERING), and pass
+ * records it. The heavy steps run on the media queue (activities.ts, RENDERING), and pass
  * only keys:
  *
  *   awaitRecordings → planVideo → storeSlate → renderSegment, for each segment → renderAudio

@@ -71,3 +71,9 @@ export class EngineMainV1 extends EngineContainer {}
 
 /** The same build's engine-media worker, from its own image (engine-media:v1), with ffmpeg. */
 export class EngineMediaV1 extends EngineContainer {}
+
+/** Build v2's main worker, from engine-main:v2: its video activities go to the media queue. */
+export class EngineMainV2 extends EngineContainer {}
+
+/** Build v2's engine-media worker, from engine-media:v2, polling the media queue. */
+export class EngineMediaV2 extends EngineContainer {}

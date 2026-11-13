@@ -40,6 +40,10 @@ export interface Env {
 	ENGINE_MAIN_V1: DurableObjectNamespace<EngineContainer>;
 	/** The engine-media worker's version of the same build. */
 	ENGINE_MEDIA_V1: DurableObjectNamespace<EngineContainer>;
+	/** Build v2's main worker. */
+	ENGINE_MAIN_V2: DurableObjectNamespace<EngineContainer>;
+	/** Build v2's engine-media worker. */
+	ENGINE_MEDIA_V2: DurableObjectNamespace<EngineContainer>;
 
 	/** What our LiveKit agent presents to POST /egress, so neither caller can act as the other. */
 	EGRESS_TOKEN: string;

@@ -7,7 +7,7 @@
  *   stubWorkerEnv();
  *   await import("@/media");
  *   expect(Worker.create).toHaveBeenCalledWith(
- *     expect.objectContaining({ taskQueue: "engine-media" }),
+ *     expect.objectContaining({ taskQueue: "media" }),
  *   );
  */
 import type { WorkerOptions } from "@temporalio/worker";

@@ -169,7 +169,7 @@ function names(calls: readonly { name: string }[]): string[] {
 }
 
 /**
- * Runs `check` with a worker on the workflows' queue and one on the engine-media queue, both with
+ * Runs `check` with a worker on the workflows' queue and one on the media queue, both with
  * these activities.
  */
 async function runWorkers(activities: object, check: () => Promise<void>): Promise<void> {

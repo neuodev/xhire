@@ -69,7 +69,9 @@ Every setting comes from one of three places:
 `TEMPORAL_API_KEY` is signed by a key pair `./start.sh` makes in `.temporal/dev/`; the local
 Temporal server checks it against the public half (`.temporal/dev/jwks.json`). Deleting
 `.temporal/dev/` and running `./start.sh` again makes a new pair and key. Production's pair is
-beside it, in `.temporal/prod/` (`temporal-token --prod`).
+beside it, in `.temporal/prod/`: `temporal-token --prod production default:write` prints its
+`TEMPORAL_API_KEY` and `TEMPORAL_JWKS`, each under its own heading; piped (`| pbcopy`), the
+token alone.
 
 `LIVEKIT_NODE_IP` and `WAHA_VARIANT` (root `.env`) and `D1_FILE` (`engine/.env`, `agents/.env`)
 are looked up on every run, as they change with the network, the machine's architecture and the

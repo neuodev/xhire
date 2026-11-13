@@ -14,8 +14,11 @@
  *   3. Images: builds and pushes each image containers/wrangler.jsonc runs that Cloudflare's
  *      registry lacks; a tag already there is never pushed again (release/images.ts).
  *   4. Containers: deploys the Worker with its secrets, and deletes those the vault no longer has.
- *   5. Web: `pnpm web release` (web/scripts/deploy.ts): migrations, build, deploy, secrets.
- *   6. Health: web, the containers Worker, Temporal, LiveKit and Redis each answer (release/health.ts).
+ *   5. Workers: registers the engine's Worker Deployment Versions at engine/build.json's build with
+ *      Temporal, so its Worker Controller starts their containers, waits for each to poll, and
+ *      makes each current (release/workers.ts).
+ *   6. Web: `pnpm web release` (web/scripts/deploy.ts): migrations, build, deploy, secrets.
+ *   7. Health: web, the containers Worker, Temporal, LiveKit and Redis each answer (release/health.ts).
  *
  * It stops at the first step that fails, saying why; what earlier steps deployed stays deployed.
  * Wrangler deploys as this machine's login (`wrangler login`), and Docker must be running when an
@@ -29,6 +32,7 @@ import { checkHealth } from "@/release/health";
 import { pushMissingImages } from "@/release/images";
 import { findVault } from "@/release/vault";
 import { checkWebSettings, deployWeb } from "@/release/web";
+import { registerEngineVersions } from "@/release/workers";
 
 /**
  * The workspaces whose tests a release does not run yet, only their typecheck: agents' never met
@@ -49,6 +53,9 @@ pushMissingImages();
 
 printSection("Containers");
 deployContainers(containers);
+
+printSection("Workers");
+await registerEngineVersions(containers.TEMPORAL_API_KEY);
 
 printSection("Web");
 deployWeb();

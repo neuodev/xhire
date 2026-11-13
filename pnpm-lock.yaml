@@ -633,6 +633,15 @@ importers:
       '@aws-sdk/client-s3':
         specifier: 3.1152.0
         version: 3.1152.0
+      '@temporalio/client':
+        specifier: 1.24.0
+        version: 1.24.0
+      '@temporalio/common':
+        specifier: 1.24.0
+        version: 1.24.0
+      '@temporalio/proto':
+        specifier: 1.24.0
+        version: 1.24.0
       '@xhire/api':
         specifier: workspace:*
         version: link:../packages/api
@@ -642,6 +651,9 @@ importers:
       '@xhire/db':
         specifier: workspace:*
         version: link:../packages/db
+      commander:
+        specifier: 15.1.0
+        version: 15.1.0
       hast-util-from-html:
         specifier: 2.0.3
         version: 2.0.3

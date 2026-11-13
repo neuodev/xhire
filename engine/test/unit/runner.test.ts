@@ -15,12 +15,12 @@ beforeEach(() => {
 
 describe("runWorker", () => {
 	it("pins the worker to its deployment and the image's build", async () => {
-		await runWorker({ deployment: "engine-media", taskQueue: "engine-media" });
+		await runWorker({ deployment: "engine-media", taskQueue: "media" });
 
 		expect(Worker.create).toHaveBeenCalledWith(
 			expect.objectContaining({
 				namespace: "default",
-				taskQueue: "engine-media",
+				taskQueue: "media",
 				workerDeploymentOptions: {
 					useWorkerVersioning: true,
 					version: { deploymentName: "engine-media", buildId: BUILD_ID },
@@ -35,7 +35,7 @@ describe("runWorker", () => {
 	it("closes the connection when the worker fails, and rethrows", async () => {
 		run.mockRejectedValueOnce(new Error("lost"));
 
-		const ran = await safe(runWorker({ deployment: "engine-media", taskQueue: "engine-media" }));
+		const ran = await safe(runWorker({ deployment: "engine-media", taskQueue: "media" }));
 
 		expect(ran.error()?.message).toBe("lost");
 		expect(connection.close).toHaveBeenCalledOnce();
