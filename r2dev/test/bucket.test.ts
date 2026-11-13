@@ -72,6 +72,21 @@ describe("Bucket", () => {
 		);
 	});
 
+	it("deletes an object Miniflare stored in parts: its row, as it has no blob of its own", async () => {
+		const { dir, index, blobs } = localState("xhire");
+		const bucket = new Bucket({ dir, name: "xhire" });
+		await bucket.put({ key: "a.txt", chunks: chunks("one"), contentType: null });
+		new DatabaseSync(index)
+			.prepare("INSERT INTO _mf_objects VALUES ('big', NULL, 'v1', 1, 'e', 0, '{}', '{}', '{}')")
+			.run();
+
+		await bucket.delete("big");
+
+		expect(await bucket.get("big")).toBeNull();
+		expect(await bucket.get("a.txt")).toMatchObject({ etag: md5("one") });
+		expect(blobs()).toHaveLength(1);
+	});
+
 	it("lists the objects under a prefix", async () => {
 		const { dir } = localState("xhire");
 		const bucket = new Bucket({ dir, name: "xhire" });
