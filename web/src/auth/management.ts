@@ -4,7 +4,7 @@ import { models } from "@xhire/db/worker";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 
-import { auth, protect } from "@/auth/session";
+import { protect, readViewer } from "@/auth/session";
 import { assetUrl } from "@/blog/posts";
 import type { Person } from "@/components/applicants/person";
 
@@ -30,11 +30,12 @@ export async function requireManagement(): Promise<UserId> {
 
 /**
  * Whether whoever reads the page is staff, for a page that offers them more (a blog post's Edit,
- * the recruiter sidebar's way to /admin). Read with their session, so it asks D1 nothing more.
- *   staff → true;  signed out, or anyone else → false
+ * the recruiter sidebar's way to /admin). Read with their session, so it asks D1 nothing more; D1
+ * failing hides the extra and keeps the page.
+ *   staff → true;  signed out, anyone else, or D1 down → false
  */
 export async function readerInManagement(): Promise<boolean> {
-	const signedIn = await auth();
+	const signedIn = await readViewer();
 	return signedIn?.user.type === "staff";
 }
 

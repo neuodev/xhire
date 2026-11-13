@@ -1,4 +1,5 @@
 import { msOf, newOrgId, newUserId, type UserId } from "@xhire/common";
+import { sql } from "kysely";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { db } from "@/db";
@@ -96,6 +97,23 @@ describe("Sessions.read", () => {
 		expect(await sessions.read(token)).toMatchObject({
 			session: { lastSeenAt: now, expiresAt: now + msOf("30d") },
 		});
+	});
+
+	it("reads a session it fails to extend as it was, and extends it on the next read", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		const token = await newSession();
+		const started = await sessions.read(token);
+		vi.setSystemTime(Date.now() + msOf("2d"));
+
+		/** Every write to sessions failing, as D1 would mid-outage. */
+		await sql`CREATE TRIGGER sessions_down BEFORE UPDATE ON sessions BEGIN SELECT RAISE(ABORT, 'down'); END`.execute(
+			db,
+		);
+		expect(await sessions.read(token)).toEqual(started);
+
+		/** Writes back: extended now. */
+		await sql`DROP TRIGGER sessions_down`.execute(db);
+		expect(await sessions.read(token)).toMatchObject({ session: { lastSeenAt: Date.now() } });
 	});
 });
 

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { isDev, msOf, route } from "@xhire/common";
+import { isDev, msOf, route, safe } from "@xhire/common";
 import type { Session, SignedIn } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { cookies, headers } from "next/headers";
@@ -58,6 +58,18 @@ export const auth = cache(async (): Promise<SignedIn | null> => {
 	if (token === undefined) return null;
 	return models.sessions.read(token);
 });
+
+/**
+ * Who views a page that only offers the signed-in more (analytics, a blog post's Edit): as auth(),
+ * with a failure to tell read as signed out, so a D1 outage costs that extra, never the page.
+ * Guards use auth() and protect(), which fail, as they cannot let anyone in unchecked.
+ *   signed in → their session and user;  signed out, or D1 down → null
+ */
+export async function readViewer(): Promise<SignedIn | null> {
+	const signedIn = await safe(auth());
+	if (signedIn.errored()) return null;
+	return signedIn.unwrap();
+}
 
 /**
  * Who is signed in; anyone signed out goes to sign-in, then back to the page they asked for:
