@@ -89,6 +89,10 @@ export function printSection(title: string): void {
  * Runs a command; its output shown, or kept (`capture`) for the release to read. Every command gets
  * our account as CLOUDFLARE_ACCOUNT_ID: some of wrangler's commands ignore wrangler.jsonc's
  * account_id, and stop when the login reaches several accounts.
+ *
+ * A captured command gets no stdin: wrangler takes a terminal there as someone watching, and then
+ * prints its progress on stdout ahead of what was asked, which no longer parses.
+ *   stdin a terminal → "├ Listing\n│\n[{ "name": "temporal", … }]";  none → "[{ "name": … }]"
  */
 function spawnCommand({ invocation, capture }: { invocation: Invocation; capture: boolean }): {
 	status: number | null;
@@ -97,7 +101,7 @@ function spawnCommand({ invocation, capture }: { invocation: Invocation; capture
 	const [command, ...args] = invocation.command;
 	const result = spawnSync(command, args, {
 		cwd: invocation.cwd,
-		stdio: capture ? ["inherit", "pipe", "inherit"] : "inherit",
+		stdio: capture ? ["ignore", "pipe", "inherit"] : "inherit",
 		encoding: "utf8",
 		env: buildEnvironment(invocation),
 	});
