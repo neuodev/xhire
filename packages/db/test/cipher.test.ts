@@ -1,10 +1,19 @@
 import { describe, expect, it } from "vitest";
 
-import { hashToken, newToken, type Slot, seal, TOKEN_PREFIX, unseal, vaultKey } from "@/cipher";
+import {
+	hashPassword,
+	hashToken,
+	newToken,
+	type Slot,
+	seal,
+	TOKEN_PREFIX,
+	unseal,
+	vaultKey,
+} from "@/cipher";
 
 /**
- * Our cryptography (src/cipher.ts): the vault's key, sealing and opening its values, and the
- * tokens the vault and the blog are reached with.
+ * Our cryptography (src/cipher.ts): the vault's key, sealing and opening its values, the tokens
+ * the vault and the blog are reached with, and passwords.
  */
 
 /** A VAULT_KEY, as `openssl rand -hex 32` makes one. */
@@ -109,5 +118,30 @@ describe("hashToken", () => {
 			"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
 		);
 		await expect(hashToken("abc")).resolves.toBe(await hashToken("abc"));
+	});
+});
+
+describe("hashPassword", () => {
+	it("hashes with PBKDF2-SHA256 under a fresh salt", async () => {
+		const stored = await hashPassword("correct horse");
+		const [, rounds, salt, hash] = stored.split("$");
+
+		expect(stored).toMatch(/^pbkdf2\$100000\$[\w+/]{22}==\$[\w+/]{43}=$/);
+
+		/** The same hash from Web Crypto's PBKDF2-SHA256, with the salt and rounds it keeps: 256 bits. */
+		const password = new TextEncoder().encode("correct horse");
+		const key = await crypto.subtle.importKey("raw", password, "PBKDF2", false, ["deriveBits"]);
+		const bits = await crypto.subtle.deriveBits(
+			{
+				name: "PBKDF2",
+				hash: "SHA-256",
+				salt: Uint8Array.from(atob(salt), (char) => char.charCodeAt(0)),
+				iterations: Number(rounds),
+			},
+			key,
+			256,
+		);
+		expect(hash).toBe(btoa(String.fromCharCode(...new Uint8Array(bits))));
+		expect(await hashPassword("correct horse")).not.toBe(stored);
 	});
 });

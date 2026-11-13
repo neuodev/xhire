@@ -72,12 +72,13 @@ function pickLinks(values: ProfileForm) {
  * but they are not valid either, so they are checked before they could count as unchanged.
  */
 export function OnboardingForm({
-	job,
+	next,
 	defaults,
 	photo,
 	start,
 }: {
-	job: string;
+	/** The page they go on to at the end: the one they signed up from, or the jobs. */
+	next: string;
 	defaults: ProfileForm;
 	/** Their photo's key, null for none; it saves on its own, apart from the steps. */
 	photo: string | null;
@@ -113,7 +114,7 @@ export function OnboardingForm({
 			<StepHead name={name} place={place} />
 			<ShownStep
 				name={name}
-				job={job}
+				next={next}
 				step={{ values, saved, photo, place, onDone: finish, onBack: back }}
 			/>
 		</div>
@@ -131,11 +132,11 @@ type StepProps = {
 };
 
 /** The form of the step shown, each its own, so none keeps another's state or errors. */
-function ShownStep({ name, job, step }: { name: OnboardingStep; job: string; step: StepProps }) {
+function ShownStep({ name, next, step }: { name: OnboardingStep; next: string; step: StepProps }) {
 	if (name === "about") return <AboutStep {...step} />;
 	if (name === "experience") return <ExperienceStep {...step} />;
 	if (name === "links") return <LinksStep {...step} />;
-	return <CvStep job={job} place={step.place} onBack={() => step.onBack({})} />;
+	return <CvStep next={next} place={step.place} onBack={() => step.onBack({})} />;
 }
 
 /**
@@ -268,7 +269,7 @@ function LinksStep({ values, saved, place, onDone, onBack }: StepProps) {
  * Their first CV, which finishes onboarding. It stays busy once saved, while the next page loads, so
  * it is not sent twice.
  */
-function CvStep({ job, place, onBack }: { job: string; place: number; onBack(): void }) {
+function CvStep({ next, place, onBack }: { next: string; place: number; onBack(): void }) {
 	const router = useRouter();
 	const [cv, setCv] = useState<File | null>(null);
 	const [problem, setProblem] = useState<ProfileError | undefined>(undefined);
@@ -287,7 +288,7 @@ function CvStep({ job, place, onBack }: { job: string; place: number; onBack(): 
 		setFailed(false);
 		const data = new FormData();
 		data.set("cv", file);
-		data.set("job", job);
+		data.set("next", next);
 		const answer = await safe(saveCvStep(data));
 		if (answer.errored()) {
 			setBusy(false);

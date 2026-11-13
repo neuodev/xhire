@@ -6,6 +6,22 @@ export const USER_TYPES = ["candidate", "recruiter", "staff"] as const;
 
 export type UserType = (typeof USER_TYPES)[number];
 
+/** The types anyone can sign up as; staff are set by hand in D1. */
+export const SignUpTypeSchema = z.enum(USER_TYPES).exclude(["staff"]);
+
+export type SignUpType = z.infer<typeof SignUpTypeSchema>;
+
+/**
+ * An email as we keep it, trimmed and lower case: " Galal@Xhire.net" → "galal@xhire.net". A form
+ * passes the message its error shows.
+ */
+export function buildEmailSchema(params?: { message: string }) {
+	return z.string().trim().toLowerCase().pipe(z.email(params));
+}
+
+/** An email as we keep it (buildEmailSchema). */
+export const EmailSchema = buildEmailSchema();
+
 /**
  * What checking an emailed code came to: accepted, for the user it was sent to; wrong, with
  * guesses left; or expired: unknown, used, past its time, or out of guesses, so a new one is needed.
@@ -16,8 +32,7 @@ export type CodeCheck = { status: "accepted"; userId: UserId } | { status: "wron
 /** A user, as read: who they are, not how they sign in. */
 export const UserSchema = z.strictObject({
 	id: UserIdSchema,
-	/** Trimmed and lower case: "galal@xhire.net". */
-	email: z.email(),
+	email: EmailSchema,
 	firstName: z.string().nullable(),
 	lastName: z.string().nullable(),
 	/** Their photo's key in the public bucket: "photos/3f9a…/8c2e….webp"; null for none. */

@@ -1,7 +1,6 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
 
 import {
 	type ClockReading,
@@ -10,9 +9,7 @@ import {
 	readMsLeft,
 } from "@/components/call/clock";
 import { Tooltip } from "@/components/common/tooltip";
-
-/** How often the timer redraws, in ms; the ring's transition (Ring) fills the time between. */
-const TICK_MS = 1000;
+import { useNow } from "@/hooks/now";
 
 /** What a timer shows: the interview's minutes, which its ring empties over, and if the time shows too. */
 type TimerProps = { minutes: number; digits: boolean };
@@ -26,7 +23,10 @@ export function Timer({ clock, ...props }: { clock: ClockReading | null } & Time
 	return <Countdown clock={clock} {...props} />;
 }
 
-/** Counts down from the agent's latest word, redrawn each second. */
+/**
+ * Counts down from the agent's latest word, redrawn each second; the ring's transition (Ring) fills
+ * the time between.
+ */
 function Countdown({ clock, minutes, digits }: { clock: ClockReading } & TimerProps) {
 	const t = useTranslations("call");
 	const now = useNow();
@@ -55,16 +55,6 @@ function Digits({ shown, time }: { shown: boolean; time: string }) {
 			{time}
 		</span>
 	);
-}
-
-/** This page's monotonic time, in ms, kept fresh each TICK_MS while the component is on screen. */
-function useNow(): number {
-	const [now, setNow] = useState(() => performance.now());
-	useEffect(() => {
-		const tick = setInterval(() => setNow(performance.now()), TICK_MS);
-		return () => clearInterval(tick);
-	}, []);
-	return now;
 }
 
 /**

@@ -14,7 +14,6 @@ import {
 	type ChosenSkill,
 	chosenLocation,
 	chosenSkill,
-	JOB_CODE,
 	models,
 	type UserName,
 } from "@xhire/db/worker";
@@ -22,6 +21,7 @@ import { revalidatePath } from "next/cache";
 import { getLocale } from "next-intl/server";
 import { z } from "zod";
 
+import { findReturn, readBack } from "@/auth/back";
 import { readCandidateAccount, requireCandidate, requireCandidateAccount } from "@/auth/candidate";
 import {
 	AboutStepSchema,
@@ -103,12 +103,12 @@ export async function saveLinksStep(form: LinksStepValues): Promise<ProfileError
 	return {};
 }
 
-/** What onboarding's last step sends: the CV, and the job to return to. */
-const CvStepSchema = z.strictObject({ cv: z.instanceof(File), job: z.string() });
+/** What onboarding's last step sends: the CV, and the page to go on to (auth/back.ts). */
+const CvStepSchema = z.strictObject({ cv: z.instanceof(File), next: z.string() });
 
 /**
  * Onboarding's last step: their first CV, which finishes it. Returns what is wrong with the file, or
- * where they go next: the job they came from, or the jobs to browse.
+ * where they go next: the candidate's page they signed up from, or the jobs to browse.
  */
 export async function saveCvStep(
 	data: FormData,
@@ -118,7 +118,7 @@ export async function saveCvStep(
 	const problem = await checkCv(submission.cv);
 	if (problem !== null) return { problem };
 	await storeCv(userId, submission.cv, ({ key, ...file }) => models.cvs.add({ userId, key, file }));
-	return { destination: await findNextPage(submission.job) };
+	return { destination: findReturn({ type: "candidate", back: readBack(submission.next) }) };
 }
 
 /**
@@ -246,15 +246,4 @@ async function resolveSkill(entry: ProfileValues["skills"][number]): Promise<Ski
 	const skill = await models.skills.find(null, entry.typed);
 	if (skill === null) return null;
 	return skill.id;
-}
-
-/**
- * The job the candidate was applying to when they signed up, if it is still published; else
- * the jobs to browse.
- */
-async function findNextPage(code: string): Promise<string> {
-	if (!JOB_CODE.test(code)) return route("cJobs");
-	const job = await models.jobs.readPublishedJob(code);
-	if (job === null) return route("cJobs");
-	return route("cJob", { code });
 }

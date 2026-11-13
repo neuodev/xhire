@@ -2,6 +2,7 @@ import { route, type StaticRouteName } from "@xhire/common";
 import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
 
+import { routeBack } from "@/auth/back";
 import { auth } from "@/auth/session";
 import account from "@/components/candidates/drawings/account.svg";
 import { ButtonLink } from "@/components/common/button";
@@ -11,7 +12,7 @@ import { Picture } from "@/components/common/picture";
 /**
  * What a signed-out visitor sees on a page holding someone's own information, under its navbar and
  * beside the same sidebar a candidate has: why it needs an account, the way to create one, and the
- * way to sign in, which comes back to this page (`page`).
+ * way to sign in, both of which come back to this page (`page`).
  */
 export function SignUpPrompt({
 	title,
@@ -30,11 +31,11 @@ export function SignUpPrompt({
 			intro={intro}
 			action={
 				<div className="flex items-center gap-2">
-					<ButtonLink href={route("cSignUp")} track="sign-up-prompt">
+					<ButtonLink href={routeBack("signUp", route(page))} track="sign-up-prompt">
 						{t("signUp")}
 					</ButtonLink>
 					<ButtonLink
-						href={route("signIn", {}, { query: { redirect_url: route(page) } })}
+						href={routeBack("signIn", route(page))}
 						variant="secondary"
 						track="sign-in-prompt"
 					>
@@ -48,7 +49,7 @@ export function SignUpPrompt({
 
 /**
  * The candidate sidebar's foot for a signed-out visitor: the ways to create an account, or to sign
- * in and come back to the jobs. Nothing once signed in.
+ * in, and come back to the jobs. Nothing once signed in.
  */
 export async function SidebarSignUp() {
 	const session = await auth();
@@ -56,11 +57,11 @@ export async function SidebarSignUp() {
 	const t = await getTranslations("sidebar");
 	return (
 		<div className="flex flex-col gap-1">
-			<ButtonLink href={route("cSignUp")} track="sidebar-sign-up">
+			<ButtonLink href={routeBack("signUp", route("cJobs"))} track="sidebar-sign-up">
 				{t("signUp")}
 			</ButtonLink>
 			<ButtonLink
-				href={route("signIn", {}, { query: { redirect_url: route("cJobs") } })}
+				href={routeBack("signIn", route("cJobs"))}
 				variant="ghost"
 				track="sidebar-sign-in"
 			>

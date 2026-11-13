@@ -1,5 +1,5 @@
 import type { AgentTask, CodeLanguage } from "@xhire/common";
-import type { UserType } from "@xhire/db/schemas";
+import type { SignUpType, UserType } from "@xhire/db/schemas";
 import type { Config, OverridedMixpanel } from "mixpanel-browser";
 
 import type { Browser } from "@/components/call/browser";
@@ -28,6 +28,8 @@ type Events = {
 	"video-completed": { section: "video" };
 	/** An email joined the waitlist at /join; the email itself is never sent. */
 	"waitlist-joined": Record<string, never>;
+	/** A new account's emailed code was entered, which creates it. */
+	"signed-up": { type: SignUpType };
 	/** `labelled` is false when the element had no data-track and the label is its text. */
 	"button-clicked": { label: string; section: string; page: string; labelled: boolean };
 	/** The lobby could not open the devices; `browser` is null when we do not support it. */

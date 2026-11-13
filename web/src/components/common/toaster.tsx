@@ -14,14 +14,15 @@ const CORNERS = { ltr: "bottom-right", rtl: "bottom-left" } as const;
  * A toast's text read in its own direction, whatever the page's, and aligned to where it starts:
  * an English error in the Arabic page reads left to right from the left, an Arabic title from the
  * right.
- *   "This application has no…" in Arabic → left-aligned;  "تعذّر تنفيذ…" → right-aligned
+ *   "This application has no…" on the Arabic page → left-aligned;  an Arabic title → right-aligned
  */
 const OWN_DIRECTION = "[unicode-bidi:plaintext] text-start";
 
 /**
  * Where every page's toasts appear (`toast` from sonner), in DESIGN.md's toast: a raised card
  * with a hairline border and a 12px radius, a 16px status icon (a check, or an alert in the error's
- * colour), then the title, and the body under it in the meta colour. Sonner keeps
+ * colour), then the title, and the body under it in the meta colour, then its action, a link at
+ * its end (`action`, a ReactNode, so it carries its own data-track). Sonner keeps
  * its own stacking and motion; `unstyled` drops only its look for ours. Its list sets the
  * system's font (ui-sans-serif, so SF Arabic on a Mac), which `unstyled` keeps: each toast sets
  * ours back (font-sans, Rubik), as every other text on the page is.
@@ -40,6 +41,7 @@ export function Toaster({ dir }: { dir: "ltr" | "rtl" }) {
 				classNames: {
 					toast:
 						"flex w-full items-center gap-2 rounded-md font-sans border border-hairline bg-canvas-elevated px-4 py-3 shadow-float",
+					content: "flex-1",
 					title: `text-label-sm text-ink ${OWN_DIRECTION}`,
 					description: `text-body-sm text-mute ${OWN_DIRECTION}`,
 				},

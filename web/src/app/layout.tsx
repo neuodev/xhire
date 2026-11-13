@@ -125,7 +125,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
 					localization={await clerkLocalization(locale)}
 					appearance={clerkAppearance}
 					signInUrl={route("signIn")}
-					signUpUrl={route("rSignUp")}
+					signUpUrl={route("signUp")}
 					signInFallbackRedirectUrl={route("rJobs")}
 					signUpFallbackRedirectUrl={route("rOnboarding")}
 					afterSignOutUrl="/"
