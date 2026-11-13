@@ -10,13 +10,13 @@ const FADE = "transition-opacity hover:opacity-90";
 /**
  * DESIGN.md's buttons, every one fully rounded. The size picks the scale, the app's sizes
  * Linear's exactly (DESIGN.md §7, Buttons):
- *   lg      — the marketing pill, 44px (button-primary / button-secondary): landing and hero CTAs.
- *   md      — the app button, 28px high, its label inset 10px, 12px at weight 500: dashboard, nav
- *             and cards.
- *   icon    — a circular button holding only an icon, 28 × 28 around its 16px icon; give it an
- *             aria-label.
- *   icon-sm — the same, smaller (24 × 24): inline controls, e.g. an input's steppers.
- *   icon-lg — the same, larger (48px): a call's controls.
+ *   lg:      the marketing pill, 44px (button-primary / button-secondary): landing and hero CTAs.
+ *   md:      the app button, 28px high, its label inset 10px, 12px at weight 500: dashboard, nav
+ *            and cards.
+ *   icon:    a circular button holding only an icon, 28 × 28 around its 16px icon; give it an
+ *            aria-label.
+ *   icon-sm: the same, smaller (24 × 24): inline controls, e.g. an input's steppers.
+ *   icon-lg: the same, larger (48px): a call's controls.
  * The variant picks the fill: primary is ink, secondary Linear's control surface edged by a 0.5px
  * ring, which strengthens while hovered (DESIGN.md §7: no solid border), ghost no fill until
  * hovered, then Linear's ghost-hover, a step above the page, a card and a dialog alike, its text
@@ -24,7 +24,7 @@ const FADE = "transition-opacity hover:opacity-90";
  * muted microphone).
  */
 export const buttonVariants = cva(
-	"inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link disabled:pointer-events-none disabled:opacity-50",
+	"inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link disabled:pointer-events-none disabled:not-aria-busy:opacity-50",
 	{
 		variants: {
 			variant: {
@@ -51,7 +51,8 @@ type ButtonStyle = VariantProps<typeof buttonVariants> & { track?: string };
 
 /**
  * `busy` is for a button whose action is under way (a form submitting): it spins a loader before
- * its label and is disabled until the action is done, so it is not pressed twice.
+ * its label and is disabled until the action is done, so it is not pressed twice. It keeps its full
+ * strength, so it reads as working rather than unavailable.
  */
 export function Button({
 	variant,

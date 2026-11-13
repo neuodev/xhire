@@ -3,8 +3,9 @@ import { asOrgId, type OrgId, route, type UserId } from "@xhire/common";
 import { redirect } from "next/navigation";
 
 import { hasEarlyAccess } from "@/auth/access";
+import { routeBack } from "@/auth/back";
 import { isCandidate } from "@/auth/candidate";
-import { protect } from "@/auth/session";
+import { protect, readRequestedPage } from "@/auth/session";
 
 export type Recruiter = { userId: UserId; orgId: OrgId };
 
@@ -45,8 +46,12 @@ export async function firstOrganization(userId: UserId): Promise<OrgId | null> {
 	return asOrgId(membership.organization.id);
 }
 
-/** Where a signed-in user without an active organization belongs. */
+/**
+ * Where a signed-in user without an active organization belongs: a candidate on their jobs; a
+ * recruiter in onboarding, then on to the page they asked for:
+ *   /r/billing → /r/onboarding?redirectUrl=%2Fr%2Fbilling
+ */
 async function withoutOrganization(): Promise<string> {
 	if (await isCandidate()) return route("cJobs");
-	return route("rOnboarding");
+	return routeBack("rOnboarding", await readRequestedPage());
 }

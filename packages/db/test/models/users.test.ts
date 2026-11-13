@@ -2,12 +2,19 @@ import { msOf, newUserId, type UserId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { db } from "@/db";
+import { EmailCodes } from "@/models/codes";
 import { Users } from "@/models/users";
 import type { UserType } from "@/schemas/auth";
 
-/** The users (src/models/users.ts): listed, staff told apart, their name and photo saved and read. */
+/**
+ * The users (src/models/users.ts): signed up and verified, listed, staff told apart, their name
+ * and photo saved and read.
+ */
 
 const users = new Users();
+
+/** The codes a sign-up sends, to see which it deletes. */
+const codes = new EmailCodes();
 
 /** A user of `type` (a candidate by default) with `email` and no name, made `at`: their id. */
 async function newUser({
@@ -23,6 +30,80 @@ async function newUser({
 	await db.insertInto("users").values({ id, email, type, createdAt: at }).execute();
 	return id;
 }
+
+/** The user's password hash, type and verification, as stored. */
+async function readSignUp(id: UserId) {
+	return db
+		.selectFrom("users")
+		.select(["password", "type", "emailVerifiedAt"])
+		.where("id", "=", id)
+		.executeTakeFirstOrThrow();
+}
+
+describe("Users.register", () => {
+	it("signs up a trimmed, lower case email, unverified", async () => {
+		const user = await users.register({
+			email: " Omar.Signup@Xhire.net ",
+			password: "pbkdf2$100000$a$b",
+			type: "recruiter",
+		});
+
+		expect(user).toEqual({ id: expect.any(String), email: "omar.signup@xhire.net" });
+		if (user === null) throw new Error("The sign-up was refused");
+		expect(await readSignUp(user.id)).toEqual({
+			password: "pbkdf2$100000$a$b",
+			type: "recruiter",
+			emailVerifiedAt: null,
+		});
+	});
+
+	it("takes the new password and type before the email is verified, and none after", async () => {
+		const email = "ahmed.signup@xhire.net";
+		const first = await users.register({ email, password: "pbkdf2$1$a$b", type: "recruiter" });
+		const again = await users.register({ email, password: "pbkdf2$1$c$d", type: "candidate" });
+
+		expect(again).toEqual(first);
+		if (again === null) throw new Error("The sign-up was refused");
+		expect(await readSignUp(again.id)).toMatchObject({
+			password: "pbkdf2$1$c$d",
+			type: "candidate",
+		});
+
+		expect(await users.verifyEmail(again.id)).toBe("candidate");
+		expect(await readSignUp(again.id)).toMatchObject({ emailVerifiedAt: expect.any(Number) });
+		expect(await users.register({ email, password: "pbkdf2$1$e$f", type: "recruiter" })).toBeNull();
+		expect(await readSignUp(again.id)).toMatchObject({ password: "pbkdf2$1$c$d" });
+	});
+
+	it("deletes the code sent for the old password, and no other", async () => {
+		const email = "mahmoud.signup@xhire.net";
+		const user = await users.register({ email, password: "pbkdf2$1$a$b", type: "candidate" });
+		if (user === null) throw new Error("The sign-up was refused");
+		const verify = await codes.start({ userId: user.id, purpose: "verify-email" });
+		const reset = await codes.start({ userId: user.id, purpose: "reset-password" });
+		if (verify === null || reset === null) throw new Error("The codes did not start");
+
+		await users.register({ email, password: "pbkdf2$1$c$d", type: "candidate" });
+		await expect(
+			codes.check({ id: verify.id, purpose: "verify-email", code: verify.code }),
+		).resolves.toEqual({ status: "expired" });
+		await expect(
+			codes.check({ id: reset.id, purpose: "reset-password", code: reset.code }),
+		).resolves.toEqual({ status: "accepted", userId: user.id });
+	});
+
+	it("refuses anything but an email", async () => {
+		await expect(
+			users.register({ email: "galal@xhire", password: "pbkdf2$1$a$b", type: "candidate" }),
+		).rejects.toThrow();
+	});
+});
+
+describe("Users.verifyEmail", () => {
+	it("throws for an unknown user", async () => {
+		await expect(users.verifyEmail(newUserId())).rejects.toThrow();
+	});
+});
 
 describe("Users.listStaff", () => {
 	it("lists our staff only, and tells who is on it", async () => {

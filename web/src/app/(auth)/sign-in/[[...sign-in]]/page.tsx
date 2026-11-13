@@ -1,26 +1,18 @@
 import { SignIn } from "@clerk/nextjs";
-import { route } from "@xhire/common";
 
-/** A page on the candidate's side, as a sign-in's way back names it, whole or by its path. */
-const CANDIDATE_PAGE = /^(https?:\/\/[^/]+)?\/c\//;
+import { readBack, routeBack } from "@/auth/back";
 
 /**
- * Signing in, for candidates and recruiters alike. Its link to create an account instead goes by
- * where they are coming back to, so a candidate who has none yet does not become a recruiter:
- *   ?redirect_url=/c/jobs  → /c/sign-up
- *   anything else          → /r/sign-up
+ * Signing in, for candidates and recruiters alike, then back to the page they asked for
+ * (?redirectUrl=<path>), handed to Clerk as it reads only its own `redirect_url`. Its link to create
+ * an account instead keeps that page too, so sign-up opens on its side and returns there:
+ *   ?redirectUrl=/c/jobs → signed in, /c/jobs;  "Sign up" → /sign-up?redirectUrl=%2Fc%2Fjobs
  */
 export default async function SignInPage({
 	searchParams,
 }: {
-	searchParams: Promise<{ redirect_url?: string | string[] }>;
+	searchParams: Promise<{ redirectUrl?: string | string[] }>;
 }) {
-	const back = (await searchParams).redirect_url;
-	return <SignIn signUpUrl={findSignUp(back)} />;
-}
-
-/** Where someone coming back to this page creates their account. */
-function findSignUp(back: string | string[] | undefined): string {
-	if (typeof back === "string" && CANDIDATE_PAGE.test(back)) return route("cSignUp");
-	return route("rSignUp");
+	const back = readBack((await searchParams).redirectUrl);
+	return <SignIn forceRedirectUrl={back} signUpUrl={routeBack("signUp", back)} />;
 }

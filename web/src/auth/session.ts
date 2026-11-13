@@ -1,12 +1,13 @@
 import "server-only";
 
-import { isDev, msOf, route, safe } from "@xhire/common";
+import { isDev, msOf, safe } from "@xhire/common";
 import type { Session, SignedIn } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 
+import { routeBack } from "@/auth/back";
 import { describeDevice } from "@/auth/device";
 import { PATH_HEADER } from "@/proxy";
 
@@ -75,13 +76,19 @@ export async function readViewer(): Promise<SignedIn | null> {
 
 /**
  * Who is signed in; anyone signed out goes to sign-in, then back to the page they asked for:
- *   /c/applications/0b6f… → /sign-in?redirect_url=%2Fc%2Fapplications%2F0b6f…
+ *   /c/applications/0b6f… → /sign-in?redirectUrl=%2Fc%2Fapplications%2F0b6f…
  */
 export async function protect(): Promise<SignedIn> {
 	const signedIn = await auth();
 	if (signedIn !== null) return signedIn;
+	redirect(routeBack("signIn", await readRequestedPage()));
+}
 
-	const path = (await headers()).get(PATH_HEADER);
-	if (path === null) redirect(route("signIn"));
-	redirect(route("signIn", {}, { query: { redirect_url: path } }));
+/**
+ * The page asked for, its path and query, as the proxy passes it (PATH_HEADER), for a guard that
+ * sends someone elsewhere first (sign-in, onboarding) to send them back to after; null when there
+ * is none: "/c/applications/0b6f…?tab=video".
+ */
+export async function readRequestedPage(): Promise<string | null> {
+	return (await headers()).get(PATH_HEADER);
 }

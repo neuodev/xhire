@@ -1,10 +1,10 @@
 import { route, type UserId } from "@xhire/common";
-import { JOB_CODE } from "@xhire/db/schemas";
 import { chosenLocation, models } from "@xhire/db/worker";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
 
+import { findReturn, readBack } from "@/auth/back";
 import { requireCandidateAccount } from "@/auth/candidate";
 import { OnboardingForm } from "@/components/candidates/onboarding";
 import {
@@ -19,18 +19,22 @@ import { toLocale } from "@/i18n/config";
 /**
  * Where a new candidate lands right after signing up: their profile and first CV, before any
  * application, a step at a time, each saved as it is sent. They carry on from the first step not
- * saved yet, so a refresh or a return loses nothing. ?job=<code> is the job they signed up from,
- * which they return to at the end. A candidate who already finished goes straight on.
+ * saved yet, so a refresh or a return loses nothing. ?redirectUrl=<path> is the page they signed up
+ * from, which they go on to at the end, or the jobs (auth/back.ts). A candidate who already
+ * finished goes straight there.
  */
 export default async function CandidateOnboardingPage({
 	searchParams,
 }: {
-	searchParams: Promise<{ job?: string | string[] }>;
+	searchParams: Promise<{ redirectUrl?: string | string[] }>;
 }) {
 	const { userId } = await requireCandidateAccount();
-	const job = readJobCode((await searchParams).job);
+	const next = findReturn({
+		type: "candidate",
+		back: readBack((await searchParams).redirectUrl),
+	});
 	const onboarded = await models.candidates.getOnboarded(userId);
-	if (onboarded !== null) redirect(findDestination(job));
+	if (onboarded !== null) redirect(next);
 	const [candidate, skills, photo] = await Promise.all([
 		models.candidates.get(userId),
 		models.candidates.skills(userId),
@@ -43,7 +47,7 @@ export default async function CandidateOnboardingPage({
 				<Logo className="text-lg" />
 			</Link>
 			<OnboardingForm
-				job={job}
+				next={next}
 				defaults={await readDefaults(userId)}
 				photo={photo}
 				start={findOnboardingStep({ candidate, skills })}
@@ -69,16 +73,4 @@ async function readDefaults(userId: UserId): Promise<ProfileForm> {
 		skills,
 		locale: toLocale(await getLocale()),
 	});
-}
-
-/** The job code in the query, when it is one; empty otherwise. */
-function readJobCode(value: string | string[] | undefined): string {
-	if (typeof value !== "string" || !JOB_CODE.test(value)) return "";
-	return value;
-}
-
-/** Where a candidate who finished goes: the job they came from, or the jobs. */
-function findDestination(job: string): string {
-	if (job === "") return route("cJobs");
-	return route("cJob", { code: job });
 }

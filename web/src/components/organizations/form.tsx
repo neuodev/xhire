@@ -3,7 +3,7 @@
 /** The onboarding form a recruiter sets up their company with. */
 
 import { useClerk } from "@clerk/nextjs";
-import { route, safe } from "@xhire/common";
+import { safe } from "@xhire/common";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -30,8 +30,8 @@ type CompanyForm = ReturnType<typeof useForm<typeof OrganizationSchema>>;
  * A recruiter's company, at onboarding, as a card of Linear's (DESIGN.md §7): its name, website and
  * size, then its action at the end. The card sets the width, as a form alone shrinks to its fields
  * inside the page's centred column. Submitting creates its workspace (a Clerk organization) on their
- * behalf, makes it their active one, and takes them to their jobs, which until launch send everyone
- * without early access on to the waitlist.
+ * behalf, makes it their active one, and takes them on to `next`: the page they signed up from, or
+ * their jobs, which until launch send everyone without early access on to the waitlist.
  *
  *            Set up your company
  *   ╭─────────────────────────────────╮
@@ -41,7 +41,7 @@ type CompanyForm = ReturnType<typeof useForm<typeof OrganizationSchema>>;
  *   │                       (Continue)│
  *   ╰─────────────────────────────────╯
  */
-export function OrganizationForm() {
+export function OrganizationForm({ next }: { next: string }) {
 	const t = useTranslations("onboarding");
 	const { setActive } = useClerk();
 	const router = useRouter();
@@ -59,7 +59,7 @@ export function OrganizationForm() {
 			setFailed(created.errored());
 			if (created.errored()) return;
 			// `submitting` holds through this, so the form is not sent twice while the next page loads.
-			router.replace(route("rJobs"));
+			router.replace(next);
 		},
 	});
 

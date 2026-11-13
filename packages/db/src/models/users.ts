@@ -1,10 +1,85 @@
-import type { UserId } from "@xhire/common";
+import { newUserId, type UserId } from "@xhire/common";
 
-import { db } from "@/db";
-import { type User, type UserName, UserSchema } from "@/schemas/auth";
+import { batch, db } from "@/db";
+import {
+	EmailSchema,
+	type SignUpType,
+	SignUpTypeSchema,
+	type User,
+	type UserName,
+	UserSchema,
+	type UserType,
+} from "@/schemas/auth";
 
 /** Everyone who signs in (users): candidates, recruiters and our staff. */
 export class Users {
+	/**
+	 * Signs up an email, unverified until its code is entered, and gives the user to send the code
+	 * to. Signing up again before verifying takes the new password and type, so an abandoned sign-up
+	 * can be finished; a verified email is taken, and gives null:
+	 *   register({ email: " Galal@Xhire.net", password: "pbkdf2$…", type: "recruiter" })
+	 *     → { id: "3f9a…", email: "galal@xhire.net" }
+	 * In the same batch, signing up again deletes the code pending from before, which was sent for
+	 * the old password: entered, it would verify the account with someone else's.
+	 */
+	async register({
+		email,
+		password,
+		type,
+	}: {
+		email: string;
+		/** Its hash: "pbkdf2$100000$<salt>$<hash>". */
+		password: string;
+		type: SignUpType;
+	}): Promise<Pick<User, "id" | "email"> | null> {
+		const kept = EmailSchema.parse(email);
+		const unverified = db
+			.selectFrom("users")
+			.select("id")
+			.where("email", "=", kept)
+			.where("emailVerifiedAt", "is", null);
+
+		const [, registered] = await batch([
+			db
+				.deleteFrom("emailCodes")
+				.where("purpose", "=", "verify-email")
+				.where("userId", "in", unverified),
+			db
+				.insertInto("users")
+				.values({
+					id: newUserId(),
+					email: kept,
+					password,
+					type: SignUpTypeSchema.parse(type),
+					createdAt: Date.now(),
+				})
+				.onConflict((conflict) =>
+					conflict
+						.column("email")
+						.doUpdateSet((eb) => ({
+							password: eb.ref("excluded.password"),
+							type: eb.ref("excluded.type"),
+						}))
+						.where("users.emailVerifiedAt", "is", null),
+				)
+				.returning(["id", "email"]),
+		]);
+		const row = registered?.rows.at(0);
+		if (row === undefined) return null;
+		return UserSchema.pick({ id: true, email: true }).parse(row);
+	}
+
+	/** Marks the user's email verified, as its code was entered, and gives their type. */
+	async verifyEmail(id: UserId): Promise<UserType> {
+		const row = await db
+			.updateTable("users")
+			.set({ emailVerifiedAt: Date.now() })
+			.where("id", "=", id)
+			.returning("type")
+			.executeTakeFirstOrThrow();
+		return UserSchema.shape.type.parse(row.type);
+	}
+
 	/** Our staff, who run the platform from /admin (users.type "staff", set by hand in D1). */
 	async listStaff(): Promise<User[]> {
 		const rows = await db

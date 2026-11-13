@@ -3,7 +3,8 @@ import type { ApplicationView, OnboardedCandidate } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { notFound, redirect } from "next/navigation";
 
-import { auth, protect } from "@/auth/session";
+import { routeBack } from "@/auth/back";
+import { auth, protect, readRequestedPage } from "@/auth/session";
 
 /** Candidates never belong to an organization; their type says so (users.type). */
 export type Candidate = { userId: UserId };
@@ -53,12 +54,13 @@ export async function readCandidate(): Promise<OnboardedAccount | null> {
 /**
  * The signed-in candidate, for the candidate's pages and actions: as requireCandidateAccount(),
  * with their profile, every required field of it there, so nothing here handles one missing. A
- * candidate who has not finished onboarding goes back to it.
+ * candidate who has not finished onboarding goes back to it, then on to the page they asked for:
+ *   /c/applications → /c/onboarding?redirectUrl=%2Fc%2Fapplications
  */
 export async function requireCandidate(): Promise<OnboardedAccount> {
 	const account = await requireCandidateAccount();
 	const profile = await models.candidates.getOnboarded(account.userId);
-	if (profile === null) redirect(route("cOnboarding"));
+	if (profile === null) redirect(routeBack("cOnboarding", await readRequestedPage()));
 	return { userId: account.userId, profile };
 }
 

@@ -7,7 +7,6 @@ import { renderEmail } from "@xhire/email";
 import { cookies } from "next/headers";
 import { getLocale } from "next-intl/server";
 
-import { withinLimits } from "@/auth/limit";
 import { serverCookie } from "@/auth/session";
 import { toLocale } from "@/i18n/config";
 import { sendEmail } from "@/server/email";
@@ -15,14 +14,15 @@ import { sendEmail } from "@/server/email";
 /**
  * The one-time codes we email (models/codes.ts): to verify an email, confirm a new browser, or
  * reset a password. The pending code's id rides in a cookie, so a code works only in the browser
- * that asked for it. For server actions, which check who is asking first.
+ * that asked for it. For server actions, which check who is asking, and their limits
+ * (auth/limit.ts), first.
  */
 
 /** The cookie holding the pending code's id. */
 const CODE_COOKIE = "email-code";
 
-/** What sending came to: sent; waiting, as the last code is under a minute old; or limited. */
-export type CodeSend = "sent" | "waiting" | "limited";
+/** What sending came to: sent, or waiting, as the last code is under a minute old. */
+export type CodeSend = "sent" | "waiting";
 
 /**
  * Emails the user a new code for `purpose`, in the reader's language. One whose email fails to
@@ -35,8 +35,6 @@ export async function sendCode({
 	user: Pick<User, "id" | "email">;
 	purpose: EmailCodePurpose;
 }): Promise<CodeSend> {
-	const allowed = await withinLimits(user.email);
-	if (!allowed) return "limited";
 	const started = await models.emailCodes.start({ userId: user.id, purpose });
 	if (started === null) return "waiting";
 

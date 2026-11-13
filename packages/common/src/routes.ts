@@ -25,9 +25,12 @@ import { INTERVIEW_KINDS } from "@/interview";
 export const ROUTES = {
 	/** The landing page. */
 	home: "/",
-	/** Signing in, for everyone, and creating a recruiter's account; a candidate's is cSignUp. */
+	/**
+	 * Signing in and creating an account, for everyone; the sign-up form asks which account. Either
+	 * comes back to ?redirectUrl=<path> after.
+	 */
 	signIn: "/sign-in",
-	rSignUp: "/r/sign-up",
+	signUp: "/sign-up",
 	/** Where companies join the waitlist: we are invite only until launch. */
 	waitlist: "/join",
 	/** Where the preview deployment sends an account not on its allowlist: it is our team's only. */
@@ -78,8 +81,6 @@ export const ROUTES = {
 	cJobs: "/c/jobs",
 	/** A published job on the candidate's side, signed in or not: where they apply. */
 	cJob: "/c/jobs/:code",
-	/** Creating a candidate's account; ?job=<code> brings them back to that job after. */
-	cSignUp: "/c/sign-up",
 	cApplications: "/c/applications",
 	/** One of the candidate's applications: where it stands. */
 	cApplication: "/c/applications/:id",

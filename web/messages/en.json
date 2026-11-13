@@ -2079,6 +2079,55 @@
 		"files": "Resize the files",
 		"call": "Resize the call"
 	},
+	"auth": {
+		"showPassword": "Show password",
+		"hidePassword": "Hide password",
+		"limited": "Too many tries. Try again in a minute.",
+		"signUp": {
+			"title": "Create an account",
+			"type": "Account type",
+			"types": {
+				"recruiter": "For companies",
+				"candidate": "For candidates"
+			},
+			"about": {
+				"recruiter": "Post jobs and hire.",
+				"candidate": "Apply to jobs."
+			},
+			"email": "Email",
+			"emailSample": "galal@xhire.net",
+			"password": "Password",
+			"submit": "Create account",
+			"haveAccount": "Have an account?",
+			"signIn": "Sign in",
+			"confirm": {
+				"recruiter": "Create a company account?",
+				"candidate": "Create a candidate account?",
+				"about": "An account's type can't change later.",
+				"action": "Create account"
+			},
+			"errors": {
+				"email": "Enter a full email, like galal@xhire.net.",
+				"short": "At least 8 characters.",
+				"long": "128 characters at most.",
+				"taken": "An account with this email exists.",
+				"failed": "We couldn't send the code. Try again."
+			}
+		},
+		"code": {
+			"title": "Confirm your email",
+			"sent": "We sent a code to",
+			"changeEmail": "Change email",
+			"digit": "Digit {n} of {total}",
+			"confirm": "Confirm",
+			"resendIn": "Send a new code in {shown}s",
+			"resend": "Send a new code",
+			"wrong": "Wrong code. Try again.",
+			"expired": "This code has expired.",
+			"resent": "New code sent.",
+			"failed": "We couldn't check the code. Try again."
+		}
+	},
 	"modal": {
 		"close": "Close",
 		"cancel": "Cancel",

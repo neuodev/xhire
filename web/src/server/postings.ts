@@ -5,6 +5,8 @@ import { JOB_CODE } from "@xhire/db/schemas";
 import { type Cv, type JobDetails, models } from "@xhire/db/worker";
 import { notFound } from "next/navigation";
 
+import { routeBack } from "@/auth/back";
+
 /**
  * A published job as its pages show it: the public one at its short link (/<code>), and the
  * candidate's own (/c/jobs/<code>), where they apply.
@@ -49,7 +51,7 @@ export async function determineCandidateStep(
 ): Promise<Step | null> {
 	const profile = await models.candidates.getOnboarded(userId);
 	if (profile === null) {
-		const href = route("cOnboarding", {}, { query: { job: posting.code } });
+		const href = routeBack("cOnboarding", route("cJob", { code: posting.code }));
 		return offerWhileOpen(posting, { name: "onboard", href });
 	}
 	const application = await models.applications.get(userId, posting.id);
@@ -61,7 +63,7 @@ export async function determineCandidateStep(
 
 /** A signed-out visitor's step: their account to create, while the job takes applications. */
 export function determineSignUpStep(posting: Posting): Step | null {
-	const href = route("cSignUp", {}, { query: { job: posting.code } });
+	const href = routeBack("signUp", route("cJob", { code: posting.code }));
 	return offerWhileOpen(posting, { name: "signUp", href });
 }
 

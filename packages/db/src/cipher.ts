@@ -10,7 +10,7 @@
  *   → "q1w2e3r4t5y6u7i8.Zm9vYmFy…"   (base64 IV, a dot, base64 ciphertext and tag)
  *
  * Tokens are 32 random bytes in base64url after their prefix ("xv_" the vault's, "xb_" the
- * blog's); only their SHA-256 is kept.
+ * blog's); only their SHA-256 is kept. Passwords are kept as PBKDF2-SHA256 under a random salt.
  */
 
 /** VAULT_KEY's length: 32 bytes, an AES-256 key, written as 64 hex characters. */
@@ -136,6 +136,50 @@ export function newToken(prefix: string = TOKEN_PREFIX): { token: string; hint: 
 export async function hashToken(token: string): Promise<string> {
 	const digest = await crypto.subtle.digest("SHA-256", encoder.encode(token));
 	return toHex(new Uint8Array(digest));
+}
+
+/**
+ * PBKDF2's rounds for a new password: about 12 ms of CPU, the most Workers allow. Each hash keeps
+ * its own, so this can rise without breaking older ones.
+ */
+const PASSWORD_ITERATIONS = 100_000;
+
+/** A password hash's random salt, in bytes. */
+const SALT_BYTES = 16;
+
+/** A password hash's length, in bits: SHA-256's. */
+const HASH_BITS = 256;
+
+/**
+ * A password as we keep it, PBKDF2-SHA256 under a fresh salt, so the same password never hashes
+ * the same twice:
+ *   "correct horse" → "pbkdf2$100000$Q2h4…$9b1e…"
+ */
+export async function hashPassword(password: string): Promise<string> {
+	const salt = crypto.getRandomValues(new Uint8Array(SALT_BYTES));
+	const hash = await derivePassword({ password, salt, iterations: PASSWORD_ITERATIONS });
+	return `pbkdf2$${PASSWORD_ITERATIONS}$${toBase64(salt)}$${toBase64(hash)}`;
+}
+
+/** PBKDF2-SHA256 of the password, under the salt, over that many rounds. */
+async function derivePassword({
+	password,
+	salt,
+	iterations,
+}: {
+	password: string;
+	salt: Uint8Array;
+	iterations: number;
+}): Promise<Uint8Array> {
+	const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, [
+		"deriveBits",
+	]);
+	const bits = await crypto.subtle.deriveBits(
+		{ name: "PBKDF2", hash: "SHA-256", salt, iterations },
+		key,
+		HASH_BITS,
+	);
+	return new Uint8Array(bits);
 }
 
 /**

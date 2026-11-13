@@ -1,9 +1,10 @@
 import {
 	asUserId,
+	CODE_DIGITS,
 	CODE_LIFETIME_MS,
+	CODE_RESEND_AFTER_MS,
 	type EmailCodeId,
 	type EmailCodePurpose,
-	msOf,
 	newEmailCodeId,
 	type UserId,
 } from "@xhire/common";
@@ -12,14 +13,8 @@ import { hashToken } from "@/cipher";
 import { batch, db } from "@/db";
 import type { CodeCheck } from "@/schemas/auth";
 
-/** How many digits a code has: "048213". */
-const CODE_DIGITS = 6;
-
 /** The wrong guesses a code takes before it stops working. */
 const MAX_ATTEMPTS = 5;
-
-/** The wait before another code for the same user and purpose: 60 seconds. */
-const RESEND_AFTER_MS = msOf("60s");
 
 /**
  * The one-time codes we email (email_codes), each kept as a SHA-256 until used. A user has one
@@ -51,7 +46,7 @@ export class EmailCodes {
 			.where("userId", "=", userId)
 			.where("purpose", "=", purpose)
 			.executeTakeFirst();
-		if (pending !== undefined && now - pending.createdAt < RESEND_AFTER_MS) return null;
+		if (pending !== undefined && now - pending.createdAt < CODE_RESEND_AFTER_MS) return null;
 
 		const id = newEmailCodeId();
 		const code = newCode();

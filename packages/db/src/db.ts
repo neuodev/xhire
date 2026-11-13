@@ -1024,7 +1024,7 @@ export type Tables = {
 		lastName: string | null;
 		/** Their photo's key in the public bucket: "photos/3f9a…/Lr7W….webp". */
 		photo: string | null;
-		/** "candidate" or "recruiter", set by the sign-up page they used; "staff", set by hand. */
+		/** "candidate" or "recruiter", as picked on the sign-up form; "staff", set by hand. */
 		type: UserType;
 		/** 1 for a recruiter let in from the waitlist, else 0. */
 		earlyAccess: Generated<number>;
