@@ -1,8 +1,7 @@
-import { safe, type UserId } from "@xhire/common";
-import { models } from "@xhire/db/worker";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 
+import { readerInManagement } from "@/auth/management";
 import { requireRecruiter } from "@/auth/recruiter";
 import { AgentBar, AgentDock, AgentPanel } from "@/components/agent/dock";
 import { Shell } from "@/components/shell";
@@ -11,15 +10,15 @@ import { AGENT_OPEN_COOKIE, isAgentOpen } from "@/panes/config";
 
 /**
  * The recruiter's side: their organization's jobs and settings, beside their sidebar, which shows
- * a member of management the way to /admin too; the agent's panel at the page's end, open or
- * closed as they left it (its cookie), and the bar under them it is opened from (or ⌘J).
+ * our staff the way to /admin too; the agent's panel at the page's end, open or closed as they left
+ * it (its cookie), and the bar under them it is opened from (or ⌘J).
  */
 export default async function RecruiterLayout({ children }: { children: ReactNode }) {
 	/** The recruiter, who must be one to see this side (see requireRecruiter). */
-	const recruiter = await requireRecruiter();
+	await requireRecruiter();
 
-	/** Whether they are in management too, which shows them the way to /admin. */
-	const admin = await showsAdmin(recruiter.userId);
+	/** Whether they are staff too, which shows them the way to /admin; read with their session. */
+	const admin = await readerInManagement();
 
 	/** Whether they left the agent's panel open, so the page comes back with it so. */
 	const open = isAgentOpen((await cookies()).get(AGENT_OPEN_COOKIE)?.value);
@@ -31,15 +30,4 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
 			</Shell>
 		</AgentDock>
 	);
-}
-
-/**
- * Whether the sidebar shows the way to /admin. Not knowing (D1 failing) hides it rather than
- * breaking the recruiter's side; /admin checks again on its own.
- *   our staff → true;  any other recruiter, or D1 down → false
- */
-async function showsAdmin(userId: UserId): Promise<boolean> {
-	const member = await safe(models.users.isStaff(userId));
-	if (member.errored()) return false;
-	return member.unwrap();
 }

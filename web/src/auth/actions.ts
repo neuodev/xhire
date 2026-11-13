@@ -17,14 +17,14 @@ export async function signOut(): Promise<void> {
  * another, signed out there. The page then shows what is left.
  */
 export async function signOutOf(id: AuthSessionId): Promise<void> {
-	const session = await protect();
+	const signedIn = await protect();
 	const target = AuthSessionIdSchema.parse(id);
-	if (target === session.id) return endSession();
-	await models.sessions.endOne({ userId: session.userId, id: target });
+	if (target === signedIn.session.id) return endSession();
+	await models.sessions.endOne({ userId: signedIn.user.id, id: target });
 }
 
 /** Signs out every browser of the user's but this one. */
 export async function signOutOthers(): Promise<void> {
-	const session = await protect();
-	await models.sessions.endOthers({ userId: session.userId, id: session.id });
+	const signedIn = await protect();
+	await models.sessions.endOthers({ userId: signedIn.user.id, id: signedIn.session.id });
 }

@@ -34,9 +34,9 @@ const MAX_ACCOUNTS = 20;
  */
 export async function listAccounts(): Promise<User[]> {
 	assertDev();
-	const session = await auth();
+	const signedIn = await auth();
 	const users = await models.users.list(MAX_ACCOUNTS);
-	return users.filter((user) => user.id !== session?.userId);
+	return users.filter((user) => user.id !== signedIn?.user.id);
 }
 
 /** Signs in as the user, in no organization until organizations move to D1. */

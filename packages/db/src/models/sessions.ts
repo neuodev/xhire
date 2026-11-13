@@ -2,7 +2,7 @@ import { msOf, newAuthSessionId, type UserId } from "@xhire/common";
 
 import { hashToken, newToken } from "@/cipher";
 import { batch, db } from "@/db";
-import { type Session, SessionSchema } from "@/schemas/auth";
+import { type Session, SessionSchema, type SignedIn, SignedInSchema } from "@/schemas/auth";
 
 /** A session token's prefix: "xs_Lr7Wq0aP…". */
 const TOKEN_PREFIX = "xs_";
@@ -19,7 +19,7 @@ const EXTEND_EVERY_MS = msOf("1d");
  *
  *   const token = await sessions.start({ userId, orgId: null, device: "Chrome on macOS" })
  *                                    → "xs_Lr7Wq0aP…"
- *   await sessions.read(token)      → { id: "9b1e…", userId, orgId: null, … }
+ *   await sessions.read(token)      → { session: { id: "9b1e…", orgId: null, … }, user: { id, type } }
  *   await sessions.read("xs_nope")  → null
  *   await sessions.end(token)       → signed out: read(token) is null from now on
  */
@@ -53,25 +53,42 @@ export class Sessions {
 	}
 
 	/**
-	 * The live session the token opens, extended to 30 days from now when it was last extended a
-	 * day ago or more; null for an unknown or expired one.
+	 * The live session the token opens, with its user's type joined in the same query, extended to
+	 * 30 days from now when it was last extended a day ago or more; null for an unknown or expired
+	 * one.
 	 *   last seen 3 hours ago  → as it was
 	 *   last seen 2 days ago   → lastSeenAt now, expiresAt now + 30 days
 	 */
-	async read(token: string): Promise<Session | null> {
+	async read(token: string): Promise<SignedIn | null> {
 		const now = Date.now();
+
+		/** The live session and its user's type, in one query; none for a wrong or expired token. */
 		const row = await db
 			.selectFrom("sessions")
-			.select(SessionSchema.keyof().options)
-			.where("tokenHash", "=", await hashToken(token))
-			.where("expiresAt", ">", now)
+			.innerJoin("users", "users.id", "sessions.userId")
+			.select([
+				"sessions.id",
+				"sessions.userId",
+				"sessions.orgId",
+				"sessions.device",
+				"sessions.createdAt",
+				"sessions.lastSeenAt",
+				"sessions.expiresAt",
+				"users.type",
+			])
+			.where("sessions.tokenHash", "=", await hashToken(token))
+			.where("sessions.expiresAt", ">", now)
 			.executeTakeFirst();
 		if (row === undefined) return null;
-		if (now - row.lastSeenAt < EXTEND_EVERY_MS) return SessionSchema.parse(row);
+		if (now - row.lastSeenAt < EXTEND_EVERY_MS) return SignedInSchema.parse(row);
 
+		/**
+		 * Extended to 30 days from now: seen 2 days ago at 1761500000000 → expiresAt 1761500000000 +
+		 * 2,592,000,000.
+		 */
 		const extended = { lastSeenAt: now, expiresAt: now + LIFETIME_MS };
 		await db.updateTable("sessions").set(extended).where("id", "=", row.id).execute();
-		return SessionSchema.parse({ ...row, ...extended });
+		return SignedInSchema.parse({ ...row, ...extended });
 	}
 
 	/** The user's live sessions, the most recently used first. */

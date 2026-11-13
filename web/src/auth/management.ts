@@ -1,4 +1,4 @@
-import { orNull, safe, type UserId } from "@xhire/common";
+import { orNull, type UserId } from "@xhire/common";
 import type { User } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { notFound } from "next/navigation";
@@ -21,29 +21,21 @@ import type { Person } from "@/components/applicants/person";
  */
 export async function requireManagement(): Promise<UserId> {
 	/** Who is signed in, sending anyone signed out to sign-in first. */
-	const { userId } = await protect();
+	const signedIn = await protect();
 
-	/** Someone outside management gets the 404 any unknown page gets. */
-	const member = await models.users.isStaff(userId);
-	if (!member) notFound();
-	return userId;
+	/** Someone not on our staff gets the 404 any unknown page gets. */
+	if (signedIn.user.type !== "staff") notFound();
+	return signedIn.user.id;
 }
 
 /**
- * Whether whoever reads the page is in management, for a public page that offers them more (a
- * blog post's Edit). Signed out is false without asking D1; a failure to tell is false too, so the
- * page still renders for everyone.
- *   a member → true;  signed out, anyone else, or D1 down → false
+ * Whether whoever reads the page is staff, for a page that offers them more (a blog post's Edit,
+ * the recruiter sidebar's way to /admin). Read with their session, so it asks D1 nothing more.
+ *   staff → true;  signed out, or anyone else → false
  */
 export async function readerInManagement(): Promise<boolean> {
-	/** Who reads the page; nobody signed in is not in management, and D1 is not asked. */
-	const session = await auth();
-	if (session === null) return false;
-
-	/** Whether they are a member, a failure to tell counting as not. */
-	const member = await safe(models.users.isStaff(session.userId));
-	if (member.errored()) return false;
-	return member.unwrap();
+	const signedIn = await auth();
+	return signedIn?.user.type === "staff";
 }
 
 /**

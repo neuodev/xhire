@@ -42,3 +42,17 @@ export const SessionSchema = z.strictObject({
 });
 
 export type Session = z.infer<typeof SessionSchema>;
+
+/**
+ * Who is signed in on a browser, as read on each request: their session, and what the guards ask
+ * of their user, from the same query (Sessions.read), so no guard reads the user again. The query
+ * gives one flat row, split here into the two:
+ *   { id: "9b1e…", userId: "3f9a…", orgId: "7c1d…", …, type: "recruiter" }
+ *     → { session: { id: "9b1e…", userId: "3f9a…", orgId: "7c1d…", … },
+ *         user: { id: "3f9a…", type: "recruiter" } }
+ */
+export const SignedInSchema = SessionSchema.extend({ type: UserSchema.shape.type }).transform(
+	({ type, ...session }) => ({ session, user: { id: session.userId, type } }),
+);
+
+export type SignedIn = z.output<typeof SignedInSchema>;

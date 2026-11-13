@@ -4,7 +4,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
-import { isCandidate } from "@/auth/candidate";
 import { firstOrganization } from "@/auth/recruiter";
 import { protect } from "@/auth/session";
 import { Logo } from "@/components/logo";
@@ -24,9 +23,9 @@ import { OrganizationForm } from "@/components/organizations/form";
  *   set up elsewhere)                       Clerk's list, to pick it
  */
 export default async function OnboardingPage() {
-	const { userId, orgId } = await protect();
-	if (await isCandidate()) redirect(route("cJobs"));
-	if (orgId !== null) redirect(route("rJobs"));
+	const signedIn = await protect();
+	if (signedIn.user.type === "candidate") redirect(route("cJobs"));
+	if (signedIn.session.orgId !== null) redirect(route("rJobs"));
 	const t = await getTranslations("onboarding");
 
 	return (
@@ -38,7 +37,7 @@ export default async function OnboardingPage() {
 				<h1 className="text-title text-ink">{t("title")}</h1>
 				<p className="text-menu text-body">{t("description")}</p>
 			</header>
-			<Company userId={userId} />
+			<Company userId={signedIn.user.id} />
 		</main>
 	);
 }

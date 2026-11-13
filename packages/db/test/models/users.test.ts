@@ -5,7 +5,7 @@ import { db } from "@/db";
 import { Users } from "@/models/users";
 import type { UserType } from "@/schemas/auth";
 
-/** The users (src/models/users.ts): listed, their name saved and read, their type read. */
+/** The users (src/models/users.ts): listed, staff told apart, their name and photo saved and read. */
 
 const users = new Users();
 
@@ -83,14 +83,5 @@ describe("Users.setName", () => {
 		await users.setName(id, { firstName: "Omar", lastName: "Hassan" });
 		await users.setName(id, { firstName: "Ahmed" });
 		expect(await users.readName(id)).toEqual({ firstName: "Ahmed", lastName: "Hassan" });
-	});
-});
-
-describe("Users.readType", () => {
-	it("reads the user's type, and throws for an unknown user", async () => {
-		const id = await newUser({ email: "galal@xhire.net" });
-
-		expect(await users.readType(id)).toBe("candidate");
-		await expect(users.readType(newUserId())).rejects.toThrow();
 	});
 });

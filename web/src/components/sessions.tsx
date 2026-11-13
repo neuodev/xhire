@@ -9,13 +9,13 @@ import { BrowserList } from "@/components/browsers";
  * each signed out from here (components/browsers.tsx). Nothing for a signed-out visitor.
  */
 export async function Sessions() {
-	const session = await auth();
-	if (session === null) return null;
-	const sessions = await models.sessions.list(session.userId);
+	const signedIn = await auth();
+	if (signedIn === null) return null;
+	const sessions = await models.sessions.list(signedIn.user.id);
 	return (
 		<BrowserList
 			sessions={sessions}
-			current={session.id}
+			current={signedIn.session.id}
 			signOutOf={signOutOf}
 			signOutOthers={signOutOthers}
 		/>

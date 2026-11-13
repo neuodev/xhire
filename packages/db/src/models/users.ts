@@ -1,7 +1,7 @@
 import type { UserId } from "@xhire/common";
 
 import { db } from "@/db";
-import { type User, type UserName, UserSchema, type UserType } from "@/schemas/auth";
+import { type User, type UserName, UserSchema } from "@/schemas/auth";
 
 /** Everyone who signs in (users): candidates, recruiters and our staff. */
 export class Users {
@@ -72,18 +72,5 @@ export class Users {
 	/** Sets the user's photo to the key, or none for null. */
 	async setPhoto(id: UserId, photo: string | null): Promise<void> {
 		await db.updateTable("users").set({ photo }).where("id", "=", id).execute();
-	}
-
-	/**
-	 * The user's type; throws for an unknown user, as only a signed-in one is asked about:
-	 *   readType("3f9a…") → "candidate"
-	 */
-	async readType(id: UserId): Promise<UserType> {
-		const row = await db
-			.selectFrom("users")
-			.select("type")
-			.where("id", "=", id)
-			.executeTakeFirstOrThrow();
-		return row.type;
 	}
 }
