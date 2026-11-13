@@ -3,9 +3,10 @@
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { Dialog } from "@base-ui/react/dialog";
-import { route } from "@xhire/common";
+import { route, safe } from "@xhire/common";
 import type { User } from "@xhire/db/schemas";
 import { Search } from "lucide-react";
+import { unstable_rethrow } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
 	createContext,
@@ -22,6 +23,7 @@ import { signOut } from "@/auth/actions";
 import { browserStorage } from "@/browser/storage";
 import { Button } from "@/components/common/button";
 import { dialogBackdrop, dialogPopup } from "@/components/common/dialog";
+import { isShortcut, type Keys } from "@/components/common/kbd";
 import { menuItem, menuList } from "@/components/common/select";
 import { Spinner } from "@/components/common/spinner";
 import { useLatest } from "@/hooks/latest";
@@ -93,6 +95,12 @@ type Registry = { register(command: Command): () => void };
 const CommandsContext = createContext<Registry | null>(null);
 
 /**
+ * ⌘K or Ctrl+K, which opens and closes the palette, read by isShortcut: the modifier first, so a
+ * keydown with no key at all, as the browser fires when it autofills a field, is never read.
+ */
+const PALETTE_KEYS: Keys = { letter: "k" };
+
+/**
  * The palette around the page where the development tools are on (`enabled`, from hasDevTools);
  * only the page anywhere else.
  */
@@ -144,7 +152,7 @@ function Palette({ children }: { children: ReactNode }) {
 
 	useEffect(() => {
 		function onKeyDown(event: KeyboardEvent) {
-			if (event.key.toLowerCase() !== "k" || !(event.metaKey || event.ctrlKey)) return;
+			if (!isShortcut(event, PALETTE_KEYS)) return;
 			event.preventDefault();
 			setOpen((current) => !current);
 		}
@@ -168,12 +176,15 @@ function Palette({ children }: { children: ReactNode }) {
 	 * a toast: the command it was as its title, and why as its body, as the error says it.
 	 *   "Rewind the application…" throws "No planned interview…"
 	 *   → toast "“Rewind the application…” failed", body "No planned interview…"
+	 * A redirect its server action asked for (sign out's, home) reaches here as Next's own throw,
+	 * NEXT_REDIRECT, which Next's router has already followed: it is not a failure.
 	 */
 	function run(command: Action) {
 		setConfirming(null);
 		const done = track(command);
 		Promise.resolve(command.run())
 			.catch((error: unknown) => {
+				if (isNavigation(error)) return;
 				console.error(`the command "${command.id}" failed`, error);
 				toast.error(t("failed", { label: command.label }), { description: readReason(error) });
 			})
@@ -223,6 +234,14 @@ function useStarred(): { starred: ReadonlySet<string>; toggle(id: string): void 
 		browserStorage.starred.write([...next]);
 	}
 	return { starred, toggle };
+}
+
+/**
+ * Whether an error is Next's own way of navigating (a redirect, notFound), which unstable_rethrow
+ * throws again, rather than a failure, which it lets pass.
+ */
+function isNavigation(error: unknown): boolean {
+	return safe(() => unstable_rethrow(error)).errored();
 }
 
 /**
