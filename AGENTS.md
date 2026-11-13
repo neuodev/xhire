@@ -123,7 +123,8 @@ entry in the root `package.json` scripts.
 ## Tools
 
 - Author files with the Write and Edit tools, never Bash heredocs, `sed -i` or `echo >`. Bash is for
-  running things: builds, tests, git, searches.
+  running things: builds, tests, git, searches. Never `npx`: run a workspace's binary with
+  `pnpm exec` from inside it (`cd containers && pnpm exec wrangler …`).
 - Never start a dev server (`pnpm dev`, `pnpm web dev`, `next dev`, `wrangler dev`) or the local
   stack. The user runs them; verify with typecheck, tests and lint, and hand them the command for
   anything that needs the app running.
