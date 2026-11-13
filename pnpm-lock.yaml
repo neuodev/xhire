@@ -859,6 +859,9 @@ importers:
       '@xhire/db':
         specifier: workspace:*
         version: link:../packages/db
+      '@xhire/email':
+        specifier: workspace:*
+        version: link:../email
       '@xhire/workflows':
         specifier: workspace:*
         version: link:../packages/workflows

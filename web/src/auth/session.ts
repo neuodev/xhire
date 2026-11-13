@@ -20,6 +20,14 @@ const SESSION_COOKIE = "session";
 const COOKIE_MAX_AGE_S = msOf("400d") / 1000;
 
 /**
+ * Options for a cookie only the server reads, kept `maxAge` seconds: hidden from scripts, and sent
+ * over HTTPS only, but under `next dev`.
+ */
+export function serverCookie(maxAge: number) {
+	return { httpOnly: true, secure: !isDev(), sameSite: "lax", path: "/", maxAge } as const;
+}
+
+/**
  * Signs the user in on this browser, in their organization (null for none): starts their session
  * and sets its cookie. For a server action.
  */
@@ -29,13 +37,7 @@ export async function startSession({
 }: Pick<Session, "userId" | "orgId">): Promise<void> {
 	const device = describeDevice((await headers()).get("user-agent"));
 	const token = await models.sessions.start({ userId, orgId, device });
-	(await cookies()).set(SESSION_COOKIE, token, {
-		httpOnly: true,
-		secure: !isDev(),
-		sameSite: "lax",
-		path: "/",
-		maxAge: COOKIE_MAX_AGE_S,
-	});
+	(await cookies()).set(SESSION_COOKIE, token, serverCookie(COOKIE_MAX_AGE_S));
 }
 
 /** Signs out on this browser: ends its session and clears its cookie. For a server action. */

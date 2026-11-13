@@ -75,3 +75,6 @@ CREATE TABLE email_codes (
 ) STRICT;
 
 CREATE INDEX email_codes_user ON email_codes (user_id, purpose);
+
+-- For deleting the expired ones at each send without scanning the table.
+CREATE INDEX email_codes_expiry ON email_codes (expires_at);

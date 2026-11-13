@@ -1,14 +1,17 @@
-import { AuthSessionIdSchema, OrgIdSchema, UserIdSchema } from "@xhire/common";
+import { AuthSessionIdSchema, OrgIdSchema, type UserId, UserIdSchema } from "@xhire/common";
 import { z } from "zod";
 
 /** Who a user is to us: one who applies, one who hires, or our own team, who run /admin. */
 export const USER_TYPES = ["candidate", "recruiter", "staff"] as const;
 
-/** What an emailed code proves: the email is theirs, a new browser is theirs, or a reset is. */
-export const EMAIL_CODE_PURPOSES = ["verify-email", "login", "reset-password"] as const;
-
 export type UserType = (typeof USER_TYPES)[number];
-export type EmailCodePurpose = (typeof EMAIL_CODE_PURPOSES)[number];
+
+/**
+ * What checking an emailed code came to: accepted, for the user it was sent to; wrong, with
+ * guesses left; or expired: unknown, used, past its time, or out of guesses, so a new one is needed.
+ * The fifth wrong guess is expired, not wrong.
+ */
+export type CodeCheck = { status: "accepted"; userId: UserId } | { status: "wrong" | "expired" };
 
 /** A user, as read: who they are, not how they sign in. */
 export const UserSchema = z.strictObject({

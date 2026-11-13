@@ -133,7 +133,17 @@
 			"tag": "v1",
 			"new_sqlite_classes": ["Session"]
 		}
-	]
+	],
+	// Sign-in's limits (src/auth/limit.ts), counted per Cloudflare location: 10 requests a minute
+	// from one IP, enough for an office behind one, and 5 for one email, so no one floods an inbox.
+	// The namespace ids are ours to pick, unique in the account.
+	"ratelimits": [
+		{ "name": "AUTH_IP_LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
+		{ "name": "AUTH_EMAIL_LIMIT", "namespace_id": "1002", "simple": { "limit": 5, "period": 60 } }
+	],
+	// Cloudflare Email Service, which sends our emails from xhire.net (src/server/email.ts) with no
+	// token to keep. Under `next dev` it only logs each email to the console, sending nothing.
+	"send_email": [{ "name": "EMAIL" }]
 	// KV bindings are added here as the features that need them land; run `pnpm cf-typegen`
 	// afterwards to refresh cloudflare-env.d.ts.
 }
