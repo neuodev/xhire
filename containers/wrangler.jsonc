@@ -57,10 +57,11 @@
 	//   1. add the build to engine/build.json (`latest`: v2)
 	//   2. add its containers + bindings + a NEW migration tag below, for both deployments, and
 	//      rows in containerBindings (src/index.ts) and Env (src/types.ts)
-	//   3. pnpm scripts release     (builds and pushes v2's images, then deploys this Worker;
-	//                                it stops if build.json's latest has no container here)
-	//   4. register both Temporal Worker Deployment Versions with build ID v2
-	//   5. once v1's pinned workflows drain, drop its entries here
+	//   3. pnpm scripts release     (builds and pushes v2's images, deploys this Worker, then
+	//                                registers both Temporal Worker Deployment Versions at v2 and
+	//                                makes them current; it stops if build.json's latest has no
+	//                                container here)
+	//   4. once v1's pinned workflows drain, drop its entries here
 	//
 	// Do not run `wrangler containers images delete` for a build that still has pinned
 	// workflows: reverting to a deleted image errors.
