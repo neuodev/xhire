@@ -44,6 +44,14 @@ type Events = {
 	"member-removed": Record<string, never>;
 	/** A recruiter left a company. */
 	"company-left": Record<string, never>;
+	/** An admin invited an email to their company, or sent its invitation again. */
+	"invitation-sent": { role: MemberRole };
+	/** An admin cancelled an invitation. */
+	"invitation-cancelled": Record<string, never>;
+	/** A recruiter joined a company that invited them, from onboarding, the waitlist or the switcher. */
+	"invitation-accepted": { from: "onboarding" | "waitlist" | "switcher" };
+	/** A recruiter declined an invitation, from the switcher. */
+	"invitation-declined": Record<string, never>;
 	/** `labelled` is false when the element had no data-track and the label is its text. */
 	"button-clicked": { label: string; section: string; page: string; labelled: boolean };
 	/** The lobby could not open the devices; `browser` is null when we do not support it. */

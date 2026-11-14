@@ -29,7 +29,10 @@ const meta = {
 		staff: false,
 		companies: [XHIRE, XSOCIAL],
 		current: XHIRE,
+		invitations: [],
 		switchOrganization: async () => {},
+		acceptInvitation: async () => "joined",
+		declineInvitation: async () => {},
 	},
 	parameters: { nextjs: { appDirectory: true, navigation: { pathname: "/r/jobs" } } },
 	decorators: [

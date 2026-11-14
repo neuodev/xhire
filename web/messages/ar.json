@@ -1510,7 +1510,22 @@
 			"leaveTitle": "مغادرة {company}؟",
 			"leaveAction": "مغادرة",
 			"leaveFailed": "لم نتمكن من مغادرة {company}.",
-			"retry": "حاول مرة أخرى"
+			"retry": "حاول مرة أخرى",
+			"invitations": {
+				"invite": "دعوة",
+				"title": "دعوة عضو",
+				"send": "إرسال الدعوة",
+				"already": "عضو في {company} بالفعل.",
+				"full": "توجد {max} دعوة لم تُقبل بعد. ألغِ إحداها أولًا.",
+				"sendFailed": "لم نتمكن من إرسال الدعوة.",
+				"sent": "تم إرسال الدعوة إلى {email}.",
+				"invited": "مدعو",
+				"expires": "تنتهي {date}",
+				"resend": "إعادة إرسال الدعوة",
+				"resent": "تم إرسال الدعوة مرة أخرى.",
+				"cancel": "إلغاء الدعوة",
+				"cancelFailed": "لم نتمكن من إلغاء الدعوة."
+			}
 		}
 	},
 	"commands": {
@@ -2627,6 +2642,23 @@
 			"description": "انتظر دعوتك الخاصة."
 		}
 	},
+	"invitation": {
+		"choose": {
+			"title": "اختيار الشركة",
+			"description": "الانضمام إلى فريق أرسل دعوة، أو تجهيز شركة جديدة."
+		},
+		"invitedBy": "دعوة من {name}",
+		"join": "الانضمام",
+		"create": "إنشاء شركة جديدة",
+		"back": "العودة إلى الدعوات",
+		"line": "دعوة من {name} للانضمام إلى <b>{company}</b>",
+		"joined": "انضممت إلى {company}.",
+		"failed": "لم نتمكن من إتمام الانضمام إلى {company}.",
+		"gone": "لم تعد دعوة {company} صالحة.",
+		"decline": "رفض الدعوة",
+		"declineFailed": "لم نتمكن من رفض الدعوة.",
+		"retry": "حاول مرة أخرى"
+	},
 	"onboarding": {
 		"name": {
 			"title": "تجهيز الحساب",
@@ -2687,8 +2719,9 @@
 		"retry": "حاول مرة أخرى"
 	},
 	"switcher": {
-		"label": "تبديل الشركة",
+		"label": "تبديل الشركة{count, plural, =0 {} one {، دعوة واحدة} two {، دعوتان} few {، # دعوات} other {، # دعوة}}",
 		"companies": "الشركات",
+		"invitations": "الدعوات",
 		"newCompany": "شركة جديدة",
 		"failed": "لم نتمكن من التبديل إلى {name}.",
 		"retry": "حاول مرة أخرى"

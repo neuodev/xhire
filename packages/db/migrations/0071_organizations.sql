@@ -31,8 +31,8 @@ CREATE TABLE members (
 -- For a user's companies, read with their session.
 CREATE INDEX members_user ON members (user_id);
 
--- The emailed invitations to join a company, one per email, kept as their link token's SHA-256
--- until accepted or cancelled.
+-- The emailed invitations to join a company, one per email, until accepted, declined or
+-- cancelled. The invitee finds theirs once signed in with that email.
 --
 --   org_id  email            role    expires_at
 --   7c1d…   omar@xhire.net   member  1762104800000
@@ -43,13 +43,15 @@ CREATE TABLE invitations (
 	email TEXT NOT NULL,
 	-- The role it joins with: "admin" or "member".
 	role TEXT NOT NULL,
-	token_hash TEXT NOT NULL UNIQUE,
 	-- Who sent it; null once their account is deleted.
 	invited_by TEXT REFERENCES users (id) ON DELETE SET NULL,
 	created_at INTEGER NOT NULL,
 	expires_at INTEGER NOT NULL,
 	UNIQUE (org_id, email)
 ) STRICT;
+
+-- For the invitations waiting for a user's email, read on every recruiter page.
+CREATE INDEX invitations_email ON invitations (email);
 
 -- Early access is the company's now (organizations.early_access).
 ALTER TABLE users DROP COLUMN early_access;

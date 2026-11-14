@@ -2,8 +2,8 @@
 
 import { Menu } from "@base-ui/react/menu";
 import { safe, type UserId } from "@xhire/common";
-import { MEMBER_ROLES, type Member, type MemberRole } from "@xhire/db/schemas";
-import { Check, ChevronDown, UserMinus } from "lucide-react";
+import type { Invitation, Member, MemberRole } from "@xhire/db/schemas";
+import { UserMinus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useOptimistic, useState, useTransition } from "react";
@@ -11,15 +11,21 @@ import { toast } from "sonner";
 
 import { track } from "@/analytics/client";
 import { ConfirmDialog } from "@/components/common/confirm";
-import { fittedPopup, menuItem, menuList } from "@/components/common/select";
+import { menuItem } from "@/components/common/select";
 import { ToastAction } from "@/components/common/toaster";
+import { InviteMember } from "@/components/invitations/dialog";
+import { InvitationRow } from "@/components/invitations/row";
+import type { InviteForm, InviteResult } from "@/components/invitations/schema";
 import { useMemberName } from "@/components/members/name";
+import { RolePicker } from "@/components/members/role";
 import { SettingRow, SettingsSection } from "@/components/settings";
 
 /** MemberList's props. */
 type Props = {
 	/** The company's members, the earliest to join first. */
 	members: Member[];
+	/** Its invitations still waiting, the newest first, after the members. */
+	invitations: Invitation[];
 	/** The recruiter viewing, whose row says "You" and whose role nobody changes here. */
 	me: UserId;
 	/** Whether they are an admin, who changes the others' roles and removes them. */
@@ -30,22 +36,38 @@ type Props = {
 	setRole(change: { userId: string; role: MemberRole }): Promise<"done" | "needs-admin">;
 	/** Takes another member out of the company. */
 	removeMember(userId: string): Promise<void>;
+	/** Invites an email, or sends its invitation again (server/invitations.ts). */
+	invite(form: InviteForm): Promise<InviteResult>;
+	cancelInvitation(id: string): Promise<void>;
 };
 
 /**
  * The company's members in settings, as Sessions' rows: each one's name, their email in grey under
- * it, and their role at the row's end. For an admin, each other member's role is a menu changing it
- * or removing them; a role nobody can change here is text. Every row ends at the card's edge.
+ * it, and their role at the row's end, then the invitations waiting (InvitationRow). For an admin,
+ * Invite sits beside the heading, and each other member's role is a menu changing it or removing
+ * them; a role nobody can change here is text. Every row ends at the card's edge.
  *
- *   Members
+ *   Members                                  (Invite)
  *   ╭──────────────────────────────────────────╮
  *   │ Galal Mohamed  You                 Admin │
  *   │ galal@xhire.net                          │
  *   │ Omar Khaled                     Member ⌄ │
  *   │ omar@xhire.net                           │
+ *   │ karim@xhire.net                 Member ⌄ │
+ *   │ Invited                                  │
  *   ╰──────────────────────────────────────────╯
  */
-export function MemberList({ members, me, admin, company, setRole, removeMember }: Props) {
+export function MemberList({
+	members,
+	invitations,
+	me,
+	admin,
+	company,
+	setRole,
+	removeMember,
+	invite,
+	cancelInvitation,
+}: Props) {
 	const t = useTranslations("settings.company");
 	/** The member the remove dialog asks about, kept while it closes so its words stay. */
 	const [removing, setRemoving] = useState<Member | null>(null);
@@ -59,7 +81,10 @@ export function MemberList({ members, me, admin, company, setRole, removeMember 
 
 	return (
 		<>
-			<SettingsSection title={t("members")}>
+			<SettingsSection
+				title={t("members")}
+				action={<InviteMember show={admin} company={company} invite={invite} />}
+			>
 				{members.map((member) => (
 					<MemberRow
 						key={member.userId}
@@ -68,6 +93,15 @@ export function MemberList({ members, me, admin, company, setRole, removeMember 
 						admin={admin}
 						setRole={setRole}
 						onRemove={() => askRemove(member)}
+					/>
+				))}
+				{invitations.map((invitation) => (
+					<InvitationRow
+						key={invitation.id}
+						invitation={invitation}
+						admin={admin}
+						invite={invite}
+						cancelInvitation={cancelInvitation}
 					/>
 				))}
 			</SettingsSection>
@@ -165,7 +199,6 @@ function RoleMenu({
 	onRemove(): void;
 }) {
 	const t = useTranslations("settings.company");
-	const roles = useTranslations("admin.company.roles");
 	const router = useRouter();
 	/** The role shown: the member's, or the one picked while the change is on its way. */
 	const [role, showRole] = useOptimistic(member.role);
@@ -195,66 +228,17 @@ function RoleMenu({
 		});
 	}
 
-	/** The role picked in the menu. */
-	function pick(value: unknown) {
-		const next = MEMBER_ROLES.find((each) => each === value);
-		if (next !== undefined) change(next);
-	}
-
 	return (
-		<Menu.Root>
-			<Menu.Trigger
-				data-track="member-role"
-				className="-me-2 flex h-7 cursor-pointer items-center gap-1 rounded-pill ps-2 pe-2 text-menu text-body transition-colors hover:bg-ghost-hover focus-visible:outline-2 focus-visible:outline-link data-popup-open:bg-ghost-hover"
+		<RolePicker role={role} onPick={change} track="member-role" className="-me-2">
+			<Menu.Item
+				data-track="remove-member"
+				onClick={onRemove}
+				className={menuItem({ columns: "icon", className: "text-error" })}
 			>
-				{roles(role)}
-				<ChevronDown className="size-3 shrink-0 text-tertiary" aria-hidden />
-			</Menu.Trigger>
-			<Menu.Portal>
-				<Menu.Positioner align="end" sideOffset={4} className="z-50">
-					<Menu.Popup className={fittedPopup}>
-						<Menu.RadioGroup value={role} onValueChange={pick} className={menuList}>
-							{MEMBER_ROLES.map((each) => (
-								<RoleItem key={each} role={each} />
-							))}
-						</Menu.RadioGroup>
-						<Menu.Separator className="border-hairline border-t" />
-						<div className={menuList}>
-							<Menu.Item
-								data-track="remove-member"
-								onClick={onRemove}
-								className={menuItem({ columns: "icon", className: "text-error" })}
-							>
-								<UserMinus className="size-3.5" aria-hidden />
-								<span>{t("remove")}</span>
-							</Menu.Item>
-						</div>
-					</Menu.Popup>
-				</Menu.Positioner>
-			</Menu.Portal>
-		</Menu.Root>
-	);
-}
-
-/** A role in the menu: its name over what it can do, and a check at the row's end while it is the member's. */
-function RoleItem({ role }: { role: MemberRole }) {
-	const t = useTranslations("settings.company.about");
-	const roles = useTranslations("admin.company.roles");
-	return (
-		<Menu.RadioItem
-			value={role}
-			closeOnClick
-			data-track={`make-${role}`}
-			className={menuItem({ columns: "check" })}
-		>
-			<span className="flex flex-col gap-0.5">
-				{roles(role)}
-				<span className="text-body-sm text-mute">{t(role)}</span>
-			</span>
-			<Menu.RadioItemIndicator className="col-start-2 text-ink">
-				<Check className="size-3.5" aria-hidden />
-			</Menu.RadioItemIndicator>
-		</Menu.RadioItem>
+				<UserMinus className="size-3.5" aria-hidden />
+				<span>{t("remove")}</span>
+			</Menu.Item>
+		</RolePicker>
 	);
 }
 

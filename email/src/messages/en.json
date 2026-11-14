@@ -23,6 +23,13 @@
 			"expiry": "It expires in {minutes} minutes. If you didn't ask for it, ignore this email."
 		}
 	},
+	"company": {
+		"invitation": {
+			"subject": "{inviter} invited you to {company}",
+			"action": "Join {company}",
+			"note": "Sign up or sign in with {email} within {days} days."
+		}
+	},
 	"screening": {
 		"invitation": {
 			"subject": "Your {role} screening interview is ready",

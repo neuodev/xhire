@@ -2,8 +2,8 @@
 
 import { Menu } from "@base-ui/react/menu";
 import { route, safe } from "@xhire/common";
-import type { Membership } from "@xhire/db/schemas";
-import { Building2, Check, ChevronDown, Plus } from "lucide-react";
+import type { Membership, ReceivedInvitation } from "@xhire/db/schemas";
+import { Building2, Check, ChevronDown, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -11,8 +11,15 @@ import { useOptimistic, useTransition } from "react";
 import { toast } from "sonner";
 
 import { track } from "@/analytics/client";
-import { menuItem, menuList, menuPopup } from "@/components/common/select";
+import { buttonVariants } from "@/components/common/button";
+import { fittedPopup, menuItem, menuList } from "@/components/common/select";
 import { ToastAction } from "@/components/common/toaster";
+import { Tooltip } from "@/components/common/tooltip";
+import {
+	type AcceptInvitation,
+	InvitedBy,
+	useAcceptInvitation,
+} from "@/components/invitations/received";
 
 /** The id of the toast a failed switch shows, so there is one at a time, gone once tried again. */
 const FAILED_TOAST_ID = "switch-company-failed";
@@ -23,8 +30,12 @@ export type SwitcherProps = {
 	companies: Membership[];
 	/** The one this browser works in. */
 	current: Membership;
+	/** The invitations waiting for the recruiter's email, the newest first. */
+	invitations: ReceivedInvitation[];
 	/** Moves this browser into another of them. */
 	switchOrganization(id: string): Promise<void>;
+	acceptInvitation: AcceptInvitation;
+	declineInvitation(id: string): Promise<void>;
 	/** Whether the menu is open as it first draws, for a story's still; closed in the app. */
 	defaultOpen?: boolean;
 };
@@ -32,26 +43,33 @@ export type SwitcherProps = {
 /**
  * The sidebar's head, as Linear's workspace button: the company icon and the current company's
  * name, as wide as they are, and a chevron opening its menu. Its icon lines up with the links'
- * under it (8px in). The menu lists the recruiter's companies, the current one checked, then New
- * company under a divider. Picking another shows its name at once, moves this browser into it and
- * opens its jobs; a failure puts the name back and says so in a toast that tries again. A name
- * reads in its own direction, so a Latin one is cut at its end on an Arabic page too, and sits
- * beside its icon whatever its direction.
+ * under it (8px in). The menu lists the recruiter's companies, the current one checked, then the
+ * invitations waiting, then New company under a divider. Picking another shows its name at once,
+ * moves this browser into it and opens its jobs; a failure puts the name back and says so in a
+ * toast that tries again. While invitations wait, a dot marks the icon. A name reads in its own
+ * direction, so a Latin one is cut at its end on an Arabic page too, and sits beside its icon
+ * whatever its direction.
  *
- *   ▦ Xhire ⌄
- *   ┌────────────────┐
- *   │ ▦ Xhire      ✓ │
- *   │ ▦ Xsocial      │
- *   │────────────────│
- *   │ + New company  │
- *   └────────────────┘
+ *   ▦• Xhire ⌄
+ *   ┌───────────────────────────────┐
+ *   │ ▦ Xhire                     ✓ │
+ *   │───────────────────────────────│
+ *   │ Invitations                   │
+ *   │ ▦ Xsocial          (Join)  ×  │
+ *   │   Invited by Youssef Adel     │
+ *   │───────────────────────────────│
+ *   │ + New company                 │
+ *   └───────────────────────────────┘
  *
- * The action comes from the layout (server/organizations.ts), so stories can stand in for it.
+ * The actions come from the layout (server/organizations.ts), so stories can stand in for them.
  */
 export function OrganizationSwitcher({
 	companies,
 	current,
+	invitations,
 	switchOrganization,
+	acceptInvitation,
+	declineInvitation,
 	defaultOpen = false,
 }: SwitcherProps) {
 	const t = useTranslations("switcher");
@@ -59,6 +77,12 @@ export function OrganizationSwitcher({
 	/** The company shown: `current`, or the one picked while the move is on its way (useOptimistic). */
 	const [picked, showPicked] = useOptimistic(current);
 	const [, startTransition] = useTransition();
+	const accepting = useAcceptInvitation({
+		acceptInvitation,
+		next: route("rJobs"),
+		from: "switcher",
+	});
+	const declining = useDecline({ invitations, declineInvitation });
 
 	/**
 	 * Moves into the company, then opens its jobs, read afresh as the session's company changed.
@@ -97,11 +121,12 @@ export function OrganizationSwitcher({
 	return (
 		<Menu.Root defaultOpen={defaultOpen}>
 			<Menu.Trigger
-				aria-label={t("label")}
+				aria-label={t("label", { count: declining.shown.length })}
 				data-track="switch-company"
-				className="flex h-7 max-w-full cursor-pointer items-center gap-2 rounded-[8px] ps-2 pe-1.5 text-ui-label text-ink transition-colors duration-150 hover:bg-nav-hover focus-visible:outline-2 focus-visible:outline-link data-popup-open:bg-nav-active"
+				className="relative flex h-7 max-w-full cursor-pointer items-center gap-2 rounded-[8px] ps-2 pe-1.5 text-ui-label text-ink transition-colors duration-150 hover:bg-nav-hover focus-visible:outline-2 focus-visible:outline-link data-popup-open:bg-nav-active"
 			>
 				<Building2 className="size-4 shrink-0 text-sidebar-text" aria-hidden />
+				<InvitationDot show={declining.shown.length > 0} />
 				<span dir="auto" className="truncate">
 					{picked.orgName}
 				</span>
@@ -109,15 +134,18 @@ export function OrganizationSwitcher({
 			</Menu.Trigger>
 			<Menu.Portal>
 				<Menu.Positioner align="start" sideOffset={4} className="z-50">
-					<Menu.Popup className={menuPopup}>
+					<Menu.Popup className={fittedPopup}>
 						<Menu.RadioGroup value={picked.orgId} onValueChange={pickById} className={menuList}>
-							<Menu.GroupLabel className="flex h-7 items-center px-2 text-body-sm text-mute">
-								{t("companies")}
-							</Menu.GroupLabel>
+							<GroupLabel label={t("companies")} />
 							{companies.map((company) => (
 								<Company key={company.orgId} company={company} />
 							))}
 						</Menu.RadioGroup>
+						<Invitations
+							invitations={declining.shown}
+							onAccept={accepting.accept}
+							onDecline={declining.decline}
+						/>
 						<Menu.Separator className="border-hairline border-t" />
 						<div className={menuList}>
 							<NewCompany label={t("newCompany")} />
@@ -126,6 +154,136 @@ export function OrganizationSwitcher({
 				</Menu.Positioner>
 			</Menu.Portal>
 		</Menu.Root>
+	);
+}
+
+/**
+ * Declines invitations, each hidden at once and back if declining fails, with a toast that tries
+ * again. `shown` is the invitations less those on their way out.
+ */
+function useDecline({
+	invitations,
+	declineInvitation,
+}: Pick<SwitcherProps, "invitations" | "declineInvitation">) {
+	const t = useTranslations("invitation");
+	const router = useRouter();
+	const [shown, hide] = useOptimistic(invitations, (list, id: ReceivedInvitation["id"]) =>
+		list.filter((invitation) => invitation.id !== id),
+	);
+	const [, startTransition] = useTransition();
+
+	function decline(invitation: ReceivedInvitation) {
+		const toastId = `decline-${invitation.id}`;
+		toast.dismiss(toastId);
+		startTransition(async () => {
+			hide(invitation.id);
+			const declined = await safe(declineInvitation(invitation.id));
+			if (declined.succeeded()) {
+				track("invitation-declined", {});
+				return router.refresh();
+			}
+			const retryButton = (
+				<ToastAction track="retry-decline-invitation" onClick={() => decline(invitation)}>
+					{t("retry")}
+				</ToastAction>
+			);
+			toast.error(t("declineFailed"), { id: toastId, action: retryButton });
+		});
+	}
+
+	return { shown, decline };
+}
+
+/** The dot on the company icon while invitations wait: ink, as nothing is wrong. */
+function InvitationDot({ show }: { show: boolean }) {
+	if (!show) return null;
+	return (
+		<span
+			className="absolute start-4.5 top-1 size-[7px] rounded-full bg-ink ring-2 ring-app"
+			aria-hidden
+		/>
+	);
+}
+
+/** A group's label in the menu: Companies, Invitations. */
+function GroupLabel({ label }: { label: string }) {
+	return (
+		<Menu.GroupLabel className="flex h-7 items-center px-2 text-body-sm text-mute">
+			{label}
+		</Menu.GroupLabel>
+	);
+}
+
+/** The invitations waiting, under a divider and their label; nothing while none wait. */
+function Invitations({
+	invitations,
+	onAccept,
+	onDecline,
+}: {
+	invitations: ReceivedInvitation[];
+	onAccept(invitation: ReceivedInvitation): void;
+	onDecline(invitation: ReceivedInvitation): void;
+}) {
+	const t = useTranslations("switcher");
+	if (invitations.length === 0) return null;
+	return (
+		<>
+			<Menu.Separator className="border-hairline border-t" />
+			<Menu.Group className={menuList}>
+				<GroupLabel label={t("invitations")} />
+				{invitations.map((invitation) => (
+					<Invitation
+						key={invitation.id}
+						invitation={invitation}
+						onAccept={onAccept}
+						onDecline={onDecline}
+					/>
+				))}
+			</Menu.Group>
+		</>
+	);
+}
+
+/**
+ * An invitation in the menu: the company icon, its name over who sent it, then Join, which closes
+ * the menu, and decline (×), which keeps it open as the row leaves.
+ */
+function Invitation({
+	invitation,
+	onAccept,
+	onDecline,
+}: {
+	invitation: ReceivedInvitation;
+	onAccept(invitation: ReceivedInvitation): void;
+	onDecline(invitation: ReceivedInvitation): void;
+}) {
+	const t = useTranslations("invitation");
+	return (
+		<div className="flex min-h-11 items-center gap-2.5 py-1 ps-2 pe-1">
+			<Building2 className="size-3.5 shrink-0 text-tertiary" aria-hidden />
+			<div className="flex min-w-0 flex-1 flex-col">
+				<bdi className="truncate">{invitation.orgName}</bdi>
+				<InvitedBy inviter={invitation.inviter} />
+			</div>
+			<Menu.Item
+				data-track="accept-invitation"
+				onClick={() => onAccept(invitation)}
+				className={buttonVariants({ variant: "secondary", size: "sm" })}
+			>
+				{t("join")}
+			</Menu.Item>
+			<Tooltip content={t("decline")}>
+				<Menu.Item
+					data-track="decline-invitation"
+					aria-label={t("decline")}
+					closeOnClick={false}
+					onClick={() => onDecline(invitation)}
+					className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+				>
+					<X className="size-3.5" aria-hidden />
+				</Menu.Item>
+			</Tooltip>
+		</div>
 	);
 }
 

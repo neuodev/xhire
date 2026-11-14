@@ -17,3 +17,6 @@ export const CODE_RESEND_AFTER_MS = msOf("60s");
 export const EMAIL_CODE_PURPOSES = ["verify-email", "login", "reset-password"] as const;
 
 export type EmailCodePurpose = (typeof EMAIL_CODE_PURPOSES)[number];
+
+/** How long an invitation to a company works: 7 days, which its email states. */
+export const INVITATION_LIFETIME_MS = msOf("7d");

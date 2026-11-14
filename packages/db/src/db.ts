@@ -1101,7 +1101,7 @@ export type Tables = {
 		/** When they joined, in milliseconds. */
 		createdAt: number;
 	};
-	/** The emailed invitations to join a company, until accepted or cancelled (0071_organizations.sql). */
+	/** The emailed invitations to join a company, until answered or cancelled (0071_organizations.sql). */
 	invitations: {
 		/** A UUID. */
 		id: string;
@@ -1111,8 +1111,6 @@ export type Tables = {
 		email: string;
 		/** The role it joins with. */
 		role: MemberRole;
-		/** The link token's SHA-256, in hex. */
-		tokenHash: string;
 		/** Who sent it (users); null once their account is deleted. */
 		invitedBy: string | null;
 		/** When it was sent, in milliseconds. */

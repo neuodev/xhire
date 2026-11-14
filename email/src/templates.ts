@@ -7,6 +7,7 @@ import { type SubmissionProps, submission } from "@/emails/assessment/submission
 import { login } from "@/emails/auth/login";
 import { reset } from "@/emails/auth/reset";
 import { verify } from "@/emails/auth/verify";
+import { type CompanyInvitationProps, companyInvitation } from "@/emails/companies/invitation";
 import { type InterviewInvitationProps, interviewInvitation } from "@/emails/interviews/invitation";
 import { type InterviewReminderProps, interviewReminder } from "@/emails/interviews/reminder";
 
@@ -32,6 +33,7 @@ export type Templates = {
 	"auth-verify-email": CodeProps;
 	"auth-login": CodeProps;
 	"auth-reset-password": CodeProps;
+	"company-invitation": CompanyInvitationProps;
 };
 
 /** Each template, by name. */
@@ -44,6 +46,7 @@ export const TEMPLATES: { [Name in keyof Templates]: Template<Templates[Name]> }
 	"auth-verify-email": verify,
 	"auth-login": login,
 	"auth-reset-password": reset,
+	"company-invitation": companyInvitation,
 };
 
 /** The email that template `Name` renders. */

@@ -1510,7 +1510,22 @@
 			"leaveTitle": "Leave {company}?",
 			"leaveAction": "Leave",
 			"leaveFailed": "We couldn't leave {company}.",
-			"retry": "Try again"
+			"retry": "Try again",
+			"invitations": {
+				"invite": "Invite",
+				"title": "Invite member",
+				"send": "Send invite",
+				"already": "Already a member of {company}.",
+				"full": "{max} invitations are pending. Cancel one first.",
+				"sendFailed": "We couldn't send the invitation.",
+				"sent": "Invitation sent to {email}.",
+				"invited": "Invited",
+				"expires": "Expires {date}",
+				"resend": "Resend invitation",
+				"resent": "Invitation sent again.",
+				"cancel": "Cancel invitation",
+				"cancelFailed": "We couldn't cancel the invitation."
+			}
 		}
 	},
 	"commands": {
@@ -2627,6 +2642,23 @@
 			"description": "We'll let you know when we send your invite."
 		}
 	},
+	"invitation": {
+		"choose": {
+			"title": "Choose a company",
+			"description": "Join a team that invited you, or set up your own."
+		},
+		"invitedBy": "Invited by {name}",
+		"join": "Join",
+		"create": "Create a new company",
+		"back": "Back to invitations",
+		"line": "{name} invited you to <b>{company}</b>",
+		"joined": "You joined {company}.",
+		"failed": "We couldn't add you to {company}.",
+		"gone": "The invitation to {company} is no longer valid.",
+		"decline": "Decline invitation",
+		"declineFailed": "We couldn't decline the invitation.",
+		"retry": "Try again"
+	},
 	"onboarding": {
 		"name": {
 			"title": "Set up your account",
@@ -2687,8 +2719,9 @@
 		"retry": "Try again"
 	},
 	"switcher": {
-		"label": "Switch company",
+		"label": "Switch company{count, plural, =0 {} one {, 1 invitation} other {, # invitations}}",
 		"companies": "Companies",
+		"invitations": "Invitations",
 		"newCompany": "New company",
 		"failed": "We couldn't switch to {name}.",
 		"retry": "Try again"

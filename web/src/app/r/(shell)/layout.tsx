@@ -8,7 +8,7 @@ import { AgentBar, AgentDock, AgentPanel } from "@/components/agent/dock";
 import { Shell } from "@/components/shell";
 import { RecruiterSidebar } from "@/components/sidebar";
 import { AGENT_OPEN_COOKIE, isAgentOpen } from "@/panes/config";
-import { switchOrganization } from "@/server/organizations";
+import { acceptInvitation, declineInvitation, switchOrganization } from "@/server/organizations";
 
 /**
  * The recruiter's side: their company's jobs and settings, beside their sidebar, headed by their
@@ -20,11 +20,12 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
 	const recruiter = await requireRecruiter();
 
 	/**
-	 * Their companies for the switcher, and whether they are staff too, which shows them the way to
-	 * /admin, read with their session.
+	 * Their companies and the invitations waiting for them, for the switcher, and whether they are
+	 * staff too, which shows them the way to /admin, read with their session.
 	 */
-	const [companies, staff] = await Promise.all([
+	const [companies, invitations, staff] = await Promise.all([
 		models.members.listForUser(recruiter.userId),
+		models.invitations.listForUser(recruiter.userId),
 		readerInManagement(),
 	]);
 
@@ -43,7 +44,10 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
 						staff={staff}
 						companies={companies}
 						current={current}
+						invitations={invitations}
 						switchOrganization={switchOrganization}
+						acceptInvitation={acceptInvitation}
+						declineInvitation={declineInvitation}
 					/>
 				}
 				panel={<AgentPanel />}

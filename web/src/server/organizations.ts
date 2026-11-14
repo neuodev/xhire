@@ -1,11 +1,12 @@
 "use server";
 
-import { OrgIdSchema, orNull } from "@xhire/common";
+import { InvitationIdSchema, OrgIdSchema, orNull } from "@xhire/common";
 import { COMPANY_SIZES } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { z } from "zod";
 
 import { requireAdmin, requireRecruiterAccount } from "@/auth/recruiter";
+import type { AcceptResult } from "@/components/invitations/schema";
 import { OrganizationFormSchema } from "@/components/organizations/schema";
 
 /**
@@ -53,6 +54,27 @@ const DetailSchema = z.union([
 export async function updateOrganization(detail: unknown): Promise<void> {
 	const admin = await requireAdmin();
 	await models.organizations.update(admin.orgId, DetailSchema.parse(detail));
+}
+
+/**
+ * Accepts an invitation to the recruiter's email and moves this browser into its company; gone,
+ * as it expired or was cancelled meanwhile, changes nothing.
+ */
+export async function acceptInvitation(id: string): Promise<AcceptResult> {
+	const signedIn = await requireRecruiterAccount();
+	const orgId = await models.invitations.accept({
+		id: InvitationIdSchema.parse(id),
+		userId: signedIn.user.id,
+	});
+	if (orgId === null) return "gone";
+	await models.sessions.setOrg({ id: signedIn.session.id, userId: signedIn.user.id, orgId });
+	return "joined";
+}
+
+/** Declines an invitation to the recruiter's email. */
+export async function declineInvitation(id: string): Promise<void> {
+	const signedIn = await requireRecruiterAccount();
+	await models.invitations.decline({ id: InvitationIdSchema.parse(id), userId: signedIn.user.id });
 }
 
 /** Moves this browser into another of the recruiter's companies, from the sidebar's switcher. */
