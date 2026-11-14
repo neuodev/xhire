@@ -27,6 +27,14 @@ import {
 	HEIGHT as LANDING_HEIGHT,
 	WIDTH as LANDING_WIDTH,
 } from "@/projects/landing/timeline";
+import { Recording } from "@/projects/screencast/components/recording";
+import { PROPS_BY_LANG, ScreencastPropsSchema } from "@/projects/screencast/props";
+import {
+	recordingMetadata,
+	FPS as SCREENCAST_FPS,
+	HEIGHT as SCREENCAST_HEIGHT,
+	WIDTH as SCREENCAST_WIDTH,
+} from "@/projects/screencast/timeline";
 
 /**
  * Registers every composition, one <Folder> per project: the film first, then each of its
@@ -42,7 +50,49 @@ export function Root() {
 				/>
 			))}
 			<Landings />
+			<Screencasts />
 		</>
+	);
+}
+
+/** The screencast's languages, Arabic first as the default locale. */
+const screencastLangs = ["ar", "en"] as const;
+
+/**
+ * The screencast (projects/screencast): an OBS take laid out in the brand, 1920x1080 at
+ * 30 fps, one folder per language (screencast-ar, screencast-en), each with its recording
+ * scene (screencast-ar-recording…). The scene lasts as long as the take's screen file, which
+ * recordingMetadata reads; the duration given here is only Studio's placeholder until it has.
+ */
+function Screencasts() {
+	return (
+		<Folder name="screencast">
+			{screencastLangs.map((lang) => (
+				<Screencast
+					key={lang}
+					lang={lang}
+				/>
+			))}
+		</Folder>
+	);
+}
+
+/** One language's screencast compositions, with that language's defaults. */
+function Screencast({ lang }: { lang: (typeof screencastLangs)[number] }) {
+	return (
+		<Folder name={`screencast-${lang}`}>
+			<Composition
+				id={`screencast-${lang}-recording`}
+				component={Recording}
+				schema={ScreencastPropsSchema}
+				defaultProps={PROPS_BY_LANG[lang]}
+				calculateMetadata={recordingMetadata}
+				durationInFrames={SCREENCAST_FPS}
+				fps={SCREENCAST_FPS}
+				width={SCREENCAST_WIDTH}
+				height={SCREENCAST_HEIGHT}
+			/>
+		</Folder>
 	);
 }
 
