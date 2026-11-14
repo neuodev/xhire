@@ -4,14 +4,17 @@ import { z } from "zod";
 
 import type { CodeSend } from "@/auth/codes";
 
-/** Signing up's values and answers, shared by its form and its server actions (auth/signup.ts). */
+/**
+ * Signing up's and signing in's values and answers, shared by their forms and their server actions
+ * (auth/signup.ts, auth/signin.ts).
+ */
 
-/** What can be wrong with a field, as the key of its message (auth.signUp.errors.*). */
-export const SIGN_UP_ERRORS = ["email", "short", "long"] as const;
+/** What can be wrong with a field, as the key of its message (auth.errors.*). */
+export const FIELD_ERRORS = ["email", "short", "long", "required"] as const;
 
-type SignUpError = (typeof SIGN_UP_ERRORS)[number];
+type FieldError = (typeof FIELD_ERRORS)[number];
 
-const error = (key: SignUpError) => ({ message: key });
+const error = (key: FieldError) => ({ message: key });
 
 /** A password's length, in characters: NIST's advice, with no rules about what it holds. */
 const PASSWORD_LENGTH = { min: 8, max: 128 } as const;
@@ -37,6 +40,27 @@ export type SignUpForm = z.input<typeof SignUpSchema>;
  * signing up again deletes the pending code (models/users.ts), so a new one is sent at once.
  */
 export type SignUpResult = CodeSend | "taken" | "limited";
+
+/**
+ * The sign-in as the form holds it. The password's length goes unchecked, as it was checked when
+ * the account was made:
+ *   email     as signing up's;  password  "" is "required"
+ */
+export const SignInSchema = z.strictObject({
+	email: SignUpSchema.shape.email,
+	password: z.string().min(1, error("required")),
+});
+
+export type SignInForm = z.input<typeof SignInSchema>;
+
+/**
+ * What signing in came to: signed in, with the page to go on to; a code sent, as the email was
+ * never verified; or wrong or limited. A wrong email and a wrong password are the same answer.
+ */
+export type SignInResult =
+	| { status: "signed-in"; next: string }
+	| { status: "unverified"; sent: CodeSend }
+	| { status: "wrong" | "limited" };
 
 /** A code as typed, all six digits: "048213". */
 export const CodeSchema = z.string().regex(new RegExp(`^\\d{${CODE_DIGITS}}$`));

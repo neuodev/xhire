@@ -1,8 +1,8 @@
 import { DirectionProvider } from "@base-ui/react/direction-provider";
 import previewAr from "@brand/preview/ar.png";
 import previewEn from "@brand/preview/en.png";
+import { arSA, enUS } from "@clerk/localizations";
 import { ClerkProvider } from "@clerk/nextjs";
-import { route } from "@xhire/common";
 import type { Metadata } from "next";
 import { Geist_Mono, Rubik } from "next/font/google";
 import { cookies } from "next/headers";
@@ -14,7 +14,6 @@ import type { ReactNode } from "react";
 import { readIdentity } from "@/analytics/identity";
 import { Analytics } from "@/analytics/provider";
 import { clerkAppearance } from "@/auth/appearance";
-import { clerkLocalization } from "@/auth/localization";
 import { hasDevTools } from "@/auth/preview";
 import { Toaster } from "@/components/common/toaster";
 import { Commands } from "@/components/dev/commands";
@@ -85,12 +84,6 @@ export async function generateMetadata(): Promise<Metadata> {
  * page has the command palette (⌘K). Analytics watches every page, and
  * every page can show a toast, at its bottom end.
  *
- * Signing up lands a recruiter on onboarding, to set up their company. Signing in lands every
- * user on the recruiter's jobs, which send each where they belong (see requireRecruiter): a
- * candidate to their side, a recruiter without a company to onboarding, and, until launch,
- * one with a company but no early access to the waitlist (see auth/access.ts).
- * Candidates sign up from a job, and go back to it.
- *
  * <body> lets its own attributes differ from what the server rendered (suppressHydrationWarning):
  * browser extensions mark it before React loads (Grammarly adds data-gr-ext-installed), which
  * would otherwise fail hydration on every page. React ignores only <body>'s attributes, so a
@@ -122,12 +115,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
 		>
 			<body className="min-h-dvh bg-canvas font-sans text-ink antialiased" suppressHydrationWarning>
 				<ClerkProvider
-					localization={await clerkLocalization(locale)}
+					localization={locale === "en" ? enUS : arSA}
 					appearance={clerkAppearance}
-					signInUrl={route("signIn")}
-					signUpUrl={route("signUp")}
-					signInFallbackRedirectUrl={route("rJobs")}
-					signUpFallbackRedirectUrl={route("rOnboarding")}
 					afterSignOutUrl="/"
 				>
 					<NextIntlClientProvider>

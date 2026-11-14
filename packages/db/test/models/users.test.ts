@@ -1,14 +1,15 @@
 import { msOf, newUserId, type UserId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
+import { hashPassword } from "@/cipher";
 import { db } from "@/db";
 import { EmailCodes } from "@/models/codes";
 import { Users } from "@/models/users";
 import type { UserType } from "@/schemas/auth";
 
 /**
- * The users (src/models/users.ts): signed up and verified, listed, staff told apart, their name
- * and photo saved and read.
+ * The users (src/models/users.ts): signed up, signed in and verified, listed, staff told apart,
+ * their name and photo saved and read.
  */
 
 const users = new Users();
@@ -96,6 +97,46 @@ describe("Users.register", () => {
 		await expect(
 			users.register({ email: "galal@xhire", password: "pbkdf2$1$a$b", type: "candidate" }),
 		).rejects.toThrow();
+	});
+});
+
+describe("Users.authenticate", () => {
+	it("gives the user an email and password sign in, and whether the email is verified", async () => {
+		const user = await users.register({
+			email: "karim.signin@xhire.net",
+			password: await hashPassword("correct horse"),
+			type: "recruiter",
+		});
+		if (user === null) throw new Error("The sign-up was refused");
+		const signIn = { email: " Karim.Signin@Xhire.net", password: "correct horse" };
+
+		expect(await users.authenticate(signIn)).toEqual({
+			...user,
+			type: "recruiter",
+			verified: false,
+		});
+		await users.verifyEmail(user.id);
+		expect(await users.authenticate(signIn)).toEqual({
+			...user,
+			type: "recruiter",
+			verified: true,
+		});
+	});
+
+	it("gives null for a wrong password, an unknown email, or a user with no password", async () => {
+		await users.register({
+			email: "tarek.signin@xhire.net",
+			password: await hashPassword("correct horse"),
+			type: "candidate",
+		});
+		await newUser({ email: "youssef.signin@xhire.net" });
+
+		const wrong = { email: "tarek.signin@xhire.net", password: "wrong horse" };
+		const unknown = { email: "nobody.signin@xhire.net", password: "correct horse" };
+		const none = { email: "youssef.signin@xhire.net", password: "correct horse" };
+		expect(await users.authenticate(wrong)).toBeNull();
+		expect(await users.authenticate(unknown)).toBeNull();
+		expect(await users.authenticate(none)).toBeNull();
 	});
 });
 

@@ -64,7 +64,7 @@ The workspaces, what each one is and how to run their scripts are in
 - File names are a single lower-case word; the folder carries the context (`auth/appearance.ts`, not
   `clerk-appearance.ts`). When one word can't say what the file is, nest it under folders that do:
   `docs/interview/technical/plan.md`, not `docs/technical.md`. The only exceptions are names a
-  framework or tool fixes: `not-found.tsx`, `next.config.ts`, `[[...sign-in]]`, Go's `_test.go`.
+  framework or tool fixes: `not-found.tsx`, `next.config.ts`, Go's `_test.go`.
 - A function's name says clearly what it does: `askSonnet`, `writeJson`; never `attempt`, `keep`.
 - Fields, parameters and tool inputs are named with one word when one says it; the type or object
   carries the context: an edit is `{ old, new, all: true }`, not `{ oldText, newText, replaceAll: true }`.

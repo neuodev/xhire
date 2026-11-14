@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 /**
@@ -26,5 +27,36 @@ export function AuthCard({
 			<div className="w-full rounded-[10px] bg-card p-4 shadow-card">{children}</div>
 			{foot}
 		</div>
+	);
+}
+
+/** Under the card, a line and its link to the other page: "No account? Create one". */
+export function AuthFoot({ text, children }: { text: string; children: ReactNode }) {
+	return (
+		<p className="flex gap-1.5 text-menu text-tertiary">
+			<span>{text}</span>
+			{children}
+		</p>
+	);
+}
+
+/** A link between the auth pages: under the card, or a toast's action. */
+export function AuthLink({
+	href,
+	track,
+	children,
+}: {
+	href: string;
+	track: string;
+	children: string;
+}) {
+	return (
+		<Link
+			href={href}
+			data-track={track}
+			className="shrink-0 text-menu font-medium text-ink underline-offset-3 hover:underline"
+		>
+			{children}
+		</Link>
 	);
 }
