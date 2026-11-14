@@ -1,9 +1,11 @@
 "use server";
 
 import { OrgIdSchema, orNull } from "@xhire/common";
+import { COMPANY_SIZES } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
+import { z } from "zod";
 
-import { requireRecruiterAccount } from "@/auth/recruiter";
+import { requireAdmin, requireRecruiterAccount } from "@/auth/recruiter";
 import { OrganizationFormSchema } from "@/components/organizations/schema";
 
 /**
@@ -28,6 +30,29 @@ export async function createOrganization(form: unknown): Promise<void> {
 		details: { name: details.name, website: orNull(details.website), size: details.size },
 	});
 	await models.sessions.setOrg({ id: signedIn.session.id, userId: signedIn.user.id, orgId });
+}
+
+/**
+ * One of a company's details as settings saves it, checked as its form checks it. An empty
+ * website is saved as null:
+ *   { name: " Xhire " } → { name: "Xhire" };  { website: "xhire.net" } → { website: "https://xhire.net" }
+ *   { website: "" } → { website: null };  { size: "11-50" } → { size: "11-50" }
+ */
+const DetailSchema = z.union([
+	OrganizationFormSchema.pick({ name: true }),
+	OrganizationFormSchema.pick({ website: true }).transform(({ website }) => ({
+		website: orNull(website),
+	})),
+	z.strictObject({ size: z.enum(COMPANY_SIZES) }),
+]);
+
+/**
+ * Saves one of the company's details, for its admins, from settings. The field checks its value
+ * before sending it, so a value that does not check out here came from elsewhere, and is an error.
+ */
+export async function updateOrganization(detail: unknown): Promise<void> {
+	const admin = await requireAdmin();
+	await models.organizations.update(admin.orgId, DetailSchema.parse(detail));
 }
 
 /** Moves this browser into another of the recruiter's companies, from the sidebar's switcher. */

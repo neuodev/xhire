@@ -1,9 +1,12 @@
 "use client";
 
 import { safe } from "@xhire/common";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { toast } from "sonner";
 import type { z } from "zod";
 
+import { ToastAction } from "@/components/common/toaster";
 import { useLatest } from "@/hooks/latest";
 
 /**
@@ -43,7 +46,7 @@ type Config<T> = {
 	 * another account has, say), or null once it is saved.
 	 */
 	save(value: T): Promise<string | null>;
-	/** The error shown when saving fails outright: the network, or the server. */
+	/** What the toast says when saving fails outright (the network, or the server): "We couldn't save the company." */
 	failed: string;
 };
 
@@ -54,13 +57,17 @@ type Config<T> = {
  * A field left mid-wait (the page closed or navigated away) saves at once rather than dropping
  * the change. When it saves again before the last save answered, only the last answer counts: an
  * older "phone taken" never shows over a newer number that went through. A save that went through
- * shows as saved for SAVED_SHOWN_MS, or until the next change.
+ * shows as saved for SAVED_SHOWN_MS, or until the next change. A save that fails outright says so
+ * in a toast whose Try again saves the same value; the next save closes it.
  */
 export function useAutosave<T>({ initial, schema, save, failed }: Config<T>): FieldState<T> {
+	const t = useTranslations("autosave");
 	const [value, setValue] = useState(initial);
 	const [error, setError] = useState<string | undefined>(undefined);
 	const [saving, setSaving] = useState(false);
 	const { saved, showSaved, hideSaved } = useSavedMark();
+	/** The id of the field's failure toast, so it shows once however often saving fails. */
+	const toastId = useId();
 	/** The change waiting for its delay to pass, and its timer; null while none waits. */
 	const waiting = useRef<{ value: T; timer: ReturnType<typeof setTimeout> } | null>(null);
 	/** The number of the latest save, so the answer to an older one is ignored. */
@@ -68,12 +75,29 @@ export function useAutosave<T>({ initial, schema, save, failed }: Config<T>): Fi
 	/** The latest `save`, which a caller may pass anew on every render. */
 	const saveLatest = useLatest(save);
 
-	/** Saves the value once the schema accepts it, showing the latest save's answer only. */
+	/** Says saving failed outright in the field's toast, whose Try again saves the same value. */
+	const showFailed = useCallback(
+		(next: T) => {
+			const retryButton = (
+				<ToastAction track="retry-autosave" onClick={() => void flushLatest.current(next)}>
+					{t("retry")}
+				</ToastAction>
+			);
+			toast.error(failed, { id: toastId, action: retryButton });
+		},
+		[failed, t, toastId],
+	);
+
+	/**
+	 * Saves the value once the schema accepts it, closing the field's failure toast, and shows the
+	 * latest save's answer only.
+	 */
 	const flush = useCallback(
 		async (next: T) => {
 			const parsed = schema.safeParse(next);
 			if (!parsed.success) return setError(parsed.error.issues.at(0)?.message);
 			setError(undefined);
+			toast.dismiss(toastId);
 
 			latest.current += 1;
 			const run = latest.current;
@@ -81,11 +105,12 @@ export function useAutosave<T>({ initial, schema, save, failed }: Config<T>): Fi
 			const result = await safe(() => saveLatest.current(next));
 			if (run !== latest.current) return;
 			setSaving(false);
-			const problem = answer(result.errored(), result.errored() ? null : result.unwrap(), failed);
-			setError(problem);
-			if (problem === undefined) showSaved();
+			if (result.errored()) return showFailed(next);
+			const problem = result.unwrap();
+			if (problem !== null) return setError(problem);
+			showSaved();
 		},
-		[schema, failed, showSaved],
+		[schema, toastId, showFailed, showSaved],
 	);
 
 	/** The flush the unmount cleanup calls: the latest one. */
@@ -230,14 +255,4 @@ function saveStatus(errored: boolean, saved: boolean): SaveStatus {
 	if (errored) return "failed";
 	if (!saved) return "idle";
 	return "saved";
-}
-
-/**
- * What a save answered, as the field's error: `failed` when it failed outright, the problem it
- * reported, or none once saved.
- */
-function answer(errored: boolean, problem: string | null, failed: string): string | undefined {
-	if (errored) return failed;
-	if (problem === null) return undefined;
-	return problem;
 }

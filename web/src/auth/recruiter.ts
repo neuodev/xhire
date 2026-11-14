@@ -1,5 +1,5 @@
 import { type OrgId, route, type UserId } from "@xhire/common";
-import type { SignedIn, SignedInMember } from "@xhire/db/schemas";
+import type { MemberRole, SignedIn, SignedInMember } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { redirect } from "next/navigation";
 
@@ -7,8 +7,8 @@ import { hasEarlyAccess } from "@/auth/access";
 import { routeBack } from "@/auth/back";
 import { protect, readRequestedPage } from "@/auth/session";
 
-/** The signed-in recruiter, and the company their session works in. */
-export type Recruiter = { userId: UserId; orgId: OrgId };
+/** The signed-in recruiter, the company their session works in, and their role in it. */
+export type Recruiter = { userId: UserId; orgId: OrgId; role: MemberRole };
 
 /**
  * The signed-in recruiter, for the recruiter's pages and actions. On top of requireMember's checks,
@@ -17,7 +17,18 @@ export type Recruiter = { userId: UserId; orgId: OrgId };
 export async function requireRecruiter(): Promise<Recruiter> {
 	const signedIn = await requireMember();
 	if (!hasEarlyAccess(signedIn.member)) redirect(route("waitlist"));
-	return { userId: signedIn.userId, orgId: signedIn.member.orgId };
+	return { userId: signedIn.userId, orgId: signedIn.member.orgId, role: signedIn.member.role };
+}
+
+/**
+ * The signed-in recruiter, for actions only an admin of their company takes (its details, its
+ * members' roles). The page hides them from a member, so a member's call came from elsewhere, and
+ * is an error.
+ */
+export async function requireAdmin(): Promise<Recruiter> {
+	const recruiter = await requireRecruiter();
+	if (recruiter.role !== "admin") throw new Error("Only the company's admins can do this");
+	return recruiter;
 }
 
 /**

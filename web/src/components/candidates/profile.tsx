@@ -1,18 +1,16 @@
 "use client";
 
 import type { ChosenLocation } from "@xhire/db/schemas";
-import { cx } from "class-variance-authority";
 import { useTranslations } from "next-intl";
 import type { ChangeEvent, ReactNode } from "react";
 
 import { Photo } from "@/components/candidates/photo";
 import { PROFILE_ERRORS, type ProfileForm } from "@/components/candidates/schema";
-import { FieldError } from "@/components/common/field";
 import { Input, PrefixedInput } from "@/components/common/input";
 import { LocationInput } from "@/components/common/location";
 import { PhoneInput } from "@/components/common/phone";
 import { SkillsProperty } from "@/components/common/skills";
-import { SettingRow, SettingsRows, SettingsSection } from "@/components/settings";
+import { SettingField, SettingRow, SettingsRows, SettingsSection } from "@/components/settings";
 import type { FieldState } from "@/hooks/autosave";
 import { searchCandidateSkills, searchPlaces } from "@/server/candidates";
 
@@ -125,43 +123,6 @@ function Group({
 	return <SettingsRows>{children}</SettingsRows>;
 }
 
-/** A control at a settings row's end: the row's width below sm, its own width (ROW_WIDTHS) from sm up. */
-const ROW_CONTROL = "flex w-full flex-col gap-1";
-
-/**
- * How wide a row's control is, from sm up:
- *   text → 180px (w-45), as Linear's account profile: a name, a phone, a place;
- *   link → 256px (w-64), so a username still shows after github.com/ or linkedin.com/in/;
- *   list → 384px (w-96), so three or four skills fit a line, beside their short name in the 544px row.
- */
-const ROW_WIDTHS = { text: "sm:w-45", link: "sm:w-64", list: "sm:w-96" };
-
-/** A field's row: its label and hint at the start, its control and its error at the end. */
-function FieldFrame({
-	id,
-	label,
-	hint,
-	width = "text",
-	error,
-	children,
-}: {
-	id: string;
-	label: string;
-	hint?: string;
-	width?: keyof typeof ROW_WIDTHS;
-	error: string | undefined;
-	children: ReactNode;
-}) {
-	return (
-		<SettingRow id={id} label={label} hint={hint}>
-			<div className={cx(ROW_CONTROL, ROW_WIDTHS[width])}>
-				{children}
-				<FieldError message={error} />
-			</div>
-		</SettingRow>
-	);
-}
-
 /** The candidate's photo, a row of its own: its hint under its name, the photo and buttons at the end. */
 function PhotoField({ photo }: { photo: string | null }) {
 	const t = useTranslations("profile.photo");
@@ -219,12 +180,12 @@ function TextField({
 	};
 	if (prefix !== undefined)
 		return (
-			<FieldFrame id={name} label={label} hint={hint} width="link" error={message(state.error)}>
+			<SettingField id={name} label={label} hint={hint} width="link" error={message(state.error)}>
 				<PrefixedInput prefix={prefix} {...shared} />
-			</FieldFrame>
+			</SettingField>
 		);
 	return (
-		<FieldFrame
+		<SettingField
 			id={name}
 			label={label}
 			hint={hint}
@@ -232,7 +193,7 @@ function TextField({
 			error={message(state.error)}
 		>
 			<Input {...shared} dir={direction(ltr)} />
-		</FieldFrame>
+		</SettingField>
 	);
 }
 
@@ -253,7 +214,7 @@ function PhoneField({ state }: { state: FieldState<string> }) {
 	const t = useTranslations("profile");
 	const message = useErrorMessage();
 	return (
-		<FieldFrame id="phone" label={t("fields.phone")} error={message(state.error)}>
+		<SettingField id="phone" label={t("fields.phone")} error={message(state.error)}>
 			<PhoneInput
 				id="phone"
 				autoComplete="tel-national"
@@ -264,7 +225,7 @@ function PhoneField({ state }: { state: FieldState<string> }) {
 				saving={state.saving}
 				saved={state.saved}
 			/>
-		</FieldFrame>
+		</SettingField>
 	);
 }
 
@@ -277,7 +238,7 @@ function ExperienceField({ state }: { state: FieldState<string> }) {
 	const t = useTranslations("profile");
 	const message = useErrorMessage();
 	return (
-		<FieldFrame
+		<SettingField
 			id="experience"
 			label={t("fields.experience")}
 			hint={t("hints.experience")}
@@ -293,7 +254,7 @@ function ExperienceField({ state }: { state: FieldState<string> }) {
 				saving={state.saving}
 				saved={state.saved}
 			/>
-		</FieldFrame>
+		</SettingField>
 	);
 }
 
@@ -305,7 +266,7 @@ function SkillsField({ state }: { state: FieldState<ProfileForm["skills"]> }) {
 	const t = useTranslations("profile");
 	const message = useErrorMessage();
 	return (
-		<FieldFrame
+		<SettingField
 			id="skills"
 			label={t("fields.skills")}
 			hint={t("hints.skills")}
@@ -321,7 +282,7 @@ function SkillsField({ state }: { state: FieldState<ProfileForm["skills"]> }) {
 				invalid={state.error !== undefined}
 				end
 			/>
-		</FieldFrame>
+		</SettingField>
 	);
 }
 
@@ -334,7 +295,7 @@ function PlaceField({
 	const t = useTranslations("profile");
 	const message = useErrorMessage();
 	return (
-		<FieldFrame id="location" label={t("fields.location")} error={message(state.error)}>
+		<SettingField id="location" label={t("fields.location")} error={message(state.error)}>
 			<LocationInput
 				id="location"
 				value={state.value}
@@ -345,6 +306,6 @@ function PlaceField({
 				saving={state.saving}
 				saved={state.saved}
 			/>
-		</FieldFrame>
+		</SettingField>
 	);
 }
