@@ -1,9 +1,9 @@
 /**
- * Clerk's Backend API, for what only Clerk keeps: people's names and emails, and organisations'
- * names. The agent shows a recruiter their applicants by name, and finds them by name, as the
- * applicants' page does; the application workflow emails candidates about a company's job.
+ * Clerk's Backend API, for what only Clerk keeps: people's names and emails. The agent shows a
+ * recruiter their applicants by name, and finds them by name, as the applicants' page does; the
+ * application workflow emails candidates by theirs.
  */
-import { type OrgId, orNull, type UserId, UserIdSchema } from "@xhire/common";
+import { orNull, type UserId, UserIdSchema } from "@xhire/common";
 import { chunk } from "remeda";
 import { z } from "zod";
 
@@ -95,11 +95,6 @@ async function listUsers(userIds: readonly UserId[]): Promise<User[]> {
 		...userIds.map((id): [string, string] => ["user_id", id]),
 	]);
 	return z.array(UserSchema).parse(await get(`users?${query}`));
-}
-
-/** The organisation's name, e.g. for a candidate's email about its job. */
-export async function readOrganizationName(orgId: OrgId): Promise<string> {
-	return z.object({ name: z.string() }).parse(await get(`organizations/${orgId}`)).name;
 }
 
 /** Clerk's answer to a GET on its Backend API, e.g. `users?…`; a refusal fails as failure.ts says. */

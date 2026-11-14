@@ -39,7 +39,7 @@ export async function listAccounts(): Promise<User[]> {
 	return users.filter((user) => user.id !== signedIn?.user.id);
 }
 
-/** Signs in as the user, in no organization until organizations move to D1. */
+/** Signs in as the user; a recruiter's first page moves the session into their first company. */
 export async function signInAs(id: UserId): Promise<void> {
 	assertDev();
 	await switchTo({ userId: UserIdSchema.parse(id), orgId: null });

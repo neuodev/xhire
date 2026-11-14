@@ -16,7 +16,6 @@ import {
 	rowVariants,
 } from "@/components/common/list";
 import { NextPage } from "@/components/jobs/paging";
-import { loadCompanies } from "@/server/admin";
 import type { CompanyPage, CompanyRow } from "@/server/companies";
 
 /**
@@ -24,21 +23,34 @@ import type { CompanyPage, CompanyRow } from "@/server/companies";
  * row per company, the newest first, each opening its own page, how many there are being in the navbar
  * over it (page.tsx). As in an issue row, only the name is the row's title, 13px in weight 500; what
  * follows it is 12px in grey. The first page comes from the server, and each next one loads as the
- * list's end scrolls into view. Key it by its search, so a new one starts a new list.
+ * list's end scrolls into view, after the last one read, so none repeats. Key it by its search, so a
+ * new one starts a new list. The action comes from the page (server/admin.ts), so stories can stand
+ * in for it.
  *
  *   ▦  Xhire               1 member                 0 EGP   Oct 17
- *   ▦  Ghait Foundation    1 member           102,432 EGP    Oct 2
+ *   ▦  Xsocial             2 members          102,432 EGP    Oct 2
  */
-export function CompanyList({ initial, query }: { initial: CompanyPage; query: string }) {
+export function CompanyList({
+	initial,
+	query,
+	loadCompanies,
+}: {
+	initial: CompanyPage;
+	query: string;
+	loadCompanies(search: { query: string; after: string }): Promise<CompanyPage>;
+}) {
 	const [companies, setCompanies] = useState(initial.companies);
 	const [next, setNext] = useState(initial.next);
 
 	/** The same function while the search is, so NextPage does not watch the end afresh. */
-	const load = useCallback((from: string) => loadCompanies({ query, from }), [query]);
+	const load = useCallback(
+		(after: string) => loadCompanies({ query, after }),
+		[loadCompanies, query],
+	);
 
 	/** Adds the next page's companies under the ones shown, and where the page after it starts. */
 	function append(page: CompanyPage) {
-		setCompanies((current) => [...current, ...pickNewCompanies(current, page.companies)]);
+		setCompanies((current) => [...current, ...page.companies]);
 		setNext(page.next);
 	}
 
@@ -49,24 +61,14 @@ export function CompanyList({ initial, query }: { initial: CompanyPage; query: s
 	);
 }
 
-/**
- * The page's companies not shown yet. Clerk pages by offset, so a company created while the list is
- * scrolled pushes the last one read into the next page:
- *   shown [a, b], page [b, c] → [c]
- */
-function pickNewCompanies(shown: CompanyRow[], page: CompanyRow[]): CompanyRow[] {
-	const seen = new Set(shown.map((company) => company.id));
-	return page.filter((company) => !seen.has(company.id));
-}
-
 /** The company rows' props. */
 type CompaniesProps = {
 	/** The companies shown so far. */
 	companies: CompanyRow[];
 	/** Where the next page starts; null after the last. */
 	next: string | null;
-	/** Loads the page starting at `from`. */
-	load(from: string): Promise<CompanyPage>;
+	/** Loads the page after the cursor `next` gave. */
+	load(after: string): Promise<CompanyPage>;
 	/** Told the page once it has loaded. */
 	onLoad(page: CompanyPage): void;
 };
@@ -107,7 +109,7 @@ function CompanyItem({ company }: { company: CompanyRow }) {
 			>
 				<Building2 className="size-4 shrink-0 text-mute" aria-hidden />
 				<RowText name={<RowName>{company.name}</RowName>}>
-					{t("members", { count: company.members })}
+					{t("members", { count: company.memberCount })}
 				</RowText>
 				<span className="shrink-0 text-body-sm text-mute tabular-nums">
 					<Money egp={company.balance.available} />

@@ -4,8 +4,8 @@ import { Switch as Base } from "@base-ui/react/switch";
 
 /**
  * An on/off switch, as Linear's (DESIGN.md §7, Switch; measured from its preferences): a 30×20
- * pill, Linear's grey while off and its indigo accent once on, with a white 14px knob 3px in
- * from its edges. Base UI makes it a switch to the keyboard and to screen readers; its label is
+ * pill, Linear's grey while off and our primary once on (black, white in dark mode), with a 14px
+ * knob in the colour on it 3px in from its edges. Base UI makes it a switch to the keyboard and to screen readers; its label is
  * the text it sits beside, by id, or `aria-label`.
  *
  *   off  ( ●     )      on  (     ● )      pressed  ( ━━●   ) widening toward the middle
@@ -42,9 +42,9 @@ export function Switch({
 			onCheckedChange={onChange}
 			aria-label={label}
 			data-track={track}
-			className="group relative inline-flex h-5 w-7.5 shrink-0 cursor-pointer items-center rounded-pill bg-switch-off ps-0.75 transition-[background-color,filter] duration-150 ease-out hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link motion-reduce:transition-none data-checked:bg-accent data-disabled:cursor-not-allowed data-disabled:opacity-50"
+			className="group relative inline-flex h-5 w-7.5 shrink-0 cursor-pointer items-center rounded-pill bg-switch-off ps-0.75 transition-[background-color,filter] duration-150 ease-out hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link motion-reduce:transition-none data-checked:bg-primary data-disabled:cursor-not-allowed data-disabled:opacity-50"
 		>
-			<Base.Thumb className="h-3.5 w-3.5 rounded-pill bg-on-accent transition-[translate,width] duration-100 ease-out group-active:w-4 motion-reduce:transition-none data-checked:translate-x-2.5 group-active:data-checked:translate-x-2 rtl:data-checked:-translate-x-2.5 rtl:group-active:data-checked:-translate-x-2" />
+			<Base.Thumb className="h-3.5 w-3.5 rounded-pill bg-on-primary transition-[translate,width] duration-100 ease-out group-active:w-4 motion-reduce:transition-none data-checked:translate-x-2.5 group-active:data-checked:translate-x-2 rtl:data-checked:-translate-x-2.5 rtl:group-active:data-checked:-translate-x-2" />
 		</Base.Root>
 	);
 }

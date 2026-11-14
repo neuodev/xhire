@@ -1,4 +1,5 @@
 import { route } from "@xhire/common";
+import { models } from "@xhire/db/worker";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
@@ -8,7 +9,6 @@ import { GrantCredit } from "@/components/admin/grant";
 import { CompanyTabs } from "@/components/admin/tabs";
 import { Navbar } from "@/components/navbar";
 import { USAGE_DAYS } from "@/server/billing";
-import { readCompany } from "@/server/companies";
 import { requireParams } from "@/server/params";
 
 /**
@@ -27,7 +27,7 @@ export default async function CompanyLayout({
 	const t = await getTranslations("admin");
 	/** The company in the URL; an id of another shape, or of no company, is not found. */
 	const { id } = await requireParams("adminCompany", params);
-	const company = await readCompany(id);
+	const company = await models.organizations.read(id);
 	if (company === null) notFound();
 
 	return (

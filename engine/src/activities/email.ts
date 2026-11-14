@@ -3,7 +3,7 @@ import { type ApplicationId, type InterviewKind, route } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { type InterviewReminderType, type ReminderType, renderEmail } from "@xhire/email";
 
-import { readContact, readOrganizationName } from "@/clients/clerk";
+import { readContact } from "@/clients/clerk";
 import { sendEmail } from "@/clients/email";
 import { config } from "@/config";
 
@@ -24,9 +24,9 @@ export type StageEmail =
 export type StagePage = "cAssessment" | "cScreeningInterview" | "cTechnicalInterview";
 
 /**
- * Emails the application's candidate. An unknown application or job, or a candidate with no name or
- * email, fails without retry. Cloudflare keeps no idempotency keys, so a send retried after a timeout
- * may arrive twice.
+ * Emails the application's candidate. An unknown application, job or company, or a candidate with
+ * no name or email, fails without retry. Cloudflare keeps no idempotency keys, so a send retried
+ * after a timeout may arrive twice.
  *
  *   { template: "interview-invitation", kind: "screening" }, page "cScreeningInterview", a candidate on English
  *   → their English invitation, linking to https://xhire.net/c/applications/<id>/interview/screening
@@ -65,13 +65,21 @@ export async function sendStageEmail({
 			"CandidateUnreachable",
 		);
 
+	/** The job's company, which the email names. */
+	const company = await models.organizations.read(job.orgId);
+	if (company === null)
+		throw ApplicationFailure.nonRetryable(
+			`The job of application ${applicationId} has lost its company`,
+			"ApplicationIncomplete",
+		);
+
 	/** The email in their language, with the link to the stage's page. */
 	const rendered = await renderEmail({
 		...email,
 		locale: candidate.locale,
 		name: recipient.firstName,
 		role: job.role,
-		company: await readOrganizationName(job.orgId),
+		company: company.name,
 		link: route(page, { id: applicationId }, { origin: config.app().url }),
 	});
 

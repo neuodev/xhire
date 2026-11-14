@@ -10,8 +10,8 @@ import {
 	type Locale,
 	type LocationId,
 	newAssessmentId,
-	newOrgId,
 	newUserId,
+	type OrgId,
 	type QuestionId,
 	type UserId,
 } from "@xhire/common";
@@ -132,6 +132,20 @@ export async function applicant(jobId: JobId): Promise<ApplicationId> {
 	return applied.id;
 }
 
+/** A company, Xhire, with a recruiter of its own as its admin, as onboarding sets one up: its id. */
+async function newCompany(): Promise<OrgId> {
+	const recruiter = await models.users.register({
+		email: `${newUserId()}@xhire.net`,
+		password: "pbkdf2$100000$c2FsdA$aGFzaA",
+		type: "recruiter",
+	});
+	if (recruiter === null) throw new Error("A fresh email should register");
+	return models.organizations.create({
+		admin: recruiter.id,
+		details: { name: "Xhire", website: null, size: "11-50" },
+	});
+}
+
 /**
  * An application, made through the models as the app makes one: a candidate with this
  * LinkedIn, and this GitHub or none, using Xhire in this language, applying to a published senior
@@ -146,8 +160,8 @@ export async function application({
 	github?: string | null;
 	locale?: Locale;
 }): Promise<ApplicationId> {
-	/** The company and its recruiter, and the place, skill and assessment their job uses. */
-	const orgId = newOrgId();
+	/** The company, Xhire, set up by its recruiter, and the place, skill and assessment its job uses. */
+	const orgId = await newCompany();
 	const userId = newUserId();
 	const [maadi, react, assessmentId, questionId] = await Promise.all([
 		models.locations.find(null, "Maadi"),

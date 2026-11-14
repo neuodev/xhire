@@ -7,7 +7,6 @@ import "server-only";
 
 import type { McpServer } from "@modelcontextprotocol/server";
 
-import { hasEarlyAccess } from "@/auth/access";
 import type { Principal } from "@/mcp/principal";
 import type { Tool } from "@/mcp/tool";
 import { applicantTools } from "@/mcp/tools/applicants";
@@ -16,12 +15,9 @@ import { recruiterTools } from "@/mcp/tools/recruiter";
 /**
  * The whitelist: which tools exist for this caller. The server is built per request from it,
  * so a tool outside the list is not hidden or refused; it does not exist for that caller.
- * Until launch, a recruiter without early access has none, as the platform is closed to them
- * (see auth/access.ts).
+ * Early access, which is each company's, is checked again once our OAuth server (#35) opens /mcp.
  */
 export async function listTools({ userId }: Principal): Promise<Tool[]> {
-	const allowed = await hasEarlyAccess(userId);
-	if (!allowed) return [];
 	return [...recruiterTools(userId), ...applicantTools(userId)];
 }
 

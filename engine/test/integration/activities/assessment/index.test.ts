@@ -70,13 +70,12 @@ afterEach(async () => {
 const SEND_URL = `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE.account}/email/sending/send`;
 
 /**
- * Answers Clerk with the company, Xhire, and the candidate, by `firstName`, and Cloudflare with a
- * sent email; gives the fetch spy, to read what was sent.
+ * Answers Clerk with the candidate, by `firstName`, and Cloudflare with a sent email; gives the
+ * fetch spy, to read what was sent.
  */
 function answer(firstName: string | null) {
 	return vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
 		if (String(url) === SEND_URL) return Response.json({ result: { message_id: "msg_1" } });
-		if (String(url).includes("/organizations/")) return Response.json({ name: "Xhire" });
 		return Response.json([
 			{
 				id: "8a4e1f03-2b6c-4d9e-a5f7-1c3b5d7e9f0a",

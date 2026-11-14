@@ -7,14 +7,17 @@ import { Field } from "@/components/common/field";
 import { Input } from "@/components/common/input";
 
 /**
- * The card with sign-up's title and one field, in the toolbar's language; `foot` adds its line.
- * The field holds what is typed, as the form's do, so it takes the typed text's direction.
+ * The card with sign-up's title and one field, in the toolbar's language; `foot` adds its line,
+ * and `description` the line under the title, as onboarding's steps have. The field holds what is
+ * typed, as the form's do, so it takes the typed text's direction.
  */
-function Card({ foot }: { foot: boolean }) {
+function Card({ foot, description }: { foot: boolean; description: boolean }) {
 	const t = useTranslations("auth");
+	const nameStepCopy = useTranslations("onboarding.name");
 	const [email, setEmail] = useState("");
+	const descriptionText = description ? nameStepCopy("description") : undefined;
 	return (
-		<AuthCard title={t("signUp.title")} foot={<Foot show={foot} />}>
+		<AuthCard title={t("signUp.title")} description={descriptionText} foot={<Foot show={foot} />}>
 			<Field id="email" label={t("email")}>
 				<Input
 					id="email"
@@ -44,7 +47,7 @@ function Foot({ show }: { show: boolean }) {
 const meta = {
 	title: "Auth/Card",
 	component: Card,
-	args: { foot: false },
+	args: { foot: false, description: false },
 	decorators: [
 		(Story) => (
 			<div className="flex min-h-dvh items-center justify-center bg-panel px-6 py-12">
@@ -64,3 +67,6 @@ export const Plain: Story = {};
 
 /** With a line under the card. */
 export const WithFoot: Story = { args: { foot: true } };
+
+/** With a line under the title. */
+export const WithDescription: Story = { args: { description: true } };

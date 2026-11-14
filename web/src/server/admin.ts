@@ -1,7 +1,7 @@
 "use server";
 
 import { batch, egp, type JobId, OrgIdSchema, type RetryPolicy, route, safe } from "@xhire/common";
-import type { Page, Transaction } from "@xhire/db/schemas";
+import { CursorSchema, type Page, type Transaction } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { revalidatePath } from "next/cache";
 import { notFound } from "next/navigation";
@@ -10,14 +10,7 @@ import { z } from "zod";
 
 import { requireManagement } from "@/auth/management";
 import { GrantFormSchema } from "@/components/admin/schema";
-import {
-	type CompanyPage,
-	isCompany,
-	listCompanies,
-	listMembers,
-	listTransactions,
-	type MemberPage,
-} from "@/server/companies";
+import { type CompanyPage, listCompanies, listTransactions } from "@/server/companies";
 import { workflows } from "@/server/workflows";
 
 /**
@@ -25,27 +18,6 @@ import { workflows } from "@/server/workflows";
  * browser can call, so each re-checks the caller is in management, and nothing else is exported
  * from here.
  */
-
-/** Where a page of companies or members starts, as the last page's `next` said: "20" → 20. */
-const CompanyCursorSchema = z.coerce.number().int().nonnegative();
-
-/**
- * The next page of the company's members, as its list scrolls to its end. `from` is the page before's
- * `next`, and anything else is an error.
- */
-export async function loadMembers({
-	companyId,
-	from,
-}: {
-	companyId: string;
-	from: string;
-}): Promise<MemberPage> {
-	await requireManagement();
-	return listMembers({
-		orgId: OrgIdSchema.parse(companyId),
-		from: CompanyCursorSchema.parse(from),
-	});
-}
 
 /** The next page of the company's transactions, after the page before's `next`. */
 export async function loadTransactions({
@@ -60,20 +32,35 @@ export async function loadTransactions({
 }
 
 /**
- * The next page of the companies the search finds, as /admin's list scrolls to its end. `from` is the
- * page before's `next`, and anything else is an error.
- *
- *   { query: "nile", from: "20" } → the 21st match on, and where the page after it starts
+ * The next page of the companies the search finds, as /admin's list scrolls to its end. `after` is
+ * the page before's `next`, and anything else is an error.
  */
 export async function loadCompanies({
 	query,
-	from,
+	after,
 }: {
 	query: string;
-	from: string;
+	after: string;
 }): Promise<CompanyPage> {
 	await requireManagement();
-	return listCompanies({ query: z.string().parse(query), from: CompanyCursorSchema.parse(from) });
+	return listCompanies({ query: z.string().parse(query), after: CursorSchema.parse(after) });
+}
+
+/**
+ * Lets the company in from the waitlist, or puts it back, its whole team with it, from its page.
+ * Its layout reads it afresh, so each tab shows it.
+ */
+export async function setEarlyAccess({
+	companyId,
+	on,
+}: {
+	companyId: string;
+	on: boolean;
+}): Promise<void> {
+	await requireManagement();
+	const id = OrgIdSchema.parse(companyId);
+	await models.organizations.setEarlyAccess({ id, on: z.boolean().parse(on) });
+	revalidatePath(route("adminCompany", { id }), "layout");
 }
 
 /**
@@ -93,7 +80,8 @@ export async function grantCredit({
 }): Promise<null> {
 	const actorId = await requireManagement();
 	const orgId = OrgIdSchema.parse(companyId);
-	if (!(await isCompany(orgId))) notFound();
+	const company = await models.organizations.read(orgId);
+	if (company === null) notFound();
 	const { amount, note } = GrantFormSchema.parse(form);
 
 	/** Read before the grant, so a failed read cannot look like a grant that never happened. */

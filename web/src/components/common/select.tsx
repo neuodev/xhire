@@ -375,6 +375,8 @@ export const menuList = "overflow-y-auto overscroll-contain p-1.5 empty:hidden";
  *   checkbox → a checkbox, an icon, then its label (SkillsProperty's, as Linear's labels)
  *   trailing → a label, then at its end a grey aside as wide as it needs (the agent's history:
  *              a session's title, then how long ago it moved)
+ *   iconCheck → an icon, its label, then the check that marks it current (the company
+ *               switcher: the company icon, a company's name)
  */
 export const menuItem = cva(
 	"grid min-h-8 cursor-default items-center gap-2.5 rounded-sm py-1.5 ps-2 pe-3 outline-none select-none data-highlighted:bg-hairline-soft",
@@ -385,6 +387,7 @@ export const menuItem = cva(
 				check: "grid-cols-[minmax(0,1fr)_0.875rem]",
 				checkbox: "group grid-cols-[0.875rem_0.875rem_minmax(0,1fr)]",
 				trailing: "grid-cols-[minmax(0,1fr)_auto]",
+				iconCheck: "grid-cols-[0.875rem_minmax(0,1fr)_0.875rem]",
 			},
 		},
 		defaultVariants: { columns: "icon" },
