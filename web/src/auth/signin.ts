@@ -1,13 +1,12 @@
 "use server";
 
-import type { OrgId, UserId } from "@xhire/common";
 import { models } from "@xhire/db/worker";
 import { z } from "zod";
 
 import { findLanding, readBack } from "@/auth/back";
 import { sendCode } from "@/auth/codes";
 import { withinLimits } from "@/auth/limit";
-import { startSession } from "@/auth/session";
+import { readFirstCompany, startSession } from "@/auth/session";
 import { type SignInResult, SignInSchema } from "@/components/auth/schema";
 
 /**
@@ -41,11 +40,4 @@ export async function signIn(input: unknown): Promise<SignInResult> {
 		status: "signed-in",
 		next: findLanding({ type: user.type, back: readBack(values.back) }),
 	};
-}
-
-/** The company the user joined first; none for a candidate, or a recruiter yet to set one up. */
-async function readFirstCompany(userId: UserId): Promise<OrgId | null> {
-	const first = (await models.members.listForUser(userId)).at(0);
-	if (first === undefined) return null;
-	return first.orgId;
 }

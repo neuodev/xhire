@@ -60,7 +60,12 @@ function withAnswer(message: AnswerKey): Story["decorators"] {
 const meta = {
 	title: "Auth/Sign in",
 	component: SignInCard,
-	args: { form: buildForm({ state: { email: "", password: "" } }), marked: false, back: null },
+	args: {
+		form: buildForm({ state: { email: "", password: "" } }),
+		marked: false,
+		back: null,
+		onForgot: () => {},
+	},
 	decorators: [
 		(Story) => (
 			<div className="flex min-h-dvh items-center justify-center bg-panel px-6 py-12">

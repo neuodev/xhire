@@ -32,6 +32,8 @@ type Events = {
 	"signed-up": { type: SignUpType };
 	/** An account signed in with its password; who it is comes with identify(). */
 	"signed-in": Record<string, never>;
+	/** A forgotten password was replaced, after its emailed code. */
+	"password-reset": Record<string, never>;
 	/** A recruiter set a company up, at onboarding or from New company; the page says which. */
 	"company-created": Record<string, never>;
 	/** A recruiter moved this browser into another of their companies, from the switcher. */

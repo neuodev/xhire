@@ -2175,8 +2175,14 @@
 			}
 		},
 		"code": {
-			"title": "Confirm your email",
-			"sent": "We sent a code to",
+			"verify-email": {
+				"title": "Confirm your email",
+				"sent": "We sent a code to"
+			},
+			"reset-password": {
+				"title": "Reset password",
+				"sent": "If there's an account, we sent a code to"
+			},
 			"changeEmail": "Change email",
 			"digit": "Digit {n} of {total}",
 			"confirm": "Confirm",
@@ -2186,6 +2192,17 @@
 			"expired": "This code has expired.",
 			"resent": "New code sent.",
 			"failed": "We couldn't check the code. Try again."
+		},
+		"reset": {
+			"forgot": "Forgot password?",
+			"title": "Reset password",
+			"send": "Send code",
+			"remembered": "Remembered it?",
+			"signIn": "Sign in",
+			"password": "New password",
+			"save": "Save password",
+			"saved": "Password changed.",
+			"failed": "We couldn't save the password. Try again."
 		}
 	},
 	"modal": {

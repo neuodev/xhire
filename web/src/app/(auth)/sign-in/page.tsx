@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { findLanding, readBack } from "@/auth/back";
+import { askReset, confirmReset } from "@/auth/reset";
 import { auth } from "@/auth/session";
 import { signIn } from "@/auth/signin";
 import { confirmEmail } from "@/auth/signup";
@@ -20,5 +21,12 @@ export default async function SignInPage({
 	const signedIn = await auth();
 	if (signedIn !== null) redirect(findLanding({ type: signedIn.user.type, back }));
 
-	return <SignIn back={back} signIn={signIn} confirmEmail={confirmEmail} />;
+	return (
+		<SignIn
+			back={back}
+			signIn={signIn}
+			confirmEmail={confirmEmail}
+			reset={{ ask: askReset, confirm: confirmReset }}
+		/>
+	);
 }

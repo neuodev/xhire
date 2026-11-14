@@ -1,6 +1,6 @@
 import "server-only";
 
-import { isDev, msOf, safe } from "@xhire/common";
+import { CODE_LIFETIME_MS, isDev, msOf, type OrgId, safe, type UserId } from "@xhire/common";
 import type { Session, SignedIn } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { cookies, headers } from "next/headers";
@@ -39,6 +39,26 @@ export async function startSession({
 	const device = describeDevice((await headers()).get("user-agent"));
 	const token = await models.sessions.start({ userId, orgId, device });
 	(await cookies()).set(SESSION_COOKIE, token, serverCookie(COOKIE_MAX_AGE_S));
+}
+
+/**
+ * The company the user joined first, which signing in starts their session in; none for a
+ * candidate, or a recruiter yet to set one up.
+ */
+export async function readFirstCompany(userId: UserId): Promise<OrgId | null> {
+	const first = (await models.members.listForUser(userId)).at(0);
+	if (first === undefined) return null;
+	return first.orgId;
+}
+
+/**
+ * Whether the session was signed in within a code's lifetime, as one a reset code just started is:
+ * only such a session may set a new password without the old one, so an old session, stolen or
+ * left open, cannot. Extending a session never changes when it started.
+ *   started 3 minutes ago → true;  12 minutes ago → false
+ */
+export function isRecentSignIn(session: Pick<Session, "createdAt">): boolean {
+	return Date.now() - session.createdAt < CODE_LIFETIME_MS;
 }
 
 /** Signs out on this browser: ends its session and clears its cookie. For a server action. */

@@ -112,6 +112,26 @@ export class Users {
 		return { ...user, verified: row.emailVerifiedAt !== null };
 	}
 
+	/**
+	 * The verified user with the email, to send a reset code to; null for an unknown or unverified one:
+	 *   findVerified(" Galal@Xhire.net") → { id: "3f9a…", email: "galal@xhire.net" }
+	 */
+	async findVerified(email: string): Promise<Pick<User, "id" | "email"> | null> {
+		const row = await db
+			.selectFrom("users")
+			.select(["id", "email"])
+			.where("email", "=", EmailSchema.parse(email))
+			.where("emailVerifiedAt", "is not", null)
+			.executeTakeFirst();
+		if (row === undefined) return null;
+		return UserSchema.pick({ id: true, email: true }).parse(row);
+	}
+
+	/** Replaces the user's password with its hash: "pbkdf2$100000$<salt>$<hash>". */
+	async setPassword(id: UserId, password: string): Promise<void> {
+		await db.updateTable("users").set({ password }).where("id", "=", id).execute();
+	}
+
 	/** Our staff, who run the platform from /admin (users.type "staff", set by hand in D1). */
 	async listStaff(): Promise<User[]> {
 		const rows = await db

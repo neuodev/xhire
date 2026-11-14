@@ -31,6 +31,8 @@ export const ROUTES = {
 	 */
 	signIn: "/sign-in",
 	signUp: "/sign-up",
+	/** A forgotten password's new one, once sign-in's reset code has signed the browser in. */
+	resetPassword: "/reset-password",
 	/** Where companies join the waitlist: we are invite only until launch. */
 	waitlist: "/join",
 	/** Where the preview deployment sends an account not on its allowlist: it is our team's only. */

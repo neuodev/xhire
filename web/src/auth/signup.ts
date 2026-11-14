@@ -2,15 +2,14 @@
 
 import { SignUpTypeSchema } from "@xhire/db/schemas";
 import { hashPassword, models } from "@xhire/db/worker";
-import { z } from "zod";
 
 import { findReturn, readBack, routeBack } from "@/auth/back";
 import { checkCode, sendCode } from "@/auth/codes";
 import { withinLimits } from "@/auth/limit";
 import { startSession } from "@/auth/session";
 import {
-	CodeSchema,
 	type ConfirmResult,
+	ConfirmSchema,
 	type SignUpResult,
 	SignUpSchema,
 } from "@/components/auth/schema";
@@ -37,9 +36,6 @@ export async function signUp(form: unknown): Promise<SignUpResult> {
 	if (user === null) return "taken";
 	return sendCode({ user, purpose: "verify-email" });
 }
-
-/** What confirming the email is sent: the code, and the page they came from (auth/back.ts). */
-const ConfirmSchema = z.strictObject({ code: CodeSchema, back: z.string().nullable() });
 
 /**
  * Checks the code typed in this browser; the right one verifies the email, signs the user in, and

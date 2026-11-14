@@ -8,12 +8,14 @@ import { toast } from "sonner";
 
 import { track } from "@/analytics/client";
 import { routeBack } from "@/auth/back";
-import { AuthCard, AuthFoot, AuthLink } from "@/components/auth/card";
+import { AuthButton, AuthCard, AuthFoot, AuthLink } from "@/components/auth/card";
 import { CodeForm } from "@/components/auth/code";
+import { EmailField } from "@/components/auth/email";
 import { useFieldError } from "@/components/auth/errors";
 import { PasswordInput } from "@/components/auth/password";
+import { ForgotPassword, type ResetActions } from "@/components/auth/reset";
 import {
-	type ConfirmResult,
+	type ConfirmAction,
 	type SignInForm,
 	type SignInResult,
 	SignInSchema,
@@ -21,7 +23,6 @@ import {
 } from "@/components/auth/schema";
 import { Button } from "@/components/common/button";
 import { Field } from "@/components/common/field";
-import { Input } from "@/components/common/input";
 import { useForm } from "@/hooks/form";
 
 /** The sign-in action, as the page hands it down: the form, and the page they came from. */
@@ -36,26 +37,28 @@ export type SignInFormState = Pick<
 /**
  * Signing in: the email and password, then on to the page they asked for. An account whose email
  * was never verified goes to sign-up's code screen instead, whose pencil comes back here with
- * everything kept. The actions come from the page (auth/signin.ts, auth/signup.ts), so stories can
- * stand in for them.
+ * everything kept; Forgot password? goes to the reset, the email typed kept. The actions come from
+ * the page (auth/signin.ts, auth/signup.ts, auth/reset.ts), so stories can stand in for them.
  */
 export function SignIn({
 	back,
 	signIn,
 	confirmEmail,
+	reset,
 }: {
 	/** The page they came from (auth/back.ts), which they return to; null for none. */
 	back: string | null;
 	signIn: SignInAction;
-	confirmEmail(input: { code: string; back: string | null }): Promise<ConfirmResult>;
+	confirmEmail: ConfirmAction;
+	reset: ResetActions;
 }) {
 	const [account, setAccount] = useState<SignInForm>({ email: "", password: "" });
-	const [step, setStep] = useState<"account" | "code">("account");
+	const [step, setStep] = useState<"account" | "code" | "reset">("account");
 
-	/** The email was never verified: a code is on its way to it. */
-	function unverified(values: SignInForm) {
+	/** Moves to `next`, keeping what was typed for coming back. */
+	function goTo(values: SignInForm, next: "code" | "reset") {
 		setAccount(values);
-		setStep("code");
+		setStep(next);
 	}
 
 	/** Signing in again sends a new code, while the email is still unverified. */
@@ -69,6 +72,7 @@ export function SignIn({
 	if (step === "code") {
 		return (
 			<CodeForm
+				purpose="verify-email"
 				email={account.email}
 				confirm={(code) => confirmEmail({ code, back })}
 				resend={resend}
@@ -76,7 +80,25 @@ export function SignIn({
 			/>
 		);
 	}
-	return <Account defaults={account} back={back} signIn={signIn} onUnverified={unverified} />;
+	if (step === "reset") {
+		return (
+			<ForgotPassword
+				email={account.email}
+				back={back}
+				reset={reset}
+				onSignIn={() => setStep("account")}
+			/>
+		);
+	}
+	return (
+		<Account
+			defaults={account}
+			back={back}
+			signIn={signIn}
+			onUnverified={(values) => goTo(values, "code")}
+			onForgot={(values) => goTo(values, "reset")}
+		/>
+	);
 }
 
 /**
@@ -89,11 +111,13 @@ function Account({
 	back,
 	signIn,
 	onUnverified,
+	onForgot,
 }: {
 	defaults: SignInForm;
 	back: string | null;
 	signIn: SignInAction;
 	onUnverified(values: SignInForm): void;
+	onForgot(values: SignInForm): void;
 }) {
 	const t = useTranslations("auth");
 	const router = useRouter();
@@ -117,7 +141,9 @@ function Account({
 		toast.error(t("signIn.errors.wrong"));
 	}
 
-	return <SignInCard form={form} marked={marked} back={back} />;
+	return (
+		<SignInCard form={form} marked={marked} back={back} onForgot={() => onForgot(form.state)} />
+	);
 }
 
 /**
@@ -126,8 +152,10 @@ function Account({
  *
  *                Sign in
  *   ╭──────────────────────────────────────╮
- *   │ Email     [galal@xhire.net        ]  │
- *   │ Password  [••••••••••           👁]  │
+ *   │ Email                                │
+ *   │ [galal@xhire.net                  ]  │
+ *   │ Password            Forgot password? │
+ *   │ [••••••••••                     👁]  │
  *   │ (              Sign in             ) │
  *   ╰──────────────────────────────────────╯
  *           No account? Create one
@@ -136,30 +164,37 @@ export function SignInCard({
 	form,
 	marked,
 	back,
+	onForgot,
 }: {
 	form: SignInFormState;
 	/** Both fields marked, as the server turned them down. */
 	marked: boolean;
 	back: string | null;
+	onForgot(): void;
 }) {
 	const t = useTranslations("auth");
 	const message = useFieldError();
+	const forgot = (
+		<AuthButton place="label" track="forgot-password" onClick={onForgot}>
+			{t("reset.forgot")}
+		</AuthButton>
+	);
 	return (
 		<AuthCard title={t("signIn.title")} foot={<SignUpInstead href={routeBack("signUp", back)} />}>
 			<form onSubmit={form.handleSubmit} noValidate className="flex flex-col gap-3">
-				<Field id="email" label={t("email")} error={message(form.errors.email)}>
-					<Input
-						id="email"
-						type="email"
-						autoComplete="email"
-						autoFocus
-						value={form.state.email}
-						onChange={(event) => form.set("email", event.target.value)}
-						placeholder={t("emailSample")}
-						aria-invalid={form.errors.email !== undefined || marked}
-					/>
-				</Field>
-				<Field id="password" label={t("password")} error={message(form.errors.password)}>
+				<EmailField
+					value={form.state.email}
+					error={form.errors.email}
+					marked={marked}
+					focused
+					onChange={(email) => form.set("email", email)}
+				/>
+				<Field
+					id="password"
+					label={t("password")}
+					hint={forgot}
+					error={message(form.errors.password)}
+				>
 					<PasswordInput
 						id="password"
 						autoComplete="current-password"
