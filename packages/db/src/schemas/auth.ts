@@ -1,5 +1,13 @@
-import { AuthSessionIdSchema, OrgIdSchema, type UserId, UserIdSchema } from "@xhire/common";
+import {
+	AuthSessionIdSchema,
+	type OrgId,
+	OrgIdSchema,
+	type UserId,
+	UserIdSchema,
+} from "@xhire/common";
 import { z } from "zod";
+
+import { flagColumn } from "@/columns";
 
 /** Who a user is to us: one who applies, one who hires, or our own team, who run /admin. */
 export const USER_TYPES = ["candidate", "recruiter", "staff"] as const;
@@ -10,6 +18,11 @@ export type UserType = (typeof USER_TYPES)[number];
 export const SignUpTypeSchema = z.enum(USER_TYPES).exclude(["staff"]);
 
 export type SignUpType = z.infer<typeof SignUpTypeSchema>;
+
+/** What a member may do in their company: an admin also runs its team; a member hires. */
+export const MEMBER_ROLES = ["admin", "member"] as const;
+
+export type MemberRole = (typeof MEMBER_ROLES)[number];
 
 /**
  * An email as we keep it, trimmed and lower case: " Galal@Xhire.net" → "galal@xhire.net". A form
@@ -61,16 +74,43 @@ export const SessionSchema = z.strictObject({
 
 export type Session = z.infer<typeof SessionSchema>;
 
+/** The signed-in user's place in their session's company. */
+export type SignedInMember = { orgId: OrgId; role: MemberRole; earlyAccess: boolean };
+
 /**
- * Who is signed in on a browser, as read on each request: their session, and what the guards ask
- * of their user, from the same query (Sessions.read), so no guard reads the user again. The query
- * gives one flat row, split here into the two:
- *   { id: "9b1e…", userId: "3f9a…", orgId: "7c1d…", …, type: "recruiter" }
+ * Who is signed in on a browser, as read on each request: their session, what the guards ask of
+ * their user, and their place in the session's company, from the same query (Sessions.read), so no
+ * guard reads them again. The query gives one flat row, split here:
+ *   { id: "9b1e…", userId: "3f9a…", orgId: "7c1d…", …, type: "recruiter", firstName: "Galal",
+ *     role: "admin", earlyAccess: 1 }
  *     → { session: { id: "9b1e…", userId: "3f9a…", orgId: "7c1d…", … },
- *         user: { id: "3f9a…", type: "recruiter" } }
+ *         user: { id: "3f9a…", type: "recruiter", firstName: "Galal" },
+ *         member: { orgId: "7c1d…", role: "admin", earlyAccess: true } }
+ * `member` is null for a session in no company, or in one the user has since left.
  */
-export const SignedInSchema = SessionSchema.extend({ type: UserSchema.shape.type }).transform(
-	({ type, ...session }) => ({ session, user: { id: session.userId, type } }),
-);
+export const SignedInSchema = SessionSchema.extend({
+	type: UserSchema.shape.type,
+	firstName: UserSchema.shape.firstName,
+	role: z.enum(MEMBER_ROLES).nullable(),
+	earlyAccess: flagColumn.nullable(),
+}).transform(({ type, firstName, role, earlyAccess, ...session }) => ({
+	session,
+	user: { id: session.userId, type, firstName },
+	member: readMember({ orgId: session.orgId, role, earlyAccess }),
+}));
 
 export type SignedIn = z.output<typeof SignedInSchema>;
+
+/** The member a session's row joins in; null when it joins none (see SignedInSchema). */
+function readMember({
+	orgId,
+	role,
+	earlyAccess,
+}: {
+	orgId: OrgId | null;
+	role: MemberRole | null;
+	earlyAccess: boolean | null;
+}): SignedInMember | null {
+	if (orgId === null || role === null || earlyAccess === null) return null;
+	return { orgId, role, earlyAccess };
+}

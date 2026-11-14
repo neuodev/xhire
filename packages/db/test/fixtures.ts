@@ -1,7 +1,40 @@
-import { newAssessmentId } from "@xhire/common";
+import { newAssessmentId, newUserId, type OrgId, type UserId } from "@xhire/common";
 
+import { db } from "@/db";
+import { Organizations } from "@/models/organizations";
 import type { NewCuratedAssessment } from "@/schemas/assessments";
+import type { MemberRole, UserName, UserType } from "@/schemas/auth";
 import type { NewQuestion } from "@/schemas/questions";
+
+/** A recruiter with an email of their own, with `changes` (a name, another type): their id. */
+export async function newUser(
+	changes: Partial<UserName & { type: UserType }> = {},
+): Promise<UserId> {
+	const id = newUserId();
+	await db
+		.insertInto("users")
+		.values({ id, email: `${id}@xhire.net`, type: "recruiter", createdAt: Date.now(), ...changes })
+		.execute();
+	return id;
+}
+
+/** A company named `name`, Xhire unless told, with `admin` as its first admin: its id. */
+export async function newOrganization(admin: UserId, name = "Xhire"): Promise<OrgId> {
+	return new Organizations().create({ admin, details: { name, website: null, size: "11-50" } });
+}
+
+/** Adds the user to the company with the role, as accepting an invitation does. */
+export async function addMember({
+	orgId,
+	userId,
+	role,
+}: {
+	orgId: OrgId;
+	userId: UserId;
+	role: MemberRole;
+}): Promise<void> {
+	await db.insertInto("members").values({ orgId, userId, role, createdAt: Date.now() }).execute();
+}
 
 /** A SHA-256 in hex, as an uploaded file's: a different file every call. */
 export function newSha256(): string {

@@ -50,6 +50,8 @@ export const UsageIdSchema = z.uuid().brand("UsageId");
 export const AuthSessionIdSchema = z.uuid().brand("AuthSessionId");
 /** A one-time code we emailed (email_codes). */
 export const EmailCodeIdSchema = z.uuid().brand("EmailCodeId");
+/** An emailed invitation to join a company (invitations). */
+export const InvitationIdSchema = z.uuid().brand("InvitationId");
 /**
  * A LiveKit room our agent is called into, named by the call it holds: an interview's id, the same
  * each time its candidate joins, or a playground call's (web/src/server/livekit.ts).
@@ -107,6 +109,7 @@ export type VaultAccessId = z.infer<typeof VaultAccessIdSchema>;
 export type UsageId = z.infer<typeof UsageIdSchema>;
 export type AuthSessionId = z.infer<typeof AuthSessionIdSchema>;
 export type EmailCodeId = z.infer<typeof EmailCodeIdSchema>;
+export type InvitationId = z.infer<typeof InvitationIdSchema>;
 export type LiveKitRoomId = z.infer<typeof LiveKitRoomIdSchema>;
 export type PlaygroundCallId = z.infer<typeof PlaygroundCallIdSchema>;
 export type VoiceAgentContainerId = z.infer<typeof VoiceAgentContainerIdSchema>;
@@ -130,6 +133,10 @@ export function newAuthSessionId(): AuthSessionId {
 
 export function newEmailCodeId(): EmailCodeId {
 	return EmailCodeIdSchema.parse(crypto.randomUUID());
+}
+
+export function newInvitationId(): InvitationId {
+	return InvitationIdSchema.parse(crypto.randomUUID());
 }
 
 export function newApplicationId(): ApplicationId {

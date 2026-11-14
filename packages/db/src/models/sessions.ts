@@ -1,4 +1,4 @@
-import { msOf, newAuthSessionId, safe, type UserId } from "@xhire/common";
+import { msOf, newAuthSessionId, type OrgId, safe, type UserId } from "@xhire/common";
 
 import { hashToken, newToken } from "@/cipher";
 import { batch, db } from "@/db";
@@ -53,9 +53,10 @@ export class Sessions {
 	}
 
 	/**
-	 * The live session the token opens, with its user's type joined in the same query, extended to
-	 * 30 days from now when it was last extended a day ago or more; null for an unknown or expired
-	 * one. Extending is a nicety: failing to write it does not fail the read.
+	 * The live session the token opens, with its user and their place in the session's company
+	 * joined in the same query, extended to 30 days from now when it was last extended a day ago or
+	 * more; null for an unknown or expired one. A user removed from the company reads in none.
+	 * Extending is a nicety: failing to write it does not fail the read.
 	 *   last seen 3 hours ago                → as it was
 	 *   last seen 2 days ago                 → lastSeenAt now, expiresAt now + 30 days
 	 *   last seen 2 days ago, write failing  → as it was; the next request tries again
@@ -63,10 +64,19 @@ export class Sessions {
 	async read(token: string): Promise<SignedIn | null> {
 		const now = Date.now();
 
-		/** The live session and its user's type, in one query; none for a wrong or expired token. */
+		/**
+		 * The live session, its user, and their membership of its company with the company's early
+		 * access, in one query; none for a wrong or expired token.
+		 */
 		const row = await db
 			.selectFrom("sessions")
 			.innerJoin("users", "users.id", "sessions.userId")
+			.leftJoin("members", (join) =>
+				join
+					.onRef("members.orgId", "=", "sessions.orgId")
+					.onRef("members.userId", "=", "sessions.userId"),
+			)
+			.leftJoin("organizations", "organizations.id", "members.orgId")
 			.select([
 				"sessions.id",
 				"sessions.userId",
@@ -76,6 +86,9 @@ export class Sessions {
 				"sessions.lastSeenAt",
 				"sessions.expiresAt",
 				"users.type",
+				"users.firstName",
+				"members.role",
+				"organizations.earlyAccess",
 			])
 			.where("sessions.tokenHash", "=", await hashToken(token))
 			.where("sessions.expiresAt", ">", now)
@@ -105,6 +118,33 @@ export class Sessions {
 			.orderBy("lastSeenAt", "desc")
 			.execute();
 		return rows.map((row) => SessionSchema.parse(row));
+	}
+
+	/**
+	 * Moves one of the user's sessions into a company they belong to, switching what this browser
+	 * works in; false, and nothing moved, for a company they are not in.
+	 */
+	async setOrg({
+		id,
+		userId,
+		orgId,
+	}: Pick<Session, "id" | "userId"> & { orgId: OrgId }): Promise<boolean> {
+		const result = await db
+			.updateTable("sessions")
+			.set({ orgId })
+			.where("id", "=", id)
+			.where("userId", "=", userId)
+			.where((eb) =>
+				eb.exists(
+					eb
+						.selectFrom("members")
+						.select("members.userId")
+						.where("members.orgId", "=", orgId)
+						.where("members.userId", "=", userId),
+				),
+			)
+			.executeTakeFirst();
+		return result.numUpdatedRows === 1n;
 	}
 
 	/** Ends the session the token opens: signing out. An unknown token ends nothing. */

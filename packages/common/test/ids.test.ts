@@ -66,7 +66,7 @@ describe.each([
 		expect(is(UUID)).toBe(true);
 	});
 
-	it.each(["anything", "", "org_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXa"])("refuses %j", (value) => {
+	it.each(["anything", ""])("refuses %j", (value) => {
 		expect(() => as(value)).toThrow();
 		expect(is(value)).toBe(false);
 	});
@@ -84,6 +84,11 @@ describe.each([
 		"email code",
 		ids.newEmailCodeId,
 		(value: string) => ids.EmailCodeIdSchema.safeParse(value).success,
+	],
+	[
+		"invitation",
+		ids.newInvitationId,
+		(value: string) => ids.InvitationIdSchema.safeParse(value).success,
 	],
 	["application", ids.newApplicationId, ids.isApplicationId],
 	["job", ids.newJobId, ids.isJobId],

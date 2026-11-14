@@ -1,27 +1,22 @@
-import { msOf, newOrgId, newUserId, type UserId } from "@xhire/common";
+import { addMember, newOrganization, newUser } from "@test/fixtures";
+import { msOf } from "@xhire/common";
 import { sql } from "kysely";
 import { afterEach, describe, expect, it, vi } from "vitest";
-
 import { db } from "@/db";
+import { Members } from "@/models/members";
+import { Organizations } from "@/models/organizations";
 import { Sessions } from "@/models/sessions";
 
-/** The sessions (src/models/sessions.ts): started, read from their token, extended, ended. */
+/**
+ * The sessions (src/models/sessions.ts): started, read from their token with the user's place in
+ * their company, moved between companies, extended, ended.
+ */
 
 const sessions = new Sessions();
 
 afterEach(() => {
 	vi.useRealTimers();
 });
-
-/** A user to sign in, as sessions belong to one. */
-async function newUser(): Promise<UserId> {
-	const id = newUserId();
-	await db
-		.insertInto("users")
-		.values({ id, email: `${id}@xhire.net`, type: "recruiter", createdAt: Date.now() })
-		.execute();
-	return id;
-}
 
 /** A session for a new user, in no organization, on Chrome on macOS: its token. */
 async function newSession(): Promise<string> {
@@ -60,17 +55,33 @@ describe("Sessions.start", () => {
 });
 
 describe("Sessions.read", () => {
-	it("reads the session its token opens, in its organization, with its user's type and without the hash", async () => {
-		const userId = await newUser();
-		const orgId = newOrgId();
+	it("reads the session its token opens, with its user and their place in its company, without the hash", async () => {
+		const userId = await newUser({ firstName: "Galal" });
+		const orgId = await newOrganization(userId);
+		await new Organizations().setEarlyAccess({ id: orgId, on: true });
 		const token = await sessions.start({ userId, orgId, device: "Chrome on macOS" });
 
 		const signedIn = await sessions.read(token);
 		expect(signedIn).toMatchObject({
 			session: { userId, orgId, device: "Chrome on macOS" },
-			user: { id: userId, type: "recruiter" },
+			user: { id: userId, type: "recruiter", firstName: "Galal" },
+			member: { orgId, role: "admin", earlyAccess: true },
 		});
 		expect(signedIn?.session).not.toHaveProperty("tokenHash");
+	});
+
+	it("reads no member for a session in no company, or in one the user has left", async () => {
+		const [galal, omar] = await Promise.all([newUser(), newUser()]);
+		const orgId = await newOrganization(galal);
+		await addMember({ orgId, userId: omar, role: "member" });
+		const [nowhere, left] = await Promise.all([
+			sessions.start({ userId: omar, orgId: null, device: "Chrome on macOS" }),
+			sessions.start({ userId: omar, orgId, device: "Safari on iOS" }),
+		]);
+		await new Members().remove({ orgId, userId: omar });
+
+		expect(await sessions.read(nowhere)).toMatchObject({ member: null });
+		expect(await sessions.read(left)).toMatchObject({ session: { orgId }, member: null });
 	});
 
 	it("reads nothing for an unknown token, or after 30 days unused", async () => {
@@ -130,6 +141,25 @@ describe("Sessions.list", () => {
 
 		const devices = (await sessions.list(galal)).map((session) => session.device);
 		expect(devices).toEqual(["Chrome on macOS", "Firefox on Windows"]);
+	});
+});
+
+describe("Sessions.setOrg", () => {
+	it("moves the user's session into a company they are in, and never into another", async () => {
+		const [galal, omar] = await Promise.all([newUser(), newUser()]);
+		const [xhire, xsocial] = await Promise.all([
+			newOrganization(galal),
+			newOrganization(omar, "Xsocial"),
+		]);
+		const token = await sessions.start({ userId: galal, orgId: null, device: "Chrome on macOS" });
+		const signedIn = await sessions.read(token);
+		if (signedIn === null) throw new Error("The session did not start");
+		const id = signedIn.session.id;
+
+		expect(await sessions.setOrg({ id, userId: galal, orgId: xsocial })).toBe(false);
+		expect(await sessions.setOrg({ id, userId: omar, orgId: xsocial })).toBe(false);
+		expect(await sessions.setOrg({ id, userId: galal, orgId: xhire })).toBe(true);
+		expect(await sessions.read(token)).toMatchObject({ member: { orgId: xhire, role: "admin" } });
 	});
 });
 
