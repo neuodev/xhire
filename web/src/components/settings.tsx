@@ -102,11 +102,25 @@ function SectionTitle({ title }: { title: string }) {
 	return <h2 className="text-section text-ink">{title}</h2>;
 }
 
-/** A group of settings: its heading, then its rows in one card. */
-export function SettingsSection({ title, children }: { title: string; children: ReactNode }) {
+/**
+ * A group of settings: its heading, an action at its end when it has one (Invite), then its rows
+ * in one card.
+ */
+export function SettingsSection({
+	title,
+	action,
+	children,
+}: {
+	title: string;
+	action?: ReactNode;
+	children: ReactNode;
+}) {
 	return (
 		<section className="flex flex-col gap-3">
-			<SectionTitle title={title} />
+			<div className="flex items-center justify-between gap-3">
+				<SectionTitle title={title} />
+				{action}
+			</div>
 			<ul className={CARD}>{children}</ul>
 		</section>
 	);
@@ -153,7 +167,8 @@ export function SettingRow({
 	id?: string;
 	/** The setting's name, or a member's with "You" after it. */
 	label: ReactNode;
-	hint?: string;
+	/** What it does, or a pending invitation's "Invited" with its expiry on hover. */
+	hint?: ReactNode;
 	children: ReactNode;
 }) {
 	return (
@@ -218,7 +233,7 @@ export function SettingField({
 }
 
 /** What the setting does, in grey under its name; nothing for a setting that needs no more. */
-function RowHint({ hint }: { hint: string | undefined }) {
+function RowHint({ hint }: { hint: ReactNode }) {
 	if (hint === undefined) return null;
 	return <p className="text-body-sm text-mute">{hint}</p>;
 }

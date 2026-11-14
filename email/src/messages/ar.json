@@ -23,6 +23,13 @@
 			"expiry": "ينتهي الرمز بعد {minutes} دقائق. إذا لم يُطلب هذا الرمز، يمكن تجاهل الرسالة."
 		}
 	},
+	"company": {
+		"invitation": {
+			"subject": "دعوة من {inviter} للانضمام إلى {company}",
+			"action": "الانضمام إلى {company}",
+			"note": "أنشئ حسابًا أو سجّل الدخول بإيميل {email} خلال {days} أيام."
+		}
+	},
 	"screening": {
 		"invitation": {
 			"subject": "المقابلة المبدئية لوظيفة {role} جاهزة",

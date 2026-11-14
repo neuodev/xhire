@@ -115,6 +115,7 @@ export default defineConfig({
 				"src/components/applicants/query.ts",
 				"src/components/applications/query.ts",
 				"src/components/common/query.ts",
+				"src/components/invitations/schema.ts",
 				"src/components/members/name.ts",
 				"src/components/recruiters/tab.ts",
 			],

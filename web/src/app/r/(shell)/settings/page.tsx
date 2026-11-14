@@ -12,6 +12,7 @@ import { type SettingsTab, SettingsTabSchema } from "@/components/recruiters/tab
 import { SettingsTabSkeleton, SettingsTabs } from "@/components/recruiters/tabs";
 import { Sessions } from "@/components/sessions";
 import { Settings } from "@/components/settings";
+import { cancelInvitation, invite } from "@/server/invitations";
 import { leaveOrganization, removeMember, setRole } from "@/server/members";
 import { updateOrganization } from "@/server/organizations";
 
@@ -55,14 +56,15 @@ async function Account() {
 }
 
 /**
- * The company the recruiter works in: its details, its members, and leaving it. The layout found
- * the company, so one gone since is a 404.
+ * The company the recruiter works in: its details, its members and invitations, and leaving it. The
+ * layout found the company, so one gone since is a 404.
  */
 async function Company() {
 	const recruiter = await requireRecruiter();
-	const [company, members] = await Promise.all([
+	const [company, members, invitations] = await Promise.all([
 		models.organizations.read(recruiter.orgId),
 		models.members.listForOrg(recruiter.orgId),
+		models.invitations.listForOrg(recruiter.orgId),
 	]);
 	if (company === null) notFound();
 	const admin = recruiter.role === "admin";
@@ -74,11 +76,14 @@ async function Company() {
 			<CompanyDetails company={company} admin={admin} updateOrganization={updateOrganization} />
 			<MemberList
 				members={members}
+				invitations={invitations}
 				me={recruiter.userId}
 				admin={admin}
 				company={company.name}
 				setRole={setRole}
 				removeMember={removeMember}
+				invite={invite}
+				cancelInvitation={cancelInvitation}
 			/>
 			<LeaveCompany company={company.name} last={last} leaveOrganization={leaveOrganization} />
 		</>

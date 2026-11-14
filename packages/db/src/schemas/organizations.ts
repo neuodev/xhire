@@ -1,7 +1,7 @@
-import { InvitationIdSchema, OrgIdSchema, type UserId, UserIdSchema } from "@xhire/common";
+import { InvitationIdSchema, OrgIdSchema, UserIdSchema } from "@xhire/common";
 import { z } from "zod";
 
-import { EmailSchema, MEMBER_ROLES, type UserName, UserSchema } from "@/schemas/auth";
+import { EmailSchema, MEMBER_ROLES, UserSchema } from "@/schemas/auth";
 import { buildHttpsUrlSchema } from "@/schemas/candidates";
 
 /**
@@ -68,7 +68,7 @@ export const MemberSchema = UserSchema.pick({
 
 export type Member = z.infer<typeof MemberSchema>;
 
-/** An invitation to join a company, as read: all but its token's hash. */
+/** An invitation to join a company, as read. */
 export const InvitationSchema = z.strictObject({
 	id: InvitationIdSchema,
 	orgId: OrgIdSchema,
@@ -85,39 +85,26 @@ export const InvitationSchema = z.strictObject({
 export type Invitation = z.infer<typeof InvitationSchema>;
 
 /**
- * An invitation as its link opens it, with its company's name and its sender's, from one flat row:
+ * An invitation as its invitee sees it, with its company's name and its sender's, from one flat row.
+ * The sender is an admin, who gave both names before setting up a company:
  *   { …, orgName: "Xhire", inviterFirstName: "Galal", inviterLastName: "Mohamed" }
- *     → { …, orgName: "Xhire", inviter: { firstName: "Galal", lastName: "Mohamed" } }
- * `inviter` is null once the sender's account is deleted.
+ *     → { …, orgName: "Xhire", inviter: "Galal Mohamed" }
  */
-export const InvitationLinkSchema = InvitationSchema.extend({
+export const ReceivedInvitationSchema = InvitationSchema.extend({
 	orgName: OrganizationDetailsSchema.shape.name,
-	inviterFirstName: UserSchema.shape.firstName,
-	inviterLastName: UserSchema.shape.lastName,
+	inviterFirstName: z.string(),
+	inviterLastName: z.string(),
 }).transform(({ inviterFirstName, inviterLastName, ...invitation }) => ({
 	...invitation,
-	inviter: readInviter({
-		invitedBy: invitation.invitedBy,
-		firstName: inviterFirstName,
-		lastName: inviterLastName,
-	}),
+	inviter: `${inviterFirstName} ${inviterLastName}`,
 }));
 
-export type InvitationLink = z.output<typeof InvitationLinkSchema>;
-
-/** The sender's name; null once their account is deleted (see InvitationLinkSchema). */
-function readInviter({
-	invitedBy,
-	...name
-}: UserName & { invitedBy: UserId | null }): UserName | null {
-	if (invitedBy === null) return null;
-	return name;
-}
+export type ReceivedInvitation = z.output<typeof ReceivedInvitationSchema>;
 
 /**
- * What inviting an email came to: created, with the link's token, shown only now; or refused, as
- * the email is a member's already, or the company has MAX_PENDING_INVITATIONS waiting.
+ * What inviting an email came to: created, or refused, as the email is a member's already, or the
+ * company has MAX_PENDING_INVITATIONS waiting.
  */
 export type InvitationResult =
-	| { status: "created"; invitation: Invitation; token: string }
+	| { status: "created"; invitation: Invitation }
 	| { status: "already-member" | "full" };

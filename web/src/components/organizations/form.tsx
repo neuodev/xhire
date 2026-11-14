@@ -6,6 +6,7 @@ import { safe } from "@xhire/common";
 import { COMPANY_SIZES, type CompanySize } from "@xhire/db/schemas";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 import { toast } from "sonner";
 
 import { track } from "@/analytics/client";
@@ -29,8 +30,11 @@ export type OrganizationFormState = Pick<
 	"state" | "errors" | "set" | "handleSubmit"
 >;
 
-/** What the page says the form is for: its title, the line under it, and its button. */
-type Copy = { title: string; description?: string; submit: string };
+/**
+ * What the page says the form is for: its title, the line under it, and its button; and what goes
+ * under the card, such as onboarding's way back to its invitations.
+ */
+type Copy = { title: string; description?: string; submit: string; foot?: ReactNode };
 
 /** The form's id, which the failure toast's Try again sends it by. */
 const FORM_ID = "company-form";
@@ -96,6 +100,7 @@ export function OrganizationCard({
 	title,
 	description,
 	submit,
+	foot,
 	form,
 	busy,
 }: Copy & {
@@ -104,7 +109,7 @@ export function OrganizationCard({
 	busy: boolean;
 }) {
 	return (
-		<AuthCard title={title} description={description}>
+		<AuthCard title={title} description={description} foot={foot}>
 			<Form
 				id={FORM_ID}
 				onSubmit={form.handleSubmit}

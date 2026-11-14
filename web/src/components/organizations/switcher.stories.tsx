@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { OrgIdSchema } from "@xhire/common";
-import type { Membership } from "@xhire/db/schemas";
+import { InvitationIdSchema, OrgIdSchema, UserIdSchema } from "@xhire/common";
+import type { Membership, ReceivedInvitation } from "@xhire/db/schemas";
 
 import { OrganizationSwitcher } from "@/components/organizations/switcher";
 
@@ -18,6 +18,19 @@ const XSOCIAL: Membership = {
 	role: "member",
 };
 
+/** Youssef's invitation to Xsocial, waiting. */
+const INVITATION: ReceivedInvitation = {
+	id: InvitationIdSchema.parse("6f3b4c5d-6e7f-4081-92a3-b4c5d6e7f809"),
+	orgId: XSOCIAL.orgId,
+	email: "galal@xhire.net",
+	role: "member",
+	invitedBy: UserIdSchema.parse("3f9a8b7c-6d5e-4f4a-9b3c-2d1e0f9a8b7c"),
+	createdAt: 0,
+	expiresAt: 0,
+	orgName: "Xsocial",
+	inviter: "Youssef Adel",
+};
+
 /** A company whose name is longer than the sidebar. */
 const LONG_NAMED: Membership = {
 	orgId: OrgIdSchema.parse("9c3f4a5b-6c7d-4e8f-a09b-1c2d3e4f5a6b"),
@@ -32,7 +45,14 @@ const LONG_NAMED: Membership = {
 const meta = {
 	title: "Organizations/Switcher",
 	component: OrganizationSwitcher,
-	args: { companies: [XHIRE], current: XHIRE, switchOrganization: async () => {} },
+	args: {
+		companies: [XHIRE],
+		current: XHIRE,
+		invitations: [],
+		switchOrganization: async () => {},
+		acceptInvitation: async () => "joined",
+		declineInvitation: async () => {},
+	},
 	parameters: { nextjs: { appDirectory: true } },
 	decorators: [
 		(Story) => (
@@ -71,3 +91,12 @@ export const OpenOneCompany: Story = { args: { defaultOpen: true } };
 export const OpenSeveralCompanies: Story = {
 	args: { companies: [XHIRE, XSOCIAL, LONG_NAMED], defaultOpen: true },
 };
+
+/** An invitation waiting, closed: the dot on the company icon. */
+export const Invited: Story = { args: { invitations: [INVITATION] } };
+
+/**
+ * An invitation waiting, open: its company and sender, Join and decline, between the companies and
+ * New company.
+ */
+export const OpenInvited: Story = { args: { invitations: [INVITATION], defaultOpen: true } };

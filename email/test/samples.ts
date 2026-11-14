@@ -49,4 +49,12 @@ export const SAMPLES: { [Email in EmailProps as Email["template"]]: Email } = {
 	"auth-verify-email": { template: "auth-verify-email", locale: "en", code: "048213" },
 	"auth-login": { template: "auth-login", locale: "en", code: "048213" },
 	"auth-reset-password": { template: "auth-reset-password", locale: "en", code: "048213" },
+	"company-invitation": {
+		template: "company-invitation",
+		locale: "en",
+		inviter: "Galal Mohamed",
+		company: "Xhire",
+		email: "omar@xhire.net",
+		link: "https://xhire.net/sign-up",
+	},
 };

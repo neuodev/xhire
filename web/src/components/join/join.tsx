@@ -3,6 +3,7 @@
 /** /join's content: the dot matrix over the waitlist's form, or over the place they joined. */
 
 import { safe } from "@xhire/common";
+import type { ReceivedInvitation } from "@xhire/db/schemas";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -11,21 +12,29 @@ import { Button } from "@/components/common/button";
 import { Field, FieldError } from "@/components/common/field";
 import { Form } from "@/components/common/form";
 import { Input } from "@/components/common/input";
+import { InvitationLines } from "@/components/invitations/line";
 import { Matrix } from "@/components/join/matrix";
 import { JOIN_ERRORS, JoinSchema, NEW_JOIN } from "@/components/join/schema";
 import { useForm } from "@/hooks/form";
+import { acceptInvitation } from "@/server/organizations";
 import { joinWaitlist } from "@/server/waitlist";
 
 /** The waitlist's form, as each field reads and sets it. */
 type JoinForm = ReturnType<typeof useForm<typeof JoinSchema>>;
 
 /**
- * The page's body. It opens `joined` for a recruiter already waiting (see app/join/page.tsx),
- * and turns joined once their entry is saved. The content keeps the form's height after it,
- * so the art stays put. On phones the art is drawn wider than the screen, its centre in view,
- * so the mark stays large.
+ * The page's body. It opens `joined` for a recruiter already waiting (see app/join/page.tsx), with
+ * the invitations waiting for them under it, and turns joined once their entry is saved. The
+ * content keeps the form's height after it, so the art stays put. On phones the art is drawn wider
+ * than the screen, its centre in view, so the mark stays large.
  */
-export function Join({ joined: initially }: { joined: boolean }) {
+export function Join({
+	joined: initially,
+	invitations,
+}: {
+	joined: boolean;
+	invitations: ReceivedInvitation[];
+}) {
 	const [joined, setJoined] = useState(initially);
 
 	return (
@@ -38,15 +47,23 @@ export function Join({ joined: initially }: { joined: boolean }) {
 				className="mb-2 -mx-[45%] w-[190%] max-w-none sm:mx-0 sm:w-full sm:max-w-270"
 			/>
 			<div className="flex min-h-72 w-full flex-col items-center text-center">
-				<Content joined={joined} onJoin={() => setJoined(true)} />
+				<Content joined={joined} invitations={invitations} onJoin={() => setJoined(true)} />
 			</div>
 		</main>
 	);
 }
 
 /** The form until they join, then their place on the waitlist. */
-function Content({ joined, onJoin }: { joined: boolean; onJoin: () => void }) {
-	if (joined) return <Joined />;
+function Content({
+	joined,
+	invitations,
+	onJoin,
+}: {
+	joined: boolean;
+	invitations: ReceivedInvitation[];
+	onJoin: () => void;
+}) {
+	if (joined) return <Joined invitations={invitations} />;
 	return <Waitlist onJoin={onJoin} />;
 }
 
@@ -164,12 +181,16 @@ function useErrorMessage(field: "email" | "linkedin") {
 	};
 }
 
-/** Their place on the waitlist, rising into focus as the last ripple rolls out. */
-function Joined() {
+/**
+ * Their place on the waitlist, rising into focus as the last ripple rolls out, and the invitations
+ * waiting for them under it.
+ */
+function Joined({ invitations }: { invitations: ReceivedInvitation[] }) {
 	const t = useTranslations("join.joined");
 	return (
-		<div className="flex animate-arrive flex-col items-center motion-reduce:animate-none">
+		<div className="flex max-w-full animate-arrive flex-col items-center motion-reduce:animate-none">
 			<Heading title={t("title")} description={t("description")} />
+			<InvitationLines invitations={invitations} acceptInvitation={acceptInvitation} />
 		</div>
 	);
 }
