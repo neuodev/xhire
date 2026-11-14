@@ -14,7 +14,7 @@ export default function Loading() {
 	return (
 		<>
 			<NavbarSkeleton crumbs={[{ label: t("title") }, null]}>
-				<Skeleton className="h-7 w-24 rounded-pill" />
+				<Skeleton className="h-6 w-24 rounded-pill" />
 			</NavbarSkeleton>
 			<JobSkeleton kind="published" />
 		</>

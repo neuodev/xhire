@@ -19,8 +19,8 @@ type ViewButtonOf = (typeof BUTTONS)[number];
 export type View = ViewButtonOf["view"];
 
 /**
- * The switch between a page's list and its columns, as Linear's: an icon button for each, the one
- * shown pressed, each named by its tooltip. `track` prefixes their analytics ids:
+ * The switch between a page's list and its columns, as Linear's: a 24px icon button for each
+ * (icon-sm, the header's size), the one shown pressed, each named by its tooltip. `track` prefixes their analytics ids:
  *   <ViewSwitch view="columns" onPick={…} track="applicants-view" />
  *     → the columns pressed; tracked as applicants-view-list and applicants-view-columns
  */
@@ -74,7 +74,7 @@ function ViewButton({
 		<Tooltip content={label}>
 			<Button
 				variant="ghost"
-				size="icon"
+				size="icon-sm"
 				track={`${track}-${button.view}`}
 				aria-label={label}
 				aria-pressed={pressed}

@@ -46,7 +46,7 @@ export default async function VaultTokensPage({
 				crumbs={[{ label: t("title"), href: route("adminVault") }, { label: t("tokens.title") }]}
 			>
 				<TokensSummary tokens={tokens} />
-				<CreateToken env={env} startOpen={token} />
+				<CreateToken env={env} startOpen={token} size="sm" />
 			</Navbar>
 			<TokenList tokens={tokens} people={people} env={env} />
 		</div>

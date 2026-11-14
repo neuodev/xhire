@@ -56,8 +56,8 @@ async function Closed({ show }: { show: boolean }) {
 }
 
 /**
- * The step's button: the way to the application made, the one opening the form, or the way to
- * get there; nothing without a step.
+ * The step's button, at the header's size (sm, 24px): the way to the application made, the one
+ * opening the form, or the way to get there; nothing without a step.
  */
 async function StepAction({ step, posting }: { step: Step | null; posting: Posting }) {
 	const t = await getTranslations();
@@ -67,6 +67,7 @@ async function StepAction({ step, posting }: { step: Step | null; posting: Posti
 			<ButtonLink
 				href={route("cApplication", { id: step.id })}
 				variant="secondary"
+				size="sm"
 				track="open-application"
 			>
 				{t("posting.applied.action")}
@@ -81,7 +82,7 @@ async function StepAction({ step, posting }: { step: Step | null; posting: Posti
 			/>
 		);
 	return (
-		<ButtonLink href={step.href} track={`apply-${kebab(step.name)}`}>
+		<ButtonLink href={step.href} size="sm" track={`apply-${kebab(step.name)}`}>
 			{t(`posting.apply.${step.name}.action`)}
 		</ButtonLink>
 	);

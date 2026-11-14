@@ -30,8 +30,8 @@ export default function Loading() {
 	return (
 		<>
 			<NavbarSkeleton crumbs={[{ label: t("title") }, null]}>
-				<Skeleton className="size-7 rounded-full" />
-				<Skeleton className="size-7 rounded-full" />
+				<Skeleton className="size-6 rounded-full" />
+				<Skeleton className="size-6 rounded-full" />
 			</NavbarSkeleton>
 			<div role="status" className="grid flex-1 lg:grid-cols-[minmax(0,1fr)_22rem]">
 				<span className="sr-only">{t("editor.loading")}</span>

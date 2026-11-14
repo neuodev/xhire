@@ -28,7 +28,7 @@ export default async function BlogTokensPage() {
 				crumbs={[{ label: t("title"), href: route("adminBlog") }, { label: t("tokens.title") }]}
 			>
 				<BlogTokensSummary tokens={tokens} />
-				<CreateBlogToken />
+				<CreateBlogToken size="sm" />
 			</Navbar>
 			<BlogTokens tokens={tokens} team={team} />
 		</div>

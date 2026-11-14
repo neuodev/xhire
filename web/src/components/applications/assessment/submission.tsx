@@ -33,8 +33,9 @@ const REFUSALS = {
 const EMPTY = { repository: "" };
 
 /**
- * "Submit", at the navbar's end as a job's "Apply" is (applications/form.tsx), and the dialog it
- * opens: the repository, what it must be under it, then "Submit" in its footer. It is checked
+ * "Submit", at the navbar's end at its size (sm, 24px), as a job's "Apply" is
+ * (applications/form.tsx), and the dialog it opens: the repository, what it must be under it,
+ * then "Submit" in its footer. It is checked
  * here first (SubmissionSchema: typed, and a GitHub repository's address), so only a link that
  * reads right reaches the server, which then asks GitHub (see submitAssessment); whichever refuses
  * it, its error takes the note's place, and once shown it is checked again as it is retyped. What
@@ -88,7 +89,7 @@ export function SubmitDialog({
 
 	return (
 		<>
-			<Button track="open-submit-assessment" onClick={() => setOpen(true)}>
+			<Button size="sm" track="open-submit-assessment" onClick={() => setOpen(true)}>
 				{t("submit")}
 			</Button>
 			<Modal

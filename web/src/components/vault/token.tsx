@@ -5,7 +5,7 @@ import { VAULT_ENVS, type VaultEnv, type VaultToken } from "@xhire/db/schemas";
 import { Ban, Check, Copy, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { type SubmitEvent, useRef, useState } from "react";
+import { type ComponentProps, type SubmitEvent, useRef, useState } from "react";
 
 import { Button } from "@/components/common/button";
 import { ChipGroup, ToggleChip } from "@/components/common/chip";
@@ -39,8 +39,19 @@ import { createToken, revokeToken } from "@/server/vault";
  * token (/admin/vault/tokens?env=local&token=new). Closing it then takes the link's query out of
  * the address (the history's own entry, so the page is not read again), so a reload does not open
  * it once more.
+ *
+ * `size` is the button's: sm (24px) in the navbar, the app's 28px on the empty page.
+ *   <CreateToken env={env} startOpen={token} size="sm" />  in the navbar
  */
-export function CreateToken({ env, startOpen }: { env: VaultEnv | null; startOpen: boolean }) {
+export function CreateToken({
+	env,
+	startOpen,
+	size,
+}: {
+	env: VaultEnv | null;
+	startOpen: boolean;
+	size?: ComponentProps<typeof Button>["size"];
+}) {
 	const t = useTranslations("admin.vault.tokens");
 	const [open, setOpen] = useState(startOpen);
 
@@ -60,7 +71,7 @@ export function CreateToken({ env, startOpen }: { env: VaultEnv | null; startOpe
 
 	return (
 		<>
-			<Button track="create-vault-token" onClick={start}>
+			<Button size={size} track="create-vault-token" onClick={start}>
 				<Plus className="size-4" aria-hidden />
 				{t("create")}
 			</Button>

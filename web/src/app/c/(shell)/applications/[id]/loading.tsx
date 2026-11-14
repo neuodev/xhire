@@ -25,7 +25,7 @@ export default function Loading() {
 	return (
 		<>
 			<NavbarSkeleton crumbs={[{ label: t("applications.title") }, null]}>
-				<Skeleton className="h-7 w-24 rounded-pill" />
+				<Skeleton className="h-6 w-24 rounded-pill" />
 			</NavbarSkeleton>
 			<Document properties={<PropertiesSkeleton labels={properties} />}>
 				<span role="status" className="sr-only">

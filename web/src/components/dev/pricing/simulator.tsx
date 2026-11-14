@@ -22,10 +22,10 @@ import { simulate } from "@/cost/simulate";
  * The pricing simulator at /dev/pricing, development only (see this folder's README).
  *
  * It holds one scenario (scenario.ts), kept in the browser between visits until Reset in the
- * header forgets it (saved.ts), runs the cost model on it on every change (`simulate`, in
- * cost/simulate.ts) and shows the result, laid out as Linear lays out a project (DESIGN.md §6):
- * an inset panel on the app's surface, its 44px header, the numbers in a column and the controls
- * in a properties column beside them, the two scrolling together under the header. Ours alone,
+ * header (a 24px button, sm) forgets it (saved.ts), runs the cost model on it on every change
+ * (`simulate`, in cost/simulate.ts) and shows the result, laid out as Linear lays out a project
+ * (DESIGN.md §6): an inset panel on the app's surface, its 44px header, the numbers in a column
+ * and the controls in a properties column beside them, the two scrolling together under the header. Ours alone,
  * so English only and left to right whatever the locale.
  *
  *   ┌ Development › Pricing simulator ─ 1 USD = 54 EGP today · 60 EGP in prices  (Reset) ┐
@@ -46,7 +46,7 @@ export function Simulator() {
 				<main className={cx("flex min-w-0 flex-1 flex-col overflow-hidden", PANEL_LOOK)}>
 					<Navbar crumbs={[{ label: "Development" }, { label: "Pricing simulator" }]}>
 						<Rate scenario={scenario} />
-						<Button variant="secondary" track="reset-pricing" onClick={saved.reset}>
+						<Button variant="secondary" size="sm" track="reset-pricing" onClick={saved.reset}>
 							Reset
 						</Button>
 					</Navbar>

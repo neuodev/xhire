@@ -47,9 +47,9 @@ type Props = {
 };
 
 /**
- * "Apply", on the rail's card, and the dialog it opens: the CV to send, picked from the
- * candidate's list (their newest to start with), or uploaded here, which adds it to their list and
- * picks it; the salary they ask for; then "Apply" in its footer. What was picked and typed stays
+ * "Apply", at the job's navbar's end at its size (sm, 24px), and the dialog it opens: the CV to
+ * send, picked from the candidate's list (their newest to start with), or uploaded here, which
+ * adds it to their list and picks it; the salary they ask for; then "Apply" in its footer. What was picked and typed stays
  * while the dialog is closed and opened again. Once it goes through, the candidate lands on their
  * application's page (see apply).
  */
@@ -104,7 +104,7 @@ export function ApplyDialog({ code, title, cvs: initial }: Props) {
 
 	return (
 		<>
-			<Button track="open-apply" onClick={() => setOpen(true)}>
+			<Button size="sm" track="open-apply" onClick={() => setOpen(true)}>
 				{t("submit")}
 			</Button>
 			<Modal

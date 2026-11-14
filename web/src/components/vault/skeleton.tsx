@@ -9,8 +9,8 @@ const CHIPS = ["production", "staging", "local"];
 const ROWS = ["one", "two", "three", "four", "five", "six"];
 
 /**
- * The vault's page in its shape on its first load: the navbar with its two buttons, then the list,
- * chips and all. Picking another environment later keeps the page and skeletons the list alone
+ * The vault's page in its shape on its first load: the navbar with its two 24px buttons, then the
+ * list, chips and all. Picking another environment later keeps the page and skeletons the list alone
  * (EntryList).
  */
 export function VaultSkeleton() {
@@ -19,8 +19,8 @@ export function VaultSkeleton() {
 		<>
 			<NavbarSkeleton crumbs={[{ label: t("title") }]}>
 				<Skeleton className="h-3 w-36" />
-				<Skeleton className="h-8 w-24 rounded-pill" />
-				<Skeleton className="h-8 w-20 rounded-pill" />
+				<Skeleton className="h-6 w-24 rounded-pill" />
+				<Skeleton className="h-6 w-20 rounded-pill" />
 			</NavbarSkeleton>
 			<ListSkeleton chips={CHIPS} header={false} rows={ROWS} label={t("loading")} />
 		</>

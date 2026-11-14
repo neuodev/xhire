@@ -3,7 +3,8 @@
 /**
  * Moves to the previous or next applicant in the list's order and filters, on the same part of
  * their application. Up and down, as the list runs, so they do not flip in Arabic. The page stays
- * on screen until the next one is ready (see loading.tsx), the arrow pulsing meanwhile.
+ * on screen until the next one is ready (see loading.tsx), the arrow pulsing meanwhile. Its
+ * arrows are 24px icon buttons (icon-sm), the size of every action in a page's header.
  *
  *   2 of 10  ⌃ ⌄
  */
@@ -74,7 +75,7 @@ function Step({
 	const query = Object.fromEntries(useSearchParams());
 	if (to === undefined)
 		return (
-			<Button variant="ghost" size="icon" disabled aria-label={label}>
+			<Button variant="ghost" size="icon-sm" disabled aria-label={label}>
 				<Icon aria-hidden className="size-4" />
 			</Button>
 		);
@@ -82,7 +83,7 @@ function Step({
 		<Tooltip content={label}>
 			<ButtonLink
 				variant="ghost"
-				size="icon"
+				size="icon-sm"
 				aria-label={label}
 				track={track}
 				href={route("rApplicant", { id: jobId, applicationId: to }, { query })}

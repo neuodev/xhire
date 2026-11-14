@@ -26,9 +26,9 @@ export type Publishing = {
 };
 
 /**
- * The navbar's actions on one of ours, by status, and that the last one failed. `usage` keeps a
- * draft a job uses from deletion; `kind` names it in the analytics ids ("publish-question"); `list`
- * is where deleting it goes back to.
+ * The navbar's actions on one of ours, by status, at the header's size (sm and icon-sm, 24px), and
+ * that the last one failed. `usage` keeps a draft a job uses from deletion; `kind` names it in the
+ * analytics ids ("publish-question"); `list` is where deleting it goes back to.
  */
 export function PublishActions({
 	editing,
@@ -90,7 +90,7 @@ function StatusActions({
 			<Tooltip content={t("unpublish")}>
 				<Button
 					variant="ghost"
-					size="icon"
+					size="icon-sm"
 					track={`unpublish-${kind}`}
 					aria-label={t("unpublish")}
 					disabled={busy}
@@ -108,7 +108,7 @@ function StatusActions({
 				list={list}
 				show={editing.row !== null && unused}
 			/>
-			<Button track={`publish-${kind}`} busy={busy} onClick={() => run(editing.publish)}>
+			<Button size="sm" track={`publish-${kind}`} busy={busy} onClick={() => run(editing.publish)}>
 				{t("publish")}
 			</Button>
 		</>
@@ -144,7 +144,7 @@ function DeleteDraft({
 			<Tooltip content={t("delete")}>
 				<Button
 					variant="ghost"
-					size="icon"
+					size="icon-sm"
 					track={`delete-${kind}`}
 					aria-label={t("delete")}
 					onClick={() => setAsking(true)}

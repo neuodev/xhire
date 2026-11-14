@@ -26,8 +26,9 @@ import { useForm } from "@/hooks/form";
 import { addEntry } from "@/server/vault";
 
 /**
- * Adds a setting to the environment: the page's primary action, in its navbar, and the dialog it
- * opens, fresh each time (a new key), so a value typed and cancelled is gone.
+ * Adds a setting to the environment: the page's primary action, in its navbar at its size (sm,
+ * 24px), and the dialog it opens, fresh each time (a new key), so a value typed and cancelled is
+ * gone.
  */
 export function AddEntry({ env, workspaces }: { env: VaultEnv; workspaces: VaultWorkspace[] }) {
 	const t = useTranslations("admin.vault");
@@ -43,7 +44,7 @@ export function AddEntry({ env, workspaces }: { env: VaultEnv; workspaces: Vault
 
 	return (
 		<>
-			<Button track="add-vault-entry" onClick={start}>
+			<Button size="sm" track="add-vault-entry" onClick={start}>
 				<Plus className="size-4" aria-hidden />
 				{t("add")}
 			</Button>
