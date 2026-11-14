@@ -13,7 +13,8 @@ import { QuestionList } from "@/components/questions/curated/list";
 /**
  * Our questions, drafts and published, as a Linear list across the page a page at a time, filtered
  * by the address (?status=draft&difficulty=hard&topic=Array&query=two&page=2), each opening its
- * editor; the search and the way to start one are in the navbar. Read on every visit.
+ * editor; the search and the way to start one are in the navbar, at its 24px size (sm). Read on
+ * every visit.
  */
 export default async function AdminQuestionsPage({
 	searchParams,
@@ -39,7 +40,7 @@ export default async function AdminQuestionsPage({
 					label={tl("search")}
 					placeholder={tl("searchPlaceholder")}
 				/>
-				<ButtonLink href={route("adminNewQuestion")} track="new-question">
+				<ButtonLink href={route("adminNewQuestion")} size="sm" track="new-question">
 					<Plus className="size-4" aria-hidden />
 					{t("new")}
 				</ButtonLink>

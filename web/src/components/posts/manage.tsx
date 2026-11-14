@@ -24,10 +24,10 @@ const RUNS = { unpublish: unpublishPost, delete: deletePost } satisfies Record<
 >;
 
 /**
- * The post's menu, behind … in the navbar, as Linear keeps a document's rarer actions: its
- * version history (onHistory), taking it off the blog while it is published or scheduled
- * (Unpublish), and deleting it for good (Delete post), each of the last two asked once in a
- * dialog first. Nothing on the new post page until its first save made a post.
+ * The post's menu, behind … in the navbar (a 24px icon, icon-sm), as Linear keeps a document's
+ * rarer actions: its version history (onHistory), taking it off the blog while it is published or
+ * scheduled (Unpublish), and deleting it for good (Delete post), each of the last two asked once
+ * in a dialog first. Nothing on the new post page until its first save made a post.
  */
 export function PostMenu({
 	postId,
@@ -61,7 +61,7 @@ export function PostMenu({
 				<Tooltip content={t("label")}>
 					<Menu.Trigger
 						aria-label={t("label")}
-						render={<Button variant="ghost" size="icon" track="post-menu" />}
+						render={<Button variant="ghost" size="icon-sm" track="post-menu" />}
 					>
 						<MoreHorizontal className="size-4" aria-hidden />
 					</Menu.Trigger>

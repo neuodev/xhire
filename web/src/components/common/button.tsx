@@ -13,6 +13,8 @@ const FADE = "transition-opacity hover:opacity-90";
  *   lg:      the marketing pill, 44px (button-primary / button-secondary): landing and hero CTAs.
  *   md:      the app button, 28px high, its label inset 10px, 12px at weight 500: dashboard, nav
  *            and cards.
+ *   sm:      the page header's (navbar.tsx), as Linear's view headers: 24px high, its label inset
+ *            8px, its icon 14px and 6px from it, so the header's actions sit lighter than the page.
  *   icon:    a circular button holding only an icon, 28 × 28 around its 16px icon; give it an
  *            aria-label.
  *   icon-sm: the same, smaller (24 × 24): inline controls, e.g. an input's steppers.
@@ -37,6 +39,7 @@ export const buttonVariants = cva(
 			size: {
 				lg: "h-11 px-3.5 text-button-lg",
 				md: "h-7 px-2.5 text-button-md",
+				sm: "h-6 gap-1.5 px-2 text-button-md [&_svg]:size-3.5",
 				icon: "size-7",
 				"icon-sm": "size-6",
 				"icon-lg": "size-12",

@@ -20,8 +20,8 @@ import { addWorkspace, removeWorkspace } from "@/server/vault";
 import type { People } from "@/vault/read";
 
 /**
- * Declares a workspace, in every environment: the page's primary action, in its navbar, and the
- * dialog it opens, fresh each time.
+ * Declares a workspace, in every environment: the page's primary action, in its navbar at its size
+ * (sm, 24px), and the dialog it opens, fresh each time.
  */
 export function AddWorkspace() {
 	const t = useTranslations("admin.vault.workspaces");
@@ -37,7 +37,7 @@ export function AddWorkspace() {
 
 	return (
 		<>
-			<Button track="add-vault-workspace" onClick={start}>
+			<Button size="sm" track="add-vault-workspace" onClick={start}>
 				<Plus className="size-4" aria-hidden />
 				{t("add")}
 			</Button>

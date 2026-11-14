@@ -14,8 +14,8 @@ import type { SaveStatus } from "@/hooks/autosave";
  */
 
 /**
- * Where a form saving itself stands (useFormAutosave), in its page's navbar: quiet until there is
- * something to say.
+ * Where a form saving itself stands (useFormAutosave), in its page's navbar, 24px square as the
+ * navbar's buttons are: quiet until there is something to say.
  *   "idle" → nothing;  "saving" → ⟳;  "saved" → ✓;  "failed" → "Couldn't save"
  */
 export function SaveNote({ status }: { status: SaveStatus }) {
@@ -28,7 +28,7 @@ export function SaveNote({ status }: { status: SaveStatus }) {
 			</span>
 		);
 	return (
-		<span role="status" title={t(status)} className="flex size-7 items-center justify-center">
+		<span role="status" title={t(status)} className="flex size-6 items-center justify-center">
 			<SaveIcon saving={status === "saving"} />
 			<span className="sr-only">{t(status)}</span>
 		</span>

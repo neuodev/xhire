@@ -1,5 +1,6 @@
 "use client";
 
+import { cva, type VariantProps } from "class-variance-authority";
 import { Search } from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 
@@ -12,7 +13,8 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react";
  *
  *   (Production) (Staging) (Local)          ⌘F →          (Production) … [⌕ LIVEKIT_URL    ]
  *
- * While its page is open, ⌘F finds in the list rather than the browser's page.
+ * While its page is open, ⌘F finds in the list rather than the browser's page. `size` sets its
+ * height (input): md, 28px, in a list's bar; sm, 24px, in a navbar, as its buttons are.
  */
 export function FindField({
 	label,
@@ -21,7 +23,8 @@ export function FindField({
 	onValue,
 	onEnter,
 	onClear,
-}: {
+	size,
+}: VariantProps<typeof input> & {
 	/** What it searches, for screen readers, as nothing labels it on screen. */
 	label: string;
 	placeholder: string;
@@ -81,11 +84,23 @@ export function FindField({
 				placeholder={placeholder}
 				autoComplete="off"
 				spellCheck={false}
-				className="h-7 w-full rounded-sm border border-hairline bg-transparent ps-7 pe-2 text-body-sm text-ink placeholder:text-faint focus:border-link focus:outline-none"
+				className={input({ size })}
 			/>
 		</span>
 	);
 }
+
+/**
+ * The field itself, its 14px search icon inset at its start; its height by where it sits:
+ *   md: 28px, in a list's bar (its chips, its tabs);  sm: 24px, in a navbar (navbar.tsx)
+ */
+const input = cva(
+	"w-full rounded-sm border border-hairline bg-transparent ps-7 pe-2 text-body-sm text-ink placeholder:text-faint focus:border-link focus:outline-none",
+	{
+		variants: { size: { md: "h-7", sm: "h-6" } },
+		defaultVariants: { size: "md" },
+	},
+);
 
 /** The key that, with ⌘ or Ctrl, asks for the search: F, as the browser's find. */
 const FIND_KEY = "f";

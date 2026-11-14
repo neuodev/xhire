@@ -31,7 +31,7 @@ export default async function AdminBlogPage({
 	return (
 		<div className="flex min-h-full shrink-0 flex-col">
 			<Navbar crumbs={[{ label: t("title") }]}>
-				<NewPost />
+				<NewPost size="sm" />
 			</Navbar>
 			<Posts posts={posts} status={status} />
 		</div>

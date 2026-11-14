@@ -26,9 +26,10 @@ type GrantCreditProps = {
 };
 
 /**
- * Gives a company free credit: a button in the navbar opening Linear's narrow dialog, an amount in
- * whole pounds and why. Once granted, the dialog closes and the page reloads its data, so the credit
- * and the transaction show at once, and a fresh, empty form takes this one's place (a new key).
+ * Gives a company free credit: a button in the navbar, at its size (sm, 24px), opening Linear's
+ * narrow dialog, an amount in whole pounds and why. Once granted, the dialog closes and the page
+ * reloads its data, so the credit and the transaction show at once, and a fresh, empty form takes
+ * this one's place (a new key).
  *
  *   (Xhire) › Add credit                                ×
  *   Credit to add (EGP)   [5,000                     ]
@@ -50,7 +51,7 @@ export function GrantCredit({ companyId, name }: GrantCreditProps) {
 
 	return (
 		<>
-			<Button variant="secondary" track="open-grant-credit" onClick={() => setOpen(true)}>
+			<Button variant="secondary" size="sm" track="open-grant-credit" onClick={() => setOpen(true)}>
 				{t("submit")}
 			</Button>
 			<GrantDialog

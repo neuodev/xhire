@@ -104,7 +104,7 @@ const MISSING_FIELDS: Record<JobMissing, Name> = {
 };
 
 /**
- * Publish, in the page's bar: saves what is waiting, the job's and its other steps' (`flush`),
+ * Publish, in the page's bar at the header's size (sm, 24px): saves what is waiting, the job's and its other steps' (`flush`),
  * then opens the job to candidates and shows the link to share, or marks what it lacks, handing
  * everything it lacks to `onMissing` for the other steps. Closing the link goes back to the jobs
  * list. `savedId` is the job's id once that save is done: on a new job's page, the one it just
@@ -144,7 +144,7 @@ export function PublishButton({
 
 	return (
 		<>
-			<Button track="publish-job" busy={busy} onClick={publish}>
+			<Button size="sm" track="publish-job" busy={busy} onClick={publish}>
 				<Globe className="size-4" aria-hidden />
 				{t("publish")}
 			</Button>

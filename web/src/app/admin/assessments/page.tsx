@@ -13,7 +13,7 @@ import { Navbar } from "@/components/navbar";
 /**
  * The curated assessments, drafts and published, as a Linear list across the page, filtered by the
  * address (?status=draft&category=backend&level=hard&query=rate), each opening its editor; the
- * search and the way to start one are in the navbar. Read on every visit.
+ * search and the way to start one are in the navbar, at its 24px size (sm). Read on every visit.
  */
 export default async function AdminAssessmentsPage({
 	searchParams,
@@ -36,7 +36,7 @@ export default async function AdminAssessmentsPage({
 					label={tl("search")}
 					placeholder={tl("searchPlaceholder")}
 				/>
-				<ButtonLink href={route("adminNewAssessment")} track="new-assessment">
+				<ButtonLink href={route("adminNewAssessment")} size="sm" track="new-assessment">
 					<Plus className="size-4" aria-hidden />
 					{t("new")}
 				</ButtonLink>

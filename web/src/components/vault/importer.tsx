@@ -22,7 +22,8 @@ const PROBLEMS_SHOWN = 5;
  * Imports many settings at once from an env file pasted into a code editor (editor.tsx), for the
  * workspaces picked, or every one, read as it is typed: how many are new and how many replace an
  * entry for exactly those workspaces, and each line's problem. Nothing is sent while a line has
- * one. Each opening starts empty (a new key).
+ * one. Each opening starts empty (a new key). Opened from a button in the vault's navbar, at its
+ * size (sm, 24px).
  */
 export function ImportEntries({
 	env,
@@ -46,7 +47,7 @@ export function ImportEntries({
 
 	return (
 		<>
-			<Button variant="secondary" track="import-vault-entries" onClick={start}>
+			<Button variant="secondary" size="sm" track="import-vault-entries" onClick={start}>
 				<FileUp className="size-4" aria-hidden />
 				{t("import.open")}
 			</Button>

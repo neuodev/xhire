@@ -5,7 +5,7 @@ import type { BlogToken } from "@xhire/db/schemas";
 import { Check, Copy, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { type SubmitEvent, useRef, useState } from "react";
+import { type ComponentProps, type SubmitEvent, useRef, useState } from "react";
 
 import { Button } from "@/components/common/button";
 import { Modal, ModalNote, ModalTitleInput, noteOf } from "@/components/common/modal";
@@ -23,9 +23,11 @@ import { createBlogToken, revokeBlogToken } from "@/server/tokens";
 
 /**
  * The way to make a token: the page's primary action, in its navbar and on its empty page, and
- * the dialog it opens, fresh each time.
+ * the dialog it opens, fresh each time. `size` is the button's: sm (24px) in the navbar, the app's
+ * 28px on the empty page.
+ *   <CreateBlogToken size="sm" />  in the navbar;  <CreateBlogToken />  on the empty page
  */
-export function CreateBlogToken() {
+export function CreateBlogToken({ size }: Pick<ComponentProps<typeof Button>, "size">) {
 	const t = useTranslations("admin.blog.tokens");
 	const [open, setOpen] = useState(false);
 
@@ -39,7 +41,7 @@ export function CreateBlogToken() {
 
 	return (
 		<>
-			<Button track="create-blog-token" onClick={start}>
+			<Button size={size} track="create-blog-token" onClick={start}>
 				<Plus className="size-4" aria-hidden />
 				{t("create")}
 			</Button>

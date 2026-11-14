@@ -94,11 +94,12 @@ async function saveAndPublish({
 }
 
 /**
- * Publish, in the navbar, as a split icon button (ACTIONS), what it does in its tooltip and read
- * out to screen readers, as every navbar action is an icon: saves what is waiting, then puts the
- * post on the blog as its drafts stand, now or at the time scheduled, or reports what stops it
- * (onProblems). `save` is the form's save (false while its values are invalid), and `savedId`
- * the post's id once saved, null while a new post has nothing in it yet.
+ * Publish, in the navbar, as a split icon button (ACTIONS) at the header's size (icon-sm, 24px),
+ * what it does in its tooltip and read out to screen readers, as every navbar action is an icon:
+ * saves what is waiting, then puts the post on the blog as its drafts stand, now or at the time
+ * scheduled, or reports what stops it (onProblems). `save` is the form's save (false while its
+ * values are invalid), and `savedId` the post's id once saved, null while a new post has nothing
+ * in it yet.
  */
 export function PublishButton({
 	live,
@@ -168,7 +169,7 @@ export function PublishButton({
 			<div className="flex">
 				<Tooltip content={t(action.label)}>
 					<Button
-						size="icon"
+						size="icon-sm"
 						track="publish-post"
 						aria-label={t(action.label)}
 						busy={spinning}
@@ -200,7 +201,7 @@ export function PublishButton({
 }
 
 /**
- * Publish's chevron, a menu of one: Schedule… for a draft, Reschedule… for a scheduled post,
+ * Publish's chevron, a menu of one, 24px square as Publish is: Schedule… for a draft, Reschedule… for a scheduled post,
  * each opening the schedule (onSchedule). Nothing for a public post.
  */
 function ScheduleMenu({
@@ -222,9 +223,9 @@ function ScheduleMenu({
 					aria-label={t("publishOptions")}
 					render={
 						<Button
-							size="icon"
+							size="icon-sm"
 							track="publish-options"
-							className="w-6 rounded-s-none border-on-primary/20 border-s"
+							className="rounded-s-none border-on-primary/20 border-s"
 						/>
 					}
 				>
@@ -265,8 +266,9 @@ function Failed({ show }: { show: boolean }) {
 }
 
 /**
- * The post on the blog, in a new tab, as an icon named by its tooltip, once it is public there;
- * nothing before, a scheduled post's time included, as the blog does not show it yet.
+ * The post on the blog, in a new tab, as a 24px icon in the navbar (icon-sm) named by its tooltip,
+ * once it is public there; nothing before, a scheduled post's time included, as the blog does not
+ * show it yet.
  */
 export function ViewPost({ live }: { live: LivePost | null }) {
 	const t = useTranslations("admin.blog.editor");
@@ -278,7 +280,7 @@ export function ViewPost({ live }: { live: LivePost | null }) {
 				target="_blank"
 				rel="noopener"
 				variant="ghost"
-				size="icon"
+				size="icon-sm"
 				track="view-post"
 				aria-label={t("view")}
 			>

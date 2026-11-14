@@ -8,8 +8,8 @@ import { FindField } from "@/components/common/search";
 
 /**
  * Finding in an admin list the server searches (the companies by name, our assessments by their
- * words), in the navbar once ⌘F asks for it (FindField), already shown while the page holds a
- * search. Enter runs it, keeping the list's other filters (`keep`), and the search stays in the
+ * words), in the navbar at its 24px (sm) once ⌘F asks for it (FindField), already shown while the
+ * page holds a search. Enter runs it, keeping the list's other filters (`keep`), and the search stays in the
  * address to share or reload; Escape clears it.
  *   to "admin", Enter on "nile" → /admin?query=nile
  *   to "adminAssessments", keep { status: "draft" }, Escape → /admin/assessments?status=draft
@@ -49,6 +49,7 @@ export function ListSearch({
 			onValue={setText}
 			onEnter={() => search(text.trim())}
 			onClear={clear}
+			size="sm"
 		/>
 	);
 }

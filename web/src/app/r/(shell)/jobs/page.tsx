@@ -19,7 +19,7 @@ export default async function DashboardPage() {
 	return (
 		<div className="flex min-h-full shrink-0 flex-col">
 			<Navbar crumbs={[{ label: t("title") }]}>
-				<NewJob />
+				<NewJob size="sm" />
 			</Navbar>
 			<Jobs first={first} />
 		</div>

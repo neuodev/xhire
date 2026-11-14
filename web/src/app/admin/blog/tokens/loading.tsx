@@ -20,7 +20,7 @@ export default function Loading() {
 				crumbs={[{ label: t("title"), href: route("adminBlog") }, { label: t("tokens.title") }]}
 			>
 				<Skeleton className="h-3 w-64" />
-				<Skeleton className="h-8 w-28 rounded-pill" />
+				<Skeleton className="h-6 w-28 rounded-pill" />
 			</NavbarSkeleton>
 			<ListSkeleton header={false} rows={ROWS} label={t("tokens.loading")} />
 		</>

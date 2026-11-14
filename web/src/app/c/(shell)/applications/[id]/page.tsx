@@ -26,8 +26,8 @@ import { Navbar } from "@/components/navbar";
  * is for as the document's title, and under it where the application stands, the screening
  * call's, the assessment's and the technical interview's invitations with it; beside it the
  * application's properties (the job's status and basics, the salary asked for, when it was sent
- * and with which CV); the way to the job's page in the navbar. In development, the command
- * palette's (⌘K) commands on the application are the layout's, on each of its pages
+ * and with which CV); the way to the job's page in the navbar, a 24px button (sm). In development,
+ * the command palette's (⌘K) commands on the application are the layout's, on each of its pages
  * (dev/inspector.tsx, dev/candidate.tsx). Someone else's application, or an id that names none, is
  * not found.
  */
@@ -61,6 +61,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
 				<ButtonLink
 					href={route("cJob", { code: application.job.code })}
 					variant="secondary"
+					size="sm"
 					track="view-job"
 				>
 					{t("application.viewJob")}
