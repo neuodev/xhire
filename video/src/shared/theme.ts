@@ -14,6 +14,10 @@ import design from "@/shared/tokens.yaml";
  */
 const SCALE = 2;
 
+/**
+ * A size token, read as a number of px on the 1920x1080 frame.
+ *   "24px" → 48;  "-0.28px" → -0.56
+ */
 const Px = z
 	.string()
 	.regex(/^-?\d+(\.\d+)?px$/)
@@ -39,10 +43,24 @@ const DesignSchema = z.strictObject({
 /** Every token, parsed and checked once on import. */
 const tokens = DesignSchema.parse(parse(design));
 
-type Lookup<T> = { group: Record<string, T>; name: string; kind: string };
+/** One token to find: its group (colors, spacing…), its name, and the kind named in the error. */
+type Lookup<T> = {
+	/** The group the token is in, by name. */
+	group: Record<string, T>;
+	/** The token's name, e.g. "lg". */
+	name: string;
+	/** What the group holds, for the error, e.g. "spacing". */
+	kind: string;
+};
 
+/**
+ * A token by name, or an error naming what is missing.
+ *   lookup({ group: tokens.spacing, name: "lg", kind: "spacing" }) → 48
+ *   lookup({ group: tokens.spacing, name: "huge", kind: "spacing" }) → throws
+ *     'tokens.yaml has no spacing named "huge"'
+ */
 function lookup<T>({ group, name, kind }: Lookup<T>): T {
-	// Own keys only, so a name like "toString" fails instead of returning Object's method.
+	/** Own keys only, so a name like "toString" fails instead of returning Object's method. */
 	if (!Object.hasOwn(group, name)) throw new Error(`tokens.yaml has no ${kind} named "${name}"`);
 	return group[name];
 }
@@ -54,6 +72,7 @@ function lookup<T>({ group, name, kind }: Lookup<T>): T {
  */
 export const ThemeSchema = z.enum(["light", "dark"]);
 
+/** A video's theme: "light" or "dark". */
 export type Theme = z.infer<typeof ThemeSchema>;
 
 /**
@@ -64,6 +83,7 @@ export type Theme = z.infer<typeof ThemeSchema>;
  */
 let active: Theme = "light";
 
+/** The theme the composition being drawn set with <Themed>: "light" until one does. */
 export function currentTheme(): Theme {
 	return active;
 }
@@ -105,16 +125,30 @@ const DARK: Record<string, string> = {
 	"warning-deep": "#ffb224",
 };
 
+/**
+ * A colour token in the active theme: tokens.yaml's value, or its DARK side in the dark theme
+ * when it has one.
+ *   color("ink") → "#171717" in light, "#ededed" in dark
+ *   color("canvas-dark") → "#0a0a0a" in both, as DARK has no entry for it
+ */
 export function color(name: string): string {
 	const light = lookup({ group: tokens.colors, name, kind: "color" });
 	if (active === "light" || !Object.hasOwn(DARK, name)) return light;
 	return DARK[name];
 }
 
+/**
+ * A spacing token in px on the 1920x1080 frame.
+ *   space("lg") → 24px × 2 = 48
+ */
 export function space(name: string): number {
 	return lookup({ group: tokens.spacing, name, kind: "spacing" });
 }
 
+/**
+ * A radius token in px on the 1920x1080 frame.
+ *   radius("md") → 12px × 2 = 24
+ */
 export function radius(name: string): number {
 	return lookup({ group: tokens.rounded, name, kind: "radius" });
 }
@@ -136,7 +170,20 @@ export function text(name: string): CSSProperties {
 	};
 }
 
-/** The 1px hairline every card and input is drawn with, in the current theme. */
+/**
+ * The 1px hairline every card and input is drawn with, in the current theme.
+ *   border() → "2px solid #ebebeb" in light
+ */
 export function border(): string {
 	return `${SCALE}px solid ${color("hairline")}`;
+}
+
+/**
+ * The ring that edges a picture (a screen recording, a camera) on the dark canvas: a hairline
+ * of `ring-dark` drawn just outside its box as a box-shadow, so it follows the box's rounded
+ * corners and covers none of the picture.
+ *   ring() → "0 0 0 2px #ffffff1f"
+ */
+export function ring(): string {
+	return `0 0 0 ${SCALE}px ${color("ring-dark")}`;
 }

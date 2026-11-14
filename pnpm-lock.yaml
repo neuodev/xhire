@@ -711,6 +711,9 @@ importers:
       '@remotion/fonts':
         specifier: 4.0.533
         version: 4.0.533(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      mediabunny:
+        specifier: 1.56.1
+        version: 1.56.1
       react:
         specifier: 19.3.0
         version: 19.3.0
