@@ -45,7 +45,7 @@ export async function requireRecruiterAccount(): Promise<SignedIn> {
  * The signed-in recruiter in their session's company, early access or not:
  *   signed out, or a candidate              → as requireRecruiterAccount
  *   no name yet, or in no company           → onboarding, then back
- *   a session in none (left, or removed)    → the first company they joined, then back
+ *   a session in none (left, or removed)    → moved into the first company they joined
  */
 async function requireMember(): Promise<{ userId: UserId; member: SignedInMember }> {
 	const signedIn = await requireRecruiterAccount();
@@ -55,11 +55,14 @@ async function requireMember(): Promise<{ userId: UserId; member: SignedInMember
 }
 
 /**
- * Moves the session into the first company the user joined, then reloads the page asked for, which
- * reads it there; onboarding for a user in none. Sign-in starts a session in that company already
- * (auth/signin.ts), so this is for one whose company they left or were removed from.
+ * A safety net for a session in no company it can work in: moves it into the first company the
+ * user joined, and the page goes on in it, in the same request; onboarding for a user in none. It
+ * never redirects back to the page asked for, which loops in a client navigation. Signing in, a
+ * reset and leaving or being removed (models/members.ts) all keep the session in a company already.
  */
-async function enterFirstCompany(signedIn: SignedIn): Promise<never> {
+async function enterFirstCompany(
+	signedIn: SignedIn,
+): Promise<{ userId: UserId; member: SignedInMember }> {
 	const firstCompany = (await models.members.listForUser(signedIn.user.id)).at(0);
 	if (firstCompany === undefined) redirect(await routeToOnboarding());
 	await models.sessions.setOrg({
@@ -67,9 +70,12 @@ async function enterFirstCompany(signedIn: SignedIn): Promise<never> {
 		userId: signedIn.user.id,
 		orgId: firstCompany.orgId,
 	});
-	const requestedPage = await readRequestedPage();
-	if (requestedPage === null) redirect(route("rJobs"));
-	redirect(requestedPage);
+	const member = {
+		orgId: firstCompany.orgId,
+		role: firstCompany.role,
+		earlyAccess: firstCompany.earlyAccess,
+	};
+	return { userId: signedIn.user.id, member };
 }
 
 /** Onboarding, then on to the page asked for: /r/billing → /r/onboarding?redirectUrl=%2Fr%2Fbilling */

@@ -15,7 +15,7 @@ import { z } from "zod";
 
 import { requireCandidate } from "@/auth/candidate";
 import { requireRecruiter } from "@/auth/recruiter";
-import { auth, endSession, startSession } from "@/auth/session";
+import { auth, endSession, readFirstCompany, startSession } from "@/auth/session";
 
 /**
  * Development only: the command palette's "Sign in as …" commands (components/dev/commands.tsx),
@@ -39,10 +39,11 @@ export async function listAccounts(): Promise<User[]> {
 	return users.filter((user) => user.id !== signedIn?.user.id);
 }
 
-/** Signs in as the user; a recruiter's first page moves the session into their first company. */
+/** Signs in as the user, in the company they joined first, as signing in does. */
 export async function signInAs(id: UserId): Promise<void> {
 	assertDev();
-	await switchTo({ userId: UserIdSchema.parse(id), orgId: null });
+	const userId = UserIdSchema.parse(id);
+	await switchTo({ userId, orgId: await readFirstCompany(userId) });
 }
 
 /** The application the recruiter is looking at: the job, and the application to it. */

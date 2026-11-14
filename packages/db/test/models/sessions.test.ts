@@ -1,9 +1,8 @@
-import { addMember, newOrganization, newUser } from "@test/fixtures";
+import { newOrganization, newUser } from "@test/fixtures";
 import { msOf } from "@xhire/common";
 import { sql } from "kysely";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
-import { Members } from "@/models/members";
 import { Organizations } from "@/models/organizations";
 import { Sessions } from "@/models/sessions";
 
@@ -70,18 +69,16 @@ describe("Sessions.read", () => {
 		expect(signedIn?.session).not.toHaveProperty("tokenHash");
 	});
 
-	it("reads no member for a session in no company, or in one the user has left", async () => {
+	it("reads no member for a session in no company, or in one the user is not in", async () => {
 		const [galal, omar] = await Promise.all([newUser(), newUser()]);
 		const orgId = await newOrganization(galal);
-		await addMember({ orgId, userId: omar, role: "member" });
-		const [nowhere, left] = await Promise.all([
+		const [nowhere, outside] = await Promise.all([
 			sessions.start({ userId: omar, orgId: null, device: "Chrome on macOS" }),
 			sessions.start({ userId: omar, orgId, device: "Safari on iOS" }),
 		]);
-		await new Members().remove({ orgId, userId: omar });
 
 		expect(await sessions.read(nowhere)).toMatchObject({ member: null });
-		expect(await sessions.read(left)).toMatchObject({ session: { orgId }, member: null });
+		expect(await sessions.read(outside)).toMatchObject({ session: { orgId }, member: null });
 	});
 
 	it("reads nothing for an unknown token, or after 30 days unused", async () => {
