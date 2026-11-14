@@ -45,11 +45,15 @@ export type Organization = z.infer<typeof OrganizationSchema>;
 /** A company in /admin's list, with how many members it has. */
 export type OrganizationSummary = Organization & { memberCount: number };
 
-/** A company the user belongs to, and their role there, as their switcher lists it. */
+/**
+ * A company the user belongs to, their role there, and whether it was let in from the waitlist:
+ * as their switcher lists it, and as a session moved into it reads it.
+ */
 export const MembershipSchema = z.strictObject({
 	orgId: OrgIdSchema,
 	orgName: OrganizationDetailsSchema.shape.name,
 	role: z.enum(MEMBER_ROLES),
+	earlyAccess: OrganizationSchema.shape.earlyAccess,
 });
 
 export type Membership = z.infer<typeof MembershipSchema>;

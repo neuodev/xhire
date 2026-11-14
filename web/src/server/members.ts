@@ -37,8 +37,9 @@ export async function setRole({
 }
 
 /**
- * Takes another member out of the company, for its admins. The admin calling stays, so the
- * company keeps an admin; a member already gone leaves nothing to do.
+ * Takes another member out of the company, for its admins, which moves the member's browsers in it
+ * to their next company, or none (models/members.ts). The admin calling stays, so the company keeps
+ * an admin; a member already gone leaves nothing to do.
  */
 export async function removeMember(userId: string): Promise<void> {
 	const admin = await requireAdmin();
@@ -46,8 +47,8 @@ export async function removeMember(userId: string): Promise<void> {
 }
 
 /**
- * Takes the recruiter out of their session's company. Their next page moves them into their next
- * company, or onboarding when there is none (requireRecruiter).
+ * Takes the recruiter out of their session's company, which moves their sessions there to their
+ * next company, or none, which onboarding then asks for (models/members.ts).
  */
 export async function leaveOrganization(): Promise<Outcome> {
 	const recruiter = await requireRecruiter();

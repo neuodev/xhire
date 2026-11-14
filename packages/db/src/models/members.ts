@@ -1,6 +1,7 @@
 import type { OrgId, UserId } from "@xhire/common";
 
-import { db, expr } from "@/db";
+import { flagColumn } from "@/columns";
+import { batch, db, expr } from "@/db";
 import type { MemberRole } from "@/schemas/auth";
 import {
 	type Member,
@@ -11,6 +12,9 @@ import {
 
 /** A member of a company, by its id and theirs. */
 type MemberKey = { orgId: OrgId; userId: UserId };
+
+/** A membership as its row holds it, its company's early access a 1 or 0. */
+const MembershipRowSchema = MembershipSchema.extend({ earlyAccess: flagColumn });
 
 /**
  * Who works in each company (members). A company always keeps an admin: the last one can't be
@@ -23,12 +27,17 @@ export class Members {
 		const rows = await db
 			.selectFrom("members")
 			.innerJoin("organizations", "organizations.id", "members.orgId")
-			.select(["members.orgId", "organizations.name as orgName", "members.role"])
+			.select([
+				"members.orgId",
+				"organizations.name as orgName",
+				"members.role",
+				"organizations.earlyAccess",
+			])
 			.where("members.userId", "=", userId)
 			.orderBy("members.createdAt")
 			.orderBy("members.orgId")
 			.execute();
-		return rows.map((row) => MembershipSchema.parse(row));
+		return rows.map((row) => MembershipRowSchema.parse(row));
 	}
 
 	/** The company's members, the earliest to join first, with their names and emails. */
@@ -70,17 +79,44 @@ export class Members {
 	}
 
 	/**
-	 * Takes a member out of the company, whether an admin removed them or they left; false, and
-	 * nothing removed, for someone not in it, or its last admin.
+	 * Takes a member out of the company, whether an admin removed them or they left, and in the same
+	 * batch moves their sessions there to the company they joined first of those left, or none, so
+	 * no browser works in a company they are no longer in; false, and nothing changed, for someone
+	 * not in it, or its last admin:
+	 *   in Xhire, then Xsocial, then Zeta; leaves Xsocial → its sessions move to Xhire
+	 *   in Xhire alone; leaves it                       → its sessions move to none
 	 */
 	async remove({ orgId, userId }: MemberKey): Promise<boolean> {
-		const result = await db
-			.deleteFrom("members")
-			.where("orgId", "=", orgId)
+		/** The company they joined first, once removed; none when they are in no other. */
+		const next = db
+			.selectFrom("members")
+			.select("orgId")
 			.where("userId", "=", userId)
-			.where(keepsAnAdmin({ orgId, userId }))
-			.executeTakeFirst();
-		return result.numDeletedRows === 1n;
+			.orderBy("createdAt")
+			.orderBy("orgId")
+			.limit(1);
+
+		/** Still a member, as the last admin is kept: then nothing moves. */
+		const stillMember = db
+			.selectFrom("members")
+			.select("userId")
+			.where("orgId", "=", orgId)
+			.where("userId", "=", userId);
+
+		const [removed] = await batch([
+			db
+				.deleteFrom("members")
+				.where("orgId", "=", orgId)
+				.where("userId", "=", userId)
+				.where(keepsAnAdmin({ orgId, userId })),
+			db
+				.updateTable("sessions")
+				.set({ orgId: next })
+				.where("userId", "=", userId)
+				.where("orgId", "=", orgId)
+				.where((eb) => eb.not(eb.exists(stillMember))),
+		]);
+		return removed?.changes === 1;
 	}
 }
 

@@ -9,6 +9,7 @@ const XHIRE: Membership = {
 	orgId: OrgIdSchema.parse("7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f"),
 	orgName: "Xhire",
 	role: "admin",
+	earlyAccess: true,
 };
 
 /** Another the recruiter was invited to. */
@@ -16,6 +17,7 @@ const XSOCIAL: Membership = {
 	orgId: OrgIdSchema.parse("8b2e3f4a-5b6c-4d7e-9f8a-0b1c2d3e4f5a"),
 	orgName: "Xsocial",
 	role: "member",
+	earlyAccess: true,
 };
 
 /**
