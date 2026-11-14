@@ -1,56 +1,67 @@
-import { clerkClient } from "@clerk/nextjs/server";
-import { asOrgId, type OrgId, route, type UserId } from "@xhire/common";
+import { type OrgId, route, type UserId } from "@xhire/common";
+import type { SignedIn, SignedInMember } from "@xhire/db/schemas";
+import { models } from "@xhire/db/worker";
 import { redirect } from "next/navigation";
 
 import { hasEarlyAccess } from "@/auth/access";
 import { routeBack } from "@/auth/back";
-import { isCandidate } from "@/auth/candidate";
 import { protect, readRequestedPage } from "@/auth/session";
 
+/** The signed-in recruiter, and the company their session works in. */
 export type Recruiter = { userId: UserId; orgId: OrgId };
 
 /**
- * The signed-in recruiter and their active organization, for the recruiter's pages and
- * actions. On top of requireMember's checks, until launch every recruiter without early access
- * goes to the waitlist (see auth/access.ts): the platform is closed to them until then.
+ * The signed-in recruiter, for the recruiter's pages and actions. On top of requireMember's checks,
+ * until launch a company we have not let in sends them to the waitlist (see auth/access.ts).
  */
 export async function requireRecruiter(): Promise<Recruiter> {
-	const recruiter = await requireMember();
-	if (!(await hasEarlyAccess(recruiter.userId))) redirect(route("waitlist"));
-	return recruiter;
+	const signedIn = await requireMember();
+	if (!hasEarlyAccess(signedIn.member)) redirect(route("waitlist"));
+	return { userId: signedIn.userId, orgId: signedIn.member.orgId };
 }
 
 /**
- * The signed-in recruiter and their active organization, early access or not. Signed-out users
- * go to sign-in. A user without an active organization is either a candidate, who goes to their
- * own side, or a recruiter who has not set up their company yet, who goes to onboarding.
+ * The signed-in recruiter's account, in a company or not, for onboarding and setting a company up.
+ * Signed-out users go to sign-in; a candidate goes to their jobs.
  */
-async function requireMember(): Promise<Recruiter> {
+export async function requireRecruiterAccount(): Promise<SignedIn> {
 	const signedIn = await protect();
-	const orgId = signedIn.session.orgId;
-	if (orgId === null) redirect(await withoutOrganization());
-	return { userId: signedIn.user.id, orgId };
+	if (signedIn.user.type === "candidate") redirect(route("cJobs"));
+	return signedIn;
 }
 
 /**
- * The first organization the user belongs to, active or not, or null when they belong to
- * none: a recruiter mid-onboarding has none; one invited to a company, or who set theirs up in
- * another browser, has one without it being active in this session.
+ * The signed-in recruiter in their session's company, early access or not:
+ *   signed out, or a candidate              → as requireRecruiterAccount
+ *   no name yet, or in no company           → onboarding, then back
+ *   a session in none (left, or removed)    → the first company they joined, then back
  */
-export async function firstOrganization(userId: UserId): Promise<OrgId | null> {
-	const clerk = await clerkClient();
-	const { data } = await clerk.users.getOrganizationMembershipList({ userId, limit: 1 });
-	const membership = data.at(0);
-	if (membership === undefined) return null;
-	return asOrgId(membership.organization.id);
+async function requireMember(): Promise<{ userId: UserId; member: SignedInMember }> {
+	const signedIn = await requireRecruiterAccount();
+	if (signedIn.user.firstName === null) redirect(await routeToOnboarding());
+	if (signedIn.member === null) return enterFirstCompany(signedIn);
+	return { userId: signedIn.user.id, member: signedIn.member };
 }
 
 /**
- * Where a signed-in user without an active organization belongs: a candidate on their jobs; a
- * recruiter in onboarding, then on to the page they asked for:
- *   /r/billing → /r/onboarding?redirectUrl=%2Fr%2Fbilling
+ * Moves the session into the first company the user joined, then reloads the page asked for, which
+ * reads it there; onboarding for a user in none. Sign-in starts a session in that company already
+ * (auth/signin.ts), so this is for one whose company they left or were removed from.
  */
-async function withoutOrganization(): Promise<string> {
-	if (await isCandidate()) return route("cJobs");
+async function enterFirstCompany(signedIn: SignedIn): Promise<never> {
+	const firstCompany = (await models.members.listForUser(signedIn.user.id)).at(0);
+	if (firstCompany === undefined) redirect(await routeToOnboarding());
+	await models.sessions.setOrg({
+		id: signedIn.session.id,
+		userId: signedIn.user.id,
+		orgId: firstCompany.orgId,
+	});
+	const requestedPage = await readRequestedPage();
+	if (requestedPage === null) redirect(route("rJobs"));
+	redirect(requestedPage);
+}
+
+/** Onboarding, then on to the page asked for: /r/billing → /r/onboarding?redirectUrl=%2Fr%2Fbilling */
+async function routeToOnboarding(): Promise<string> {
 	return routeBack("rOnboarding", await readRequestedPage());
 }

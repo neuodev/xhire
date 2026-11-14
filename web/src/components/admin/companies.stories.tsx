@@ -1,0 +1,67 @@
+import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { egp, OrgIdSchema } from "@xhire/common";
+
+import { CompanyList } from "@/components/admin/companies";
+import type { CompanyRow } from "@/server/companies";
+
+/** Xhire's id, its credit's too. */
+const XHIRE_ID = OrgIdSchema.parse("7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f");
+
+/** A company with credit left. */
+const XHIRE: CompanyRow = {
+	id: XHIRE_ID,
+	name: "Xhire",
+	website: "https://xhire.net",
+	size: "11-50",
+	earlyAccess: true,
+	createdAt: 1_761_500_000_000,
+	memberCount: 2,
+	balance: {
+		orgId: XHIRE_ID,
+		balance: egp(102_432).units,
+		held: egp(0).units,
+		available: egp(102_432).units,
+	},
+};
+
+/** The long-named company's id, its credit's too. */
+const LONG_NAMED_ID = OrgIdSchema.parse("8b2e3f4a-5b6c-4d7e-9f8a-0b1c2d3e4f5a");
+
+/** A company with no credit, and a name longer than its column. */
+const LONG_NAMED: CompanyRow = {
+	...XHIRE,
+	id: LONG_NAMED_ID,
+	name: "Xhire Engineering Talent Partners",
+	memberCount: 1,
+	createdAt: 1_760_000_000_000,
+	balance: {
+		orgId: LONG_NAMED_ID,
+		balance: egp(0).units,
+		held: egp(0).units,
+		available: egp(0).units,
+	},
+};
+
+/** Every company in /admin, as stills: the list ends with these, so nothing more loads. */
+const meta = {
+	title: "Admin/Companies",
+	component: CompanyList,
+	args: {
+		initial: { companies: [XHIRE, LONG_NAMED], next: null },
+		query: "",
+		loadCompanies: async () => ({ companies: [], next: null }),
+	},
+} satisfies Meta<typeof CompanyList>;
+
+export default meta;
+
+/** A story of the list. */
+type Story = StoryObj<typeof meta>;
+
+/** Two companies, the newest first. */
+export const Companies: Story = {};
+
+/** A search that finds none. */
+export const NoMatches: Story = {
+	args: { initial: { companies: [], next: null }, query: "xsocial" },
+};

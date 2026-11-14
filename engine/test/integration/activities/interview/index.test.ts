@@ -183,13 +183,12 @@ function serve(answer: object): z.infer<typeof PostedSchema>[] {
 }
 
 /**
- * Stands in for the APIs an email reaches: Cloudflare accepts what is sent, Clerk names the
- * organisation, and every other request, for the candidate, finds Galal.
+ * Stands in for the APIs an email reaches: Cloudflare accepts what is sent, and every other
+ * request, for the candidate, finds Galal.
  */
 function serveEmailApis() {
 	return vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
 		if (String(url) === SEND_URL) return Response.json({ result: { message_id: "msg_1" } });
-		if (String(url).includes("/organizations/")) return Response.json({ name: "Xhire" });
 		return Response.json([
 			{
 				id: "8a4e1f03-2b6c-4d9e-a5f7-1c3b5d7e9f0a",

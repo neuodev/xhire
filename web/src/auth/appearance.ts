@@ -54,12 +54,9 @@ export const clerkAppearance = {
 		footerItem: "[direction:ltr]",
 		/**
 		 * Clerk's arrows point forward in English, to the right; in Arabic, forward is to the left,
-		 * so they are mirrored there: the one on its Continue button, and the one on each company
-		 * the switcher offers to switch to. That row's arrow has no element of its own, and is the
-		 * row's only SVG (a company's avatar is an image or initials). `scale`, not `transform`, so
-		 * Clerk's own nudge of an arrow on hover still applies.
+		 * so the one on its Continue button is mirrored there. `scale`, not `transform`, so Clerk's
+		 * own nudge of the arrow on hover still applies.
 		 */
 		buttonArrowIcon: "rtl:-scale-x-100",
-		organizationSwitcherPreviewButton: "rtl:[&_svg]:-scale-x-100",
 	},
 } satisfies ComponentProps<typeof ClerkProvider>["appearance"];

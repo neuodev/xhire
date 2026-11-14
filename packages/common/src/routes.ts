@@ -35,8 +35,10 @@ export const ROUTES = {
 	waitlist: "/join",
 	/** Where the preview deployment sends an account not on its allowlist: it is our team's only. */
 	privatePreview: "/private",
-	/** A new account's first steps: which side they are on, and their organization. */
+	/** A recruiter's first steps: their name, then their company. */
 	rOnboarding: "/r/onboarding",
+	/** Another company, set up from the sidebar's company switcher. */
+	rNewCompany: "/r/companies/new",
 	/** Our blog: every published post, one post, and both as an RSS feed. */
 	blog: "/blog",
 	blogPost: "/blog/:slug",

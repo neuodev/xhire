@@ -20,14 +20,12 @@ export async function isCandidate(): Promise<boolean> {
 
 /**
  * The signed-in candidate's account, profile or not: for onboarding, where the profile is made.
- * Signed-out users go to sign-in; a recruiter goes to their jobs, or to onboarding before they
- * have an organization.
+ * Signed-out users go to sign-in; anyone else goes to the recruiter's jobs, which send one with no
+ * company yet to onboarding.
  */
 export async function requireCandidateAccount(): Promise<Candidate> {
 	const signedIn = await protect();
-	if (signedIn.session.orgId !== null) redirect(route("rJobs"));
-	if (signedIn.user.type !== "candidate") redirect(route("rOnboarding"));
-
+	if (signedIn.user.type !== "candidate") redirect(route("rJobs"));
 	return { userId: signedIn.user.id };
 }
 

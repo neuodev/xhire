@@ -27,10 +27,21 @@ export function CompanyTabSkeleton({ tab }: { tab: CompanyTab }) {
 	return <MembersSkeleton />;
 }
 
-/** The company's members while they load. */
+/** The company's members while they load, beside the card of its early access, its switch on its way. */
 function MembersSkeleton() {
 	const t = useTranslations("admin.company");
-	return <ListSkeleton header={false} row={MEMBER_ROW} rows={ROWS} label={t("loading")} />;
+	return (
+		<div className="grid flex-1 lg:grid-cols-[minmax(0,1fr)_22rem]">
+			<ListSkeleton header={false} row={MEMBER_ROW} rows={ROWS} label={t("loading")} />
+			<Properties label={t("access")} beside="list">
+				<PropertyCard title={t("access")}>
+					<Property label={t("earlyAccess")}>
+						<Skeleton className="h-5 w-7.5 rounded-pill" />
+					</Property>
+				</PropertyCard>
+			</Properties>
+		</div>
+	);
 }
 
 /** What the company spent while it loads. */

@@ -114,18 +114,21 @@ function pickTargetFields(target: DevTarget): DevTarget {
 }
 
 /**
- * An application to a job of the signed-in recruiter's active organization, as their applicant
- * page reads it.
+ * An application to a job of the signed-in recruiter's company, as their applicant page reads it.
  */
 async function requireRecruiterApplication({
 	jobId,
 	applicationId,
 }: z.infer<typeof RecruiterTargetSchema>): Promise<DevApplication> {
-	/** The active organization, from the session; a user with none active has no such job. */
-	const orgId = (await protect()).session.orgId;
-	if (orgId === null) throw new Error("No organization is active in this session");
-	/** D1 reads it only through that organization's job, so another organization's is refused. */
-	const applicant = await models.applications.viewForOrg({ orgId, jobId, id: applicationId });
+	/** The session's company, while they are a member of it; one in none has no such job. */
+	const member = (await protect()).member;
+	if (member === null) throw new Error("No company in this session");
+	/** D1 reads it only through that company's job, so another company's is refused. */
+	const applicant = await models.applications.viewForOrg({
+		orgId: member.orgId,
+		jobId,
+		id: applicationId,
+	});
 	if (applicant === null) throw new Error("No such application to the organization's job");
 	return { applicationId, jobId, applicant };
 }

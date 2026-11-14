@@ -22,8 +22,8 @@ async function verify(): Promise<AuthInfo | undefined> {
 const handler = withMcpAuth(
 	async (request) => {
 		const principal = PrincipalSchema.parse(request.auth?.extra);
-		// Listed first: which tools a caller has can take a call to Clerk (see listTools), and the
-		// server is set up synchronously.
+		// Listed first: which tools a caller has can take a read (see listTools), and the server is
+		// set up synchronously.
 		const tools = await listTools(principal);
 		const mcp = createMcpHandler((server) => registerTools(server, tools), {
 			serverInfo: { name: "xhire", version: "0.1.0" },

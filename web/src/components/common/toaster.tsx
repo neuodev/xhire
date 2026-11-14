@@ -49,3 +49,32 @@ export function Toaster({ dir }: { dir: "ltr" | "rtl" }) {
 		/>
 	);
 }
+
+/**
+ * A toast's action as a button, styled as its links are (AuthLink, the "Sign in" of a taken
+ * email): ink at weight 500, underlined on hover. Try again after a failure is one: it runs
+ * `onClick`, or, with `form`, sends that form again by its id.
+ */
+export function ToastAction({
+	track,
+	form,
+	onClick,
+	children,
+}: {
+	track: string;
+	form?: string;
+	onClick?(): void;
+	children: string;
+}) {
+	return (
+		<button
+			type={form === undefined ? "button" : "submit"}
+			form={form}
+			onClick={onClick}
+			data-track={track}
+			className="shrink-0 cursor-pointer text-menu font-medium text-ink underline-offset-3 hover:underline"
+		>
+			{children}
+		</button>
+	);
+}

@@ -2,9 +2,9 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 /**
- * A sign-up or sign-in screen under the layout's logo: its title, a card of Linear's holding the
- * form (DESIGN.md §7, as the company's form at onboarding), then what goes under it, such as a
- * link to sign in instead.
+ * A screen under the layout's logo, as sign-in, sign-up and onboarding draw theirs: its title and
+ * the line under it when there is one, a card of Linear's holding the form (DESIGN.md §7), then
+ * what goes under it, such as a link to sign in instead.
  *
  *          Create an account
  *   ╭──────────────────────────╮
@@ -14,20 +14,31 @@ import type { ReactNode } from "react";
  */
 export function AuthCard({
 	title,
+	description,
 	foot,
 	children,
 }: {
 	title: string;
+	description?: string;
 	foot?: ReactNode;
 	children: ReactNode;
 }) {
 	return (
 		<div className="flex w-full max-w-[360px] flex-col items-center gap-4">
-			<h1 className="text-center text-title text-ink">{title}</h1>
+			<header className="flex flex-col gap-1 text-center">
+				<h1 className="text-title text-ink">{title}</h1>
+				<Description text={description} />
+			</header>
 			<div className="w-full rounded-[10px] bg-card p-4 shadow-card">{children}</div>
 			{foot}
 		</div>
 	);
+}
+
+/** The line under the title, in grey; nothing for a screen without one. */
+function Description({ text }: { text: string | undefined }) {
+	if (text === undefined) return null;
+	return <p className="text-menu text-tertiary">{text}</p>;
 }
 
 /** Under the card, a line and its link to the other page: "No account? Create one". */

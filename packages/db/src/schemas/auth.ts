@@ -19,6 +19,9 @@ export const SignUpTypeSchema = z.enum(USER_TYPES).exclude(["staff"]);
 
 export type SignUpType = z.infer<typeof SignUpTypeSchema>;
 
+/** The longest first or last name, in characters. */
+export const MAX_USER_NAME_LENGTH = 100;
+
 /** What a member may do in their company: an admin also runs its team; a member hires. */
 export const MEMBER_ROLES = ["admin", "member"] as const;
 

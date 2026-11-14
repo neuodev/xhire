@@ -1,19 +1,20 @@
 import type { OrgId } from "@xhire/common";
+import { models } from "@xhire/db/worker";
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { requireManagement } from "@/auth/management";
+import { EarlyAccess } from "@/components/admin/access";
 import { CreditProperties } from "@/components/admin/company";
 import { MemberList } from "@/components/admin/members";
 import { CompanyTabSkeleton } from "@/components/admin/skeletons";
 import { type CompanyTab, CompanyTabSchema } from "@/components/admin/tab";
 import { TransactionList } from "@/components/admin/transactions";
 import { UsageList } from "@/components/admin/usage";
+import { setEarlyAccess } from "@/server/admin";
 import { readRecentUsage } from "@/server/billing";
-import { listMembers, listTransactions, readCredit } from "@/server/companies";
+import { listTransactions, readCredit } from "@/server/companies";
 import { requireParams } from "@/server/params";
-
-/** The first page of members starts at the first one. */
-const FIRST_MEMBER = 0;
 
 /**
  * A company's open tab (?tab=), under the navbar and chips of its layout. Only the open tab's data
@@ -44,11 +45,25 @@ function OpenTab({ tab, companyId }: { tab: CompanyTab; companyId: OrgId }) {
 	return <Members companyId={companyId} />;
 }
 
-/** A company's members, for management, as a list that loads more as it scrolls. */
+/**
+ * A company's members, for management, beside the card letting it in from the waitlist. The layout
+ * found the company, so a company gone since is a 404.
+ */
 async function Members({ companyId }: { companyId: OrgId }) {
 	await requireManagement();
-	const initial = await listMembers({ orgId: companyId, from: FIRST_MEMBER });
-	return <MemberList companyId={companyId} initial={initial} />;
+	const [members, company] = await Promise.all([
+		models.members.listForOrg(companyId),
+		models.organizations.read(companyId),
+	]);
+	if (company === null) notFound();
+	return (
+		<div className="grid flex-1 lg:grid-cols-[minmax(0,1fr)_22rem]">
+			<div>
+				<MemberList members={members} />
+			</div>
+			<EarlyAccess companyId={companyId} on={company.earlyAccess} setEarlyAccess={setEarlyAccess} />
+		</div>
+	);
 }
 
 /** What a company spent lately, for management, per job and stage, up to this moment. */

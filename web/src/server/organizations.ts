@@ -1,54 +1,42 @@
 "use server";
 
-import { clerkClient } from "@clerk/nextjs/server";
-import { asOrgId, type OrgId, orNull, type UserId } from "@xhire/common";
+import { OrgIdSchema, orNull } from "@xhire/common";
+import { models } from "@xhire/db/worker";
 
-import { firstOrganization } from "@/auth/recruiter";
-import { protect } from "@/auth/session";
-import { type OrganizationMetadata, OrganizationSchema } from "@/components/organizations/schema";
+import { requireRecruiterAccount } from "@/auth/recruiter";
+import { OrganizationFormSchema } from "@/components/organizations/schema";
 
 /**
- * The onboarding recruiter's server actions. Every export of a "use server" file is a public
- * endpoint the browser can call, so each re-checks who is calling, and nothing else is
- * exported from here.
+ * A recruiter's server actions on their companies. Every export of a "use server" file is a public
+ * endpoint the browser can call, so each re-checks who is calling, and nothing else is exported
+ * from here.
  */
 
 /**
- * Creates the recruiter's company as a Clerk organization, with them as its admin, from what
- * they told us at onboarding, and returns its id. Making it their active organization is left
- * to the browser (Clerk's setActive), since only the browser holds their session.
- *
- * A recruiter who already belongs to an organization gets that one back instead, so a double
- * submit, or a second tab, never makes two. The form checks the values before sending them,
- * so values that do not check out here came from elsewhere, and are an error. The website is
- * saved as null when left empty: { website: "", size: "11-50" } saves
- * { website: null, size: "11-50" }.
+ * Sets up a company with the signed-in recruiter as its admin, from onboarding or New company, and
+ * moves this browser into it. The form checks the values before sending them, so values that do
+ * not check out here came from elsewhere, and are an error. The website is saved as null when left
+ * empty: { website: "", size: "11-50" } saves { website: null, size: "11-50" }.
  */
-export async function createOrganization(form: unknown): Promise<OrgId> {
-	const userId = await requireOnboarding();
-	const values = OrganizationSchema.parse(form);
-	if (values.size === null) throw new Error("OrganizationSchema let an empty size through");
+export async function createOrganization(form: unknown): Promise<void> {
+	const signedIn = await requireRecruiterAccount();
+	const details = OrganizationFormSchema.parse(form);
+	if (details.size === null) throw new Error("OrganizationFormSchema let an empty size through");
 
-	const existing = await firstOrganization(userId);
-	if (existing !== null) return existing;
-
-	const metadata: OrganizationMetadata = { website: orNull(values.website), size: values.size };
-	const clerk = await clerkClient();
-	const organization = await clerk.organizations.createOrganization({
-		name: values.name,
-		createdBy: userId,
-		publicMetadata: metadata,
+	const orgId = await models.organizations.create({
+		admin: signedIn.user.id,
+		details: { name: details.name, website: orNull(details.website), size: details.size },
 	});
-	return asOrgId(organization.id);
+	await models.sessions.setOrg({ id: signedIn.session.id, userId: signedIn.user.id, orgId });
 }
 
-/**
- * The signed-in user setting up their company: a recruiter, never a candidate, whose account
- * has no organization by design.
- */
-async function requireOnboarding(): Promise<UserId> {
-	const signedIn = await protect();
-	if (signedIn.user.type === "candidate")
-		throw new Error("A candidate cannot create an organization");
-	return signedIn.user.id;
+/** Moves this browser into another of the recruiter's companies, from the sidebar's switcher. */
+export async function switchOrganization(id: string): Promise<void> {
+	const signedIn = await requireRecruiterAccount();
+	const moved = await models.sessions.setOrg({
+		id: signedIn.session.id,
+		userId: signedIn.user.id,
+		orgId: OrgIdSchema.parse(id),
+	});
+	if (!moved) throw new Error("Not a member of that company");
 }

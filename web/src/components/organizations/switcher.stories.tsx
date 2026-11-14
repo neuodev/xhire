@@ -1,0 +1,73 @@
+import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { OrgIdSchema } from "@xhire/common";
+import type { Membership } from "@xhire/db/schemas";
+
+import { OrganizationSwitcher } from "@/components/organizations/switcher";
+
+/** A company the recruiter runs. */
+const XHIRE: Membership = {
+	orgId: OrgIdSchema.parse("7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f"),
+	orgName: "Xhire",
+	role: "admin",
+};
+
+/** Another the recruiter was invited to. */
+const XSOCIAL: Membership = {
+	orgId: OrgIdSchema.parse("8b2e3f4a-5b6c-4d7e-9f8a-0b1c2d3e4f5a"),
+	orgName: "Xsocial",
+	role: "member",
+};
+
+/** A company whose name is longer than the sidebar. */
+const LONG_NAMED: Membership = {
+	orgId: OrgIdSchema.parse("9c3f4a5b-6c7d-4e8f-a09b-1c2d3e4f5a6b"),
+	orgName: "Xhire Engineering Talent Partners",
+	role: "member",
+};
+
+/**
+ * The sidebar's company switcher, as stills, in a head like the sidebar's (Frame in sidebar.tsx:
+ * 8px down, 44px high, 12px in, 192px wide, the app's narrowest), closed or with its menu open.
+ */
+const meta = {
+	title: "Organizations/Switcher",
+	component: OrganizationSwitcher,
+	args: { companies: [XHIRE], current: XHIRE, switchOrganization: async () => {} },
+	parameters: { nextjs: { appDirectory: true } },
+	decorators: [
+		(Story) => (
+			<div className="h-64 w-48 bg-app">
+				<div className="mt-2 flex h-11 items-center px-3">
+					<Story />
+				</div>
+			</div>
+		),
+	],
+} satisfies Meta<typeof OrganizationSwitcher>;
+
+export default meta;
+
+/** A story of the switcher. */
+type Story = StoryObj<typeof meta>;
+
+/** One company, closed. */
+export const OneCompany: Story = {};
+
+/** Several companies, closed, in the second the recruiter joined. */
+export const SeveralCompanies: Story = {
+	args: { companies: [XHIRE, XSOCIAL, LONG_NAMED], current: XSOCIAL },
+};
+
+/** A name longer than the sidebar, cut at its end. */
+export const LongName: Story = { args: { companies: [LONG_NAMED, XHIRE], current: LONG_NAMED } };
+
+/** Open with one company: New company alone under it. */
+export const OpenOneCompany: Story = { args: { defaultOpen: true } };
+
+/**
+ * Open with three: the current one checked, and each name beside its initial, a Latin one on an
+ * Arabic page too, the long one cut at its end.
+ */
+export const OpenSeveralCompanies: Story = {
+	args: { companies: [XHIRE, XSOCIAL, LONG_NAMED], defaultOpen: true },
+};

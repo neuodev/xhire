@@ -1253,7 +1253,7 @@
 			"title": "Companies",
 			"loading": "Loading companies",
 			"search": "Search",
-			"searchPlaceholder": "Nile Labs",
+			"searchPlaceholder": "Xhire",
 			"empty": "No company matches this search.",
 			"count": "{count, plural, =0 {No companies} one {# company} other {# companies}}",
 			"order": "The newest first.",
@@ -1266,8 +1266,12 @@
 			"balance": "Balance",
 			"held": "Held",
 			"members": "Members",
-			"noName": "No name yet",
-			"noMembers": "No members yet.",
+			"noName": "No name",
+			"noMembers": "No members.",
+			"access": "Access",
+			"earlyAccess": "Early access",
+			"earlyAccessFailed": "We couldn't change early access.",
+			"retry": "Try again",
 			"candidates": "{count, plural, one {# candidate} other {# candidates}}",
 			"roles": {
 				"admin": "Admin",
@@ -2596,17 +2600,46 @@
 		}
 	},
 	"onboarding": {
-		"title": "Set up your company",
-		"description": "Tell us about your company. We'll set up its workspace for you.",
-		"submit": "Save and continue",
+		"name": {
+			"title": "Set up your account",
+			"description": "Your team sees this name.",
+			"submit": "Continue",
+			"fields": {
+				"firstName": "First name",
+				"lastName": "Last name"
+			},
+			"placeholders": {
+				"firstName": "Galal",
+				"lastName": "Mohamed"
+			},
+			"errors": {
+				"firstRequired": "First name is required.",
+				"lastRequired": "Last name is required.",
+				"tooLong": "This is too long.",
+				"failed": "We couldn't save your name."
+			},
+			"retry": "Try again"
+		},
+		"company": {
+			"title": "Set up your company",
+			"description": "Tell us about your company. We'll set up its workspace for you.",
+			"submit": "Save and continue"
+		}
+	},
+	"newCompany": {
+		"title": "New company",
+		"submit": "Create company",
+		"back": "Back"
+	},
+	"organization": {
 		"fields": {
 			"name": "Company name",
 			"website": "Website",
 			"size": "Company size"
 		},
 		"placeholders": {
-			"name": "Nile Labs",
-			"website": "https://nilelabs.com"
+			"name": "Xhire",
+			"website": "https://xhire.net"
 		},
 		"sizes": {
 			"1-10": "1 to 10 employees",
@@ -2616,10 +2649,19 @@
 			"1000-plus": "Over 1,000 employees"
 		},
 		"errors": {
-			"required": "Fill this in.",
+			"nameRequired": "Company name is required.",
+			"sizeRequired": "Company size is required.",
 			"tooLong": "This is too long.",
-			"url": "Enter your website's address, like nilelabs.com.",
-			"failed": "We couldn't set up your company. Try again."
-		}
+			"url": "Enter the website's address, like xhire.net.",
+			"failed": "We couldn't save the company."
+		},
+		"retry": "Try again"
+	},
+	"switcher": {
+		"label": "Switch company",
+		"companies": "Companies",
+		"newCompany": "New company",
+		"failed": "We couldn't switch to {name}.",
+		"retry": "Try again"
 	}
 }

@@ -3,10 +3,10 @@
  * and searched by name, a person's contact, and an organisation's name.
  */
 import { ApplicationFailure } from "@temporalio/activity";
-import { OrgIdSchema, UserIdSchema } from "@xhire/common";
+import { UserIdSchema } from "@xhire/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { readContact, readOrganizationName, readPeople, searchPeople } from "@/clients/clerk";
+import { readContact, readPeople, searchPeople } from "@/clients/clerk";
 
 const GALAL = UserIdSchema.parse("5d2a9c41-6e3b-4f8a-b1c7-9e0f2d4a6b8c");
 const OMAR = UserIdSchema.parse("8a4e1f03-2b6c-4d9e-a5f7-1c3b5d7e9f0a");
@@ -150,27 +150,5 @@ describe("readContact", () => {
 		vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json([]));
 
 		expect(await readContact(OMAR)).toBeNull();
-	});
-});
-
-describe("readOrganizationName", () => {
-	const XHIRE = OrgIdSchema.parse("3e2d1c0b-8a9f-4e7d-9c6b-5a4f3e2d1c0b");
-
-	it("reads the organisation's name", async () => {
-		const fetch = vi
-			.spyOn(globalThis, "fetch")
-			.mockResolvedValue(Response.json({ id: XHIRE, name: "Xhire" }));
-
-		expect(await readOrganizationName(XHIRE)).toBe("Xhire");
-		const [url] = fetch.mock.calls.at(0) ?? [];
-		expect(String(url)).toBe(`https://api.clerk.com/v1/organizations/${XHIRE}`);
-	});
-
-	it("gives up at once on a deleted organisation", async () => {
-		vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("Not Found", { status: 404 }));
-
-		const error = await readOrganizationName(XHIRE).catch((caught: unknown) => caught);
-
-		expect(error).toMatchObject({ type: "ClerkRequestRejected", nonRetryable: true });
 	});
 });

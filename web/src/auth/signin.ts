@@ -1,5 +1,6 @@
 "use server";
 
+import type { OrgId, UserId } from "@xhire/common";
 import { models } from "@xhire/db/worker";
 import { z } from "zod";
 
@@ -18,9 +19,10 @@ import { type SignInResult, SignInSchema } from "@/components/auth/schema";
 const SignInInputSchema = SignInSchema.extend({ back: z.string().nullable() });
 
 /**
- * Signs the user in on this browser, in no organization until organizations move to D1, and gives
- * the page to go on to (findLanding). A user whose email was never verified is emailed a new code
- * instead, which confirmEmail (auth/signup.ts) checks, so signing in again asks for another:
+ * Signs the user in on this browser, in the company they joined first, so their first page opens
+ * there without moving them into it, and gives the page to go on to (findLanding). A user whose
+ * email was never verified is emailed a new code instead, which confirmEmail (auth/signup.ts)
+ * checks, so signing in again asks for another:
  *   recruiter, from /r/billing → { status: "signed-in", next: "/r/billing" }
  *   never verified             → { status: "unverified", sent: "sent" }
  */
@@ -34,9 +36,16 @@ export async function signIn(input: unknown): Promise<SignInResult> {
 	if (!user.verified)
 		return { status: "unverified", sent: await sendCode({ user, purpose: "verify-email" }) };
 
-	await startSession({ userId: user.id, orgId: null });
+	await startSession({ userId: user.id, orgId: await readFirstCompany(user.id) });
 	return {
 		status: "signed-in",
 		next: findLanding({ type: user.type, back: readBack(values.back) }),
 	};
+}
+
+/** The company the user joined first; none for a candidate, or a recruiter yet to set one up. */
+async function readFirstCompany(userId: UserId): Promise<OrgId | null> {
+	const first = (await models.members.listForUser(userId)).at(0);
+	if (first === undefined) return null;
+	return first.orgId;
 }

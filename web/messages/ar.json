@@ -1253,7 +1253,7 @@
 			"title": "الشركات",
 			"loading": "الشركات قيد التحميل",
 			"search": "بحث",
-			"searchPlaceholder": "نايل لابز",
+			"searchPlaceholder": "Xhire",
 			"empty": "لا توجد شركة تطابق هذا البحث.",
 			"count": "{count, plural, =0 {لا توجد شركات} one {شركة واحدة} two {شركتان} few {# شركات} many {# شركة} other {# شركة}}",
 			"order": "الأحدث أولًا.",
@@ -1266,8 +1266,12 @@
 			"balance": "الإجمالي",
 			"held": "محجوز",
 			"members": "الأعضاء",
-			"noName": "بدون اسم بعد",
-			"noMembers": "لا يوجد أعضاء بعد.",
+			"noName": "بدون اسم",
+			"noMembers": "لا يوجد أعضاء.",
+			"access": "الوصول",
+			"earlyAccess": "وصول مبكر",
+			"earlyAccessFailed": "لم نتمكن من تغيير الوصول المبكر.",
+			"retry": "حاول مرة أخرى",
 			"candidates": "{count, plural, one {مرشح واحد} two {مرشحان} few {# مرشحين} many {# مرشحًا} other {# مرشح}}",
 			"roles": {
 				"admin": "مسؤول",
@@ -1341,7 +1345,7 @@
 				"variable": {
 					"name": "APP_URL",
 					"value": "https://xhire.net",
-					"note": "العنوان العام للموقع"
+					"note": "الرابط العام للموقع"
 				}
 			},
 			"removeTitle": "حذف {name}؟",
@@ -2326,7 +2330,7 @@
 		},
 		"fields": {
 			"firstName": "الاسم الأول",
-			"lastName": "اسم العائلة",
+			"lastName": "الاسم الأخير",
 			"phone": "رقم الموبايل",
 			"location": "المدينة",
 			"github": "GitHub",
@@ -2596,17 +2600,46 @@
 		}
 	},
 	"onboarding": {
-		"title": "تجهيز مساحة الشركة",
-		"description": "عرّفنا بالشركة، ونجهّز لها مساحة العمل.",
-		"submit": "حفظ ومتابعة",
+		"name": {
+			"title": "تجهيز الحساب",
+			"description": "يظهر الاسم لفريق الشركة.",
+			"submit": "متابعة",
+			"fields": {
+				"firstName": "الاسم الأول",
+				"lastName": "الاسم الأخير"
+			},
+			"placeholders": {
+				"firstName": "جلال",
+				"lastName": "محمد"
+			},
+			"errors": {
+				"firstRequired": "الاسم الأول مطلوب.",
+				"lastRequired": "الاسم الأخير مطلوب.",
+				"tooLong": "هذا أطول من اللازم.",
+				"failed": "لم نتمكن من حفظ الاسم."
+			},
+			"retry": "حاول مرة أخرى"
+		},
+		"company": {
+			"title": "تجهيز مساحة الشركة",
+			"description": "عرّفنا بالشركة، ونجهّز لها مساحة العمل.",
+			"submit": "حفظ ومتابعة"
+		}
+	},
+	"newCompany": {
+		"title": "شركة جديدة",
+		"submit": "إنشاء الشركة",
+		"back": "رجوع"
+	},
+	"organization": {
 		"fields": {
 			"name": "اسم الشركة",
 			"website": "الموقع الإلكتروني",
 			"size": "حجم الشركة"
 		},
 		"placeholders": {
-			"name": "نايل لابز",
-			"website": "https://nilelabs.com"
+			"name": "Xhire",
+			"website": "https://xhire.net"
 		},
 		"sizes": {
 			"1-10": "من 1 إلى 10 موظفين",
@@ -2616,10 +2649,19 @@
 			"1000-plus": "أكثر من 1,000 موظف"
 		},
 		"errors": {
-			"required": "املأ هذا الحقل.",
+			"nameRequired": "اسم الشركة مطلوب.",
+			"sizeRequired": "حجم الشركة مطلوب.",
 			"tooLong": "هذا أطول من اللازم.",
-			"url": "اكتب عنوان موقع الشركة، مثل nilelabs.com.",
-			"failed": "لم نتمكن من تجهيز مساحة الشركة. حاول مرة أخرى."
-		}
+			"url": "اكتب رابط موقع الشركة، مثل xhire.net.",
+			"failed": "لم نتمكن من حفظ الشركة."
+		},
+		"retry": "حاول مرة أخرى"
+	},
+	"switcher": {
+		"label": "تبديل الشركة",
+		"companies": "الشركات",
+		"newCompany": "شركة جديدة",
+		"failed": "لم نتمكن من التبديل إلى {name}.",
+		"retry": "حاول مرة أخرى"
 	}
 }

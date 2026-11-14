@@ -1,6 +1,5 @@
 "use client";
 
-import { OrganizationSwitcher } from "@clerk/nextjs";
 import { kebab, matchRoute, type RouteName, route, type StaticRouteName } from "@xhire/common";
 import {
 	Boxes,
@@ -30,16 +29,18 @@ import { AgentCursor } from "@/components/agent/cursor";
 import { Pending } from "@/components/common/pending";
 import { ResizeHandle } from "@/components/common/resize";
 import { Logo } from "@/components/logo";
+import { OrganizationSwitcher, type SwitcherProps } from "@/components/organizations/switcher";
 
 /**
  * The recruiter's navigation. The company switcher heads it: everything below is that
- * company's. One of our admins (`admin`) also finds the way to /admin, at the foot of the links.
+ * company's. Our staff (`staff`) also find the way to /admin, at the foot of the links.
  */
-export function RecruiterSidebar({ admin }: { admin: boolean }) {
+export function RecruiterSidebar({ staff, ...switcherProps }: { staff: boolean } & SwitcherProps) {
 	const t = useTranslations("sidebar");
+	const switcher = <OrganizationSwitcher {...switcherProps} />;
 
 	return (
-		<Frame head={<Switcher />}>
+		<Frame head={switcher}>
 			<NavLink
 				to="rAgent"
 				current={["rAgent", "rAgentSession"]}
@@ -49,12 +50,12 @@ export function RecruiterSidebar({ admin }: { admin: boolean }) {
 			<NavLink to="rJobs" current={["rJobs", "rJob"]} icon={Briefcase} label={t("jobs")} />
 			<NavLink to="rBilling" current={["rBilling"]} icon={Wallet} label={t("billing")} />
 			<NavLink to="rSettings" current={["rSettings"]} icon={Settings} label={t("settings")} />
-			<ToAdmin show={admin} />
+			<ToAdmin show={staff} />
 		</Frame>
 	);
 }
 
-/** The way from the platform to /admin, at the foot of the links, for our admins only. */
+/** The way from the platform to /admin, at the foot of the links, for our staff only. */
 function ToAdmin({ show }: { show: boolean }) {
 	const t = useTranslations("sidebar");
 	if (!show) return null;
@@ -177,7 +178,9 @@ export function AdminSidebar() {
  * Either side's sidebar, at the start of the line: the right in Arabic, the left in English. It
  * sits on the app's surface (bg-app) with no edge of its own, beside the page's panel (shell.tsx): its
  * head, its links, and what its side puts at its foot. It is as wide as the user left it
- * (--sidebar-width, 192 to 320px, panes/config.ts), dragged by its end edge.
+ * (--sidebar-width, 192 to 320px, panes/config.ts), dragged by its end edge. Its head is level
+ * with the panel's navbar (navbar.tsx), 8px down and 44px high as it is, so the company's name and
+ * the page's title share a line: 8 + 44 / 2 = 30px from the top.
  */
 function Frame({
 	head,
@@ -193,29 +196,12 @@ function Frame({
 	return (
 		<aside className="relative hidden w-(--sidebar-width) shrink-0 flex-col bg-app md:flex">
 			<ResizeHandle pane="sidebar" edge="end" />
-			<div className="flex h-14 shrink-0 items-center px-3">{head}</div>
+			<div className="mt-2 flex h-11 shrink-0 items-center px-3">{head}</div>
 			<nav aria-label={t("navigation")} className="flex flex-1 flex-col gap-px px-3 py-1">
 				{children}
 			</nav>
 			<div className="p-3">{foot}</div>
 		</aside>
-	);
-}
-
-/** The recruiter's companies, to switch between or create one: Clerk's, as wide as the sidebar. */
-function Switcher() {
-	return (
-		<OrganizationSwitcher
-			hidePersonal
-			afterCreateOrganizationUrl={route("rJobs")}
-			afterSelectOrganizationUrl={route("rJobs")}
-			appearance={{
-				elements: {
-					rootBox: "w-full",
-					organizationSwitcherTrigger: "w-full justify-between",
-				},
-			}}
-		/>
 	);
 }
 

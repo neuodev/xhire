@@ -30,13 +30,12 @@ export default async function JoinPage() {
 }
 
 /**
- * Whether the visitor is a recruiter whose company is set up, waiting for early access. One who
- * has it goes on to their jobs.
+ * Whether the visitor is a recruiter in a company that is set up, waiting for early access. One
+ * whose company has it goes on to their jobs.
  */
 async function isWaiting(): Promise<boolean> {
 	const signedIn = await auth();
-	if (signedIn === null || signedIn.session.orgId === null) return false;
-	const admitted = await hasEarlyAccess(signedIn.user.id);
-	if (admitted) redirect(route("rJobs"));
+	if (signedIn === null || signedIn.member === null) return false;
+	if (hasEarlyAccess(signedIn.member)) redirect(route("rJobs"));
 	return true;
 }

@@ -1,37 +1,30 @@
 /**
- * Which organization an MCP tool acts in. Clerk's OAuth tokens name the user, not an
- * organization, so every tool that reads or changes an organization's data resolves it here from
- * the recruiter's memberships, which live in Clerk: the only one they have, or the one the model
- * names, checked against them.
+ * Which organization an MCP tool acts in. The caller names a user, not an organization, so every
+ * tool that reads or changes an organization's data resolves it here from the recruiter's
+ * memberships, kept in D1: the only one they have, or the one the model names, checked against
+ * them.
  */
 import "server-only";
 
-import { clerkClient } from "@clerk/nextjs/server";
-import { isOrgId, type OrgId, type UserId } from "@xhire/common";
+import type { OrgId, UserId } from "@xhire/common";
+import type { MemberRole } from "@xhire/db/schemas";
+import { models } from "@xhire/db/worker";
 import { z } from "zod";
 
-/** The most memberships one request reads: far more companies than one recruiter works for. */
-const MEMBERSHIPS_LIMIT = 100;
-
-/** A company the recruiter belongs to, and their role in it (Clerk's: "org:admin"). */
-export type Organization = { id: OrgId; name: string; role: string };
+/** A company the recruiter belongs to, as the model sees it: its id, its name, their role. */
+export type Organization = { id: OrgId; name: string; role: MemberRole };
 
 /**
- * The companies the recruiter belongs to, from Clerk. A membership whose id is not an
- * organization's (org_…) is left out.
- *   memberships of Acme (admin) → [{ id: "org_2Z…", name: "Acme", role: "org:admin" }]
+ * The companies the recruiter belongs to, the earliest joined first:
+ *   member of Acme (admin) → [{ id: "7c1d…", name: "Acme", role: "admin" }]
  */
 export async function listOrganizations(userId: UserId): Promise<Organization[]> {
-	const clerk = await clerkClient();
-	const memberships = await clerk.users.getOrganizationMembershipList({
-		userId,
-		limit: MEMBERSHIPS_LIMIT,
-	});
-	return memberships.data.flatMap((membership) => {
-		const id = membership.organization.id;
-		if (!isOrgId(id)) return [];
-		return [{ id, name: membership.organization.name, role: membership.role }];
-	});
+	const memberships = await models.members.listForUser(userId);
+	return memberships.map((membership) => ({
+		id: membership.orgId,
+		name: membership.orgName,
+		role: membership.role,
+	}));
 }
 
 /**

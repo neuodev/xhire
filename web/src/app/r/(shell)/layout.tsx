@@ -1,3 +1,4 @@
+import { models } from "@xhire/db/worker";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 
@@ -7,25 +8,47 @@ import { AgentBar, AgentDock, AgentPanel } from "@/components/agent/dock";
 import { Shell } from "@/components/shell";
 import { RecruiterSidebar } from "@/components/sidebar";
 import { AGENT_OPEN_COOKIE, isAgentOpen } from "@/panes/config";
+import { switchOrganization } from "@/server/organizations";
 
 /**
- * The recruiter's side: their organization's jobs and settings, beside their sidebar, which shows
- * our staff the way to /admin too; the agent's panel at the page's end, open or closed as they left
- * it (its cookie), and the bar under them it is opened from (or ⌘J).
+ * The recruiter's side: their company's jobs and settings, beside their sidebar, headed by their
+ * companies' switcher, which shows our staff the way to /admin too; the agent's panel at the page's
+ * end, open or closed as they left it (its cookie), and the bar under them it is opened from (or ⌘J).
  */
 export default async function RecruiterLayout({ children }: { children: ReactNode }) {
 	/** The recruiter, who must be one to see this side (see requireRecruiter). */
-	await requireRecruiter();
+	const recruiter = await requireRecruiter();
 
-	/** Whether they are staff too, which shows them the way to /admin; read with their session. */
-	const admin = await readerInManagement();
+	/**
+	 * Their companies for the switcher, and whether they are staff too, which shows them the way to
+	 * /admin, read with their session.
+	 */
+	const [companies, staff] = await Promise.all([
+		models.members.listForUser(recruiter.userId),
+		readerInManagement(),
+	]);
+
+	/** The company this browser works in, which requireRecruiter found them a member of. */
+	const current = companies.find((company) => company.orgId === recruiter.orgId);
+	if (current === undefined) throw new Error("The session's company is not among the recruiter's");
 
 	/** Whether they left the agent's panel open, so the page comes back with it so. */
 	const open = isAgentOpen((await cookies()).get(AGENT_OPEN_COOKIE)?.value);
 
 	return (
 		<AgentDock initialOpen={open}>
-			<Shell sidebar={<RecruiterSidebar admin={admin} />} panel={<AgentPanel />} bar={<AgentBar />}>
+			<Shell
+				sidebar={
+					<RecruiterSidebar
+						staff={staff}
+						companies={companies}
+						current={current}
+						switchOrganization={switchOrganization}
+					/>
+				}
+				panel={<AgentPanel />}
+				bar={<AgentBar />}
+			>
 				{children}
 			</Shell>
 		</AgentDock>
