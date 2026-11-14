@@ -25,8 +25,11 @@ import { Input } from "@/components/common/input";
 import { type Segment, Segmented } from "@/components/common/segmented";
 import { useForm } from "@/hooks/form";
 
-/** The account's form, as each field reads and sets it. */
-type AccountForm = ReturnType<typeof useForm<typeof SignUpSchema>>;
+/** What the card draws from the form, as useForm gives it, and each field reads and sets. */
+export type SignUpFormState = Pick<
+	ReturnType<typeof useForm<typeof SignUpSchema>>,
+	"state" | "errors" | "set" | "handleSubmit"
+>;
 
 /** The confirm-email action, as the page hands it down: the code, and the page they came from. */
 type ConfirmEmail = (input: { code: string; back: string | null }) => Promise<ConfirmResult>;
@@ -79,20 +82,10 @@ export function SignUp({
 }
 
 /**
- * The account's card: the type, the email and the password, then the dialog that confirms the
- * type and creates the account. Nothing under a field until a submit finds it wrong; then its
- * error, checked again as it is typed. The server's answers are toasts; an email that has an
- * account also marks the field, until it changes.
- *
- *            Create an account
- *   ╭──────────────────────────────────────╮
- *   │ ( For companies )( For candidates )  │
- *   │ Post jobs and hire.                  │
- *   │ Email     [galal@xhire.net        ]  │
- *   │ Password  [••••••••••           👁]  │
- *   │ (          Create account          ) │
- *   ╰──────────────────────────────────────╯
- *         Have an account? Sign in
+ * The account's form: confirms the type in a dialog, creates the account, and tells the card what
+ * to show. Nothing under a field until a submit finds it wrong; then its error, checked again as it
+ * is typed. The server's answers are toasts; an email that has an account also marks the field,
+ * until it changes.
  */
 function Account({
 	defaults,
@@ -138,24 +131,74 @@ function Account({
 	}
 
 	return (
-		<AuthCard title={t("signUp.title")} foot={<SignInInstead href={signIn} />}>
+		<SignUpCard
+			form={form}
+			taken={form.state.email === taken}
+			focused={defaults.email !== ""}
+			back={back}
+			confirming={confirming}
+			onCreate={create}
+			onCancel={() => setConfirming(false)}
+		/>
+	);
+}
+
+/**
+ * The account's card and the dialog that confirms its type, drawn from the form it is handed, so a
+ * story can draw each state as it is: its values, each field's error, the email marked, and the
+ * dialog open.
+ *
+ *            Create an account
+ *   ╭──────────────────────────────────────╮
+ *   │ ( For companies )( For candidates )  │
+ *   │ Post jobs and hire.                  │
+ *   │ Email     [galal@xhire.net        ]  │
+ *   │ Password  [••••••••••           👁]  │
+ *   │ (          Create account          ) │
+ *   ╰──────────────────────────────────────╯
+ *         Have an account? Sign in
+ */
+export function SignUpCard({
+	form,
+	taken,
+	focused,
+	back,
+	confirming,
+	onCreate,
+	onCancel,
+}: {
+	form: SignUpFormState;
+	/** The email marked, as the server said it has an account. */
+	taken: boolean;
+	/** The email focused, coming back from the code's pencil to change it. */
+	focused: boolean;
+	back: string | null;
+	/** The dialog that confirms the type, open. */
+	confirming: boolean;
+	/** Creates the account; false or a throw is a failure, which the dialog tells. */
+	onCreate(): Promise<boolean>;
+	onCancel(): void;
+}) {
+	const t = useTranslations("auth.signUp");
+	return (
+		<AuthCard title={t("title")} foot={<SignInInstead href={routeBack("signIn", back)} />}>
 			<form onSubmit={form.handleSubmit} noValidate className="flex flex-col gap-3">
 				<TypeField form={form} />
-				<EmailField form={form} taken={taken} focused={defaults.email !== ""} />
+				<EmailField form={form} taken={taken} focused={focused} />
 				<PasswordField form={form} />
 				<Button type="submit" track="sign-up" className="w-full">
-					{t("signUp.submit")}
+					{t("submit")}
 				</Button>
 			</form>
 			<ConfirmDialog
 				open={confirming}
-				title={t(`signUp.confirm.${form.state.type}`)}
-				description={t("signUp.confirm.about")}
-				action={t("signUp.confirm.action")}
+				title={t(`confirm.${form.state.type}`)}
+				description={t("confirm.about")}
+				action={t("confirm.action")}
 				track="create-account"
-				failed={t("signUp.errors.failed")}
-				onConfirm={create}
-				onClose={() => setConfirming(false)}
+				failed={t("errors.failed")}
+				onConfirm={onCreate}
+				onClose={onCancel}
 			/>
 		</AuthCard>
 	);
@@ -171,7 +214,7 @@ function useTypes(): Segment<SignUpType>[] {
 }
 
 /** The account's type, and what that account is for under it. */
-function TypeField({ form }: { form: AccountForm }) {
+function TypeField({ form }: { form: SignUpFormState }) {
 	const t = useTranslations("auth.signUp");
 	const types = useTypes();
 	return (
@@ -197,13 +240,13 @@ function EmailField({
 	taken,
 	focused,
 }: {
-	form: AccountForm;
-	taken: string | null;
+	form: SignUpFormState;
+	taken: boolean;
 	focused: boolean;
 }) {
 	const t = useTranslations("auth");
 	const message = useFieldError();
-	const invalid = form.errors.email !== undefined || form.state.email === taken;
+	const invalid = form.errors.email !== undefined || taken;
 	return (
 		<Field id="email" label={t("email")} error={message(form.errors.email)}>
 			<Input
@@ -224,7 +267,7 @@ function EmailField({
  * The password, with nothing under it until a submit finds it short or too long; then its error,
  * which goes as soon as the password is typed right, as every field's does.
  */
-function PasswordField({ form }: { form: AccountForm }) {
+function PasswordField({ form }: { form: SignUpFormState }) {
 	const t = useTranslations("auth");
 	const message = useFieldError();
 	return (
