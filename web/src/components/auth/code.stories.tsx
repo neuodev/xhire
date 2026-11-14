@@ -2,13 +2,14 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
 import { CodeForm } from "@/components/auth/code";
 
-/** The emailed code's screen, just sent, with emails of each length. */
+/** The emailed code's screen, just sent, with emails of each length, and as a reset shows it. */
 const meta = {
 	title: "Auth/Code",
 	component: CodeForm,
 	/** The App Router, which the accepted code navigates with. */
 	parameters: { nextjs: { appDirectory: true } },
 	args: {
+		purpose: "verify-email",
 		email: "galal@xhire.net",
 		confirm: async () => ({ status: "wrong" }),
 		resend: async () => "sent",
@@ -30,6 +31,9 @@ type Story = StoryObj<typeof meta>;
 
 /** Just sent: the boxes empty, a new code a minute away. */
 export const Sent: Story = {};
+
+/** A reset's code: its own title and line, and no pencil, as the email step stays behind it. */
+export const ResetPassword: Story = { args: { purpose: "reset-password", onBack: undefined } };
 
 /** An email too long to sit beside the sentence moves, whole, to the line under it. */
 export const LongEmail: Story = { args: { email: "mohamed.abdelrahman.elsayed@xhire.net" } };

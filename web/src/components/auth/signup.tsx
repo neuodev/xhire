@@ -10,9 +10,11 @@ import { track } from "@/analytics/client";
 import { routeBack } from "@/auth/back";
 import { AuthCard, AuthFoot, AuthLink } from "@/components/auth/card";
 import { CodeForm } from "@/components/auth/code";
+import { EmailField } from "@/components/auth/email";
 import { useFieldError } from "@/components/auth/errors";
 import { PasswordInput } from "@/components/auth/password";
 import {
+	type ConfirmAction,
 	type ConfirmResult,
 	type SignUpForm,
 	type SignUpResult,
@@ -21,7 +23,6 @@ import {
 import { Button } from "@/components/common/button";
 import { ConfirmDialog } from "@/components/common/confirm";
 import { Field } from "@/components/common/field";
-import { Input } from "@/components/common/input";
 import { type Segment, Segmented } from "@/components/common/segmented";
 import { useForm } from "@/hooks/form";
 
@@ -30,9 +31,6 @@ export type SignUpFormState = Pick<
 	ReturnType<typeof useForm<typeof SignUpSchema>>,
 	"state" | "errors" | "set" | "handleSubmit"
 >;
-
-/** The confirm-email action, as the page hands it down: the code, and the page they came from. */
-type ConfirmEmail = (input: { code: string; back: string | null }) => Promise<ConfirmResult>;
 
 /**
  * Signing up, on one page: the account (its type, email and password), confirmed in a dialog as
@@ -50,7 +48,7 @@ export function SignUp({
 	/** The page they came from (auth/back.ts), which they return to once onboarded; null for none. */
 	back: string | null;
 	signUp(form: SignUpForm): Promise<SignUpResult>;
-	confirmEmail: ConfirmEmail;
+	confirmEmail: ConfirmAction;
 }) {
 	const [account, setAccount] = useState<SignUpForm>({ type, email: "", password: "" });
 	const [step, setStep] = useState<"account" | "code">("account");
@@ -71,6 +69,7 @@ export function SignUp({
 	if (step === "code") {
 		return (
 			<CodeForm
+				purpose="verify-email"
 				email={account.email}
 				confirm={confirm}
 				resend={() => signUp(account)}
@@ -184,7 +183,13 @@ export function SignUpCard({
 		<AuthCard title={t("title")} foot={<SignInInstead href={routeBack("signIn", back)} />}>
 			<form onSubmit={form.handleSubmit} noValidate className="flex flex-col gap-3">
 				<TypeField form={form} />
-				<EmailField form={form} taken={taken} focused={focused} />
+				<EmailField
+					value={form.state.email}
+					error={form.errors.email}
+					marked={taken}
+					focused={focused}
+					onChange={(email) => form.set("email", email)}
+				/>
 				<PasswordField form={form} />
 				<Button type="submit" track="sign-up" className="w-full">
 					{t("submit")}
@@ -228,38 +233,6 @@ function TypeField({ form }: { form: SignUpFormState }) {
 			/>
 			<p className="text-menu text-tertiary">{t(`about.${form.state.type}`)}</p>
 		</div>
-	);
-}
-
-/**
- * The email; one the server said has an account is marked too, until it changes. Coming back from
- * the code's pencil to change it (`focused`), it is focused, ready to correct.
- */
-function EmailField({
-	form,
-	taken,
-	focused,
-}: {
-	form: SignUpFormState;
-	taken: boolean;
-	focused: boolean;
-}) {
-	const t = useTranslations("auth");
-	const message = useFieldError();
-	const invalid = form.errors.email !== undefined || taken;
-	return (
-		<Field id="email" label={t("email")} error={message(form.errors.email)}>
-			<Input
-				id="email"
-				type="email"
-				autoComplete="email"
-				autoFocus={focused}
-				value={form.state.email}
-				onChange={(event) => form.set("email", event.target.value)}
-				placeholder={t("emailSample")}
-				aria-invalid={invalid}
-			/>
-		</Field>
 	);
 }
 

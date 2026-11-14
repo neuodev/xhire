@@ -1,7 +1,7 @@
 "use client";
 
 import { OTPField } from "@base-ui/react/otp-field";
-import { CODE_DIGITS, CODE_RESEND_AFTER_MS, safe } from "@xhire/common";
+import { CODE_DIGITS, CODE_RESEND_AFTER_MS, type EmailCodePurpose, safe } from "@xhire/common";
 import { Pencil } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -23,11 +23,12 @@ const GROUPS = [0, GROUP_SIZE].map((start) =>
 );
 
 /**
- * The emailed code's screen: the email it went to, with a pencil to change it, the six boxes, and
- * Confirm; under the card, a ghost button that sends a new code, counting down its wait first. The
- * sixth digit checks the code on its own. Every answer about the code is the server's, so it is a
- * toast, and a wrong or expired code also turns the boxes red. The right code goes on to `next`,
- * busy until that page shows.
+ * The emailed code's screen, its title and line by what the code is for: the email it went to,
+ * with a pencil to change it when there is a form to go back to, the six boxes, and Confirm; under
+ * the card, a ghost button that sends a new code, counting down its wait first. The sixth digit
+ * checks the code on its own. Every answer about the code is the server's, so it is a toast, and a
+ * wrong or expired code also turns the boxes red. The right code goes on to `next`, busy until that
+ * page shows.
  *
  *            Confirm your email
  *   ╭──────────────────────────────────╮
@@ -39,16 +40,18 @@ const GROUPS = [0, GROUP_SIZE].map((start) =>
  *         Send a new code in 54s
  */
 export function CodeForm({
+	purpose,
 	email,
 	confirm,
 	resend,
 	onBack,
 }: {
+	purpose: Exclude<EmailCodePurpose, "login">;
 	email: string;
 	confirm(code: string): Promise<ConfirmResult>;
 	resend(): Promise<SignUpResult>;
-	/** Back to the form, to change the email. */
-	onBack(): void;
+	/** Back to the form, to change the email; no pencil without it. */
+	onBack?(): void;
 }) {
 	const t = useTranslations("auth");
 	const router = useRouter();
@@ -116,11 +119,16 @@ export function CodeForm({
 
 	return (
 		<AuthCard
-			title={t("code.title")}
+			title={t(`code.${purpose}.title`)}
 			foot={<Resend until={until} busy={resending} onClick={sendAgain} />}
 		>
 			<form onSubmit={submit} noValidate className="flex flex-col gap-3">
-				<Sent email={email} disabled={checking} onBack={onBack} />
+				<Sent
+					sentence={t(`code.${purpose}.sent`)}
+					email={email}
+					disabled={checking}
+					onBack={onBack}
+				/>
 				<OTPField.Root
 					length={CODE_DIGITS}
 					value={code}
@@ -134,7 +142,7 @@ export function CodeForm({
 						<Group key={group.join()} indexes={group} invalid={invalid} first={first} />
 					))}
 				</OTPField.Root>
-				<Button type="submit" track="confirm-email" busy={checking} className="w-full">
+				<Button type="submit" track={`confirm-${purpose}`} busy={checking} className="w-full">
 					{t("code.confirm")}
 				</Button>
 			</form>
@@ -150,11 +158,20 @@ export function CodeForm({
  *   We sent a code to
  *   mohamed.abdelrahman.elsayed.hassanein@x… ✎
  */
-function Sent({ email, disabled, onBack }: { email: string; disabled: boolean; onBack(): void }) {
-	const t = useTranslations("auth.code");
+function Sent({
+	sentence,
+	email,
+	disabled,
+	onBack,
+}: {
+	sentence: string;
+	email: string;
+	disabled: boolean;
+	onBack: (() => void) | undefined;
+}) {
 	return (
 		<div className="flex flex-wrap items-center gap-x-1 text-menu">
-			<p className="whitespace-nowrap text-tertiary">{t("sent")}</p>
+			<p className="whitespace-nowrap text-tertiary">{sentence}</p>
 			<div className="flex min-w-0 max-w-full items-center gap-1">
 				<Tooltip content={email}>
 					<bdi dir="ltr" className="truncate text-ink">
@@ -167,9 +184,16 @@ function Sent({ email, disabled, onBack }: { email: string; disabled: boolean; o
 	);
 }
 
-/** The pencil back to the form, to change the email; its tooltip says so. */
-function ChangeEmail({ disabled, onBack }: { disabled: boolean; onBack(): void }) {
+/** The pencil back to the form, to change the email; its tooltip says so. None without a form. */
+function ChangeEmail({
+	disabled,
+	onBack,
+}: {
+	disabled: boolean;
+	onBack: (() => void) | undefined;
+}) {
 	const t = useTranslations("auth.code");
+	if (onBack === undefined) return null;
 	return (
 		<Tooltip content={t("changeEmail")}>
 			<Button

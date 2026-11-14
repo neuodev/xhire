@@ -1,3 +1,4 @@
+import { cva, type VariantProps } from "class-variance-authority";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -51,6 +52,20 @@ export function AuthFoot({ text, children }: { text: string; children: ReactNode
 	);
 }
 
+/**
+ * A link's look, by where it sits: under the card, or at the end of a field's label row, in grey so
+ * it does not compete with the label ("Forgot password?").
+ */
+const authLink = cva("shrink-0 text-menu underline-offset-3 hover:underline", {
+	variants: {
+		place: {
+			foot: "font-medium text-ink",
+			label: "ms-auto text-tertiary hover:text-ink",
+		},
+	},
+	defaultVariants: { place: "foot" },
+});
+
 /** A link between the auth pages: under the card, or a toast's action. */
 export function AuthLink({
 	href,
@@ -62,12 +77,22 @@ export function AuthLink({
 	children: string;
 }) {
 	return (
-		<Link
-			href={href}
-			data-track={track}
-			className="shrink-0 text-menu font-medium text-ink underline-offset-3 hover:underline"
-		>
+		<Link href={href} data-track={track} className={authLink()}>
 			{children}
 		</Link>
+	);
+}
+
+/** A step of the same page, drawn as a link: Forgot password?, or back to sign in. */
+export function AuthButton({
+	place,
+	track,
+	onClick,
+	children,
+}: VariantProps<typeof authLink> & { track: string; onClick(): void; children: string }) {
+	return (
+		<button type="button" data-track={track} onClick={onClick} className={authLink({ place })}>
+			{children}
+		</button>
 	);
 }

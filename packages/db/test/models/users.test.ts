@@ -8,8 +8,8 @@ import { Users } from "@/models/users";
 import type { UserType } from "@/schemas/auth";
 
 /**
- * The users (src/models/users.ts): signed up, signed in and verified, listed, staff told apart,
- * their name and photo saved and read.
+ * The users (src/models/users.ts): signed up, signed in and verified, found for a reset and their
+ * password replaced, listed, staff told apart, their name and photo saved and read.
  */
 
 const users = new Users();
@@ -137,6 +137,38 @@ describe("Users.authenticate", () => {
 		expect(await users.authenticate(wrong)).toBeNull();
 		expect(await users.authenticate(unknown)).toBeNull();
 		expect(await users.authenticate(none)).toBeNull();
+	});
+});
+
+describe("Users.findVerified", () => {
+	it("gives the verified user with the email, and null for an unverified or unknown one", async () => {
+		const user = await users.register({
+			email: "hany.reset@xhire.net",
+			password: await hashPassword("correct horse"),
+			type: "recruiter",
+		});
+		if (user === null) throw new Error("The sign-up was refused");
+
+		expect(await users.findVerified(" Hany.Reset@Xhire.net")).toBeNull();
+		await users.verifyEmail(user.id);
+		expect(await users.findVerified(" Hany.Reset@Xhire.net")).toEqual(user);
+		expect(await users.findVerified("nobody.reset@xhire.net")).toBeNull();
+	});
+});
+
+describe("Users.setPassword", () => {
+	it("replaces the password, so only the new one signs in", async () => {
+		const user = await users.register({
+			email: "sherif.reset@xhire.net",
+			password: await hashPassword("correct horse"),
+			type: "candidate",
+		});
+		if (user === null) throw new Error("The sign-up was refused");
+
+		await users.setPassword(user.id, await hashPassword("battery staple"));
+		const signIn = (password: string) => users.authenticate({ email: user.email, password });
+		expect(await signIn("correct horse")).toBeNull();
+		expect(await signIn("battery staple")).toMatchObject({ id: user.id });
 	});
 });
 

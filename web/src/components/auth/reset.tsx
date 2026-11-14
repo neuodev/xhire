@@ -1,0 +1,216 @@
+"use client";
+
+import { safe } from "@xhire/common";
+import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { useState } from "react";
+import { toast } from "sonner";
+
+import { track } from "@/analytics/client";
+import { AuthButton, AuthCard, AuthFoot } from "@/components/auth/card";
+import { CodeForm } from "@/components/auth/code";
+import { EmailField } from "@/components/auth/email";
+import { useFieldError } from "@/components/auth/errors";
+import { PasswordInput } from "@/components/auth/password";
+import {
+	type ConfirmAction,
+	type NewPasswordForm,
+	type NewPasswordResult,
+	NewPasswordSchema,
+	type ResetEmailForm,
+	ResetEmailSchema,
+	type ResetResult,
+} from "@/components/auth/schema";
+import { Button } from "@/components/common/button";
+import { Field } from "@/components/common/field";
+import { useForm } from "@/hooks/form";
+
+/** The reset's actions, as the sign-in page hands them down (auth/reset.ts). */
+export type ResetActions = {
+	ask(form: ResetEmailForm): Promise<ResetResult>;
+	confirm: ConfirmAction;
+};
+
+/** What the email's card draws from the form, as useForm gives it. */
+export type ResetEmailFormState = Pick<
+	ReturnType<typeof useForm<typeof ResetEmailSchema>>,
+	"state" | "errors" | "submitting" | "set" | "handleSubmit"
+>;
+
+/** What the new password's card draws from the form, as useForm gives it. */
+export type NewPasswordFormState = Pick<
+	ReturnType<typeof useForm<typeof NewPasswordSchema>>,
+	"state" | "errors" | "submitting" | "set" | "handleSubmit"
+>;
+
+/**
+ * A forgotten password, from sign-in: the email, sign-in's as typed, then the code emailed to it,
+ * whose right code signs in and goes on to the new password (NewPassword).
+ */
+export function ForgotPassword({
+	email,
+	back,
+	reset,
+	onSignIn,
+}: {
+	email: string;
+	back: string | null;
+	reset: ResetActions;
+	onSignIn(): void;
+}) {
+	/** The email the code went to; null until it is sent. */
+	const [sent, setSent] = useState<string | null>(null);
+	if (sent === null) {
+		return <ResetEmail email={email} ask={reset.ask} onSent={setSent} onSignIn={onSignIn} />;
+	}
+	return (
+		<CodeForm
+			purpose="reset-password"
+			email={sent}
+			confirm={(code) => reset.confirm({ code, back })}
+			resend={() => reset.ask({ email: sent })}
+		/>
+	);
+}
+
+/** The email's form: asks for the code, then on to it; the server's answers are toasts. */
+function ResetEmail({
+	email,
+	ask,
+	onSent,
+	onSignIn,
+}: {
+	email: string;
+	ask: ResetActions["ask"];
+	onSent(email: string): void;
+	onSignIn(): void;
+}) {
+	const t = useTranslations("auth");
+	const form = useForm({ schema: ResetEmailSchema, defaults: { email }, onSubmit: submit });
+
+	async function submit(values: ResetEmailForm) {
+		const asked = await safe(ask(values));
+		if (asked.errored()) return void toast.error(t("signUp.errors.failed"));
+		if (asked.unwrap() === "limited") return void toast.error(t("limited"));
+		onSent(values.email);
+	}
+
+	return <ResetEmailCard form={form} onSignIn={onSignIn} />;
+}
+
+/**
+ * The email's card, drawn from the form it is handed, so a story can draw each state as it is.
+ *
+ *            Reset password
+ *   ╭──────────────────────────────────────╮
+ *   │ Email                                │
+ *   │ [galal@xhire.net                  ]  │
+ *   │ (             Send code            ) │
+ *   ╰──────────────────────────────────────╯
+ *          Remembered it? Sign in
+ */
+export function ResetEmailCard({
+	form,
+	onSignIn,
+}: {
+	form: ResetEmailFormState;
+	onSignIn(): void;
+}) {
+	const t = useTranslations("auth.reset");
+	return (
+		<AuthCard title={t("title")} foot={<SignInInstead onClick={onSignIn} />}>
+			<form onSubmit={form.handleSubmit} noValidate className="flex flex-col gap-3">
+				<EmailField
+					value={form.state.email}
+					error={form.errors.email}
+					focused
+					onChange={(email) => form.set("email", email)}
+				/>
+				<Button type="submit" track="send-reset-code" busy={form.submitting} className="w-full">
+					{t("send")}
+				</Button>
+			</form>
+		</AuthCard>
+	);
+}
+
+/** Under the card: back to sign-in, for someone who remembered their password. */
+function SignInInstead({ onClick }: { onClick(): void }) {
+	const t = useTranslations("auth.reset");
+	return (
+		<AuthFoot text={t("remembered")}>
+			<AuthButton track="back-to-sign-in" onClick={onClick}>
+				{t("signIn")}
+			</AuthButton>
+		</AuthFoot>
+	);
+}
+
+/**
+ * The new password, once the reset code signed the browser in (app/(auth)/reset-password): saves
+ * it, then on to the page they came from, busy until it shows. Too long after the code, nothing is
+ * saved: the toast says the code expired, and they go on all the same. The action comes from the
+ * page (auth/reset.ts), so stories can stand in for it.
+ */
+export function NewPassword({
+	back,
+	save,
+}: {
+	back: string | null;
+	save(input: NewPasswordForm & { back: string | null }): Promise<NewPasswordResult>;
+}) {
+	const t = useTranslations("auth");
+	const router = useRouter();
+	const form = useForm({ schema: NewPasswordSchema, defaults: { password: "" }, onSubmit: submit });
+
+	async function submit(values: NewPasswordForm) {
+		const sent = await safe(save({ ...values, back }));
+		if (sent.errored()) return void toast.error(t("reset.failed"));
+		const result = sent.unwrap();
+		announce(result.status);
+		router.replace(result.next);
+	}
+
+	/** Says what saving came to, a toast the next page keeps showing. */
+	function announce(status: NewPasswordResult["status"]) {
+		if (status === "expired") return void toast.error(t("code.expired"));
+		track("password-reset", {});
+		toast.success(t("reset.saved"));
+	}
+
+	return <NewPasswordCard form={form} />;
+}
+
+/**
+ * The new password's card, drawn from the form it is handed, so a story can draw each state as it is.
+ *
+ *            Reset password
+ *   ╭──────────────────────────────────────╮
+ *   │ New password                         │
+ *   │ [••••••••••                     👁]  │
+ *   │ (           Save password          ) │
+ *   ╰──────────────────────────────────────╯
+ */
+export function NewPasswordCard({ form }: { form: NewPasswordFormState }) {
+	const t = useTranslations("auth.reset");
+	const message = useFieldError();
+	return (
+		<AuthCard title={t("title")}>
+			<form onSubmit={form.handleSubmit} noValidate className="flex flex-col gap-3">
+				<Field id="password" label={t("password")} error={message(form.errors.password)}>
+					<PasswordInput
+						id="password"
+						autoComplete="new-password"
+						autoFocus
+						value={form.state.password}
+						onChange={(event) => form.set("password", event.target.value)}
+						aria-invalid={form.errors.password !== undefined}
+					/>
+				</Field>
+				<Button type="submit" track="save-password" busy={form.submitting} className="w-full">
+					{t("save")}
+				</Button>
+			</form>
+		</AuthCard>
+	);
+}

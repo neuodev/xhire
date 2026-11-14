@@ -5,8 +5,8 @@ import { z } from "zod";
 import type { CodeSend } from "@/auth/codes";
 
 /**
- * Signing up's and signing in's values and answers, shared by their forms and their server actions
- * (auth/signup.ts, auth/signin.ts).
+ * Signing up's, signing in's and resetting's values and answers, shared by their forms and their
+ * server actions (auth/signup.ts, auth/signin.ts, auth/reset.ts).
  */
 
 /** What can be wrong with a field, as the key of its message (auth.errors.*). */
@@ -65,5 +65,30 @@ export type SignInResult =
 /** A code as typed, all six digits: "048213". */
 export const CodeSchema = z.string().regex(new RegExp(`^\\d{${CODE_DIGITS}}$`));
 
-/** What confirming the email came to: accepted, with the page to go on to, or wrong or expired. */
+/** What confirming a code is sent: the code, and the page they came from (auth/back.ts). */
+export const ConfirmSchema = z.strictObject({ code: CodeSchema, back: z.string().nullable() });
+
+/** What confirming a code came to: accepted, with the page to go on to, or wrong or expired. */
 export type ConfirmResult = { status: "accepted"; next: string } | { status: "wrong" | "expired" };
+
+/** A confirm action, as a page hands it down (auth/signup.ts, auth/reset.ts). */
+export type ConfirmAction = (input: z.input<typeof ConfirmSchema>) => Promise<ConfirmResult>;
+
+/** The email a reset code goes to, as signing up's. */
+export const ResetEmailSchema = SignInSchema.pick({ email: true });
+
+export type ResetEmailForm = z.input<typeof ResetEmailSchema>;
+
+/** What asking for a reset code came to: sent, whether or not the email has an account, or limited. */
+export type ResetResult = "sent" | "limited";
+
+/** The new password, as signing up's. */
+export const NewPasswordSchema = SignUpSchema.pick({ password: true });
+
+export type NewPasswordForm = z.input<typeof NewPasswordSchema>;
+
+/**
+ * What saving the new password came to: saved, or expired, as the reset code started the session
+ * too long ago; either way, the page to go on to.
+ */
+export type NewPasswordResult = { status: "saved" | "expired"; next: string };
