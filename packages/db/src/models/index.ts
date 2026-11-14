@@ -9,9 +9,12 @@ import { EmailCodes } from "@/models/codes";
 import { Cvs } from "@/models/cvs";
 import { Dev } from "@/models/dev";
 import { Interviews } from "@/models/interviews";
+import { Invitations } from "@/models/invitations";
 import { Jobs } from "@/models/jobs";
 import { Linkedin } from "@/models/linkedin";
 import { Locations } from "@/models/locations";
+import { Members } from "@/models/members";
+import { Organizations } from "@/models/organizations";
 import { Playground } from "@/models/playground";
 import { Posts } from "@/models/posts";
 import { Questions } from "@/models/questions";
@@ -48,9 +51,12 @@ export {
 	Dev,
 	EmailCodes,
 	Interviews,
+	Invitations,
 	Jobs,
 	Linkedin,
 	Locations,
+	Members,
+	Organizations,
 	Playground,
 	Posts,
 	Questions,
@@ -79,10 +85,13 @@ export const models = {
 	dev: new Dev(),
 	emailCodes: new EmailCodes(),
 	interviews: new Interviews(),
+	invitations: new Invitations(),
 	jobs: new Jobs(),
 	linkedin: new Linkedin(),
 	playground: new Playground(),
 	locations: new Locations(),
+	members: new Members(),
+	organizations: new Organizations(),
 	posts: new Posts(),
 	questions: new Questions(),
 	rounds: new Rounds(),

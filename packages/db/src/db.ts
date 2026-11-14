@@ -33,11 +33,12 @@ import { d1, MAX_PARAMETERS, prepare } from "@/dialect";
 import type { AgentBlockKind } from "@/schemas/agents";
 import type { Analysis } from "@/schemas/analyses";
 import type { Assessment, AssessmentKind, CuratedStatus } from "@/schemas/assessments";
-import type { UserType } from "@/schemas/auth";
+import type { MemberRole, UserType } from "@/schemas/auth";
 import type { Interview, InterviewQuestion, InterviewSession } from "@/schemas/interviews";
 import type { Job } from "@/schemas/jobs";
 import type { LinkedinEmploymentType } from "@/schemas/linkedin";
 import type { Location } from "@/schemas/locations";
+import type { CompanySize } from "@/schemas/organizations";
 import type { ApplicantState } from "@/schemas/progress";
 import type { Question, QuestionStatus } from "@/schemas/questions";
 import type { Skill } from "@/schemas/skills";
@@ -1026,8 +1027,6 @@ export type Tables = {
 		photo: string | null;
 		/** "candidate" or "recruiter", as picked on the sign-up form; "staff", set by hand. */
 		type: UserType;
-		/** 1 for a recruiter let in from the waitlist, else 0. */
-		earlyAccess: Generated<number>;
 		/** When they signed up, in milliseconds. */
 		createdAt: number;
 	};
@@ -1075,6 +1074,51 @@ export type Tables = {
 		expiresAt: number;
 		/** When it was sent, in milliseconds. */
 		createdAt: number;
+	};
+	/** The companies that hire, each its recruiters' workspace (0071_organizations.sql). */
+	organizations: {
+		/** A UUID. */
+		id: string;
+		/** "Xhire". */
+		name: string;
+		/** "https://xhire.net"; null when they gave none. */
+		website: string | null;
+		/** How many people work there: "11-50". */
+		size: CompanySize;
+		/** 1 once let in from the waitlist, else 0. */
+		earlyAccess: Generated<number>;
+		/** When it was set up, in milliseconds. */
+		createdAt: number;
+	};
+	/** Who works in each company (0071_organizations.sql). */
+	members: {
+		/** The company (organizations). */
+		orgId: string;
+		/** The user (users). */
+		userId: string;
+		/** "admin", who also runs the team, or "member". */
+		role: MemberRole;
+		/** When they joined, in milliseconds. */
+		createdAt: number;
+	};
+	/** The emailed invitations to join a company, until accepted or cancelled (0071_organizations.sql). */
+	invitations: {
+		/** A UUID. */
+		id: string;
+		/** The company (organizations). */
+		orgId: string;
+		/** Who may accept it: "omar@xhire.net". */
+		email: string;
+		/** The role it joins with. */
+		role: MemberRole;
+		/** The link token's SHA-256, in hex. */
+		tokenHash: string;
+		/** Who sent it (users); null once their account is deleted. */
+		invitedBy: string | null;
+		/** When it was sent, in milliseconds. */
+		createdAt: number;
+		/** When it stops working, in milliseconds. */
+		expiresAt: number;
 	};
 };
 

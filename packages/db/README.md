@@ -59,10 +59,11 @@ A migration is never edited once applied anywhere; change the schema with a new 
 
 - **STRICT tables.** SQLite rejects a value of the wrong type instead of storing it.
 - **Timestamps** are `INTEGER` milliseconds since the epoch (`Date.now()`).
-- **Enums** are kebab-case `TEXT` with a `CHECK`. The allowed values are mirrored in `src/`
-  as `const` arrays, the source of the TypeScript unions.
+- **Enums** are kebab-case `TEXT`. Their values are `const` arrays in `src/`, the source of the
+  TypeScript unions, which zod checks on every write; no new `CHECK`.
 - **IDs** are random UUIDs, branded per kind in `@xhire/common` (`UserId`, `OrgId`, `JobId`…),
   which only `asUserId()` and its siblings produce from a string. That keeps validation in one
   place and stops a user ID from being passed where an organization ID belongs. The SQL columns
   are plain `TEXT`.
-- **Users** live in `users` (`0070_auth.sql`).
+- **Users** live in `users` (`0070_auth.sql`); companies in `organizations`, with their
+  `members` and `invitations` (`0071_organizations.sql`).

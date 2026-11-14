@@ -21,3 +21,13 @@ export function jsonColumn<T extends z.ZodType>(schema: T) {
 		encode: (value) => JSON.stringify(value),
 	});
 }
+
+/**
+ * A boolean as an INTEGER column keeps it, 1 or 0: decoded when a row is read, encoded when one
+ * is written.
+ *   decode 1 → true   encode false → 0
+ */
+export const flagColumn = z.codec(z.union([z.literal(0), z.literal(1)]), z.boolean(), {
+	decode: (flag) => flag === 1,
+	encode: (on) => (on ? 1 : 0),
+});
