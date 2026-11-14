@@ -48,11 +48,12 @@ function useProfileField<K extends keyof ProfileForm>(
 	field: K,
 	initial: ProfileForm[K],
 ): FieldState<ProfileForm[K]> {
+	const t = useTranslations("profile.errors");
 	return useAutosave({
 		initial,
 		schema: FIELD_SCHEMAS[field],
 		save: (value) => saveProfileField(field, value),
-		failed: "saveFailed",
+		failed: t("saveFailed"),
 	});
 }
 

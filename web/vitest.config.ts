@@ -115,6 +115,8 @@ export default defineConfig({
 				"src/components/applicants/query.ts",
 				"src/components/applications/query.ts",
 				"src/components/common/query.ts",
+				"src/components/members/name.ts",
+				"src/components/recruiters/tab.ts",
 			],
 			thresholds: { 100: true },
 		},

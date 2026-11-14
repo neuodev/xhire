@@ -42,8 +42,6 @@ export const PROFILE_ERRORS = [
 	/** A PDF too broken to open. */
 	"cvBroken",
 	"cvDuplicate",
-	/** Saving a field failed outright: the network, or the server (see useAutosave). */
-	"saveFailed",
 ] as const;
 
 export type ProfileError = (typeof PROFILE_ERRORS)[number];

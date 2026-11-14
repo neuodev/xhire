@@ -1,5 +1,7 @@
+import { cva, type VariantProps } from "class-variance-authority";
 import type { ReactNode } from "react";
 
+import { FieldError } from "@/components/common/field";
 import { Skeleton, varied } from "@/components/common/skeleton";
 import { Navbar, NavbarSkeleton } from "@/components/navbar";
 
@@ -18,11 +20,14 @@ import { Navbar, NavbarSkeleton } from "@/components/navbar";
  *   │ ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │
  *   │ Theme                                       [▭ System ⌄] │
  *   ╰──────────────────────────────────────────────────────────╯
+ *
+ * A page of several tabs (the recruiter's Account and Company) shows them under its title (`tabs`).
  */
 export function Settings({
 	title,
 	hint,
 	actions,
+	tabs,
 	children,
 }: {
 	title: string;
@@ -30,19 +35,31 @@ export function Settings({
 	hint?: string;
 	/** What the page does, at the navbar's end, as Linear puts a page's actions (the test call's Start). */
 	actions?: ReactNode;
+	/** The page's tabs, under its title and hint; none by default. */
+	tabs?: ReactNode;
 	children: ReactNode;
 }) {
 	return (
 		<>
 			<Navbar crumbs={[{ label: title }]}>{actions}</Navbar>
 			<Column>
-				<header className="flex flex-col gap-2">
-					<h1 className="text-title text-ink">{title}</h1>
-					<PageHint hint={hint} />
-				</header>
+				<Head title={title} hint={hint} tabs={tabs} />
 				{children}
 			</Column>
 		</>
+	);
+}
+
+/** The page's title with its hint 8px under it, and its tabs 16px under those when it has any. */
+function Head({ title, hint, tabs }: { title: string; hint?: string; tabs: ReactNode }) {
+	return (
+		<div className="flex flex-col gap-4">
+			<header className="flex flex-col gap-2">
+				<h1 className="text-title text-ink">{title}</h1>
+				<PageHint hint={hint} />
+			</header>
+			{tabs}
+		</div>
 	);
 }
 
@@ -134,7 +151,8 @@ export function SettingRow({
 }: {
 	/** The control's id, which the name labels. */
 	id?: string;
-	label: string;
+	/** The setting's name, or a member's with "You" after it. */
+	label: ReactNode;
 	hint?: string;
 	children: ReactNode;
 }) {
@@ -150,12 +168,52 @@ export function SettingRow({
 }
 
 /** The row's name: the control's label when the row names one, its heading otherwise. */
-function RowLabel({ id, children }: { id: string | undefined; children: string }) {
+function RowLabel({ id, children }: { id: string | undefined; children: ReactNode }) {
 	if (id === undefined) return <h3 className="text-ui-label text-ink">{children}</h3>;
 	return (
 		<label htmlFor={id} className="text-ui-label text-ink">
 			{children}
 		</label>
+	);
+}
+
+/**
+ * How wide a field is at its row's end, from sm up; the row's width below sm:
+ *   text → 180px (w-45), as Linear's account profile: a name, a phone, a place;
+ *   link → 256px (w-64), so a username still shows after github.com/ or linkedin.com/in/;
+ *   list → 384px (w-96), so three or four skills fit a line, beside their short name in the 544px row.
+ */
+const fieldWidth = cva("flex w-full flex-col gap-1", {
+	variants: { width: { text: "sm:w-45", link: "sm:w-64", list: "sm:w-96" } },
+	defaultVariants: { width: "text" },
+});
+
+/**
+ * A field's row, as the candidate's profile and the company's details edit theirs: its name and
+ * hint at the start, the field and its error under it at the end.
+ */
+export function SettingField({
+	id,
+	label,
+	hint,
+	width,
+	error,
+	children,
+}: {
+	id: string;
+	label: string;
+	hint?: string;
+	width?: VariantProps<typeof fieldWidth>["width"];
+	error: string | undefined;
+	children: ReactNode;
+}) {
+	return (
+		<SettingRow id={id} label={label} hint={hint}>
+			<div className={fieldWidth({ width })}>
+				{children}
+				<FieldError message={error} />
+			</div>
+		</SettingRow>
 	);
 }
 
@@ -177,22 +235,24 @@ export type SectionSkeleton = { id: string; rows: readonly string[]; shape?: Sec
 type SectionShape = "settings" | "table" | "files";
 
 /** The settings' own shape while they load: Interface's two rows (language, theme), then Sessions' one. */
-const SETTINGS_SECTIONS: readonly SectionSkeleton[] = [
+export const SETTINGS_SECTIONS: readonly SectionSkeleton[] = [
 	{ id: "interface", rows: ["one", "two"] },
 	{ id: "sessions", rows: ["one"] },
 ];
 
 /**
- * A settings page in its shape while it loads: the navbar and title as they will show, and its
- * sections of rows (`sections`, the settings' own by default); `label` says it loads, to screen
- * readers only.
+ * A settings page in its shape while it loads: the navbar, title and tabs as they will show, and
+ * its sections of rows (`sections`, the settings' own by default); `label` says it loads, to
+ * screen readers only.
  */
 export function SettingsSkeleton({
 	title,
+	tabs,
 	label,
 	sections = SETTINGS_SECTIONS,
 }: {
 	title: string;
+	tabs?: ReactNode;
 	label: string;
 	sections?: readonly SectionSkeleton[];
 }) {
@@ -203,7 +263,7 @@ export function SettingsSkeleton({
 				<span className="sr-only" role="status">
 					{label}
 				</span>
-				<h1 className="text-title text-ink">{title}</h1>
+				<Head title={title} tabs={tabs} />
 				{sections.map((section) => (
 					<SectionRows key={section.id} rows={section.rows} shape={section.shape} />
 				))}

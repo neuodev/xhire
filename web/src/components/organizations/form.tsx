@@ -167,10 +167,7 @@ function WebsiteField({ form }: { form: OrganizationFormState }) {
 function SizeField({ form }: { form: OrganizationFormState }) {
 	const t = useTranslations("organization");
 	const message = useErrorMessage();
-	const options: Option[] = COMPANY_SIZES.map((size) => ({
-		value: size,
-		label: t(`sizes.${size}`),
-	}));
+	const options = useSizeOptions();
 	return (
 		<Field id="size" label={t("fields.size")} error={message(form.errors.size)}>
 			<Select
@@ -187,14 +184,20 @@ function SizeField({ form }: { form: OrganizationFormState }) {
 }
 
 /** The size a picked option stands for; null while none is picked. */
-function toSize(value: string | null): CompanySize | null {
+export function toSize(value: string | null): CompanySize | null {
 	const size = COMPANY_SIZES.find((candidate) => candidate === value);
 	if (size === undefined) return null;
 	return size;
 }
 
+/** A company's sizes as a select lists them, in the page's language: "11 to 50 employees". */
+export function useSizeOptions(): Option[] {
+	const t = useTranslations("organization.sizes");
+	return COMPANY_SIZES.map((size) => ({ value: size, label: t(size) }));
+}
+
 /** A field's error, as its message in the page's language. */
-function useErrorMessage() {
+export function useErrorMessage() {
 	const t = useTranslations("organization.errors");
 	return (message: string | undefined) => {
 		const key = ORGANIZATION_ERRORS.find((error) => error === message);

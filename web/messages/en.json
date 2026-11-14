@@ -1484,6 +1484,33 @@
 			"others": "Other browsers",
 			"signOutOthers": "Sign out of every other browser",
 			"failed": "We couldn't sign out. Try again."
+		},
+		"tabs": {
+			"account": "Account",
+			"company": "Company"
+		},
+		"company": {
+			"members": "Members",
+			"you": "You",
+			"about": {
+				"admin": "Edits the company and manages members.",
+				"member": "Works on the company's jobs."
+			},
+			"remove": "Remove from company",
+			"removeTitle": "Remove {name}?",
+			"removeAbout": "{name} loses access to {company}'s jobs.",
+			"removeAction": "Remove",
+			"removed": "{name} was removed.",
+			"removeFailed": "We couldn't remove {name}.",
+			"roleFailed": "We couldn't change {name}'s role.",
+			"needsAdmin": "A company needs at least one admin.",
+			"leave": "Leave company",
+			"leaveHint": "You lose access to its jobs.",
+			"lastAdmin": "A company needs at least one admin. Make another member an admin first.",
+			"leaveTitle": "Leave {company}?",
+			"leaveAction": "Leave",
+			"leaveFailed": "We couldn't leave {company}.",
+			"retry": "Try again"
 		}
 	},
 	"commands": {
@@ -2066,7 +2093,8 @@
 			"saving": "Saving",
 			"saved": "Saved",
 			"failed": "Couldn't save"
-		}
+		},
+		"retry": "Try again"
 	},
 	"skills": {
 		"add": "Add skills",
@@ -2373,7 +2401,7 @@
 			"cvLocked": "Your CV is protected with a password. Upload a copy without one.",
 			"cvBroken": "We couldn't open your CV. Save it as a PDF again and upload it.",
 			"cvDuplicate": "This CV is already in your list.",
-			"saveFailed": "We couldn't save this. Check your connection; it saves again when you change it."
+			"saveFailed": "We couldn't save the profile."
 		}
 	},
 	"job": {
@@ -2632,6 +2660,7 @@
 		"back": "Back"
 	},
 	"organization": {
+		"details": "Details",
 		"fields": {
 			"name": "Company name",
 			"website": "Website",

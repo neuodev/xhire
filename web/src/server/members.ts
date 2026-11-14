@@ -1,0 +1,66 @@
+"use server";
+
+import { type UserId, UserIdSchema } from "@xhire/common";
+import { MEMBER_ROLES } from "@xhire/db/schemas";
+import { models } from "@xhire/db/worker";
+import { z } from "zod";
+
+import { type Recruiter, requireAdmin, requireRecruiter } from "@/auth/recruiter";
+
+/**
+ * A recruiter's server actions on their company's members. Every export of a "use server" file is
+ * a public endpoint the browser can call, so each re-checks who is calling, and nothing else is
+ * exported from here.
+ */
+
+/**
+ * What an action that could leave the company without an admin answers: "done", or "needs-admin"
+ * with nothing changed, as when two admins make each other members at once.
+ */
+type Outcome = "done" | "needs-admin";
+
+/** Makes another member an admin or a member, for the company's admins. */
+export async function setRole({
+	userId,
+	role,
+}: {
+	userId: string;
+	role: string;
+}): Promise<Outcome> {
+	const admin = await requireAdmin();
+	const changed = await models.members.setRole({
+		orgId: admin.orgId,
+		userId: readOther(admin, userId),
+		role: z.enum(MEMBER_ROLES).parse(role),
+	});
+	return changed ? "done" : "needs-admin";
+}
+
+/**
+ * Takes another member out of the company, for its admins. The admin calling stays, so the
+ * company keeps an admin; a member already gone leaves nothing to do.
+ */
+export async function removeMember(userId: string): Promise<void> {
+	const admin = await requireAdmin();
+	await models.members.remove({ orgId: admin.orgId, userId: readOther(admin, userId) });
+}
+
+/**
+ * Takes the recruiter out of their session's company. Their next page moves them into their next
+ * company, or onboarding when there is none (requireRecruiter).
+ */
+export async function leaveOrganization(): Promise<Outcome> {
+	const recruiter = await requireRecruiter();
+	const left = await models.members.remove({ orgId: recruiter.orgId, userId: recruiter.userId });
+	return left ? "done" : "needs-admin";
+}
+
+/**
+ * The member an admin acts on, never the admin themselves: settings offers no way to, so such a
+ * call came from elsewhere, and is an error.
+ */
+function readOther(admin: Recruiter, userId: string): UserId {
+	const other = UserIdSchema.parse(userId);
+	if (other === admin.userId) throw new Error("Admins can't change or remove themselves");
+	return other;
+}
