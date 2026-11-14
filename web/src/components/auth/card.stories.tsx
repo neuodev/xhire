@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { AuthCard } from "@/components/auth/card";
+import { AuthCard, AuthFoot, AuthLink } from "@/components/auth/card";
 import { Field } from "@/components/common/field";
 import { Input } from "@/components/common/input";
 
@@ -11,10 +11,10 @@ import { Input } from "@/components/common/input";
  * The field holds what is typed, as the form's do, so it takes the typed text's direction.
  */
 function Card({ foot }: { foot: boolean }) {
-	const t = useTranslations("auth.signUp");
+	const t = useTranslations("auth");
 	const [email, setEmail] = useState("");
 	return (
-		<AuthCard title={t("title")} foot={<Foot show={foot} />}>
+		<AuthCard title={t("signUp.title")} foot={<Foot show={foot} />}>
 			<Field id="email" label={t("email")}>
 				<Input
 					id="email"
@@ -27,11 +27,17 @@ function Card({ foot }: { foot: boolean }) {
 	);
 }
 
-/** The line under the card. */
+/** The line under the card, and its link. */
 function Foot({ show }: { show: boolean }) {
 	const t = useTranslations("auth.signUp");
 	if (!show) return null;
-	return <p className="text-menu text-tertiary">{t("haveAccount")}</p>;
+	return (
+		<AuthFoot text={t("haveAccount")}>
+			<AuthLink href="/sign-in" track="sign-in-instead">
+				{t("signIn")}
+			</AuthLink>
+		</AuthFoot>
+	);
 }
 
 /** A sign-up or sign-in screen's frame: its title, its card, and what goes under it. */

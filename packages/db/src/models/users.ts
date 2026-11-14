@@ -1,5 +1,6 @@
 import { newUserId, type UserId } from "@xhire/common";
 
+import { checkPassword } from "@/cipher";
 import { batch, db } from "@/db";
 import {
 	EmailSchema,
@@ -78,6 +79,37 @@ export class Users {
 			.returning("type")
 			.executeTakeFirstOrThrow();
 		return UserSchema.shape.type.parse(row.type);
+	}
+
+	/**
+	 * The user the email and password sign in, and whether their email is verified; null for an
+	 * unknown email, a wrong password, or a user with none. The hash is checked here, so it never
+	 * leaves this package:
+	 *   authenticate({ email: " Galal@Xhire.net", password: "correct horse" })
+	 *     → { id: "3f9a…", email: "galal@xhire.net", type: "recruiter", verified: true }
+	 */
+	async authenticate({
+		email,
+		password,
+	}: {
+		email: string;
+		password: string;
+	}): Promise<(Pick<User, "id" | "email" | "type"> & { verified: boolean }) | null> {
+		const row = await db
+			.selectFrom("users")
+			.select(["id", "email", "type", "password", "emailVerifiedAt"])
+			.where("email", "=", EmailSchema.parse(email))
+			.executeTakeFirst();
+		if (row === undefined || row.password === null) return null;
+
+		const matches = await checkPassword({ password, stored: row.password });
+		if (!matches) return null;
+		const user = UserSchema.pick({ id: true, email: true, type: true }).parse({
+			id: row.id,
+			email: row.email,
+			type: row.type,
+		});
+		return { ...user, verified: row.emailVerifiedAt !== null };
 	}
 
 	/** Our staff, who run the platform from /admin (users.type "staff", set by hand in D1). */

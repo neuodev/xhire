@@ -2,19 +2,18 @@
 
 import type { SignUpType } from "@xhire/db/schemas";
 import { Building2, User } from "lucide-react";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { track } from "@/analytics/client";
 import { routeBack } from "@/auth/back";
-import { AuthCard } from "@/components/auth/card";
+import { AuthCard, AuthFoot, AuthLink } from "@/components/auth/card";
 import { CodeForm } from "@/components/auth/code";
+import { useFieldError } from "@/components/auth/errors";
 import { PasswordInput } from "@/components/auth/password";
 import {
 	type ConfirmResult,
-	SIGN_UP_ERRORS,
 	type SignUpForm,
 	type SignUpResult,
 	SignUpSchema,
@@ -130,7 +129,11 @@ function Account({
 	/** Marks the email, and offers to sign in instead. */
 	function markTaken() {
 		setTaken(form.state.email);
-		const action = <SignInLink href={signIn} track="sign-in-taken" />;
+		const action = (
+			<AuthLink href={signIn} track="sign-in-taken">
+				{t("signUp.signIn")}
+			</AuthLink>
+		);
 		toast.error(t("signUp.errors.taken"), { action });
 	}
 
@@ -198,8 +201,8 @@ function EmailField({
 	taken: string | null;
 	focused: boolean;
 }) {
-	const t = useTranslations("auth.signUp");
-	const message = useErrorMessage();
+	const t = useTranslations("auth");
+	const message = useFieldError();
 	const invalid = form.errors.email !== undefined || form.state.email === taken;
 	return (
 		<Field id="email" label={t("email")} error={message(form.errors.email)}>
@@ -222,8 +225,8 @@ function EmailField({
  * which goes as soon as the password is typed right, as every field's does.
  */
 function PasswordField({ form }: { form: AccountForm }) {
-	const t = useTranslations("auth.signUp");
-	const message = useErrorMessage();
+	const t = useTranslations("auth");
+	const message = useFieldError();
 	return (
 		<Field id="password" label={t("password")} error={message(form.errors.password)}>
 			<PasswordInput
@@ -241,33 +244,10 @@ function PasswordField({ form }: { form: AccountForm }) {
 function SignInInstead({ href }: { href: string }) {
 	const t = useTranslations("auth.signUp");
 	return (
-		<p className="flex gap-1.5 text-menu text-tertiary">
-			<span>{t("haveAccount")}</span>
-			<SignInLink href={href} track="sign-in-instead" />
-		</p>
+		<AuthFoot text={t("haveAccount")}>
+			<AuthLink href={href} track="sign-in-instead">
+				{t("signIn")}
+			</AuthLink>
+		</AuthFoot>
 	);
-}
-
-/** "Sign in", as a link: under the card, and in the toast for an email that has an account. */
-function SignInLink({ href, track }: { href: string; track: string }) {
-	const t = useTranslations("auth.signUp");
-	return (
-		<Link
-			href={href}
-			data-track={track}
-			className="shrink-0 text-menu font-medium text-ink underline-offset-3 hover:underline"
-		>
-			{t("signIn")}
-		</Link>
-	);
-}
-
-/** A field's error, as its message in the page's language. */
-function useErrorMessage() {
-	const t = useTranslations("auth.signUp.errors");
-	return (message: string | undefined) => {
-		const key = SIGN_UP_ERRORS.find((error) => error === message);
-		if (key === undefined) return undefined;
-		return t(key);
-	};
 }

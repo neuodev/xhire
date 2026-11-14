@@ -161,6 +161,31 @@ export async function hashPassword(password: string): Promise<string> {
 	return `pbkdf2$${PASSWORD_ITERATIONS}$${toBase64(salt)}$${toBase64(hash)}`;
 }
 
+/**
+ * Whether the password is the one hashPassword kept, hashed again under that hash's own salt and
+ * rounds, so hashes made with fewer rounds still check. Comparing in plain time leaks nothing, as
+ * the hash is salted. Throws on anything hashPassword does not make.
+ *   ("correct horse", "pbkdf2$100000$Q2h4…$9b1e…") → true;  ("wrong horse", …) → false
+ */
+export async function checkPassword({
+	password,
+	stored,
+}: {
+	password: string;
+	stored: string;
+}): Promise<boolean> {
+	const [scheme, iterations, salt, hash, ...rest] = stored.split("$");
+	if (scheme !== "pbkdf2" || !iterations || !salt || !hash || rest.length > 0)
+		throw new Error("The stored password is not a hash of ours");
+
+	const typedHash = await derivePassword({
+		password,
+		salt: fromBase64(salt),
+		iterations: Number(iterations),
+	});
+	return toBase64(typedHash) === hash;
+}
+
 /** PBKDF2-SHA256 of the password, under the salt, over that many rounds. */
 async function derivePassword({
 	password,

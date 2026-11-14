@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+	checkPassword,
 	hashPassword,
 	hashToken,
 	newToken,
@@ -144,4 +145,44 @@ describe("hashPassword", () => {
 		expect(hash).toBe(btoa(String.fromCharCode(...new Uint8Array(bits))));
 		expect(await hashPassword("correct horse")).not.toBe(stored);
 	});
+});
+
+/** An older hash's rounds, fewer than a new one's. */
+const OLD_ITERATIONS = 1000;
+
+/** "correct horse" as hashPassword keeps it, over `iterations` rounds, under a salt of zeros. */
+async function hashOver(iterations: number): Promise<string> {
+	const salt = new Uint8Array(16);
+	const password = new TextEncoder().encode("correct horse");
+	const key = await crypto.subtle.importKey("raw", password, "PBKDF2", false, ["deriveBits"]);
+	const bits = await crypto.subtle.deriveBits(
+		{ name: "PBKDF2", hash: "SHA-256", salt, iterations },
+		key,
+		256,
+	);
+	const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
+	return `pbkdf2$${iterations}$${base64(salt)}$${base64(new Uint8Array(bits))}`;
+}
+
+describe("checkPassword", () => {
+	it("tells the password a hash keeps from any other", async () => {
+		const stored = await hashPassword("correct horse");
+
+		await expect(checkPassword({ password: "correct horse", stored })).resolves.toBe(true);
+		await expect(checkPassword({ password: "correct horse ", stored })).resolves.toBe(false);
+	});
+
+	it("checks an older hash under its own rounds", async () => {
+		const stored = await hashOver(OLD_ITERATIONS);
+
+		await expect(checkPassword({ password: "correct horse", stored })).resolves.toBe(true);
+		await expect(checkPassword({ password: "wrong horse", stored })).resolves.toBe(false);
+	});
+
+	it.each(["bcrypt$100000$a$b", "pbkdf2$100000$a", "pbkdf2$$a$b", "pbkdf2$100000$a$b$c"])(
+		"throws on %j, which hashPassword does not make",
+		async (stored) => {
+			await expect(checkPassword({ password: "correct horse", stored })).rejects.toThrow();
+		},
+	);
 });

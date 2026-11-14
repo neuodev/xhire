@@ -6,7 +6,7 @@ const NAMES = Object.keys(ROUTES).filter((name): name is RouteName => name in RO
  * The page a path is, as its route's pattern, so that ids never split a page in many:
  *   /                 → /
  *   /r/jobs/8f3k2     → /r/jobs/:id
- *   /sign-in/factor-one (no route of ours) → itself
+ *   /wp-admin/setup.php (no route of ours) → itself
  * Static routes come before /:code in ROUTES, so /blog is never taken for a job's code.
  */
 export function pageOf(path: string): string {

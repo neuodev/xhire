@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect } from "react";
 import { toast } from "sonner";
+
+import { AuthLink } from "@/components/auth/card";
 
 /** The kinds of toast a story shows. */
 type Kind = "success" | "error" | "action" | "long";
@@ -19,12 +20,12 @@ function Toasts({ kind }: { kind: Kind }) {
 	useEffect(() => {
 		if (kind === "success") toast.success(t("code.resent"), KEPT);
 		if (kind === "error") toast.error(t("code.wrong"), KEPT);
-		if (kind === "long") toast.error(t("signUp.errors.email"), KEPT);
+		if (kind === "long") toast.error(t("errors.email"), KEPT);
 		if (kind === "action") {
 			const action = (
-				<Link href="/sign-in" className="shrink-0 text-menu font-medium text-ink hover:underline">
+				<AuthLink href="/sign-in" track="sign-in-taken">
 					{t("signUp.signIn")}
-				</Link>
+				</AuthLink>
 			);
 			toast.error(t("signUp.errors.taken"), { ...KEPT, action });
 		}

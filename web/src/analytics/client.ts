@@ -30,6 +30,8 @@ type Events = {
 	"waitlist-joined": Record<string, never>;
 	/** A new account's emailed code was entered, which creates it. */
 	"signed-up": { type: SignUpType };
+	/** An account signed in with its password; who it is comes with identify(). */
+	"signed-in": Record<string, never>;
 	/** `labelled` is false when the element had no data-track and the label is its text. */
 	"button-clicked": { label: string; section: string; page: string; labelled: boolean };
 	/** The lobby could not open the devices; `browser` is null when we do not support it. */

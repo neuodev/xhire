@@ -42,7 +42,7 @@ export const Empty: Story = {};
 export const Typed: Story = { args: { value: "correct horse" } };
 
 /** Arabic text runs right to left, on either page, the eye at its end on the left. */
-export const ArabicText: Story = { args: { value: ar.auth.signUp.password } };
+export const ArabicText: Story = { args: { value: ar.auth.password } };
 
 /** Found wrong by a submit: its edge red. */
 export const Invalid: Story = { args: { value: "abc", invalid: true } };

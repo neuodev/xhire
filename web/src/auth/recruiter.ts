@@ -23,8 +23,7 @@ export async function requireRecruiter(): Promise<Recruiter> {
 /**
  * The signed-in recruiter and their active organization, early access or not. Signed-out users
  * go to sign-in. A user without an active organization is either a candidate, who goes to their
- * own side (signing in lands every user on the recruiter's jobs first), or a recruiter who has
- * not set up their company yet, who goes to onboarding.
+ * own side, or a recruiter who has not set up their company yet, who goes to onboarding.
  */
 async function requireMember(): Promise<Recruiter> {
 	const signedIn = await protect();

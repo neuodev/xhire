@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { findPageType, findReturn, readBack, routeBack } from "@/auth/back";
+import { findLanding, findPageType, findReturn, readBack, routeBack } from "@/auth/back";
 
 /** The page someone comes back to after signing in or up (src/auth/back.ts). */
 
@@ -40,6 +40,19 @@ describe("findReturn", () => {
 		expect(findReturn({ type: "candidate", back: "/r/jobs" })).toBe("/c/jobs");
 		expect(findReturn({ type: "recruiter", back: "/c/jobs/so6qEt0" })).toBe("/r/jobs");
 		expect(findReturn({ type: "recruiter", back: null })).toBe("/r/jobs");
+	});
+});
+
+describe("findLanding", () => {
+	it.each([
+		["candidate", "/c/jobs/so6qEt0", "/c/jobs/so6qEt0"],
+		["candidate", "/r/jobs", "/c/jobs"],
+		["recruiter", "/blog/hiring", "/blog/hiring"],
+		["recruiter", null, "/r/jobs"],
+		["staff", "/admin/vault", "/admin/vault"],
+		["staff", "/c/jobs", "/r/jobs"],
+	] as const)("lands a %s from %j on %j", (type, back, landing) => {
+		expect(findLanding({ type, back })).toBe(landing);
 	});
 });
 

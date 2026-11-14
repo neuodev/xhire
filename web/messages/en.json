@@ -2083,6 +2083,25 @@
 		"showPassword": "Show password",
 		"hidePassword": "Hide password",
 		"limited": "Too many tries. Try again in a minute.",
+		"email": "Email",
+		"emailSample": "galal@xhire.net",
+		"password": "Password",
+		"errors": {
+			"email": "Enter a full email, like galal@xhire.net.",
+			"short": "At least 8 characters.",
+			"long": "128 characters at most.",
+			"required": "Enter your password."
+		},
+		"signIn": {
+			"title": "Sign in",
+			"submit": "Sign in",
+			"noAccount": "No account?",
+			"signUp": "Create one",
+			"errors": {
+				"wrong": "Wrong email or password.",
+				"failed": "We couldn't sign you in. Try again."
+			}
+		},
 		"signUp": {
 			"title": "Create an account",
 			"type": "Account type",
@@ -2094,9 +2113,6 @@
 				"recruiter": "Post jobs and hire.",
 				"candidate": "Apply to jobs."
 			},
-			"email": "Email",
-			"emailSample": "galal@xhire.net",
-			"password": "Password",
 			"submit": "Create account",
 			"haveAccount": "Have an account?",
 			"signIn": "Sign in",
@@ -2107,9 +2123,6 @@
 				"action": "Create account"
 			},
 			"errors": {
-				"email": "Enter a full email, like galal@xhire.net.",
-				"short": "At least 8 characters.",
-				"long": "128 characters at most.",
 				"taken": "An account with this email exists.",
 				"failed": "We couldn't send the code. Try again."
 			}
@@ -2608,13 +2621,5 @@
 			"url": "Enter your website's address, like nilelabs.com.",
 			"failed": "We couldn't set up your company. Try again."
 		}
-	},
-	"clerk": {
-		"emailPlaceholder": "ahmed@company.com",
-		"passwordPlaceholder": "••••••••",
-		"firstNamePlaceholder": "Ahmed",
-		"lastNamePlaceholder": "Mahmoud",
-		"usernamePlaceholder": "ahmed",
-		"phonePlaceholder": "+20 100 123 4567"
 	}
 }

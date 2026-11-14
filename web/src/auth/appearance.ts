@@ -35,10 +35,8 @@ export const clerkAppearance = {
 		 */
 		userButtonBox: { flexDirection: "row-reverse" },
 		/**
-		 * Clerk draws these with shades it derives from the colours above, which come out nearly
-		 * invisible on our tokens, and its own selectors outrank plain overrides, hence `!`.
-		 * "Continue with Google" is DESIGN.md's secondary button: the elevated surface with a
-		 * hairline and ink text; the fields, and each box of a verification code, a hairline box.
+		 * Clerk draws its fields in shades it derives from the colours above, nearly invisible on our
+		 * tokens, so each is a hairline box; its own selectors outrank plain overrides, hence `!`.
 		 *
 		 * Clerk's fields take no dir attribute, so they read typed text as dir="auto" does through
 		 * CSS instead (as our own inputs do, see textDirection in components/common/input.tsx):
@@ -47,17 +45,7 @@ export const clerkAppearance = {
 		 * edge; "أحمد" from the right; an empty field follows the page, so its placeholder sits
 		 * where the label does.
 		 */
-		socialButtonsBlockButton:
-			"border! border-hairline! bg-canvas-elevated! shadow-none! hover:bg-hairline-soft!",
-		socialButtonsBlockButtonText: "text-ink!",
 		formFieldInput: "border! border-hairline! shadow-none! [unicode-bidi:plaintext]! text-start!",
-		otpCodeFieldInput: "border! border-hairline! shadow-none! text-ink!",
-		/**
-		 * A verification code is digits, read and typed left to right in every locale: in the
-		 * Arabic page's direction its first box would be the rightmost, so 424242 typed in order
-		 * would fill the boxes right to left.
-		 */
-		otpCodeFieldInputs: "[direction:ltr]",
 		/**
 		 * Clerk's "Secured by clerk" badge (and "Development mode" under it) is English in every
 		 * locale, so it reads left to right: in the Arabic page's direction the logo would come

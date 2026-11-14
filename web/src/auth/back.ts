@@ -1,5 +1,5 @@
 import { route, type StaticRouteName } from "@xhire/common";
-import type { SignUpType } from "@xhire/db/schemas";
+import type { SignUpType, UserType } from "@xhire/db/schemas";
 
 /**
  * The page someone was on before signing in or up, which they come back to after: it rides in
@@ -39,6 +39,17 @@ export function findReturn({ type, back }: { type: SignUpType; back: string | nu
 	if (findPageType(back) === type && back !== null) return back;
 	if (type === "candidate") return route("cJobs");
 	return route("rJobs");
+}
+
+/**
+ * Where an account goes once signed in: back to the page it asked for, unless that is the other
+ * side's, which sends it to its own jobs. Staff go as recruiters, whose side they use.
+ *   ("candidate", "/c/jobs/so6qEt0") → "/c/jobs/so6qEt0";  ("candidate", "/r/jobs") → "/c/jobs"
+ *   ("recruiter", "/blog/hiring")    → "/blog/hiring";     ("staff", "/admin/vault") → "/admin/vault"
+ */
+export function findLanding({ type, back }: { type: UserType; back: string | null }): string {
+	if (back !== null && findPageType(back) === null) return back;
+	return findReturn({ type: type === "candidate" ? "candidate" : "recruiter", back });
 }
 
 /**

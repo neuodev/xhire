@@ -2083,6 +2083,25 @@
 		"showPassword": "إظهار كلمة المرور",
 		"hidePassword": "إخفاء كلمة المرور",
 		"limited": "محاولات كثيرة. حاول مرة أخرى بعد دقيقة.",
+		"email": "الإيميل",
+		"emailSample": "galal@xhire.net",
+		"password": "كلمة المرور",
+		"errors": {
+			"email": "اكتب الإيميل كاملًا، مثل galal@xhire.net.",
+			"short": "8 أحرف على الأقل.",
+			"long": "128 حرفًا على الأكثر.",
+			"required": "اكتب كلمة المرور."
+		},
+		"signIn": {
+			"title": "تسجيل الدخول",
+			"submit": "تسجيل الدخول",
+			"noAccount": "ليس لديّ حساب",
+			"signUp": "إنشاء حساب",
+			"errors": {
+				"wrong": "الإيميل أو كلمة المرور غير صحيحة.",
+				"failed": "لم نتمكن من تسجيل الدخول. حاول مرة أخرى."
+			}
+		},
 		"signUp": {
 			"title": "إنشاء حساب",
 			"type": "نوع الحساب",
@@ -2094,9 +2113,6 @@
 				"recruiter": "لنشر الوظائف والتوظيف.",
 				"candidate": "للتقديم على الوظائف."
 			},
-			"email": "الإيميل",
-			"emailSample": "galal@xhire.net",
-			"password": "كلمة المرور",
 			"submit": "إنشاء حساب",
 			"haveAccount": "لديّ حساب بالفعل",
 			"signIn": "تسجيل الدخول",
@@ -2107,9 +2123,6 @@
 				"action": "إنشاء الحساب"
 			},
 			"errors": {
-				"email": "اكتب الإيميل كاملًا، مثل galal@xhire.net.",
-				"short": "8 أحرف على الأقل.",
-				"long": "128 حرفًا على الأكثر.",
 				"taken": "يوجد حساب بهذا الإيميل.",
 				"failed": "لم نتمكن من إرسال الرمز. حاول مرة أخرى."
 			}
@@ -2608,13 +2621,5 @@
 			"url": "اكتب عنوان موقع الشركة، مثل nilelabs.com.",
 			"failed": "لم نتمكن من تجهيز مساحة الشركة. حاول مرة أخرى."
 		}
-	},
-	"clerk": {
-		"emailPlaceholder": "ahmed@company.com",
-		"passwordPlaceholder": "••••••••",
-		"firstNamePlaceholder": "أحمد",
-		"lastNamePlaceholder": "محمود",
-		"usernamePlaceholder": "ahmed",
-		"phonePlaceholder": "+20 100 123 4567"
 	}
 }
