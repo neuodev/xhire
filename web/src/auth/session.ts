@@ -15,8 +15,14 @@ import { PATH_HEADER } from "@/proxy";
 const SESSION_COOKIE = "session";
 
 /**
- * How long the browser keeps the cookie, in seconds: the most browsers allow, 400 days. The
- * session's own expiry, in D1, decides when it ends.
+ * The device cookie: its value is the browser's token (models/devices.ts), which signing out
+ * keeps, so a browser confirmed once needs no code again.
+ */
+const DEVICE_COOKIE = "device";
+
+/**
+ * How long the browser keeps either cookie, in seconds: the most browsers allow, 400 days, from
+ * the last sign-in. The session's own expiry, in D1, decides when it ends.
  */
 const COOKIE_MAX_AGE_S = msOf("400d") / 1000;
 
@@ -29,16 +35,30 @@ export function serverCookie(maxAge: number) {
 }
 
 /**
- * Signs the user in on this browser, in their organization (null for none): starts their session
- * and sets its cookie. For a server action.
+ * Signs the user in on this browser, in their organization (null for none): starts their session,
+ * confirms the browser for them, and sets both cookies. Every session starts after a proof (an
+ * emailed code, Google, or a browser confirmed before), so it confirms the browser too. For a
+ * server action.
  */
 export async function startSession({
 	userId,
 	orgId,
 }: Pick<Session, "userId" | "orgId">): Promise<void> {
+	const jar = await cookies();
 	const device = describeDevice((await headers()).get("user-agent"));
-	const token = await models.sessions.start({ userId, orgId, device });
-	(await cookies()).set(SESSION_COOKIE, token, serverCookie(COOKIE_MAX_AGE_S));
+	const [sessionToken, deviceToken] = await Promise.all([
+		models.sessions.start({ userId, orgId, device }),
+		models.devices.confirm({ userId, token: jar.get(DEVICE_COOKIE)?.value }),
+	]);
+	jar.set(SESSION_COOKIE, sessionToken, serverCookie(COOKIE_MAX_AGE_S));
+	jar.set(DEVICE_COOKIE, deviceToken, serverCookie(COOKIE_MAX_AGE_S));
+}
+
+/** Whether the user confirmed this browser, so their password alone signs them in here. */
+export async function isConfirmedBrowser(userId: UserId): Promise<boolean> {
+	const token = (await cookies()).get(DEVICE_COOKIE)?.value;
+	if (token === undefined) return false;
+	return models.devices.isConfirmed({ userId, token });
 }
 
 /**

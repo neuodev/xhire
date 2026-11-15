@@ -2180,6 +2180,10 @@
 				"title": "Confirm your email",
 				"sent": "We sent a code to"
 			},
+			"login": {
+				"title": "New browser",
+				"sent": "We sent a code to"
+			},
 			"reset-password": {
 				"title": "Reset password",
 				"sent": "If there's an account, we sent a code to"

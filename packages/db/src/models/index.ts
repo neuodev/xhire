@@ -8,6 +8,7 @@ import { Candidates } from "@/models/candidates";
 import { EmailCodes } from "@/models/codes";
 import { Cvs } from "@/models/cvs";
 import { Dev } from "@/models/dev";
+import { Devices } from "@/models/devices";
 import { Interviews } from "@/models/interviews";
 import { Invitations } from "@/models/invitations";
 import { Jobs } from "@/models/jobs";
@@ -50,6 +51,7 @@ export {
 	Candidates,
 	Cvs,
 	Dev,
+	Devices,
 	EmailCodes,
 	Interviews,
 	Invitations,
@@ -85,6 +87,7 @@ export const models = {
 	candidates: new Candidates(),
 	cvs: new Cvs(),
 	dev: new Dev(),
+	devices: new Devices(),
 	emailCodes: new EmailCodes(),
 	interviews: new Interviews(),
 	invitations: new Invitations(),

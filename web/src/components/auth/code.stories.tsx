@@ -2,7 +2,10 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
 import { CodeForm } from "@/components/auth/code";
 
-/** The emailed code's screen, just sent, with emails of each length, and as a reset shows it. */
+/**
+ * The emailed code's screen, just sent, with emails of each length, and as a new browser and a
+ * reset show it.
+ */
 const meta = {
 	title: "Auth/Code",
 	component: CodeForm,
@@ -31,6 +34,9 @@ type Story = StoryObj<typeof meta>;
 
 /** Just sent: the boxes empty, a new code a minute away. */
 export const Sent: Story = {};
+
+/** A new browser's code, after the password: its own title, the pencil back to sign-in. */
+export const Login: Story = { args: { purpose: "login" } };
 
 /** A reset's code: its own title and line, and no pencil, as the email step stays behind it. */
 export const ResetPassword: Story = { args: { purpose: "reset-password", onBack: undefined } };

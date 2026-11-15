@@ -23,7 +23,9 @@ import { PasswordInput } from "@/components/auth/password";
 import { ForgotPassword, type ResetActions } from "@/components/auth/reset";
 import {
 	type ConfirmAction,
+	type ConfirmResult,
 	type GoogleNotice,
+	type SignInCodePurpose,
 	type SignInForm,
 	type SignInResult,
 	SignInSchema,
@@ -42,18 +44,22 @@ export type SignInFormState = Pick<
 	"state" | "errors" | "submitting" | "set" | "handleSubmit"
 >;
 
+/** Where signing in is: the form, an emailed code, or the reset. */
+type Step = "account" | SignInCodePurpose | "reset";
+
 /**
  * Signing in: with Google, or the email and password, then on to the page they asked for. An
- * account whose email was never verified goes to sign-up's code screen instead, whose pencil comes
- * back here with everything kept; Forgot password? goes to the reset, the email typed kept. The
- * actions come from the page (auth/signin.ts, auth/signup.ts, auth/reset.ts), so stories can stand
- * in for them.
+ * account whose email was never verified, or on a browser it never confirmed, goes to the emailed
+ * code's screen instead, whose pencil comes back here with everything kept; Forgot password? goes
+ * to the reset, the email typed kept. The actions come from the page (auth/signin.ts,
+ * auth/signup.ts, auth/reset.ts), so stories can stand in for them.
  */
 export function SignIn({
 	back,
 	google,
 	signIn,
 	confirmEmail,
+	confirmLogin,
 	reset,
 }: {
 	/** The page they came from (auth/back.ts), which they return to; null for none. */
@@ -62,34 +68,43 @@ export function SignIn({
 	google: GoogleNotice | null;
 	signIn: SignInAction;
 	confirmEmail: ConfirmAction;
+	confirmLogin: ConfirmAction;
 	reset: ResetActions;
 }) {
 	const [account, setAccount] = useState<SignInForm>({ email: "", password: "" });
-	const [step, setStep] = useState<"account" | "code" | "reset">("account");
+	const [step, setStep] = useState<Step>("account");
 	const trip = useLeaveForGoogle();
 	const goToGoogle = () => trip.leave(routeGoogle({ type: null, back }));
 	useGoogleToast({ notice: google, retry: goToGoogle });
 
 	/** Moves to `next`, keeping what was typed for coming back. */
-	function goTo(values: SignInForm, next: "code" | "reset") {
+	function goTo(values: SignInForm, next: Exclude<Step, "account">) {
 		setAccount(values);
 		setStep(next);
 	}
 
-	/** Signing in again sends a new code, while the email is still unverified. */
+	/** Signing in again sends a new code, while the email is unverified or the browser new. */
 	async function resend(): Promise<SignUpResult> {
 		const result = await signIn({ ...account, back });
-		if (result.status === "unverified") return result.sent;
+		if (result.status === "code") return result.sent;
 		if (result.status === "limited") return "limited";
 		throw new Error(`Signing in again came to ${result.status}`);
 	}
 
-	if (step === "code") {
+	/** Checks the code; the right one for a new browser signed them in. */
+	async function confirm(code: string): Promise<ConfirmResult> {
+		if (step === "verify-email") return confirmEmail({ code, back });
+		const result = await confirmLogin({ code, back });
+		if (result.status === "accepted") track("signed-in", {});
+		return result;
+	}
+
+	if (step === "verify-email" || step === "login") {
 		return (
 			<CodeForm
-				purpose="verify-email"
+				purpose={step}
 				email={account.email}
-				confirm={(code) => confirmEmail({ code, back })}
+				confirm={confirm}
 				resend={resend}
 				onBack={() => setStep("account")}
 			/>
@@ -112,7 +127,7 @@ export function SignIn({
 			leaving={trip.leaving}
 			onGoogle={goToGoogle}
 			signIn={signIn}
-			onUnverified={(values) => goTo(values, "code")}
+			onCode={goTo}
 			onForgot={(values) => goTo(values, "reset")}
 		/>
 	);
@@ -129,7 +144,7 @@ function Account({
 	leaving,
 	onGoogle,
 	signIn,
-	onUnverified,
+	onCode,
 	onForgot,
 }: {
 	defaults: SignInForm;
@@ -137,7 +152,8 @@ function Account({
 	leaving: boolean;
 	onGoogle(): void;
 	signIn: SignInAction;
-	onUnverified(values: SignInForm): void;
+	/** A code was emailed for `purpose`; its screen comes next. */
+	onCode(values: SignInForm, purpose: SignInCodePurpose): void;
 	onForgot(values: SignInForm): void;
 }) {
 	const t = useTranslations("auth");
@@ -152,7 +168,7 @@ function Account({
 		const sent = await safe(signIn({ ...values, back }));
 		if (sent.errored()) return void toast.error(t("signIn.errors.failed"));
 		const result = sent.unwrap();
-		if (result.status === "unverified") return onUnverified(values);
+		if (result.status === "code") return onCode(values, result.purpose);
 		if (result.status === "limited") return void toast.error(t("limited"));
 		if (result.status === "signed-in") {
 			track("signed-in", {});
