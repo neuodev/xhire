@@ -28,7 +28,7 @@ export const SlugFieldSchema = z
 /**
  * A post as its editor holds it: its address, its authors (user ids, in the byline's order), and
  * its text in each language it is written in.
- *   { slug: "hiring", authors: ["user_2a…"], texts: { en: { title: "Hiring", … } } } → valid
+ *   { slug: "hiring", authors: ["3f9a…"], texts: { en: { title: "Hiring", … } } } → valid
  *   { …, texts: {} } → languages.none
  */
 export const PostFormSchema = z.strictObject({
@@ -91,8 +91,8 @@ export function liveOf(post: Pick<Post, "slug" | "revisionId" | "publishAt">): L
 /**
  * A post, as its editor opens it: its address, its authors and each language's text, without who
  * saved each draft when.
- *   { slug: "hiring", authors: ["user_2a…"], drafts: { en: { title: "Hiring", …, updatedAt: … } }, … }
- *   → { slug: "hiring", authors: ["user_2a…"], texts: { en: { title: "Hiring", … } } }
+ *   { slug: "hiring", authors: ["3f9a…"], drafts: { en: { title: "Hiring", …, updatedAt: … } }, … }
+ *   → { slug: "hiring", authors: ["3f9a…"], texts: { en: { title: "Hiring", … } } }
  */
 export function toPostForm(post: Post): PostForm {
 	/**

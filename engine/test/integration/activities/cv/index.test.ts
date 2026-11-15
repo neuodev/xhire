@@ -37,9 +37,9 @@ const cv = document("Galal Ahmed\nSenior Backend Engineer at Paymob, 2021 to 202
 describe("readCv", () => {
 	it("fetches the CV from the bucket and reads it", async () => {
 		const bytes = pdf({ pages: [["Galal Ahmed", "Senior Backend Engineer"]] });
-		put("cvs/user_2Z/cv.pdf", bytes);
+		put("cvs/3f9a/cv.pdf", bytes);
 
-		expect(await readCv("cvs/user_2Z/cv.pdf")).toMatchObject({
+		expect(await readCv("cvs/3f9a/cv.pdf")).toMatchObject({
 			text: "Galal Ahmed\nSenior Backend Engineer",
 			pages: 1,
 			bytes: bytes.byteLength,
@@ -47,13 +47,13 @@ describe("readCv", () => {
 	});
 
 	it("reads a CV that cannot be read as null", async () => {
-		put("cvs/user_2Z/broken.pdf", new TextEncoder().encode("%PDF-1.4\nbroken"));
+		put("cvs/3f9a/broken.pdf", new TextEncoder().encode("%PDF-1.4\nbroken"));
 
-		expect(await readCv("cvs/user_2Z/broken.pdf")).toBeNull();
+		expect(await readCv("cvs/3f9a/broken.pdf")).toBeNull();
 	});
 
 	it("fails without retry for a key the bucket does not hold", async () => {
-		const error = await readCv("cvs/user_2Z/gone.pdf").catch((e) => e);
+		const error = await readCv("cvs/3f9a/gone.pdf").catch((e) => e);
 
 		expect(error).toBeInstanceOf(ApplicationFailure);
 		expect(error).toMatchObject({ nonRetryable: true, type: "CvNotFound" });

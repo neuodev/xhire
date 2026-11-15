@@ -33,19 +33,19 @@ afterAll(() => {
 
 describe("getObject", () => {
 	it("reads the object's bytes, its key's slashes kept and its spaces escaped", async () => {
-		put("cvs/user_2Z/a b.pdf", new Uint8Array([37, 80, 68, 70]));
+		put("cvs/3f9a/a b.pdf", new Uint8Array([37, 80, 68, 70]));
 
-		expect(await getObject("cvs/user_2Z/a b.pdf")).toEqual(new Uint8Array([37, 80, 68, 70]));
+		expect(await getObject("cvs/3f9a/a b.pdf")).toEqual(new Uint8Array([37, 80, 68, 70]));
 	});
 
 	it("reads a key the bucket does not hold as null", async () => {
-		expect(await getObject("cvs/user_2Z/gone.pdf")).toBeNull();
+		expect(await getObject("cvs/3f9a/gone.pdf")).toBeNull();
 	});
 
 	it("fails without retry when R2 refuses the request", async () => {
 		fail(403);
 
-		const error = (await safe(getObject("cvs/user_2Z/cv.pdf"))).error();
+		const error = (await safe(getObject("cvs/3f9a/cv.pdf"))).error();
 
 		expect(error).toBeInstanceOf(ApplicationFailure);
 		expect(error).toMatchObject({ nonRetryable: true, type: "R2RequestRejected" });

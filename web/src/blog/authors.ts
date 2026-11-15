@@ -2,7 +2,7 @@
  * A post's byline: who wrote it, as publishing names them (by name only), and how the post's
  * page lists them.
  *
- *   bylineOf(["user_2a", "user_9f"], people) → [{ id: "user_2a", name: "Galal Adel" }, …]
+ *   bylineOf(["3f9a", "9c0d"], people) → [{ id: "3f9a", name: "Galal Adel" }, …]
  *   namesOf(["Galal Adel", "Omar Nabil"], "en") → "Galal Adel and Omar Nabil"
  */
 import type { Locale, UserId } from "@xhire/common";
@@ -21,11 +21,10 @@ export type TeamMember = Someone & { id: UserId; email: string | null };
 export type BylineAuthor = { id: UserId; name: string };
 
 /**
- * The byline the post's authors make, in their order, each by their name. One the provider no
- * longer knows (a deleted account), or who never gave a name, is left out, as nothing would name
- * them.
- *   (["user_2a", "user_gone", "user_9f"], { user_2a: Galal, user_9f: Omar })  → [Galal, Omar]
- *   (["user_2a"], { user_2a: { name: null, … } })                             → []
+ * The byline the post's authors make, in their order, each by their name. A deleted account, or
+ * one with no name, is left out, as nothing would name them.
+ *   (["3f9a", "7d2e", "9c0d"], { 3f9a: Galal, 9c0d: Omar })   → [Galal, Omar]   (7d2e deleted)
+ *   (["3f9a"], { 3f9a: { name: null, … } })                   → []
  */
 export function bylineOf(ids: UserId[], people: Map<UserId, Someone>): BylineAuthor[] {
 	return ids.flatMap((id) => {

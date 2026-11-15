@@ -95,7 +95,7 @@ add_missing() {
 # Every workspace's env file, after the example it is made from on the first run, and which gets
 # any setting added to the example since. Each setting comes from one of three places: its
 # example, which holds the local stack's values (LiveKit's dev keys, r2dev's); the vault, which
-# holds only the keys to outside services (Clerk, Anthropic, …); or this machine, which makes its
+# holds only the keys to outside services (Anthropic, GitHub, …); or this machine, which makes its
 # own secrets below.
 ENV_FILES=(
 	".env:.env.example"
@@ -187,7 +187,7 @@ make_secret .env WAHA_API_KEY
 # The keys to outside services, which only the vault holds: a workspace starts without them but
 # fails where it calls the service, so each one still empty is named here.
 VAULT_KEYS=(
-	"web/.env.development.local:NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY CLERK_SECRET_KEY MANAGEMENT_ORG_ID GITHUB_TOKEN"
+	"web/.env.development.local:GITHUB_TOKEN"
 	"agents/.env:ANTHROPIC_API_KEY ELEVEN_API_KEY OPENAI_API_KEY GEMINI_API_KEY"
 	"engine/.env:CLOUDFLARE_API_TOKEN ANTHROPIC_API_KEY APIFY_TOKEN GITHUB_TOKEN"
 )

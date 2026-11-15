@@ -9,7 +9,7 @@ import { EntryList } from "@/components/vault/entries";
  * value, a long name and a long value cut, a note, an empty value, a secret too short for a hint;
  * then the environment with none. Hovering a row shows its actions; revealing a secret there spins,
  * then fails, as Storybook has no server, and the row says so. Who saved them is a blank avatar, as
- * Storybook has no Clerk to name them. Languages and themes come from the toolbar.
+ * Storybook has no server to name them. Languages and themes come from the toolbar.
  */
 const meta = {
 	title: "Admin/Vault/Entries",
@@ -25,7 +25,7 @@ type Story = StoryObj<typeof meta>;
 const SAVED_AT = 1_794_499_200_000;
 
 /** The admin who saved them. */
-const SAVED_BY = asUserId("user_2Z");
+const SAVED_BY = asUserId("9e3b5d71-2a4c-4e6f-b8d0-1c3e5f7a9b2d");
 
 /** A setting of Production's, for every workspace, as a secret with no note, unless changed. */
 function entryOf(id: string, changes: Partial<VaultEntry>): VaultEntry {
@@ -60,10 +60,10 @@ const ENTRIES: VaultEntry[] = [
 		note: "From DigitalOcean's API settings",
 	}),
 	entryOf("c4d7e1a2-8f3b-4c9e-b5a6-0d2e7f1b9a38", {
-		name: "MANAGEMENT_ORG_ID",
+		name: "NEXT_PUBLIC_MIXPANEL_TOKEN",
 		workspaces: ["web"],
 		kind: "variable",
-		value: "org_3KSWDzb2buc60l303iYqZH37aFd",
+		value: "9c4e2a7b1d3f5e8a0b6c4d2e1f3a5b7c",
 	}),
 	entryOf("1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d", {
 		name: "REDIS_PASSWORD",

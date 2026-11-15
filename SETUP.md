@@ -6,8 +6,8 @@ does with it.
 ## Requirements
 
 Node 24 (`.nvmrc`), pnpm 11 (`corepack enable`), Docker Desktop, running, and Go 1.27 for the
-`temporal` server build. You also need to be a member of our admin organization in Clerk, to
-make a token in the vault.
+`temporal` server build. You also need an Xhire account set as staff (`users.type`), to make a
+token in the vault.
 
 ## First run
 
@@ -88,13 +88,13 @@ The local environment's keys to outside services, by workspace:
 
 | Workspace | Settings                                                         |
 | --------- | ---------------------------------------------------------------- |
-| web       | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `MANAGEMENT_ORG_ID`, `GITHUB_TOKEN` |
+| web       | `GITHUB_TOKEN`                                                   |
 | agents    | `ANTHROPIC_API_KEY`, `ELEVEN_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` |
 | engine    | `CLOUDFLARE_API_TOKEN`, `ANTHROPIC_API_KEY`, `APIFY_TOKEN`, `GITHUB_TOKEN` |
 
 `./start.sh` warns about each one still empty after the pull. A workspace starts without them
-but fails where it calls the service: web without Clerk's keys fails on every page, the agents
-exit on start, the engine's screening fails until its tokens are there.
+but fails where it calls the service: web can't read a submitted repository without its GitHub
+token, the agents exit on start, the engine's screening fails until its tokens are there.
 
 Adding a key for a new service: add it, empty, to the workspace's example (with a comment on
 where it comes from), add its value to the vault's local settings for that workspace, and add it
@@ -104,7 +104,7 @@ to `VAULT_KEYS` in `start.sh` so a missing one is warned about.
 
 A value an env file already holds is yours and stays: the vault fills only settings that are
 missing or empty, and never touches one it does not have. To point a workspace somewhere else
-(another LiveKit, your own Clerk instance), set the value in that workspace's env file.
+(another LiveKit, your own GitHub token), set the value in that workspace's env file.
 
 To take the vault's values over yours:
 

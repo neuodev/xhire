@@ -16,10 +16,10 @@ import {
  * The keys other apps publish to our blog with (blog_tokens): xsocial, or any Micropub client,
  * through web's /micropub. Management makes and revokes them in /admin/blog/tokens; a token is
  * shown once, when it is made, and only its hash is kept. Each acts as the member who made it:
- * whether they are still in management is web's to check, as Clerk knows it.
+ * whether they are still on our staff (users.type) is web's to check.
  *
  *   const { secret } = await blog.createToken({ name: "xsocial", userId })  → "xb_Lr7Wq0aP…"
- *   await blog.publisher(secret)  → { tokenId: "9b1e…", userId: "user_2Z8s…" }
+ *   await blog.publisher(secret)  → { tokenId: "9b1e…", userId: "3f9a…" }
  *   await blog.revokeToken({ id: "9b1e…", userId })
  *   await blog.publisher(secret)  → null
  */
@@ -38,7 +38,7 @@ export class Blog {
 	/**
 	 * Makes a token named for whose or what it is, as the member, and gives it with the token
 	 * itself: the only time that is shown, as only its hash is kept.
-	 *   { name: "  xsocial  ", userId: "user_2Z8s…" }
+	 *   { name: "  xsocial  ", userId: "3f9a…" }
 	 *   → { token: { name: "xsocial", hint: "xb_Lr7Wq0aP", … }, secret: "xb_Lr7Wq0aP…" }
 	 */
 	async createToken({
@@ -102,7 +102,7 @@ export class Blog {
 	/**
 	 * Whom the token acts as, noting that it was used now; null for an unknown or revoked one,
 	 * which is used for nothing.
-	 *   "xb_Lr7Wq0aP…" → { tokenId: "9b1e…", userId: "user_2Z8s…" }
+	 *   "xb_Lr7Wq0aP…" → { tokenId: "9b1e…", userId: "3f9a…" }
 	 *   "xb_nope", a revoked one's → null
 	 */
 	async publisher(token: string): Promise<BlogPublisher | null> {

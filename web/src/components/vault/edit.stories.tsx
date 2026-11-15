@@ -34,9 +34,9 @@ const SECRET: VaultEntry = {
 	value: null,
 	hint: "d242",
 	note: "From DigitalOcean's API settings",
-	createdBy: asUserId("user_2Z"),
+	createdBy: asUserId("9e3b5d71-2a4c-4e6f-b8d0-1c3e5f7a9b2d"),
 	createdAt: SAVED_AT,
-	updatedBy: asUserId("user_2Z"),
+	updatedBy: asUserId("9e3b5d71-2a4c-4e6f-b8d0-1c3e5f7a9b2d"),
 	updatedAt: SAVED_AT,
 };
 
@@ -48,7 +48,11 @@ const WORKSPACES: VaultWorkspace[] = [
 	"infra",
 	"scripts",
 	"web",
-].map((name) => ({ name, createdBy: asUserId("user_2Z"), createdAt: SAVED_AT }));
+].map((name) => ({
+	name,
+	createdBy: asUserId("9e3b5d71-2a4c-4e6f-b8d0-1c3e5f7a9b2d"),
+	createdAt: SAVED_AT,
+}));
 
 /** A secret: its value starts empty, kept when left so. Press the pencil to open it. */
 export const Secret: Story = {

@@ -31,7 +31,7 @@ export type AccountProps = {
 };
 
 /**
- * The account at the sidebar's foot, as Clerk's account button was: a sidebar link's size and
+ * The account at the sidebar's foot, as Linear's is: a sidebar link's size and
  * states, the user's photo then their name. It opens a menu above it: who is signed in, then Sign
  * out, which waits with a spinner and then opens sign-in. A failure keeps the session and says so
  * in a toast that tries again.

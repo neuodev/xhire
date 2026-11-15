@@ -326,12 +326,12 @@ describe("Vault.update", () => {
 	it("sets and clears the note, keeping the value", async () => {
 		const entry = await add();
 		const noted = await vault.update({
-			change: { id: entry.id, note: "  From Clerk's dashboard  " },
+			change: { id: entry.id, note: "  From GitHub's settings  " },
 			key,
 			userId: newUserId(),
 			origin: origin(),
 		});
-		expect(noted).toMatchObject({ note: "From Clerk's dashboard", value: entry.value });
+		expect(noted).toMatchObject({ note: "From GitHub's settings", value: entry.value });
 		const cleared = await vault.update({
 			change: { id: entry.id, note: null },
 			key,

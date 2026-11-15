@@ -32,7 +32,11 @@ const WORKSPACES: VaultWorkspace[] = [
 	"infra",
 	"scripts",
 	"web",
-].map((name) => ({ name, createdBy: asUserId("user_2Z"), createdAt: DECLARED_AT }));
+].map((name) => ({
+	name,
+	createdBy: asUserId("9e3b5d71-2a4c-4e6f-b8d0-1c3e5f7a9b2d"),
+	createdAt: DECLARED_AT,
+}));
 
 /** The Add button, in Production; press it to open the dialog. */
 export const Production: Story = {

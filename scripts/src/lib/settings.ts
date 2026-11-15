@@ -6,12 +6,12 @@
  *
  *   findProblems({
  *     workspace: "containers",
- *     kindBySetting: { CLERK_SECRET_KEY: "secret", APIFY_TOKEN: "secret", GITHUB_TOKEN: "secret" },
+ *     kindBySetting: { REDIS_PASSWORD: "secret", APIFY_TOKEN: "secret", GITHUB_TOKEN: "secret" },
  *     pull: { env: "production", workspace: "containers",
- *       values: { CLERK_SECRET_KEY: "", APIFY_TOKEN: "apify_api_9c…" },
- *       kinds: { CLERK_SECRET_KEY: "secret", APIFY_TOKEN: "variable" } },
+ *       values: { REDIS_PASSWORD: "", APIFY_TOKEN: "apify_api_9c…" },
+ *       kinds: { REDIS_PASSWORD: "secret", APIFY_TOKEN: "variable" } },
  *   })
- *   → ["CLERK_SECRET_KEY is empty in the vault",
+ *   → ["REDIS_PASSWORD is empty in the vault",
  *      "APIFY_TOKEN must be a secret in the vault, not a variable",
  *      "GITHUB_TOKEN is not in the vault's production settings for containers"]
  */
@@ -46,7 +46,7 @@ export function findProblems({
  * What is wrong with one setting, the first of: not pulled at all, empty, or filed as the other
  * kind; null when it can be used.
  *   GITHUB_TOKEN, not pulled          → "GITHUB_TOKEN is not in the vault's production settings for containers"
- *   CLERK_SECRET_KEY, ""              → "CLERK_SECRET_KEY is empty in the vault"
+ *   REDIS_PASSWORD, ""                → "REDIS_PASSWORD is empty in the vault"
  *   APIFY_TOKEN, a variable           → "APIFY_TOKEN must be a secret in the vault, not a variable"
  *   STREAM_SECRET, "9f3a…", a secret  → null
  */

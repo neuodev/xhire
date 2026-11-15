@@ -7,7 +7,7 @@ const applicationId = "0b6f2c9e-1d4a-4c8e-9f3b-5a7d2e1c4b60";
 
 const interviewId = "7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c";
 
-/** A candidate named Galal, as their Clerk account has it. */
+/** A candidate named Galal, as their account has it. */
 const candidate = { name: "Galal" };
 
 /** The call on what every call runs on by default. */

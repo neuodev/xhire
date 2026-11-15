@@ -27,10 +27,10 @@ afterEach(() => {
 
 describe("readEnv", () => {
 	it("reads each setting, skipping comments and blank lines", () => {
-		const text = "# Clerk\nCLERK_SECRET_KEY=sk_test_1\n\nEMPTY=\n";
+		const text = "# GitHub\nGITHUB_TOKEN=github_pat_1\n\nEMPTY=\n";
 		expect(readEnv(text)).toEqual(
 			new Map([
-				["CLERK_SECRET_KEY", "sk_test_1"],
+				["GITHUB_TOKEN", "github_pat_1"],
 				["EMPTY", ""],
 			]),
 		);
@@ -74,8 +74,8 @@ describe("writeEnv", () => {
 	});
 
 	it("keeps blank lines and comments where they are", () => {
-		const text = "# Clerk\nA=1\n\n# LiveKit\nB=2\n";
-		expect(writeEnv(text, new Map([["B", "3"]]))).toBe("# Clerk\nA=1\n\n# LiveKit\nB=3\n");
+		const text = "# GitHub\nA=1\n\n# LiveKit\nB=2\n";
+		expect(writeEnv(text, new Map([["B", "3"]]))).toBe("# GitHub\nA=1\n\n# LiveKit\nB=3\n");
 	});
 
 	it("keeps every = after the first in a value", () => {

@@ -465,7 +465,7 @@ export const storage = {
 		},
 	},
 
-	/** A candidate's CV, in the private bucket: cvs/user_2Z…/3f9a….pdf */
+	/** A candidate's CV, in the private bucket: cvs/3f9a…/8c2e….pdf */
 	cvs: {
 		file: (userId: UserId, id: CvId) => join("cvs", userId, `${id}.pdf`),
 	},
