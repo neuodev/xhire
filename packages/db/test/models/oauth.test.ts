@@ -45,7 +45,7 @@ describe("OAuthSignups", () => {
 		vi.setSystemTime(Date.now() + CODE_LIFETIME_MS);
 		expect(await signups.read(token)).toBeNull();
 		await signups.start({ ...SIGNUP, providerId: "1048" });
-		const kept = await db.selectFrom("oauthSignups").select("providerId").execute();
-		expect(kept.map((row) => row.providerId)).not.toContain("1047");
+		const rows = await db.selectFrom("oauthSignups").select("providerId").execute();
+		expect(rows.map((row) => row.providerId)).not.toContain("1047");
 	});
 });

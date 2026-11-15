@@ -42,11 +42,11 @@ export class Users {
 		password: string;
 		type: SignUpType;
 	}): Promise<Pick<User, "id" | "email"> | null> {
-		const kept = EmailSchema.parse(email);
+		const normalized = EmailSchema.parse(email);
 		const unverified = db
 			.selectFrom("users")
 			.select("id")
-			.where("email", "=", kept)
+			.where("email", "=", normalized)
 			.where("emailVerifiedAt", "is", null);
 
 		const [, registered] = await batch([
@@ -58,7 +58,7 @@ export class Users {
 				.insertInto("users")
 				.values({
 					id: newUserId(),
-					email: kept,
+					email: normalized,
 					password,
 					type: SignUpTypeSchema.parse(type),
 					createdAt: Date.now(),
@@ -193,7 +193,7 @@ export class Users {
 		User,
 		"email" | "firstName" | "lastName"
 	>): Promise<UserId | null> {
-		const kept = EmailSchema.parse(email);
+		const normalized = EmailSchema.parse(email);
 		const now = Date.now();
 		const user = {
 			password: null,
@@ -206,7 +206,7 @@ export class Users {
 		const unverified = db
 			.selectFrom("users")
 			.select("id")
-			.where("email", "=", kept)
+			.where("email", "=", normalized)
 			.where("emailVerifiedAt", "is", null);
 
 		const [, registered] = await batch([
@@ -216,7 +216,7 @@ export class Users {
 				.where("userId", "in", unverified),
 			db
 				.insertInto("users")
-				.values({ id: newUserId(), email: kept, createdAt: now, ...user })
+				.values({ id: newUserId(), email: normalized, createdAt: now, ...user })
 				.onConflict((conflict) =>
 					conflict.column("email").doUpdateSet(user).where("users.emailVerifiedAt", "is", null),
 				)
