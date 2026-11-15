@@ -19,7 +19,8 @@ const DEMO = `${route("home")}#demo`;
 /**
  * DESIGN.md's footer, in two rows. Above, what we are at the start (the logo over our tagline)
  * and the links at the end, in two even columns side by side: the landing page's sections with
- * the way in, and how to reach us. Below, the year at the start and the language at the end. On
+ * the way in, and how to reach us. Below, the year and our privacy policy at the start, and the
+ * language at the end. On
  * phones the brand sits over the columns. Neither the blog nor sign in and sign up is linked
  * here or in the top bar: the blog is reached from search and the sitemap, sign in from the
  * dashboard.
@@ -50,7 +51,12 @@ export async function Footer() {
 					</div>
 				</div>
 				<div className="flex items-center justify-between gap-4 text-body-sm text-mute">
-					<span>{t("footer.rights", { year: new Date().getFullYear() })}</span>
+					<div className="flex items-center gap-6">
+						<span>{t("footer.rights", { year: new Date().getFullYear() })}</span>
+						<Link href={route("privacy")} data-track="privacy" className="hover:text-ink">
+							{t("footer.privacy")}
+						</Link>
+					</div>
 					<Language />
 				</div>
 			</div>

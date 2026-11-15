@@ -180,7 +180,58 @@
 		"call": "Talk to the team",
 		"copy": "Copy the email",
 		"copied": "Email copied.",
-		"rights": "© {year} Xhire. All rights reserved."
+		"rights": "© {year} Xhire. All rights reserved.",
+		"privacy": "Privacy"
+	},
+	"privacy": {
+		"title": "Privacy Policy",
+		"description": "What personal data Xhire collects, how we use and share it, and how to have it deleted.",
+		"effective": "Effective {date}",
+		"intro": {
+			"about": "Xhire screens, tests and interviews job applicants for the companies hiring them. This policy explains what personal data we collect, how we use and share it, and what you can ask of us.",
+			"scope": "It applies to recruiters, candidates and visitors to our website."
+		},
+		"collect": {
+			"title": "What we collect",
+			"lead": "We collect what you give us when you create an account, post a job or apply for one, and what our services record as you use them.",
+			"account": "<b>Account details:</b> your name, email address, password and photo.",
+			"company": "<b>Company details:</b> its name, website and size, and the jobs it posts.",
+			"application": "<b>Application details:</b> your phone number, CV, and LinkedIn and GitHub profiles.",
+			"results": "<b>Hiring results:</b> your assessment work and the video recording of each interview, and the transcripts, reports and scores we produce from them.",
+			"usage": "<b>Usage data:</b> the pages you visit and the actions you take on them, recorded with anything you type hidden.",
+			"profiles": "When you share a LinkedIn or GitHub profile, we read its public content to assess your application."
+		},
+		"use": {
+			"title": "How we use it",
+			"hiring": "We use your data to run each stage of hiring. We analyse applications, conduct and evaluate interviews and assessments, and report the results to the company hiring. Our AI ranks candidates; the company alone decides who to hire.",
+			"other": "We also use it to tell candidates where their applications stand by email or WhatsApp, to keep the service secure and working, and to improve Xhire."
+		},
+		"share": {
+			"title": "Who we share it with",
+			"company": "A candidate's application, results and interview recordings go to the company they applied to. We share data with no other company for its own use, and we never sell it.",
+			"providers": "We rely on service providers for hosting and storage, AI models, email, and analytics. Each receives only the data its service requires and may use it only on our behalf.",
+			"law": "We disclose data to authorities only when the law requires it."
+		},
+		"cookies": {
+			"title": "Cookies",
+			"body": "We use cookies to keep you signed in and to remember your language. Our analytics tool sets its own cookies to measure how the website is used. Signing in requires cookies."
+		},
+		"security": {
+			"title": "Security",
+			"body": "Data is encrypted in transit and at rest. Passwords are stored hashed, never as typed. CVs, interview recordings and reports are never public; only a signed-in account with permission can open them."
+		},
+		"retention": {
+			"title": "Retention",
+			"body": "We keep data for as long as the account it belongs to is open. Once the account closes, or someone asks us to delete their data, we delete it within {days} days."
+		},
+		"rights": {
+			"title": "Your rights",
+			"body": "You can ask for a copy of your data, ask us to correct it, or ask us to delete it. Write to <email></email> with any of these requests, or with questions about this policy."
+		},
+		"changes": {
+			"title": "Changes to this policy",
+			"body": "When we change this policy, we publish the new version on this page and update its effective date."
+		}
 	},
 	"blog": {
 		"title": "Blog",

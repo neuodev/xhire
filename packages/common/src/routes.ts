@@ -40,6 +40,8 @@ export const ROUTES = {
 	blogFeed: "/blog/feed.xml",
 	/** Every public page, for search engines. */
 	sitemap: "/sitemap.xml",
+	/** What we keep about the people who use Xhire, why, and how it is deleted. */
+	privacy: "/privacy",
 	/**
 	 * The recruiter's side, under /r: their organization's jobs, one job, its credit and what it
 	 * spent (billing), and settings. A new job's page saves nothing until something is written
