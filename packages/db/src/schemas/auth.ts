@@ -20,6 +20,11 @@ export const SignUpTypeSchema = z.enum(USER_TYPES).exclude(["staff"]);
 
 export type SignUpType = z.infer<typeof SignUpTypeSchema>;
 
+/** What anyone can sign in with besides a password, each linked in its own column: google_id. */
+export const OAUTH_PROVIDERS = ["google"] as const;
+
+export type OAuthProvider = (typeof OAUTH_PROVIDERS)[number];
+
 /** The longest first or last name, in characters. */
 export const MAX_USER_NAME_LENGTH = 100;
 
@@ -38,6 +43,23 @@ export function buildEmailSchema(params?: { message: string }) {
 
 /** An email as we keep it (buildEmailSchema). */
 export const EmailSchema = buildEmailSchema();
+
+/**
+ * Who a provider signed in from sign-in with an email that has no account yet, kept while they
+ * pick its type (models/oauth.ts): their id there, their email, name and photo's address, and the
+ * page they came from.
+ */
+export const OAuthSignupSchema = z.strictObject({
+	provider: z.enum(OAUTH_PROVIDERS),
+	providerId: z.string(),
+	email: EmailSchema,
+	firstName: z.string().nullable(),
+	lastName: z.string().nullable(),
+	photo: z.string().nullable(),
+	back: z.string().nullable(),
+});
+
+export type OAuthSignup = z.infer<typeof OAuthSignupSchema>;
 
 /**
  * What checking an emailed code came to: accepted, for the user it was sent to; wrong, with

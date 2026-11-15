@@ -26,7 +26,7 @@ export function AuthCard({
 }) {
 	return (
 		<div className="flex w-full max-w-[360px] flex-col items-center gap-4">
-			<header className="flex flex-col gap-1 text-center">
+			<header className="flex max-w-full flex-col gap-1 text-center">
 				<h1 className="text-title text-ink">{title}</h1>
 				<Description text={description} />
 			</header>
@@ -36,10 +36,13 @@ export function AuthCard({
 	);
 }
 
-/** The line under the title, in grey; nothing for a screen without one. */
+/**
+ * The line under the title, in grey, broken anywhere when one word is wider than the card (a
+ * long email); nothing for a screen without one.
+ */
 function Description({ text }: { text: string | undefined }) {
 	if (text === undefined) return null;
-	return <p className="text-menu text-tertiary">{text}</p>;
+	return <p className="text-menu text-tertiary wrap-anywhere">{text}</p>;
 }
 
 /** Under the card, a line and its link to the other page: "No account? Create one". */

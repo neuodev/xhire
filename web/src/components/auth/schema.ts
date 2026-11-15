@@ -62,6 +62,31 @@ export type SignInResult =
 	| { status: "unverified"; sent: CodeSend }
 	| { status: "wrong" | "limited" };
 
+/**
+ * What signing in with Google came to when it signed no one in, as sign-in's and sign-up's
+ * ?google= (auth/google.ts): sign-up's other type has the email, said under sign-up's title; the
+ * trip expired, Google has not verified the email, Google or we failed, or too many tries, each
+ * its toast.
+ */
+const GoogleNoticeSchema = z.enum(["taken", "expired", "unverified", "failed", "limited"]);
+
+export type GoogleNotice = z.infer<typeof GoogleNoticeSchema>;
+
+/** A page's ?google=; null for none, or anything but a notice. */
+export function readGoogleNotice(value: unknown): GoogleNotice | null {
+	const notice = GoogleNoticeSchema.safeParse(value);
+	return notice.success ? notice.data : null;
+}
+
+/** The account's type, as asked after Google (auth/signup.ts, signUpWithGoogle). */
+export const GoogleSignupSchema = z.strictObject({ type: SignUpTypeSchema });
+
+/**
+ * What making the account asked after Google came to, and the page to go on to: created, then
+ * onboarding; or expired, past 10 minutes, then sign-in saying so.
+ */
+export type GoogleSignupResult = { status: "created" | "expired"; next: string };
+
 /** A code as typed, all six digits: "048213". */
 export const CodeSchema = z.string().regex(new RegExp(`^\\d{${CODE_DIGITS}}$`));
 

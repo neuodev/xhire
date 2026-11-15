@@ -5,18 +5,22 @@ import { hashPassword, models } from "@xhire/db/worker";
 
 import { findReturn, readBack, routeBack } from "@/auth/back";
 import { checkCode, sendCode } from "@/auth/codes";
+import { createGoogleAccount } from "@/auth/google";
 import { withinLimits } from "@/auth/limit";
 import { startSession } from "@/auth/session";
 import {
 	type ConfirmResult,
 	ConfirmSchema,
+	type GoogleSignupResult,
+	GoogleSignupSchema,
 	type SignUpResult,
 	SignUpSchema,
 } from "@/components/auth/schema";
 
 /**
- * Signing up: the account, then the code emailed to confirm it. Every export of a "use server"
- * file is a public endpoint, so each parses what it is sent, and nothing else is exported.
+ * Signing up: the account, then the code emailed to confirm it, or, after Google, its type. Every
+ * export of a "use server" file is a public endpoint, so each parses what it is sent, and nothing
+ * else is exported.
  */
 
 /**
@@ -53,4 +57,13 @@ export async function confirmEmail(input: unknown): Promise<ConfirmResult> {
 	const back = findReturn({ type, back: readBack(values.back) });
 	const onboarding = type === "candidate" ? "cOnboarding" : "rOnboarding";
 	return { status: "accepted", next: routeBack(onboarding, back) };
+}
+
+/**
+ * Makes the account Google's sign-in left to make, with no account for its email, as the type
+ * picked after it (auth/google.ts): onboarding next, or sign-in when it expired.
+ */
+export async function signUpWithGoogle(input: unknown): Promise<GoogleSignupResult> {
+	const values = GoogleSignupSchema.parse(input);
+	return createGoogleAccount(values.type);
 }

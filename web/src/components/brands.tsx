@@ -1,12 +1,14 @@
 import Image from "next/image";
 
 import github from "@/components/brands/github.svg";
+import google from "@/components/brands/google.svg";
 import linkedin from "@/components/brands/linkedin.svg";
 import { Masked } from "@/components/common/mask";
 
 /**
- * The brand marks the app names (the landing page's scenes, an applicant's links), from
- * simple-icons (CC0), as files in brands/.
+ * The brand marks the app names (the landing page's scenes, an applicant's links, Continue with
+ * Google), as files in brands/: GitHub's and LinkedIn's from simple-icons (CC0), Google's from its
+ * sign-in branding.
  */
 
 /**
@@ -24,4 +26,9 @@ export function LinkedIn({ className, mono }: { className?: string; mono?: boole
  */
 export function GitHub({ className }: { className?: string }) {
 	return <Masked src={github} className={className} />;
+}
+
+/** Google's "G" in its own four colours, as its sign-in branding asks, the same on every background. */
+export function Google({ className }: { className?: string }) {
+	return <Image src={google} alt="" className={className} />;
 }

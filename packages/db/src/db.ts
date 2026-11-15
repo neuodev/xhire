@@ -1075,6 +1075,27 @@ export type Tables = {
 		/** When it was sent, in milliseconds. */
 		createdAt: number;
 	};
+	/** Who a provider signed in with no account yet, while they pick its type (0072_oauth_signups.sql). */
+	oauthSignups: {
+		/** The cookie's SHA-256, in hex: all that is kept of it. */
+		tokenHash: string;
+		/** "google". */
+		provider: string;
+		/** The provider's id for them: "1047…". */
+		providerId: string;
+		/** As the provider gave it: "galal@xhire.net". */
+		email: string;
+		firstName: string | null;
+		lastName: string | null;
+		/** Their photo's address at the provider; null for none. */
+		photo: string | null;
+		/** The page they came from: "/c/jobs/so6qEt0"; null for none. */
+		back: string | null;
+		/** When it stops working, in milliseconds. */
+		expiresAt: number;
+		/** When it was kept, in milliseconds. */
+		createdAt: number;
+	};
 	/** The companies that hire, each its recruiters' workspace (0071_organizations.sql). */
 	organizations: {
 		/** A UUID. */

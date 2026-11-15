@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 import type { SignInForm } from "@/components/auth/schema";
 import { SignInCard, type SignInFormState } from "@/components/auth/signin";
+import { ToastAction } from "@/components/common/toaster";
 
 /** A toast that stays on screen, as a story shows it. */
 const KEPT = { duration: Number.POSITIVE_INFINITY };
@@ -44,6 +45,35 @@ function Answer({ message }: { message: AnswerKey }) {
 	return null;
 }
 
+/** Why Google's return signed no one in, as the keys of its copy (auth.google.*). */
+type GoogleKey = "expired" | "unverified" | "failed";
+
+/** Google's return, as the page shows it: a toast with Try again, kept on screen. */
+function GoogleAnswer({ message }: { message: GoogleKey }) {
+	const t = useTranslations("auth.google");
+	useEffect(() => {
+		const action = (
+			<ToastAction track="retry-google" onClick={() => {}}>
+				{t("retry")}
+			</ToastAction>
+		);
+		toast.error(t(message), { ...KEPT, action });
+	}, [t, message]);
+	return null;
+}
+
+/** A story's decorators that show Google's return beside the card. */
+function withGoogleAnswer(message: GoogleKey): Story["decorators"] {
+	return [
+		(Story) => (
+			<>
+				<Story />
+				<GoogleAnswer message={message} />
+			</>
+		),
+	];
+}
+
 /** A story's decorators that show the server's answer beside the card. */
 function withAnswer(message: AnswerKey): Story["decorators"] {
 	return [
@@ -64,6 +94,8 @@ const meta = {
 		form: buildForm({ state: { email: "", password: "" } }),
 		marked: false,
 		back: null,
+		leaving: false,
+		onGoogle: () => {},
 		onForgot: () => {},
 	},
 	decorators: [
@@ -116,3 +148,15 @@ export const Failing: Story = {
 	args: { form: buildForm({ state: TYPED }) },
 	decorators: withAnswer("signIn.errors.failed"),
 };
+
+/** Continue with Google pressed: busy until Google's page opens. */
+export const LeavingForGoogle: Story = { args: { leaving: true } };
+
+/** Back from Google, which or we failed: the toast, whose Try again goes to Google again. */
+export const GoogleFailed: Story = { decorators: withGoogleAnswer("failed") };
+
+/** Back from Google after 10 minutes, or a newer trip in another tab: the toast, with Try again. */
+export const GoogleExpired: Story = { decorators: withGoogleAnswer("expired") };
+
+/** Back from Google with an email it has not verified: the toast; Try again picks another account. */
+export const GoogleUnverified: Story = { decorators: withGoogleAnswer("unverified") };

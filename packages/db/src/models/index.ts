@@ -14,6 +14,7 @@ import { Jobs } from "@/models/jobs";
 import { Linkedin } from "@/models/linkedin";
 import { Locations } from "@/models/locations";
 import { Members } from "@/models/members";
+import { OAuthSignups } from "@/models/oauth";
 import { Organizations } from "@/models/organizations";
 import { Playground } from "@/models/playground";
 import { Posts } from "@/models/posts";
@@ -56,6 +57,7 @@ export {
 	Linkedin,
 	Locations,
 	Members,
+	OAuthSignups,
 	Organizations,
 	Playground,
 	Posts,
@@ -91,6 +93,7 @@ export const models = {
 	playground: new Playground(),
 	locations: new Locations(),
 	members: new Members(),
+	oauthSignups: new OAuthSignups(),
 	organizations: new Organizations(),
 	posts: new Posts(),
 	questions: new Questions(),

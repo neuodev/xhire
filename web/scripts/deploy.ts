@@ -51,12 +51,14 @@ import { z } from "zod";
  */
 const SETTINGS: Record<string, VaultKind> = {
 	NEXT_PUBLIC_MIXPANEL_TOKEN: "variable",
+	GOOGLE_CLIENT_ID: "variable",
 	LIVEKIT_API_KEY: "secret",
 	LIVEKIT_API_SECRET: "secret",
 	TEMPORAL_API_KEY: "secret",
 	CODEC_SECRET: "secret",
 	STREAM_SECRET: "secret",
 	GITHUB_TOKEN: "secret",
+	GOOGLE_CLIENT_SECRET: "secret",
 };
 
 /**

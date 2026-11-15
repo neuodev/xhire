@@ -151,8 +151,84 @@ describe("Users.findVerified", () => {
 
 		expect(await users.findVerified(" Hany.Reset@Xhire.net")).toBeNull();
 		await users.verifyEmail(user.id);
-		expect(await users.findVerified(" Hany.Reset@Xhire.net")).toEqual(user);
+		expect(await users.findVerified(" Hany.Reset@Xhire.net")).toEqual({
+			...user,
+			type: "recruiter",
+		});
 		expect(await users.findVerified("nobody.reset@xhire.net")).toBeNull();
+	});
+});
+
+describe("Users.findByProvider and linkProvider", () => {
+	it("finds the user a Google account is linked to, and none before", async () => {
+		const id = await newUser({ email: "omar.google@xhire.net", type: "recruiter" });
+		const account = { provider: "google", id: "1047-omar" } as const;
+
+		expect(await users.findByProvider(account)).toBeNull();
+		await users.linkProvider({ ...account, userId: id });
+		expect(await users.findByProvider(account)).toEqual({ id, type: "recruiter" });
+	});
+});
+
+describe("Users.registerWithProvider", () => {
+	/** A Google account signing up as a candidate, with `email`. */
+	const signUp = (email: string, id = "1047") =>
+		users.registerWithProvider({
+			provider: "google",
+			id,
+			email,
+			type: "candidate",
+			firstName: "Ahmed",
+			lastName: null,
+		});
+
+	it("signs up the email verified, named and linked, with no password", async () => {
+		const userId = await signUp(" Ahmed.Google@Xhire.net", "1047-ahmed");
+
+		if (userId === null) throw new Error("The sign-up was refused");
+		expect(await users.byId(userId)).toMatchObject({
+			email: "ahmed.google@xhire.net",
+			type: "candidate",
+			firstName: "Ahmed",
+			lastName: null,
+		});
+		expect(await readSignUp(userId)).toEqual({
+			password: null,
+			type: "candidate",
+			emailVerifiedAt: expect.any(Number),
+		});
+		expect(await users.findByProvider({ provider: "google", id: "1047-ahmed" })).toEqual({
+			id: userId,
+			type: "candidate",
+		});
+	});
+
+	it("takes over an unverified sign-up, clearing its password and deleting its code", async () => {
+		const email = "mostafa.google@xhire.net";
+		const pending = await users.register({ email, password: "pbkdf2$1$a$b", type: "recruiter" });
+		if (pending === null) throw new Error("The sign-up was refused");
+		const verify = await codes.start({ userId: pending.id, purpose: "verify-email" });
+		if (verify === null) throw new Error("The code did not start");
+
+		expect(await signUp(email, "1047-mostafa")).toBe(pending.id);
+		expect(await readSignUp(pending.id)).toEqual({
+			password: null,
+			type: "candidate",
+			emailVerifiedAt: expect.any(Number),
+		});
+		await expect(
+			codes.check({ id: verify.id, purpose: "verify-email", code: verify.code }),
+		).resolves.toEqual({ status: "expired" });
+	});
+
+	it("gives null for a verified email, which is taken", async () => {
+		const email = "hassan.google@xhire.net";
+		const user = await users.register({ email, password: "pbkdf2$1$a$b", type: "recruiter" });
+		if (user === null) throw new Error("The sign-up was refused");
+		await users.verifyEmail(user.id);
+
+		expect(await signUp(email, "1047-hassan")).toBeNull();
+		expect(await readSignUp(user.id)).toMatchObject({ password: "pbkdf2$1$a$b" });
 	});
 });
 

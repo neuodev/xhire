@@ -12,10 +12,18 @@ import { AuthButton, AuthCard, AuthFoot, AuthLink } from "@/components/auth/card
 import { CodeForm } from "@/components/auth/code";
 import { EmailField } from "@/components/auth/email";
 import { useFieldError } from "@/components/auth/errors";
+import {
+	GoogleButton,
+	Or,
+	routeGoogle,
+	useGoogleToast,
+	useLeaveForGoogle,
+} from "@/components/auth/google";
 import { PasswordInput } from "@/components/auth/password";
 import { ForgotPassword, type ResetActions } from "@/components/auth/reset";
 import {
 	type ConfirmAction,
+	type GoogleNotice,
 	type SignInForm,
 	type SignInResult,
 	SignInSchema,
@@ -35,25 +43,32 @@ export type SignInFormState = Pick<
 >;
 
 /**
- * Signing in: the email and password, then on to the page they asked for. An account whose email
- * was never verified goes to sign-up's code screen instead, whose pencil comes back here with
- * everything kept; Forgot password? goes to the reset, the email typed kept. The actions come from
- * the page (auth/signin.ts, auth/signup.ts, auth/reset.ts), so stories can stand in for them.
+ * Signing in: with Google, or the email and password, then on to the page they asked for. An
+ * account whose email was never verified goes to sign-up's code screen instead, whose pencil comes
+ * back here with everything kept; Forgot password? goes to the reset, the email typed kept. The
+ * actions come from the page (auth/signin.ts, auth/signup.ts, auth/reset.ts), so stories can stand
+ * in for them.
  */
 export function SignIn({
 	back,
+	google,
 	signIn,
 	confirmEmail,
 	reset,
 }: {
 	/** The page they came from (auth/back.ts), which they return to; null for none. */
 	back: string | null;
+	/** What Google's return came to, when it signed no one in (?google=). */
+	google: GoogleNotice | null;
 	signIn: SignInAction;
 	confirmEmail: ConfirmAction;
 	reset: ResetActions;
 }) {
 	const [account, setAccount] = useState<SignInForm>({ email: "", password: "" });
 	const [step, setStep] = useState<"account" | "code" | "reset">("account");
+	const trip = useLeaveForGoogle();
+	const goToGoogle = () => trip.leave(routeGoogle({ type: null, back }));
+	useGoogleToast({ notice: google, retry: goToGoogle });
 
 	/** Moves to `next`, keeping what was typed for coming back. */
 	function goTo(values: SignInForm, next: "code" | "reset") {
@@ -94,6 +109,8 @@ export function SignIn({
 		<Account
 			defaults={account}
 			back={back}
+			leaving={trip.leaving}
+			onGoogle={goToGoogle}
 			signIn={signIn}
 			onUnverified={(values) => goTo(values, "code")}
 			onForgot={(values) => goTo(values, "reset")}
@@ -109,12 +126,16 @@ export function SignIn({
 function Account({
 	defaults,
 	back,
+	leaving,
+	onGoogle,
 	signIn,
 	onUnverified,
 	onForgot,
 }: {
 	defaults: SignInForm;
 	back: string | null;
+	leaving: boolean;
+	onGoogle(): void;
 	signIn: SignInAction;
 	onUnverified(values: SignInForm): void;
 	onForgot(values: SignInForm): void;
@@ -142,16 +163,25 @@ function Account({
 	}
 
 	return (
-		<SignInCard form={form} marked={marked} back={back} onForgot={() => onForgot(form.state)} />
+		<SignInCard
+			form={form}
+			marked={marked}
+			back={back}
+			leaving={leaving}
+			onGoogle={onGoogle}
+			onForgot={() => onForgot(form.state)}
+		/>
 	);
 }
 
 /**
- * The email and password's card, drawn from the form it is handed, so a story can draw each state
- * as it is: its values, each field's error, the fields marked, and the button busy.
+ * The sign-in card, drawn from the form it is handed, so a story can draw each state as it is: its
+ * values, each field's error, the fields marked, and either button busy.
  *
  *                Sign in
  *   ╭──────────────────────────────────────╮
+ *   │ (     G  Continue with Google      ) │
+ *   │ ──────────────── or ──────────────── │
  *   │ Email                                │
  *   │ [galal@xhire.net                  ]  │
  *   │ Password            Forgot password? │
@@ -164,12 +194,17 @@ export function SignInCard({
 	form,
 	marked,
 	back,
+	leaving,
+	onGoogle,
 	onForgot,
 }: {
 	form: SignInFormState;
 	/** Both fields marked, as the server turned them down. */
 	marked: boolean;
 	back: string | null;
+	/** Leaving for Google, after Continue with Google. */
+	leaving: boolean;
+	onGoogle(): void;
 	onForgot(): void;
 }) {
 	const t = useTranslations("auth");
@@ -182,6 +217,8 @@ export function SignInCard({
 	return (
 		<AuthCard title={t("signIn.title")} foot={<SignUpInstead href={routeBack("signUp", back)} />}>
 			<form onSubmit={form.handleSubmit} noValidate className="flex flex-col gap-3">
+				<GoogleButton busy={leaving} onClick={onGoogle} />
+				<Or />
 				<EmailField
 					value={form.state.email}
 					error={form.errors.email}
