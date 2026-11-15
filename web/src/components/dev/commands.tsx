@@ -3,10 +3,9 @@
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { Dialog } from "@base-ui/react/dialog";
-import { route, safe } from "@xhire/common";
+import { route } from "@xhire/common";
 import type { User } from "@xhire/db/schemas";
 import { Search } from "lucide-react";
-import { unstable_rethrow } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
 	createContext,
@@ -20,7 +19,6 @@ import {
 import { toast } from "sonner";
 
 import { signOut } from "@/auth/actions";
-import { openSignIn } from "@/auth/signout";
 import { browserStorage } from "@/browser/storage";
 import { Button } from "@/components/common/button";
 import { dialogBackdrop, dialogPopup } from "@/components/common/dialog";
@@ -30,6 +28,7 @@ import { Spinner } from "@/components/common/spinner";
 import { useLatest } from "@/hooks/latest";
 import { setLocale } from "@/i18n/actions";
 import { locales } from "@/i18n/config";
+import { isNavigation } from "@/navigation";
 import { listAccounts, signInAs } from "@/server/accounts";
 import { themes } from "@/theme/config";
 import { switchTheme } from "@/theme/switch";
@@ -238,14 +237,6 @@ function useStarred(): { starred: ReadonlySet<string>; toggle(id: string): void 
 }
 
 /**
- * Whether an error is Next's own way of navigating (a redirect, notFound), which unstable_rethrow
- * throws again, rather than a failure, which it lets pass.
- */
-function isNavigation(error: unknown): boolean {
-	return safe(() => unstable_rethrow(error)).errored();
-}
-
-/**
  * Why a command failed, as its error says it; null for a throw that is no Error, which says nothing:
  *   new Error("No planned interview") → "No planned interview";  "oops" → null
  */
@@ -284,7 +275,7 @@ function useGlobalCommands(): Command[] {
 			id: "sign-out",
 			section: "account",
 			label: t("commands.signOut"),
-			run: () => signOut().then(openSignIn),
+			run: signOut,
 		},
 	];
 }
