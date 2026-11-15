@@ -11,8 +11,8 @@ import { appOrigin } from "@/server/links";
 export const dynamic = "force-dynamic";
 
 /**
- * Our public pages, for search engines: the landing page, the blog, and each public post, as of
- * its last update. The blog changes when its newest post does.
+ * Our public pages, for search engines: the landing page, the privacy policy, the blog, and each
+ * public post, as of its last update. The blog changes when its newest post does.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 	const origin = appOrigin();
@@ -23,6 +23,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
 	return [
 		{ url: route("home", {}, { origin }) },
+		{ url: route("privacy", {}, { origin }) },
 		blog,
 		...posts.map((post) => ({
 			url: route("blogPost", { slug: post.slug }, { origin }),
