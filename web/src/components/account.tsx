@@ -7,12 +7,12 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { openSignIn } from "@/auth/signout";
 import { Avatar } from "@/components/applicants/avatar";
 import { displayName, type Person } from "@/components/applicants/person";
 import { fittedPopup, menuItem, menuList } from "@/components/common/select";
 import { Spinner } from "@/components/common/spinner";
 import { ToastAction } from "@/components/common/toaster";
+import { isNavigation } from "@/navigation";
 
 /** The id of the toast a failed sign-out shows, so there is one at a time, gone once tried again. */
 const FAILED_TOAST_ID = "sign-out-failed";
@@ -47,12 +47,15 @@ export function AccountMenu({ person, signOut, defaultOpen = false }: AccountPro
 	const t = useTranslations("account");
 	const [busy, setBusy] = useState(false);
 
-	/** Signs out, then opens sign-in; the spinner stays until the page goes. */
+	/**
+	 * Signs out, which opens sign-in (auth/actions.ts); the spinner stays until the page goes, and
+	 * only a failure of the sign-out itself is told.
+	 */
 	async function leave() {
 		toast.dismiss(FAILED_TOAST_ID);
 		setBusy(true);
 		const done = await safe(signOut());
-		if (done.succeeded()) return openSignIn();
+		if (done.succeeded() || isNavigation(done.error())) return;
 		setBusy(false);
 		const retryButton = (
 			<ToastAction track="retry-sign-out" onClick={leave}>
