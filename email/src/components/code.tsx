@@ -41,15 +41,17 @@ export function codeSubject(purpose: EmailCodePurpose): Template<CodeProps>["sub
 
 /**
  * The code, large and in monospace, in two groups of three: "048 213". The gap is padding, not a
- * space, so a double-click selects all six digits as one word. It is on the left in Arabic too, as
- * digits always run left to right.
+ * space, so a double-click selects all six digits as one word. It lines up with the text, on the
+ * right in Arabic, while its run stays left to right, so the groups never swap.
  */
 function Digits({ code }: { code: string }) {
 	const half = code.length / 2;
 	return (
 		<Text className="my-6 font-mono text-heading-lg text-ink">
-			<span>{code.slice(0, half)}</span>
-			<span className="pl-3">{code.slice(half)}</span>
+			<span dir="ltr" className="inline-block">
+				<span>{code.slice(0, half)}</span>
+				<span className="pl-3">{code.slice(half)}</span>
+			</span>
 		</Text>
 	);
 }

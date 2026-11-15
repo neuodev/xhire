@@ -26,6 +26,11 @@ describe("a code email", () => {
 		expect(text).toContain("048213");
 	});
 
+	it("keeps the code's run left to right, so its groups never swap in Arabic", async () => {
+		const { html } = await renderEmail({ ...SAMPLES["auth-verify-email"], locale: "ar" });
+		expect(html).toMatch(/<span dir="ltr" style="[^"]*display:inline-block[^"]*"><span>048</);
+	});
+
 	it("names no application in the footer, as it is about the account", async () => {
 		const { text } = await renderEmail(SAMPLES["auth-verify-email"]);
 		expect(text).not.toContain("applied to");
