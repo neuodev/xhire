@@ -1,4 +1,4 @@
-import { CODE_DIGITS } from "@xhire/common";
+import { CODE_DIGITS, type EmailCodePurpose } from "@xhire/common";
 import { buildEmailSchema, SignUpTypeSchema } from "@xhire/db/schemas";
 import { z } from "zod";
 
@@ -54,13 +54,17 @@ export const SignInSchema = z.strictObject({
 export type SignInForm = z.input<typeof SignInSchema>;
 
 /**
- * What signing in came to: signed in, with the page to go on to; a code sent, as the email was
- * never verified; or wrong or limited. A wrong email and a wrong password are the same answer.
+ * What signing in came to: signed in, with the page to go on to; a code sent, to verify an email
+ * never verified or to confirm a new browser; or wrong or limited. A wrong email and a wrong
+ * password are the same answer.
  */
 export type SignInResult =
 	| { status: "signed-in"; next: string }
-	| { status: "unverified"; sent: CodeSend }
+	| { status: "code"; purpose: SignInCodePurpose; sent: CodeSend }
 	| { status: "wrong" | "limited" };
+
+/** What a code signing in sends is for. */
+export type SignInCodePurpose = Exclude<EmailCodePurpose, "reset-password">;
 
 /**
  * What signing in with Google came to when it signed no one in, as sign-in's and sign-up's
@@ -96,7 +100,7 @@ export const ConfirmSchema = z.strictObject({ code: CodeSchema, back: z.string()
 /** What confirming a code came to: accepted, with the page to go on to, or wrong or expired. */
 export type ConfirmResult = { status: "accepted"; next: string } | { status: "wrong" | "expired" };
 
-/** A confirm action, as a page hands it down (auth/signup.ts, auth/reset.ts). */
+/** A confirm action, as a page hands it down (auth/signup.ts, auth/signin.ts, auth/reset.ts). */
 export type ConfirmAction = (input: z.input<typeof ConfirmSchema>) => Promise<ConfirmResult>;
 
 /** The email a reset code goes to, as signing up's. */

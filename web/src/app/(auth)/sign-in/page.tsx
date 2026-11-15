@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { findLanding, readBack } from "@/auth/back";
 import { askReset, confirmReset } from "@/auth/reset";
 import { auth } from "@/auth/session";
-import { signIn } from "@/auth/signin";
+import { confirmLogin, signIn } from "@/auth/signin";
 import { confirmEmail } from "@/auth/signup";
 import { readGoogleNotice } from "@/components/auth/schema";
 import { SignIn } from "@/components/auth/signin";
@@ -30,6 +30,7 @@ export default async function SignInPage({
 			google={readGoogleNotice(query.google)}
 			signIn={signIn}
 			confirmEmail={confirmEmail}
+			confirmLogin={confirmLogin}
 			reset={{ ask: askReset, confirm: confirmReset }}
 		/>
 	);

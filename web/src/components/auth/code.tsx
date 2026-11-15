@@ -46,7 +46,7 @@ export function CodeForm({
 	resend,
 	onBack,
 }: {
-	purpose: Exclude<EmailCodePurpose, "login">;
+	purpose: EmailCodePurpose;
 	email: string;
 	confirm(code: string): Promise<ConfirmResult>;
 	resend(): Promise<SignUpResult>;
