@@ -1,11 +1,11 @@
 /**
- * The agent's applicants tools (src/agent/tools/applicants.ts) on a database in memory, with
- * Clerk's API faked at fetch: a job's applicants listed by stage, filtered, searched by name and
+ * The agent's applicants tools (src/agent/tools/applicants.ts) on a database in memory, the
+ * candidates' accounts in it: a job's applicants listed by stage, filtered, searched by name and
  * counted per stage, as the applicants' page reads them, one read in full, and one application
  * read stage by stage, as its page's tabs show it, only inside the session's organisation.
  */
 import { session } from "@test/agent";
-import { applicant, application, memoryDb } from "@test/db";
+import { applicant, application, candidateOf, deleteAccount, memoryDb } from "@test/db";
 import {
 	type ApplicationId,
 	type LocationId,
@@ -16,11 +16,10 @@ import {
 	newJobId,
 	newNoteId,
 	newSectionId,
-	type UserId,
 } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { times } from "remeda";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import {
 	getApplicant,
@@ -35,24 +34,18 @@ beforeAll(() => {
 	memoryDb();
 });
 
-beforeEach(() => {
-	vi.stubEnv("CLERK_SECRET_KEY", "sk_test");
-});
-
-afterEach(() => {
-	vi.restoreAllMocks();
-	vi.unstubAllEnvs();
-});
-
 /** How many applicants a page of list-applicants holds. */
 const PAGE = 20;
 
 /** No one at any stage: what counts read before any applicant matches. */
 const NO_COUNTS = { analysis: 0, screening: 0, assessment: 0, technical: 0 };
 
-/** An applicant to a job, and a session in the job's organisation, in `locale`. */
+/** Galal Ahmed's application to a job, and a session in the job's organisation, in `locale`. */
 async function applied(locale: "ar" | "en" = "en") {
-	const applicationId = await application({ linkedin: "galal-ahmed" });
+	const applicationId = await application({
+		linkedin: "galal-ahmed",
+		name: { firstName: "Galal", lastName: "Ahmed" },
+	});
 	const found = await models.applications.byId(applicationId);
 	if (found === null) throw new Error("the application should exist");
 	const job = await models.jobs.readJob(found.jobId);
@@ -76,28 +69,6 @@ async function inviting(applicationId: ApplicationId): Promise<void> {
 	await models.applications.saveProgress(applicationId, { stage: "screening", state: "inviting" });
 }
 
-/** A Clerk user as its API sends them: Galal Ahmed, by this id. */
-function galal(userId: UserId) {
-	return {
-		id: userId,
-		first_name: "Galal",
-		last_name: "Ahmed",
-		primary_email_address_id: "idn_1",
-		email_addresses: [{ id: "idn_1", email_address: "galal@example.com" }],
-	};
-}
-
-/**
- * Clerk answering with these users, by their ids: a fresh response every request, as a body is
- * read once, and every search finding `found` (no one unless given).
- */
-function clerkKnows(userIds: readonly UserId[], found: readonly UserId[] = []) {
-	return vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
-		if (String(url).includes("query=")) return Response.json(found.map((id) => ({ id })));
-		return Response.json(userIds.map(galal));
-	});
-}
-
 /** The application ids a listing holds, in its order. */
 function idsOf(listed: { applicants: readonly { applicationId: ApplicationId }[] }) {
 	return listed.applicants.map((one) => one.applicationId);
@@ -105,8 +76,8 @@ function idsOf(listed: { applicants: readonly { applicationId: ApplicationId }[]
 
 describe("list-applicants", () => {
 	it("lists a job's applicants with their names, how far each got, and how many at each stage", async () => {
-		const { context, jobId, applicationId, userId } = await applied();
-		const fetch = clerkKnows([userId]);
+		const { context, jobId, applicationId } = await applied();
+		const candidate = await candidateOf(applicationId);
 
 		const { output: listed } = await listApplicants.run(context, {
 			jobId,
@@ -124,7 +95,7 @@ describe("list-applicants", () => {
 				{
 					applicationId,
 					name: "Galal Ahmed",
-					email: "galal@example.com",
+					email: candidate.email,
 					location: expect.stringContaining("Maadi"),
 					experienceYears: 5,
 					salary: { min: 20_000, max: 30_000 },
@@ -138,16 +109,12 @@ describe("list-applicants", () => {
 		/** Read as it came in, the CV not yet analysed: at it since applying. */
 		const only = listed.applicants.at(0);
 		expect(only?.since).toBe(only?.appliedAt);
-		const [url, init] = fetch.mock.calls.at(0) ?? [];
-		expect(String(url)).toContain(`user_id=${userId}`);
-		expect(init).toMatchObject({ headers: { authorization: "Bearer sk_test" } });
 	});
 
 	it("tells when an applicant reached their stage, as an ISO time", async () => {
 		const { context, jobId, applicationId } = await applied();
 		const before = Date.now();
 		await inviting(applicationId);
-		clerkKnows([]);
 
 		const { output: listed } = await listApplicants.run(
 			context,
@@ -164,9 +131,9 @@ describe("list-applicants", () => {
 		expect(listed.counts).toEqual({ ...NO_COUNTS, screening: 1 });
 	});
 
-	it("names no one Clerk no longer has, and refuses another organisation's job", async () => {
-		const { context, jobId } = await applied();
-		clerkKnows([]);
+	it("names no one for a deleted account, and refuses another organisation's job", async () => {
+		const { context, jobId, userId } = await applied();
+		deleteAccount(userId);
 
 		const { output: listed } = await listApplicants.run(
 			context,
@@ -185,7 +152,6 @@ describe("list-applicants", () => {
 
 	it("reads one stage's applicants alone, its count the total, the others still counted", async () => {
 		const { context, jobId } = await applied();
-		clerkKnows([]);
 
 		const { output: screening } = await listApplicants.run(
 			context,
@@ -201,7 +167,6 @@ describe("list-applicants", () => {
 
 	it("narrows the applicants by the page's filters, counting only those they keep", async () => {
 		const { context, jobId, applicationId } = await applied();
-		clerkKnows([]);
 
 		/** The listing with these filters; the rest left open. */
 		const filtered = async (filters: object) =>
@@ -222,23 +187,19 @@ describe("list-applicants", () => {
 		expect(later).toMatchObject({ total: 0, applicants: [] });
 	});
 
-	it("finds applicants by name, through Clerk's search, and none when it finds no one", async () => {
-		const { context, jobId, applicationId, userId } = await applied();
+	it("finds applicants by name, whatever its case, and none when it names no one", async () => {
+		const { context, jobId, applicationId } = await applied();
 		const other = await applicant(jobId);
-		const fetch = clerkKnows([userId], [userId]);
 
 		const { output: found } = await listApplicants.run(
 			context,
-			listApplicants.input.parse({ jobId, query: " Galal " }),
+			listApplicants.input.parse({ jobId, query: " galal AHMED " }),
 		);
 
 		expect(idsOf(found)).toEqual([applicationId]);
 		expect(idsOf(found)).not.toContain(other);
 		expect(found.total).toBe(1);
-		const [url] = fetch.mock.calls.at(0) ?? [];
-		expect(String(url)).toBe("https://api.clerk.com/v1/users?query=Galal&limit=500&offset=0");
 
-		clerkKnows([]);
 		const { output: nobody } = await listApplicants.run(
 			context,
 			listApplicants.input.parse({ jobId, query: "Omar" }),
@@ -249,7 +210,6 @@ describe("list-applicants", () => {
 	it("reads on from the cursor a page gave, in the same sort", async () => {
 		const { context, jobId } = await applied();
 		const others = await Promise.all(times(PAGE, () => applicant(jobId)));
-		clerkKnows([]);
 
 		const { output: first } = await listApplicants.run(
 			context,
@@ -270,7 +230,6 @@ describe("list-applicants", () => {
 
 	it("names the places in the session's language", async () => {
 		const { context, jobId } = await applied("ar");
-		clerkKnows([]);
 
 		const { output: listed } = await listApplicants.run(
 			context,
@@ -283,8 +242,7 @@ describe("list-applicants", () => {
 
 describe("get-applicant", () => {
 	it("reads one applicant in full, their links and skills too", async () => {
-		const { context, jobId, applicationId, userId } = await applied("ar");
-		clerkKnows([userId]);
+		const { context, jobId, applicationId } = await applied("ar");
 
 		const { output: applicant } = await getApplicant.run(context, { jobId, applicationId });
 

@@ -1,50 +1,68 @@
 "use client";
 
 import { safe } from "@xhire/common";
-import { Pencil } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { type ChangeEvent, useRef, useState, useTransition } from "react";
+import { type ChangeEvent, useId, useRef, useState, useTransition } from "react";
+import { toast } from "sonner";
 
-import { assetUrl } from "@/blog/posts";
 import { EmptyAvatar } from "@/components/applicants/avatar";
 import { Button } from "@/components/common/button";
 import { Spinner } from "@/components/common/spinner";
+import { ToastAction } from "@/components/common/toaster";
 import { Tooltip } from "@/components/common/tooltip";
 import { removePhoto, savePhoto } from "@/server/photos";
-import { findPhotoProblem, PHOTO_EXTENSIONS, type PhotoProblem } from "@/users/photo";
+import { findPhotoProblem, PHOTO_ACCEPT, type PhotoProblem, photoUrl } from "@/users/photo";
 
 /** The photo's size, in pixels: DESIGN.md's 32px user avatar (size-8). */
 const PHOTO_PX = 32;
 
-/** What went wrong with the last photo, as the key of its message: the file, or saving it. */
-type Problem = PhotoProblem | "failed";
+/**
+ * A change to the photo: what saves it, and the key of what its toast says when saving fails
+ * outright (profile.photo.errors.*).
+ */
+type Change = { save: () => Promise<PhotoProblem | null>; failed: "failed" | "removeFailed" };
 
 /**
  * The candidate's photo, at a settings row's end, as Linear's: the photo is the way to change it,
- * darkening under a pencil while hovered, with what it does in a tooltip. A change saves at once
- * (server/photos.ts), then the page is read again, which brings the new `photo` (its key in the
- * public bucket; null for none, shown as the empty profile, with no "Remove"). The row says what
- * it takes, so only an error shows under it.
+ * darkening under a pencil while hovered, with what it does in a tooltip; a bin beside it removes
+ * it. A change saves at once (server/photos.ts), then the page is read again, which brings the new
+ * `photo` (its key in our private bucket; null for none, shown as the empty profile, with no bin).
+ * The row says what it takes, so only a file it can't take shows an error under it; saving that
+ * fails outright says so in a toast whose Try again makes the same change.
  *
- *   (Remove photo) (◉)   hovered: ◉ darkened, ✎ over it, "Change photo" above it
+ *   (🗑) (◉)   hovered: ◉ darkened, ✎ over it, "Change photo" above it
  */
 export function Photo({ photo }: { photo: string | null }) {
 	const t = useTranslations("profile.photo");
 	const router = useRouter();
 	const input = useRef<HTMLInputElement>(null);
 	const [busy, startTransition] = useTransition();
-	const [problem, setProblem] = useState<Problem | null>(null);
+	const [problem, setProblem] = useState<PhotoProblem | null>(null);
+	/** The id of the row's failure toast, so it shows once however often saving fails. */
+	const toastId = useId();
 
-	/** Saves a change, then reads the page again for the photo as it is now. */
-	function change(save: () => Promise<PhotoProblem | null>) {
+	/** Makes the change, then reads the page again for the photo as it is now. */
+	function apply(change: Change) {
+		toast.dismiss(toastId);
 		startTransition(async () => {
-			const saved = await safe(save);
-			if (saved.errored()) return setProblem("failed");
+			const saved = await safe(change.save);
+			if (saved.errored()) return showFailed(change);
 			setProblem(saved.unwrap());
 			router.refresh();
 		});
+	}
+
+	/** Says the change failed, in the row's toast, whose Try again makes it again. */
+	function showFailed(change: Change) {
+		const retryButton = (
+			<ToastAction track="retry-photo" onClick={() => apply(change)}>
+				{t("retry")}
+			</ToastAction>
+		);
+		toast.error(t(`errors.${change.failed}`), { id: toastId, action: retryButton });
 	}
 
 	/** Takes the file picked, saving it if it can be a photo; the same one can be picked again after. */
@@ -57,17 +75,21 @@ export function Photo({ photo }: { photo: string | null }) {
 		if (found !== null) return;
 		const data = new FormData();
 		data.set("photo", file);
-		change(() => savePhoto(data));
+		apply({ save: () => savePhoto(data), failed: "failed" });
 	}
 
 	return (
 		<div className="flex flex-col items-end gap-2">
 			<div className="flex items-center gap-2">
-				<Remove show={photo !== null} disabled={busy} onRemove={() => change(removePhoto)} />
+				<Remove
+					show={photo !== null}
+					disabled={busy}
+					onRemove={() => apply({ save: removePhoto, failed: "removeFailed" })}
+				/>
 				<input
 					ref={input}
 					type="file"
-					accept={Object.keys(PHOTO_EXTENSIONS).join(",")}
+					accept={PHOTO_ACCEPT}
 					onChange={pick}
 					className="hidden"
 					aria-label={t("change")}
@@ -97,7 +119,7 @@ function Face({ photo }: { photo: string | null }) {
 	if (photo === null) return <EmptyAvatar size={PHOTO_PX} />;
 	return (
 		<Image
-			src={assetUrl(photo)}
+			src={photoUrl(photo)}
 			alt={t("alt")}
 			width={PHOTO_PX}
 			height={PHOTO_PX}
@@ -125,7 +147,10 @@ function PhotoOverlay({ busy }: { busy: boolean }) {
 	);
 }
 
-/** Removes the photo, back to the empty profile; only there while there is one. */
+/**
+ * Removes the photo, back to the empty profile: a bin, with what it does in a tooltip, as a
+ * secondary action is. Only there while there is a photo.
+ */
 function Remove({
 	show,
 	disabled,
@@ -138,14 +163,23 @@ function Remove({
 	const t = useTranslations("profile.photo");
 	if (!show) return null;
 	return (
-		<Button variant="ghost" track="remove-photo" disabled={disabled} onClick={onRemove}>
-			{t("remove")}
-		</Button>
+		<Tooltip content={t("remove")}>
+			<Button
+				variant="ghost"
+				size="icon"
+				track="remove-photo"
+				aria-label={t("remove")}
+				disabled={disabled}
+				onClick={onRemove}
+			>
+				<Trash2 className="size-4" aria-hidden />
+			</Button>
+		</Tooltip>
 	);
 }
 
-/** What went wrong with the last photo; nothing until then, as the row's hint says what it takes. */
-function PhotoError({ problem }: { problem: Problem | null }) {
+/** What is wrong with the file picked; nothing until then, as the row's hint says what it takes. */
+function PhotoError({ problem }: { problem: PhotoProblem | null }) {
 	const t = useTranslations("profile.photo");
 	if (problem === null) return null;
 	return (

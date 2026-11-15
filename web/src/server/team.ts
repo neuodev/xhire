@@ -8,8 +8,8 @@ import { readPeople } from "@/server/people";
 
 /**
  * Who a post's editor offers as its authors, by name: every member of management, and the post's
- * own authors who have left it since, so they still show, and can be taken off. Clerk is asked for
- * those only, and not at all when there are none.
+ * own authors who have left it since, so they still show, and can be taken off. Only those are
+ * read again (readPeople).
  *   members Galal, Omar; authors [Galal, Ahmed (left)] → [Ahmed, Galal, Omar]
  */
 export async function readTeam(authors: UserId[]): Promise<TeamMember[]> {

@@ -118,6 +118,7 @@ export default defineConfig({
 				"src/components/invitations/schema.ts",
 				"src/components/members/name.ts",
 				"src/components/recruiters/tab.ts",
+				"src/users/photo.ts",
 			],
 			thresholds: { 100: true },
 		},

@@ -86,7 +86,8 @@
 	],
 	"r2_buckets": [
 		// Our files, private and served only through the app, each kind under its own prefix:
-		// cvs/<user id>/<cv id>.pdf for candidates' CVs.
+		// cvs/<user id>/<cv id>.pdf for candidates' CVs, photos/<user id>/<random id>.<jpg|png>
+		// for users' photos (app/photos).
 		{
 			"binding": "BUCKET",
 			"bucket_name": "xhire"

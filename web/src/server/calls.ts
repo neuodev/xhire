@@ -12,7 +12,7 @@ import {
 	type VoiceSetup,
 	VoiceSetupSchema,
 } from "@xhire/common";
-import type { Interview } from "@xhire/db/schemas";
+import type { Interview, User } from "@xhire/db/schemas";
 import { interviewStanding, models } from "@xhire/db/worker";
 import { after } from "next/server";
 import { z } from "zod";
@@ -51,12 +51,14 @@ async function chooseVoiceSetup(voice: unknown): Promise<VoiceSetup> {
 }
 
 /**
- * The candidate as the agent hears of them: their first name, a hint at the gender Arabic
- * addresses them in, or null when they have given none.
+ * The candidate joining: their first name, which the agent hears them by (a hint at the gender
+ * Arabic addresses them in; null when they have given none), and their photo, for their tile.
+ * Throws for an unknown user, as only a signed-in one joins.
  */
-async function readCandidate(userId: UserId): Promise<{ name: string | null }> {
-	const name = await models.users.readName(userId);
-	return { name: name.firstName };
+async function readCandidate(userId: UserId): Promise<User> {
+	const user = await models.users.byId(userId);
+	if (user === null) throw new Error(`No user ${userId}`);
+	return user;
 }
 
 /**
@@ -79,15 +81,19 @@ export async function connectScreening(
 	const { userId } = await requireApplication(applicationId);
 	const interview = await joinInterview(applicationId, "screening");
 	if (interview === "filled") return "filled";
-	return agentConnection(userId, {
-		task: "screening-interview",
-		deployment: readCurrentDeployment(),
-		applicationId: ApplicationIdSchema.parse(applicationId),
-		interviewId: interview.id,
-		locale: CALL_LOCALE,
-		voice: await chooseVoiceSetup(voice),
-		container: await assignVoiceAgent(readCallRoom(interview.id)),
-		candidate: await readCandidate(userId),
+	const candidate = await readCandidate(userId);
+	return agentConnection({
+		user: candidate,
+		metadata: {
+			task: "screening-interview",
+			deployment: readCurrentDeployment(),
+			applicationId: ApplicationIdSchema.parse(applicationId),
+			interviewId: interview.id,
+			locale: CALL_LOCALE,
+			voice: await chooseVoiceSetup(voice),
+			container: await assignVoiceAgent(readCallRoom(interview.id)),
+			candidate: { name: candidate.firstName },
+		},
 	});
 }
 
@@ -102,15 +108,19 @@ export async function connectTechnical(
 	const { userId } = await requireApplication(applicationId);
 	const interview = await joinInterview(applicationId, "technical");
 	if (interview === "filled") return "filled";
-	return agentConnection(userId, {
-		task: "technical-interview",
-		deployment: readCurrentDeployment(),
-		applicationId: ApplicationIdSchema.parse(applicationId),
-		interviewId: interview.id,
-		locale: CALL_LOCALE,
-		voice: await chooseVoiceSetup(voice),
-		container: await assignVoiceAgent(readCallRoom(interview.id)),
-		candidate: await readCandidate(userId),
+	const candidate = await readCandidate(userId);
+	return agentConnection({
+		user: candidate,
+		metadata: {
+			task: "technical-interview",
+			deployment: readCurrentDeployment(),
+			applicationId: ApplicationIdSchema.parse(applicationId),
+			interviewId: interview.id,
+			locale: CALL_LOCALE,
+			voice: await chooseVoiceSetup(voice),
+			container: await assignVoiceAgent(readCallRoom(interview.id)),
+			candidate: { name: candidate.firstName },
+		},
 	});
 }
 

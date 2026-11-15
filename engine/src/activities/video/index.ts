@@ -11,11 +11,16 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { ApplicationFailure, Context, log } from "@temporalio/activity";
-import { type ApplicationId, safe, storage, type UserId } from "@xhire/common";
+import {
+	type ApplicationId,
+	PHOTO_TYPE_BY_EXTENSION,
+	safe,
+	storage,
+	type UserId,
+} from "@xhire/common";
 import { models } from "@xhire/db/node";
-import { z } from "zod";
+import { fullName, type User } from "@xhire/db/schemas";
 
-import { readProfile } from "@/clients/clerk";
 import { downloadObject, getObject, listKeys, putObject } from "@/clients/r2";
 import {
 	encodeAudio,
@@ -46,15 +51,6 @@ const VIDEO_TYPE = "video/mp4";
 
 /** The content type of the joined audio. */
 const AUDIO_TYPE = "audio/mp4";
-
-/** How long Clerk's image server may take to answer, in ms. */
-const PHOTO_TIMEOUT_MS = 30_000;
-
-/** The photo formats an SVG image can hold, as Clerk's image server sends them. */
-const PhotoTypeSchema = z.enum(["image/png", "image/jpeg"]);
-
-/** What is asked of Clerk's image server: either format, "image/png, image/jpeg". */
-const PHOTO_ACCEPT = PhotoTypeSchema.options.join(", ");
 
 /** The slate's content type. */
 const SVG_TYPE = "image/svg+xml";
@@ -151,33 +147,38 @@ async function probeRecordings(folder: string): Promise<Probed[]> {
 }
 
 /**
- * The photo at this URL as a data URL, for the slate to hold whole, labelled with the format the
- * server sent, as ffmpeg draws nothing for a wrong label; null for a format SVG cannot hold, which
- * leaves the slate a plain circle:
- *   content-type: image/jpeg → "data:image/jpeg;base64,/9j/4AAQ…"
- *   content-type: image/webp → null
+ * The photo at this key in our bucket as a data URL, for the slate to hold whole, labelled with
+ * the type its extension names (PHOTO_TYPE_BY_EXTENSION), as ffmpeg draws nothing for a wrong
+ * label. Null for a type no photo may be, or a file gone from the bucket, which leaves the slate a
+ * plain circle:
+ *   photos/3f9a…/8c2e….jpg  → "data:image/jpeg;base64,/9j/4AAQ…"
+ *   photos/3f9a…/8c2e….webp → null
  */
-async function readPhoto(url: string): Promise<string | null> {
-	const response = await fetch(url, {
-		headers: { accept: PHOTO_ACCEPT },
-		signal: AbortSignal.timeout(PHOTO_TIMEOUT_MS),
-	});
-	if (!response.ok) throw new Error(`Could not fetch the photo: ${response.status}`);
-
-	/** The format alone, without its parameters: "image/jpeg; charset=binary" → "image/jpeg". */
-	const sent = response.headers.get("content-type");
-	const type = PhotoTypeSchema.safeParse(sent?.split(";").at(0)?.trim());
-	if (!type.success) {
-		log.warn("The photo is in a format the slate cannot hold", { type: sent });
+async function readPhoto(key: string): Promise<string | null> {
+	const extension = key.split(".").at(-1);
+	const found = Object.entries(PHOTO_TYPE_BY_EXTENSION).find(([name]) => name === extension);
+	if (found === undefined) {
+		log.warn("The photo is of a type the slate cannot hold", { key });
 		return null;
 	}
-	const bytes = Buffer.from(await response.arrayBuffer());
-	return `data:${type.data};base64,${bytes.toString("base64")}`;
+	const bytes = await getObject(key);
+	if (bytes === null) {
+		log.warn("The photo is gone from the bucket", { key });
+		return null;
+	}
+	const [, type] = found;
+	return `data:${type};base64,${Buffer.from(bytes).toString("base64")}`;
+}
+
+/** The person's photo for the slate; null for a deleted account, or one with no photo. */
+async function readSlatePhoto(user: User | null): Promise<string | null> {
+	if (user === null || user.photo === null) return null;
+	return readPhoto(user.photo);
 }
 
 /**
- * Keeps the picture for where the candidate's camera is off, from their Clerk profile, as
- * storeUserSlate does for the person who applied:
+ * Keeps the picture for where the candidate's camera is off, as storeUserSlate does for the
+ * person who applied:
  *   { applicationId: "0b6f…", folder } → the slate of the application's user, at …/slate.svg
  */
 export async function storeSlate({
@@ -194,10 +195,10 @@ export async function storeSlate({
 }
 
 /**
- * Keeps the picture for where a person's camera is off, from their Clerk profile: a candidate's in an
- * interview, a member of our team's in a playground call. A deleted account's shows a plain circle and
- * no name; a photo in a format SVG cannot hold, a plain circle.
- *   { userId: "user_2Z…", folder: "playground/calls/5d1c…" } → playground/calls/5d1c…/slate.svg
+ * Keeps the picture for where a person's camera is off, their photo and name: a candidate's in an
+ * interview, a member of our team's in a playground call. A deleted account's shows a plain circle
+ * and no name; a photo the slate cannot hold, a plain circle.
+ *   { userId: "3f9a…", folder: "playground/calls/5d1c…" } → playground/calls/5d1c…/slate.svg
  */
 export async function storeUserSlate({
 	userId,
@@ -206,9 +207,11 @@ export async function storeUserSlate({
 	userId: UserId;
 	folder: string;
 }): Promise<void> {
-	const profile = await readProfile(userId);
-	const photo = profile.imageUrl === null ? null : await readPhoto(profile.imageUrl);
-	const slate = await buildSlate({ name: profile.name, photo });
+	const user = await models.users.byId(userId);
+	const slate = await buildSlate({
+		name: user === null ? null : fullName(user),
+		photo: await readSlatePhoto(user),
+	});
 	await putObject({
 		key: storage.applications.interviews.video.slate(folder),
 		bytes: encoder.encode(slate),

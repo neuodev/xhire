@@ -2381,11 +2381,13 @@
 			"alt": "Your photo",
 			"change": "Change photo",
 			"remove": "Remove photo",
-			"hint": "A JPG, PNG or WebP image, up to 10 MB. It saves right away.",
+			"retry": "Try again",
+			"hint": "A JPG or PNG image, up to 10 MB. It saves right away.",
 			"errors": {
-				"type": "Upload a JPG, PNG or WebP image.",
+				"type": "Your photo must be a JPG or PNG image.",
 				"size": "Your photo is larger than 10 MB. Choose a smaller one.",
-				"failed": "We couldn't save your photo. Try again."
+				"failed": "We couldn't save your photo.",
+				"removeFailed": "We couldn't remove your photo."
 			}
 		},
 		"fields": {

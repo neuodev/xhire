@@ -33,7 +33,7 @@ const THINKING: ActivityOptions = {
 	},
 };
 
-/** Running a tool: D1, and Clerk for applicants' names; seconds. */
+/** Running a tool: D1; seconds. */
 const TOOLS: ActivityOptions = {
 	startToCloseTimeout: "1 minute",
 	retry: {

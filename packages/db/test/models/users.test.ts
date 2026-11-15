@@ -9,7 +9,7 @@ import type { UserType } from "@/schemas/auth";
 
 /**
  * The users (src/models/users.ts): signed up, signed in and verified, found for a reset and their
- * password replaced, listed, staff told apart, their name and photo saved and read.
+ * password replaced, listed, read by id, staff told apart, their name and photo saved and read.
  */
 
 const users = new Users();
@@ -217,13 +217,45 @@ describe("Users.list", () => {
 	});
 });
 
+describe("Users.byIds and byId", () => {
+	it("reads the users asked for, leaving out an id with no user", async () => {
+		const id = await newUser({ email: "karim@xhire.net" });
+		await users.setName(id, { firstName: "Karim" });
+
+		expect(await users.byIds([id, newUserId()])).toEqual([
+			{
+				id,
+				email: "karim@xhire.net",
+				firstName: "Karim",
+				lastName: null,
+				photo: null,
+				type: "candidate",
+			},
+		]);
+		expect(await users.byId(id)).toMatchObject({ id, firstName: "Karim" });
+		expect(await users.byId(newUserId())).toBeNull();
+	});
+
+	it("reads more users than one query of D1 binds, and none for no ids", async () => {
+		/** 250 users, more than D1's 100 parameters a query: ⌈250 / 100⌉ = 3 queries. */
+		const ids = await Promise.all(
+			Array.from({ length: 250 }, (_, index) => newUser({ email: `bulk.${index}@xhire.net` })),
+		);
+
+		const read = await users.byIds(ids);
+
+		expect(read.map((user) => user.id).sort()).toEqual([...ids].sort());
+		expect(await users.byIds([])).toEqual([]);
+	});
+});
+
 describe("Users.setPhoto", () => {
 	it("sets the photo's key, and takes it off", async () => {
 		const id = await newUser({ email: "mahmoud.photo@xhire.net" });
 		expect(await users.readPhoto(id)).toBeNull();
 
-		await users.setPhoto(id, `photos/${id}/8c2e.webp`);
-		expect(await users.readPhoto(id)).toBe(`photos/${id}/8c2e.webp`);
+		await users.setPhoto(id, `photos/${id}/8c2e.jpg`);
+		expect(await users.readPhoto(id)).toBe(`photos/${id}/8c2e.jpg`);
 		await users.setPhoto(id, null);
 		expect(await users.readPhoto(id)).toBeNull();
 	});

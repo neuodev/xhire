@@ -7,11 +7,12 @@ import {
 	type InterviewId,
 	type LiveKitRoomId,
 	LiveKitRoomIdSchema,
-	type UserId,
 } from "@xhire/common";
+import type { User } from "@xhire/db/schemas";
 import { AccessToken, RoomAgentDispatch, RoomConfiguration } from "livekit-server-sdk";
 
 import { config } from "@/config";
+import { PHOTO_ATTRIBUTE, photoUrl } from "@/users/photo";
 
 /** Where a user joins a call, and the token they join it with. */
 export type Connection = { serverUrl: string; participantToken: string };
@@ -46,14 +47,22 @@ export function readMetadataRoom(metadata: AgentMetadata): LiveKitRoomId {
 
 /**
  * A token for a user to join the call's room (readMetadataRoom) with our agent, dispatched with the
- * metadata that names its task and the voice agent container it is seated on.
+ * metadata that names its task and the voice agent container it is seated on. The user's photo
+ * rides with them (PHOTO_ATTRIBUTE), for their tile while their camera is off.
  */
-export async function agentConnection(
-	userId: UserId,
-	metadata: AgentMetadata,
-): Promise<Connection> {
+export async function agentConnection({
+	user,
+	metadata,
+}: {
+	user: Pick<User, "id" | "photo">;
+	metadata: AgentMetadata;
+}): Promise<Connection> {
 	const livekit = config.livekit();
-	const token = new AccessToken(livekit.apiKey, livekit.apiSecret, { identity: userId, ttl: "1h" });
+	const token = new AccessToken(livekit.apiKey, livekit.apiSecret, {
+		identity: user.id,
+		attributes: photoAttributes(user.photo),
+		ttl: "1h",
+	});
 	const room = readMetadataRoom(metadata);
 	token.addGrant({ room, roomJoin: true, canPublish: true, canSubscribe: true });
 	token.roomConfig = new RoomConfiguration({
@@ -66,4 +75,13 @@ export async function agentConnection(
 		],
 	});
 	return { serverUrl: livekit.url, participantToken: await token.toJwt() };
+}
+
+/**
+ * The participant's attributes for their photo: where it is read, or none without one.
+ *   "photos/3f9a…/8c2e….jpg" → { photo: "/photos/3f9a…/8c2e….jpg" };  null → {}
+ */
+function photoAttributes(photo: string | null): Record<string, string> {
+	if (photo === null) return {};
+	return { [PHOTO_ATTRIBUTE]: photoUrl(photo) };
 }

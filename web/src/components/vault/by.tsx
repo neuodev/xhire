@@ -9,7 +9,7 @@ import type { People } from "@/vault/read";
 const AVATAR_PX = 24;
 
 /**
- * Who acted on a row's item, near its end, as Linear shows an issue's assignee: their Clerk photo,
+ * Who acted on a row's item, near its end, as Linear shows an issue's assignee: their photo,
  * a blank circle for an account deleted since; `label` says who and what on hover, and to screen
  * readers.
  *   <By people={people} userId="user_2Z8s…" label="Changed by Ahmed Ghait 4 days ago" />

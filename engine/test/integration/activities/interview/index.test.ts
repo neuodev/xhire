@@ -1,5 +1,5 @@
 /**
- * The interview activities against D1 in memory and a local bucket, with Clerk's, Cloudflare's and
+ * The interview activities against D1 in memory and a local bucket, with Cloudflare's and
  * Anthropic's APIs stood in for at `fetch`, and LiveKit's Egress API at its SDK: inviting and reminding
  * the candidate, gathering what the screening plan is written from, asking Sonnet for it, keeping it,
  * saving and ending the interview, and waiting for its recordings and keeping its video.
@@ -7,7 +7,7 @@
 import { MockActivityEnvironment } from "@temporalio/testing";
 import { localBucket } from "@test/bucket";
 import { streamedAnswer } from "@test/claude";
-import { application, memoryDb } from "@test/db";
+import { application, candidateOf, memoryDb } from "@test/db";
 import { BATCH_ID } from "@test/ids";
 import { cvReport, githubReport, linkedinReport, plan } from "@test/interview";
 import { pdf } from "@test/pdf";
@@ -182,23 +182,11 @@ function serve(answer: object): z.infer<typeof PostedSchema>[] {
 	return posted;
 }
 
-/**
- * Stands in for the APIs an email reaches: Cloudflare accepts what is sent, and every other
- * request, for the candidate, finds Galal.
- */
-function serveEmailApis() {
-	return vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
-		if (String(url) === SEND_URL) return Response.json({ result: { message_id: "msg_1" } });
-		return Response.json([
-			{
-				id: "8a4e1f03-2b6c-4d9e-a5f7-1c3b5d7e9f0a",
-				first_name: "Galal",
-				last_name: null,
-				primary_email_address_id: "idn_1",
-				email_addresses: [{ id: "idn_1", email_address: "galal@xhire.net" }],
-			},
-		]);
-	});
+/** Stubs Cloudflare's Email Sending, which accepts every email; gives the fetch spy, to read what was sent. */
+function stubEmailSending() {
+	return vi
+		.spyOn(globalThis, "fetch")
+		.mockImplementation(async () => Response.json({ result: { message_id: "msg_1" } }));
 }
 
 /** Galal's application, read as the workflow reads it, his CV in the bucket. */
@@ -224,11 +212,10 @@ async function analyze({ applicationId }: Applicant): Promise<void> {
 	);
 }
 
-/** The settings the activities read: the bucket's, Anthropic's, Clerk's and Cloudflare's. */
+/** The settings the activities read: the bucket's, Anthropic's, Cloudflare's and LiveKit's. */
 beforeAll(() => {
 	stubEnv();
 	vi.stubEnv("ANTHROPIC_API_KEY", "anthropic-key");
-	vi.stubEnv("CLERK_SECRET_KEY", "sk_test");
 	vi.stubEnv("CLOUDFLARE_API_TOKEN", "cf_test");
 	vi.stubEnv("LIVEKIT_API_KEY", "devkey");
 	vi.stubEnv("LIVEKIT_API_SECRET", "secret");
@@ -258,7 +245,7 @@ describe("sendInterviewReminder", () => {
 		["technical", "resume", "interview/technical"],
 	] as const)("emails a %s reminder to %s, linking to its page", async (kind, type, page) => {
 		const applicationId = await application({ linkedin: null, locale: "en" });
-		const fetch = serveEmailApis();
+		const fetch = stubEmailSending();
 
 		await sendInterviewReminder({ applicationId, kind, type });
 
@@ -275,8 +262,9 @@ describe("sendInterviewReminder", () => {
 		const call = fetch.mock.calls.find(([url]) => String(url) === SEND_URL);
 		if (call === undefined) throw new Error("no email was sent");
 		const [, init] = call;
+		const candidate = await candidateOf(applicationId);
 		expect(JSON.parse(String(init?.body))).toMatchObject({
-			to: "galal@xhire.net",
+			to: candidate.email,
 			subject: rendered.subject,
 			html: rendered.html,
 			text: rendered.text,
@@ -292,7 +280,7 @@ describe("sendInterviewInvitation", () => {
 		"emails the candidate about the job, in their language, linking to the %s interview",
 		async (kind, page) => {
 			const applicationId = await application({ linkedin: null, locale: "en" });
-			const fetch = serveEmailApis();
+			const fetch = stubEmailSending();
 
 			await sendInterviewInvitation({ applicationId, kind });
 
@@ -308,8 +296,9 @@ describe("sendInterviewInvitation", () => {
 			const call = fetch.mock.calls.find(([url]) => String(url) === SEND_URL);
 			if (call === undefined) throw new Error("no email was sent");
 			const [, init] = call;
+			const candidate = await candidateOf(applicationId);
 			expect(JSON.parse(String(init?.body))).toMatchObject({
-				to: "galal@xhire.net",
+				to: candidate.email,
 				subject: rendered.subject,
 				html: rendered.html,
 				text: rendered.text,

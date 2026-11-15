@@ -30,8 +30,6 @@ export interface Env {
 	 */
 	ANTHROPIC_API_KEY: string;
 
-	/** Clerk's secret key, web's, for applicants' names. */
-	CLERK_SECRET_KEY: string;
 	/** The secret web shares with the engine, to publish to web's live stream of the agent's sessions. */
 	STREAM_SECRET: string;
 

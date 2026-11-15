@@ -143,7 +143,7 @@ function menuMembers({
 	return [...value, ...others].filter((memberId) => matching.has(memberId));
 }
 
-/** What names someone: their name, else their email, else their id (one Clerk lost). */
+/** What names someone: their name, else their email, else their id (a deleted account). */
 function labelOf(member: TeamMember | undefined, id: string): string {
 	if (member === undefined) return id;
 	return member.name ?? member.email ?? id;

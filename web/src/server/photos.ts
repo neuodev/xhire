@@ -5,27 +5,30 @@ import { models } from "@xhire/db/worker";
 import { z } from "zod";
 
 import { protect } from "@/auth/session";
-import { publicBucket } from "@/server/bucket";
-import { storeImage } from "@/server/images";
-import { findPhotoProblem, PHOTO_EXTENSIONS, type PhotoProblem } from "@/users/photo";
+import { bucket } from "@/server/bucket";
+import { findPhotoProblem, type PhotoProblem, photoExtension } from "@/users/photo";
 
 /**
- * The signed-in user's photo, kept in the public bucket under a new key each time, so its address
- * can be cached for good; the one it replaces is deleted.
+ * The signed-in user's photo, kept in our private bucket under a new key each time, so its
+ * address can be cached for good (app/photos serves it); the one it replaces is deleted.
  */
 
 /**
  * Saves the photo the form sends as `photo`; what is wrong with it otherwise:
- *   a 2 MB PNG → null, kept at photos/3f9a…/8c2e….png;  a PDF → "type"
+ *   a 2 MB PNG → null, kept at photos/3f9a…/8c2e….png;  a WebP or a PDF → "type"
  */
 export async function savePhoto(data: FormData): Promise<PhotoProblem | null> {
 	const userId = (await protect()).user.id;
 	const photo = z.instanceof(File).parse(data.get("photo"));
 	const problem = findPhotoProblem(photo);
 	if (problem !== null) return problem;
+	const extension = photoExtension(photo.type);
+	if (extension === null) return "type";
 
-	const key = storage.photo(userId, `${crypto.randomUUID()}.${PHOTO_EXTENSIONS[photo.type]}`);
-	await storeImage({ key, image: photo });
+	const key = storage.photo(userId, `${crypto.randomUUID()}.${extension}`);
+	await bucket().put(key, await photo.arrayBuffer(), {
+		httpMetadata: { contentType: photo.type },
+	});
 	await replacePhoto(userId, key);
 	return null;
 }
@@ -40,5 +43,5 @@ export async function removePhoto(): Promise<null> {
 async function replacePhoto(userId: UserId, key: string | null): Promise<void> {
 	const previous = await models.users.readPhoto(userId);
 	await models.users.setPhoto(userId, key);
-	if (previous !== null) await publicBucket().delete(previous);
+	if (previous !== null) await bucket().delete(previous);
 }

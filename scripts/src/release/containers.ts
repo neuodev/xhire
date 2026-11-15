@@ -37,7 +37,7 @@ const WORKSPACE = "containers";
  *   EGRESS_TOKEN             what our voice agent presents to POST /egress
  *   TEMPORAL_API_KEY, CLOUDFLARE_API_TOKEN, ANTHROPIC_API_KEY
  *                            the engine's and the voice agent's
- *   APIFY_TOKEN, GITHUB_TOKEN, CLERK_SECRET_KEY, STREAM_SECRET
+ *   APIFY_TOKEN, GITHUB_TOKEN, STREAM_SECRET
  *                            the engine's alone
  *   ELEVEN_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, VERTEX_API_KEY, AI_GATEWAY_TOKEN
  *                            the voice agent's alone
@@ -53,7 +53,6 @@ const KIND_BY_SETTING: Record<string, VaultKind> = {
 	ANTHROPIC_API_KEY: "secret",
 	APIFY_TOKEN: "secret",
 	GITHUB_TOKEN: "secret",
-	CLERK_SECRET_KEY: "secret",
 	STREAM_SECRET: "secret",
 	ELEVEN_API_KEY: "secret",
 	OPENAI_API_KEY: "secret",
@@ -67,12 +66,7 @@ const KIND_BY_SETTING: Record<string, VaultKind> = {
 	REDIS_PASSWORD: "secret",
 };
 
-/**
- * Production's values, once present and filled (release/vault.ts): Clerk's key must be the
- * production instance's, as a development key would be the vault's mistake.
- *   CLERK_SECRET_KEY=sk_test_… → stops: "must be the production instance's key"
- *   CLERK_SECRET_KEY=sk_live_… → goes
- */
+/** Production's values, once present and filled (release/vault.ts). */
 const SettingsSchema = z.strictObject({
 	WORKER_CONTROLLER_TOKEN: z.string(),
 	EGRESS_TOKEN: z.string(),
@@ -81,9 +75,6 @@ const SettingsSchema = z.strictObject({
 	ANTHROPIC_API_KEY: z.string(),
 	APIFY_TOKEN: z.string(),
 	GITHUB_TOKEN: z.string(),
-	CLERK_SECRET_KEY: z
-		.string()
-		.startsWith("sk_live_", "must be the production instance's key (sk_live_…)"),
 	STREAM_SECRET: z.string(),
 	ELEVEN_API_KEY: z.string(),
 	OPENAI_API_KEY: z.string(),

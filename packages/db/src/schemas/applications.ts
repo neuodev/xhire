@@ -338,7 +338,7 @@ export const ApplicantPlaceSchema = z.strictObject({
 /** See ApplicantPlaceSchema. */
 export type ApplicantPlace = z.infer<typeof ApplicantPlaceSchema>;
 
-/** A row of a job's applicants list. Name, email and photo come from Clerk. */
+/** A row of a job's applicants list. Name, email and photo are the user's (models.users.byIds). */
 export const ApplicantSchema = z.strictObject({
 	...ApplicationSchema.omit({ cvId: true, stage: true, state: true, since: true, states: true })
 		.shape,

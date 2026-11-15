@@ -232,6 +232,6 @@ describe("storage", () => {
 	});
 
 	it("keeps users' photos in a folder per user", () => {
-		expect(storage.photo(USER, "8c2e.webp")).toBe(`photos/${USER}/8c2e.webp`);
+		expect(storage.photo(USER, "8c2e.jpg")).toBe(`photos/${USER}/8c2e.jpg`);
 	});
 });

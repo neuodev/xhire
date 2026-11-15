@@ -29,7 +29,7 @@
 	//   EGRESS_TOKEN             what our agent presents to POST /egress
 	//   TEMPORAL_API_KEY, CLOUDFLARE_API_TOKEN (Workers AI Read, Email Sending Edit, D1 Edit),
 	//   ANTHROPIC_API_KEY        the engine's and the agent's
-	//   APIFY_TOKEN, GITHUB_TOKEN, CLERK_SECRET_KEY, STREAM_SECRET
+	//   APIFY_TOKEN, GITHUB_TOKEN, STREAM_SECRET
 	//                            the engine's alone
 	//   ELEVEN_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, VERTEX_API_KEY, AI_GATEWAY_TOKEN
 	//                            the agent's alone

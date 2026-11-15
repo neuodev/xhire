@@ -286,37 +286,55 @@ function selectApplicants(orgId: OrgId) {
 }
 
 /**
- * A job's applicants: everyone, or only `people`, the ones a name search found, and only those
- * `filters` keep.
+ * A job's applicants: everyone, or only those a name search finds, and only those `filters` keep.
  */
 type JobApplicants = {
 	/** The organization hiring. */
 	orgId: OrgId;
 	/** Its job. */
 	jobId: JobId;
-	/** Only these candidates; everyone when left out. */
-	people?: readonly UserId[];
+	/** Only the candidates whose name or email holds this, as typed; everyone when left out. */
+	search?: string;
 	/** What to narrow them to; nothing when left out. */
 	filters?: ApplicantFilters;
 };
 
 /**
  * `values` as a table of one `value` column, bound as one JSON array, as D1 takes only 100
- * parameters a query: however many people a search found, or places a filter names.
+ * parameters a query: however many places a filter names.
  */
 function listed(values: readonly string[]) {
 	return sql<{ value: string }>`json_each(${JSON.stringify(values)})`.as("listed");
 }
 
-/** The job's applicants, narrowed to `people` and to `filters` when given. */
-function selectForJob({ orgId, jobId, people, filters }: JobApplicants) {
+/**
+ * Whether the applicant's user has `search` in their name or email, whatever its case: their
+ * first and last names and email, lower-cased and joined by spaces, must hold it, as typed,
+ * lower-cased and trimmed.
+ *   "galal ahmed" in "Galal Ahmed galal@xhire.net" → found;  "  GALAL " → found
+ *   "ahmed galal" → not found: the words are in another order
+ */
+function named(search: string) {
+	const typed = search.trim().toLowerCase();
+	return (eb: ExpressionBuilder<Tables, "applications">) =>
+		eb.exists(
+			eb
+				.selectFrom("users")
+				.select("users.id")
+				.whereRef("users.id", "=", "applications.userId")
+				.where(
+					sql<boolean>`instr(lower(coalesce(users.first_name, '') || ' ' || coalesce(users.last_name, '') || ' ' || users.email), ${typed}) > 0`,
+				),
+		);
+}
+
+/** The job's applicants, narrowed to a name `search` and to `filters` when given. */
+function selectForJob({ orgId, jobId, search, filters }: JobApplicants) {
 	return selectApplicants(orgId)
 		.where("applications.jobId", "=", jobId)
 		.$call((query) => {
-			if (people === undefined) return query;
-			return query.where("applications.userId", "in", (eb) =>
-				eb.selectFrom(listed(people)).select("listed.value"),
-			);
+			if (search === undefined) return query;
+			return query.where(named(search));
 		})
 		.$call((query) => {
 			if (filters === undefined) return query;
@@ -613,7 +631,7 @@ export class Applications {
 	 * A page of the applicants to one of the organization's jobs, each with how far they got, in
 	 * the sort asked for, up to `limit`: the first with `after` null, then each after the cursor
 	 * the one before it gave (schemas/page.ts), read in the same sort. Only those at `stage` (every
-	 * stage's for null), of `people` and of those `filters` keep when given. None for another
+	 * stage's for null), of those a `search` names and `filters` keep when given. None for another
 	 * organization's job.
 	 */
 	async pageForJob({
@@ -657,8 +675,8 @@ export class Applications {
 
 	/**
 	 * Where one application sits in its job's list, as the list runs (pageForJob's sort, grouped
-	 * under `stages` in their order, or ungrouped for null), of `people` and of those `filters` keep
-	 * when given: the applications just before and after it, and its place among them all, for the
+	 * under `stages` in their order, or ungrouped for null), of those a `search` names and `filters`
+	 * keep when given: the applications just before and after it, and its place among them all, for the
 	 * pager on its page. Read by its keys (keyset), so it costs the same in a list of 10 or 10,000:
 	 *   [a, b, c], at b → { previous: a, next: c, place: 2, total: 3 }
 	 * Null when the list does not hold it: an unknown id, another job, another organization's job,
@@ -728,8 +746,8 @@ export class Applications {
 	}
 
 	/**
-	 * How many of the job's applicants are at each stage, only of `people` and of those `filters`
-	 * keep when given; 0 for a stage no one is at, and for another organization's job.
+	 * How many of the job's applicants are at each stage, only of those a `search` names and
+	 * `filters` keep when given; 0 for a stage no one is at, and for another organization's job.
 	 */
 	async countByStage(scope: JobApplicants): Promise<Record<Stage, number>> {
 		const rows = await selectForJob(scope)
@@ -753,6 +771,23 @@ export class Applications {
 			.where("applications.jobId", "=", jobId)
 			.executeTakeFirstOrThrow();
 		return z.number().int().parse(row.count);
+	}
+
+	/**
+	 * Whether the user applied to any of the organization's jobs, so its recruiters see who they
+	 * are, their photo included:
+	 *   Omar applied to one of Xhire's jobs → true for Xhire, false for any other company
+	 */
+	async hasApplied({ orgId, userId }: { orgId: OrgId; userId: UserId }): Promise<boolean> {
+		const row = await db
+			.selectFrom("applications")
+			.innerJoin("jobs", "jobs.id", "applications.jobId")
+			.select("applications.id")
+			.where("jobs.orgId", "=", orgId)
+			.where("applications.userId", "=", userId)
+			.limit(1)
+			.executeTakeFirst();
+		return row !== undefined;
 	}
 
 	/**

@@ -70,15 +70,19 @@ export async function connectPlaygroundCall(
 	const userId = await requireManagement();
 	const call = await readOwnCall(callId, userId);
 	const container = await assignVoiceAgent(LiveKitRoomIdSchema.parse(call.id));
-	const name = await models.users.readName(userId);
-	return agentConnection(userId, {
-		task: "playground-call",
-		deployment: readCurrentDeployment(),
-		callId: call.id,
-		locale: call.locale,
-		voice: call.voice,
-		container,
-		caller: { name: name.firstName },
+	const caller = await models.users.byId(userId);
+	if (caller === null) throw new Error(`No user ${userId}`);
+	return agentConnection({
+		user: caller,
+		metadata: {
+			task: "playground-call",
+			deployment: readCurrentDeployment(),
+			callId: call.id,
+			locale: call.locale,
+			voice: call.voice,
+			container,
+			caller: { name: caller.firstName },
+		},
 	});
 }
 

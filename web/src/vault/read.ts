@@ -22,10 +22,10 @@ import { originOf } from "@/vault/origin";
  * What /admin/vault's pages read, for the member of management signed in (the caller has checked
  * them with requireManagement): an environment's settings, the tokens, the workspaces, and the
  * access log, each page its own. Reading an environment's entries is an access the vault logs,
- * under the member and the request's origin. Everyone who acted comes with their name from Clerk.
+ * under the member and the request's origin. Everyone who acted comes with their name.
  */
 
-/** People by user id, as Clerk knows them; one whose account is gone is missing. */
+/** People by user id; one whose account is gone is missing. */
 export type People = Record<string, Person>;
 
 /**
@@ -117,15 +117,14 @@ async function peopleOf(ids: (string | null)[]): Promise<People> {
 }
 
 /**
- * People who acted in the vault but are no longer in management, from Clerk; none, without a
- * call.
+ * People who acted in the vault but are no longer in management; none, without a query.
  */
 async function formerMembers(userIds: UserId[]): Promise<Map<UserId, Person>> {
 	if (userIds.length === 0) return new Map();
 	return readPeople(userIds);
 }
 
-/** An id as a user id; null for a null, or anything Clerk would not have made. */
+/** An id as a user id; null for a null, or anything that is not one (isUserId). */
 function userIdOf(id: string | null): UserId | null {
 	if (id === null || !isUserId(id)) return null;
 	return id;
