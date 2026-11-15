@@ -169,11 +169,11 @@ describe("Sessions.setOrg", () => {
 
 describe("Sessions.end", () => {
 	it("ends the session its token opens, and only that one", async () => {
-		const [ended, kept] = await Promise.all([newSession(), newSession()]);
+		const [ended, remaining] = await Promise.all([newSession(), newSession()]);
 		await sessions.end(ended);
 
 		expect(await sessions.read(ended)).toBeNull();
-		expect(await sessions.read(kept)).not.toBeNull();
+		expect(await sessions.read(remaining)).not.toBeNull();
 	});
 });
 
@@ -194,15 +194,15 @@ describe("Sessions.endOne", () => {
 describe("Sessions.endOthers", () => {
 	it("ends every session of the user's but the one kept", async () => {
 		const userId = await newUser();
-		const [kept, ended] = await Promise.all([
+		const [remaining, ended] = await Promise.all([
 			sessions.start({ userId, orgId: null, device: "Chrome on macOS" }),
 			sessions.start({ userId, orgId: null, device: "Safari on iOS" }),
 		]);
-		const signedIn = await sessions.read(kept);
+		const signedIn = await sessions.read(remaining);
 		if (signedIn === null) throw new Error("The session did not start");
 
 		await sessions.endOthers({ userId, id: signedIn.session.id });
-		expect(await sessions.read(kept)).not.toBeNull();
+		expect(await sessions.read(remaining)).not.toBeNull();
 		expect(await sessions.read(ended)).toBeNull();
 	});
 });
