@@ -2204,6 +2204,21 @@
 			"save": "Save password",
 			"saved": "Password changed.",
 			"failed": "We couldn't save the password. Try again."
+		},
+		"google": {
+			"continue": "Continue with Google",
+			"or": "or",
+			"create": {
+				"recruiter": "Create company account",
+				"candidate": "Create candidate account"
+			},
+			"otherAccount": "Use another Google account",
+			"createFailed": "We couldn't create the account.",
+			"taken": "{type, select, candidate {This Google email has a company account.} other {This Google email has a candidate account.}}",
+			"expired": "This Google sign-in expired.",
+			"unverified": "This Google email isn't verified.",
+			"failed": "We couldn't sign you in with Google.",
+			"retry": "Try again"
 		}
 	},
 	"modal": {

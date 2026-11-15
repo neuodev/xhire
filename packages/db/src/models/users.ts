@@ -4,6 +4,7 @@ import { checkPassword } from "@/cipher";
 import { batch, db } from "@/db";
 import {
 	EmailSchema,
+	type OAuthProvider,
 	type SignUpType,
 	SignUpTypeSchema,
 	type User,
@@ -14,6 +15,11 @@ import {
 
 /** The most ids one query of byIds binds: D1 takes at most 100 parameters a query. */
 const IDS_PER_QUERY = 100;
+
+/** The column a provider's account is linked in: "google" → googleId (google_id). */
+function providerColumn(provider: OAuthProvider) {
+	return `${provider}Id` as const;
+}
 
 /** Everyone who signs in (users): candidates, recruiters and our staff. */
 export class Users {
@@ -116,18 +122,109 @@ export class Users {
 	}
 
 	/**
-	 * The verified user with the email, to send a reset code to; null for an unknown or unverified one:
-	 *   findVerified(" Galal@Xhire.net") → { id: "3f9a…", email: "galal@xhire.net" }
+	 * The verified user with the email, to send a reset code to or link a provider to; null for an
+	 * unknown or unverified one:
+	 *   findVerified(" Galal@Xhire.net") → { id: "3f9a…", email: "galal@xhire.net", type: "recruiter" }
 	 */
-	async findVerified(email: string): Promise<Pick<User, "id" | "email"> | null> {
+	async findVerified(email: string): Promise<Pick<User, "id" | "email" | "type"> | null> {
 		const row = await db
 			.selectFrom("users")
-			.select(["id", "email"])
+			.select(["id", "email", "type"])
 			.where("email", "=", EmailSchema.parse(email))
 			.where("emailVerifiedAt", "is not", null)
 			.executeTakeFirst();
 		if (row === undefined) return null;
-		return UserSchema.pick({ id: true, email: true }).parse(row);
+		return UserSchema.pick({ id: true, email: true, type: true }).parse(row);
+	}
+
+	/**
+	 * The user the provider's account is linked to; null for none:
+	 *   findByProvider({ provider: "google", id: "1047…" }) → { id: "3f9a…", type: "recruiter" }
+	 */
+	async findByProvider({
+		provider,
+		id,
+	}: {
+		provider: OAuthProvider;
+		id: string;
+	}): Promise<Pick<User, "id" | "type"> | null> {
+		const row = await db
+			.selectFrom("users")
+			.select(["id", "type"])
+			.where(providerColumn(provider), "=", id)
+			.executeTakeFirst();
+		if (row === undefined) return null;
+		return UserSchema.pick({ id: true, type: true }).parse(row);
+	}
+
+	/** Links the provider's account to the user, replacing any linked before. */
+	async linkProvider({
+		provider,
+		id,
+		userId,
+	}: {
+		provider: OAuthProvider;
+		id: string;
+		userId: UserId;
+	}): Promise<void> {
+		await db
+			.updateTable("users")
+			.set({ [providerColumn(provider)]: id })
+			.where("id", "=", userId)
+			.execute();
+	}
+
+	/**
+	 * Signs up with a provider, which verified the email: a user of `type`, verified, named and
+	 * linked to its account, and their id. An unverified sign-up of the email is taken over, its
+	 * password cleared, as it was never proven theirs, and its pending code deleted, as `register`
+	 * does; a verified email is taken, and gives null:
+	 *   registerWithProvider({ provider: "google", id: "1047…", email: "galal@xhire.net",
+	 *     type: "recruiter", firstName: "Galal", lastName: null }) → "3f9a…"
+	 */
+	async registerWithProvider({
+		provider,
+		id,
+		email,
+		type,
+		firstName,
+		lastName,
+	}: { provider: OAuthProvider; id: string; type: SignUpType } & Pick<
+		User,
+		"email" | "firstName" | "lastName"
+	>): Promise<UserId | null> {
+		const kept = EmailSchema.parse(email);
+		const now = Date.now();
+		const user = {
+			password: null,
+			type: SignUpTypeSchema.parse(type),
+			emailVerifiedAt: now,
+			[providerColumn(provider)]: id,
+			firstName,
+			lastName,
+		};
+		const unverified = db
+			.selectFrom("users")
+			.select("id")
+			.where("email", "=", kept)
+			.where("emailVerifiedAt", "is", null);
+
+		const [, registered] = await batch([
+			db
+				.deleteFrom("emailCodes")
+				.where("purpose", "=", "verify-email")
+				.where("userId", "in", unverified),
+			db
+				.insertInto("users")
+				.values({ id: newUserId(), email: kept, createdAt: now, ...user })
+				.onConflict((conflict) =>
+					conflict.column("email").doUpdateSet(user).where("users.emailVerifiedAt", "is", null),
+				)
+				.returning("id"),
+		]);
+		const row = registered?.rows.at(0);
+		if (row === undefined) return null;
+		return UserSchema.shape.id.parse(row.id);
 	}
 
 	/** Replaces the user's password with its hash: "pbkdf2$100000$<salt>$<hash>". */

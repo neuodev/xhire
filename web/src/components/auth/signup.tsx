@@ -12,10 +12,18 @@ import { AuthCard, AuthFoot, AuthLink } from "@/components/auth/card";
 import { CodeForm } from "@/components/auth/code";
 import { EmailField } from "@/components/auth/email";
 import { useFieldError } from "@/components/auth/errors";
+import {
+	GoogleButton,
+	Or,
+	routeGoogle,
+	useGoogleToast,
+	useLeaveForGoogle,
+} from "@/components/auth/google";
 import { PasswordInput } from "@/components/auth/password";
 import {
 	type ConfirmAction,
 	type ConfirmResult,
+	type GoogleNotice,
 	type SignUpForm,
 	type SignUpResult,
 	SignUpSchema,
@@ -33,25 +41,35 @@ export type SignUpFormState = Pick<
 >;
 
 /**
- * Signing up, on one page: the account (its type, email and password), confirmed in a dialog as
- * its type cannot change, then the code we email. The pencil there comes back to the account with
- * everything kept. The actions come from the page (auth/signup.ts), so stories can stand in for them.
+ * Signing up, on one page: the account's type, then Google, or its email and password and the code
+ * we email, either confirmed first in a dialog as the type cannot change. The code's pencil comes
+ * back to the account with everything kept. The actions come from the page (auth/signup.ts), so
+ * stories can stand in for them.
  */
 export function SignUp({
 	type,
 	back,
+	google,
 	signUp,
 	confirmEmail,
 }: {
-	/** The side the switch opens on: the side of the page they came from, else For companies. */
+	/**
+	 * The side the switch opens on: the one Google's return kept, else the side of the page they
+	 * came from, else For companies.
+	 */
 	type: SignUpType;
 	/** The page they came from (auth/back.ts), which they return to once onboarded; null for none. */
 	back: string | null;
+	/** What Google's return came to, when it signed no one in (?google=). */
+	google: GoogleNotice | null;
 	signUp(form: SignUpForm): Promise<SignUpResult>;
 	confirmEmail: ConfirmAction;
 }) {
 	const [account, setAccount] = useState<SignUpForm>({ type, email: "", password: "" });
 	const [step, setStep] = useState<"account" | "code">("account");
+	const trip = useLeaveForGoogle();
+	const description = useNoticeLine({ notice: google, type });
+	useGoogleToast({ notice: google, retry: () => trip.leave(routeGoogle({ type, back })) });
 
 	/** The code is on its way to the account's email. */
 	function sent(values: SignUpForm) {
@@ -77,32 +95,81 @@ export function SignUp({
 			/>
 		);
 	}
-	return <Account defaults={account} back={back} signUp={signUp} onSent={sent} />;
+	return (
+		<Account
+			defaults={account}
+			back={back}
+			description={description}
+			leaving={trip.leaving}
+			leave={trip.leave}
+			signUp={signUp}
+			onSent={sent}
+		/>
+	);
 }
 
 /**
- * The account's form: confirms the type in a dialog, creates the account, and tells the card what
- * to show. Nothing under a field until a submit finds it wrong; then its error, checked again as it
- * is typed. The server's answers are toasts; an email that has an account also marks the field,
- * until it changes.
+ * The line under the title Google's return leaves: the email has an account of the other type
+ * than `type`, the one sign-up picked; none otherwise.
+ */
+function useNoticeLine({
+	notice,
+	type,
+}: {
+	notice: GoogleNotice | null;
+	type: SignUpType;
+}): string | undefined {
+	const t = useTranslations("auth.google");
+	if (notice === "taken") return t("taken", { type });
+	return undefined;
+}
+
+/**
+ * The account's form: confirms the type in a dialog, then goes to Google or creates the account,
+ * and tells the card what to show. Nothing under a field until a submit finds it wrong; then its
+ * error, checked again as it is typed. The server's answers are toasts; an email that has an
+ * account also marks the field, until it changes.
  */
 function Account({
 	defaults,
 	back,
+	description,
+	leaving,
+	leave,
 	signUp,
 	onSent,
 }: {
 	defaults: SignUpForm;
 	back: string | null;
+	description: string | undefined;
+	leaving: boolean;
+	leave(href: string): void;
 	signUp(form: SignUpForm): Promise<SignUpResult>;
 	onSent(values: SignUpForm): void;
 }) {
 	const t = useTranslations("auth");
-	const [confirming, setConfirming] = useState(false);
+	/** The dialog that confirms the type, open before Google or the email's account. */
+	const [confirming, setConfirming] = useState<"google" | "email" | null>(null);
 	/** The email as typed when the server said it has an account, marked until it changes. */
 	const [taken, setTaken] = useState<string | null>(null);
-	const form = useForm({ schema: SignUpSchema, defaults, onSubmit: () => setConfirming(true) });
+	const form = useForm({ schema: SignUpSchema, defaults, onSubmit: () => setConfirming("email") });
 	const signIn = routeBack("signIn", back);
+
+	/**
+	 * Back from Google to the page as it was left (useLeaveForGoogle), `leaving` turns false: the
+	 * dialog, busy since it went, closes, as React lets state follow a prop.
+	 */
+	const [wasLeaving, setWasLeaving] = useState(leaving);
+	if (leaving !== wasLeaving) {
+		setWasLeaving(leaving);
+		if (!leaving) setConfirming(null);
+	}
+
+	/** Goes to Google to sign up as the type picked; the dialog stays busy until the page goes. */
+	async function goToGoogle(): Promise<boolean> {
+		leave(routeGoogle({ type: form.state.type, back }));
+		return true;
+	}
 
 	/**
 	 * Creates the account and emails its code, then on to it; an email with an account, or too many
@@ -113,7 +180,7 @@ function Account({
 		const result = await signUp(values);
 		if (result === "limited") toast.error(t("limited"));
 		if (result === "taken") markTaken();
-		if (result === "limited" || result === "taken") setConfirming(false);
+		if (result === "limited" || result === "taken") setConfirming(null);
 		else onSent(values);
 		return true;
 	}
@@ -135,22 +202,27 @@ function Account({
 			taken={form.state.email === taken}
 			focused={defaults.email !== ""}
 			back={back}
-			confirming={confirming}
-			onCreate={create}
-			onCancel={() => setConfirming(false)}
+			description={description}
+			leaving={leaving}
+			confirming={confirming !== null}
+			onGoogle={() => setConfirming("google")}
+			onCreate={confirming === "google" ? goToGoogle : create}
+			onCancel={() => setConfirming(null)}
 		/>
 	);
 }
 
 /**
  * The account's card and the dialog that confirms its type, drawn from the form it is handed, so a
- * story can draw each state as it is: its values, each field's error, the email marked, and the
- * dialog open.
+ * story can draw each state as it is: its values, each field's error, the email marked, the line
+ * Google's return leaves under the title, and the dialog open.
  *
  *            Create an account
  *   ╭──────────────────────────────────────╮
  *   │ ( For companies )( For candidates )  │
  *   │ Post jobs and hire.                  │
+ *   │ (     G  Continue with Google      ) │
+ *   │ ──────────────── or ──────────────── │
  *   │ Email     [galal@xhire.net        ]  │
  *   │ Password  [••••••••••           👁]  │
  *   │ (          Create account          ) │
@@ -162,7 +234,10 @@ export function SignUpCard({
 	taken,
 	focused,
 	back,
+	description,
+	leaving,
 	confirming,
+	onGoogle,
 	onCreate,
 	onCancel,
 }: {
@@ -172,17 +247,29 @@ export function SignUpCard({
 	/** The email focused, coming back from the code's pencil to change it. */
 	focused: boolean;
 	back: string | null;
+	/** The line under the title, as Google's return leaves it; none otherwise. */
+	description?: string;
+	/** Leaving for Google, after the dialog, or Try again. */
+	leaving: boolean;
 	/** The dialog that confirms the type, open. */
 	confirming: boolean;
-	/** Creates the account; false or a throw is a failure, which the dialog tells. */
+	/** Continue with Google, which opens the dialog. */
+	onGoogle(): void;
+	/** Goes to Google, or creates the account; false or a throw is a failure, which the dialog tells. */
 	onCreate(): Promise<boolean>;
 	onCancel(): void;
 }) {
 	const t = useTranslations("auth.signUp");
 	return (
-		<AuthCard title={t("title")} foot={<SignInInstead href={routeBack("signIn", back)} />}>
+		<AuthCard
+			title={t("title")}
+			description={description}
+			foot={<SignInInstead href={routeBack("signIn", back)} />}
+		>
 			<form onSubmit={form.handleSubmit} noValidate className="flex flex-col gap-3">
-				<TypeField form={form} />
+				<TypeField type={form.state.type} onChange={(type) => form.set("type", type)} />
+				<GoogleButton busy={leaving} onClick={onGoogle} />
+				<Or />
 				<EmailField
 					value={form.state.email}
 					error={form.errors.email}
@@ -218,20 +305,29 @@ function useTypes(): Segment<SignUpType>[] {
 	];
 }
 
-/** The account's type, and what that account is for under it. */
-function TypeField({ form }: { form: SignUpFormState }) {
+/**
+ * The account's type, and what that account is for under it: sign-up's, and the question after
+ * Google (type.tsx).
+ */
+export function TypeField({
+	type,
+	onChange,
+}: {
+	type: SignUpType;
+	onChange(type: SignUpType): void;
+}) {
 	const t = useTranslations("auth.signUp");
 	const types = useTypes();
 	return (
 		<div className="flex flex-col gap-1.5">
 			<Segmented
 				segments={types}
-				value={form.state.type}
+				value={type}
 				label={t("type")}
 				track="account-type"
-				onChange={(type) => form.set("type", type)}
+				onChange={onChange}
 			/>
-			<p className="text-menu text-tertiary">{t(`about.${form.state.type}`)}</p>
+			<p className="text-menu text-tertiary">{t(`about.${type}`)}</p>
 		</div>
 	);
 }

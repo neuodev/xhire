@@ -2204,6 +2204,21 @@
 			"save": "حفظ كلمة المرور",
 			"saved": "تم تغيير كلمة المرور.",
 			"failed": "لم نتمكن من حفظ كلمة المرور. حاول مرة أخرى."
+		},
+		"google": {
+			"continue": "المتابعة باستخدام Google",
+			"or": "أو",
+			"create": {
+				"recruiter": "إنشاء حساب شركة",
+				"candidate": "إنشاء حساب مرشح"
+			},
+			"otherAccount": "استخدام حساب Google آخر",
+			"createFailed": "لم نتمكن من إنشاء الحساب.",
+			"taken": "{type, select, candidate {يوجد حساب شركة بإيميل Google هذا.} other {يوجد حساب مرشح بإيميل Google هذا.}}",
+			"expired": "انتهت صلاحية الدخول عبر Google.",
+			"unverified": "إيميل Google هذا غير مؤكد.",
+			"failed": "لم نتمكن من الدخول عبر Google.",
+			"retry": "حاول مرة أخرى"
 		}
 	},
 	"modal": {

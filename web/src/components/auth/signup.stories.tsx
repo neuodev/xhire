@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useEffect } from "react";
+import { type ComponentProps, type ReactNode, useEffect } from "react";
 import { toast } from "sonner";
 
 import { AuthLink } from "@/components/auth/card";
@@ -54,6 +54,12 @@ function TakenAnswer() {
 	return null;
 }
 
+/** The card, For companies, with the line under its title that Google's return leaves when the email is a candidate's. */
+function TakenCard(card: ComponentProps<typeof SignUpCard>) {
+	const t = useTranslations("auth.google");
+	return <SignUpCard {...card} description={t("taken", { type: "recruiter" })} />;
+}
+
 /** A story's decorators that show the server's answer, a toast, beside the card. */
 function withToast(answer: ReactNode): Story["decorators"] {
 	return [
@@ -75,7 +81,9 @@ const meta = {
 		taken: false,
 		focused: false,
 		back: null,
+		leaving: false,
 		confirming: false,
+		onGoogle: () => {},
 		onCreate: async () => true,
 		onCancel: () => {},
 	},
@@ -141,3 +149,9 @@ export const Limited: Story = {
 	args: { form: buildForm({ state: TYPED }) },
 	decorators: withToast(<Answer message="limited" />),
 };
+
+/** Leaving for Google, as Try again after Google failed does: busy until Google's page opens. */
+export const LeavingForGoogle: Story = { args: { leaving: true } };
+
+/** Back from Google as a company, the email a candidate's: the line under the title. */
+export const GoogleTaken: Story = { render: (args) => <TakenCard {...args} /> };

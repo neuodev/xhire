@@ -31,6 +31,14 @@ export const ROUTES = {
 	 */
 	signIn: "/sign-in",
 	signUp: "/sign-up",
+	/**
+	 * Signing in or up with Google: off to Google, then back with who it signed in. ?type= is the
+	 * account sign-up picked, none from sign-in.
+	 */
+	google: "/auth/google",
+	googleCallback: "/auth/google/callback",
+	/** The account's type, asked after Google when sign-in's email has no account yet. */
+	googleSignUp: "/sign-up/google",
 	/** A forgotten password's new one, once sign-in's reset code has signed the browser in. */
 	resetPassword: "/reset-password",
 	/** Where companies join the waitlist: we are invite only until launch. */
