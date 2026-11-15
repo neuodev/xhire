@@ -12,7 +12,7 @@ import type { PlaygroundCall } from "@xhire/db/schemas";
 
 /**
  * The call as its row stands now; null when there is none by that id.
- *   readPlaygroundCall("5d1c…") → { id: "5d1c…", createdBy: "user_2Z…", video: null, failure: null, … }
+ *   readPlaygroundCall("5d1c…") → { id: "5d1c…", createdBy: "3f9a…", video: null, failure: null, … }
  */
 export async function readPlaygroundCall(id: PlaygroundCallId): Promise<PlaygroundCall | null> {
 	return models.playground.byId(id);

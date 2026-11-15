@@ -1,3 +1,4 @@
+import { newOrgId, newUserId } from "@xhire/common";
 import { type Expression, type Insertable, Kysely, SqliteIntrospector, sql } from "kysely";
 import { sum, times } from "remeda";
 import { describe, expect, it } from "vitest";
@@ -14,8 +15,8 @@ function assessmentRow(
 	return {
 		id,
 		kind: "custom",
-		orgId: "org_test",
-		createdBy: "user_test",
+		orgId: newOrgId(),
+		createdBy: newUserId(),
 		title,
 		focus: title,
 		tags: "[]",

@@ -17,12 +17,12 @@ function pulled({
 describe("findProblems", () => {
 	it("finds none when every declared setting is there, filled, and of its kind", () => {
 		const pull = pulled({
-			values: { STREAM_SECRET: "9f3a", MANAGEMENT_ORG_ID: "org_2x" },
-			kinds: { STREAM_SECRET: "secret", MANAGEMENT_ORG_ID: "variable" },
+			values: { STREAM_SECRET: "9f3a", NEXT_PUBLIC_MIXPANEL_TOKEN: "9c4e" },
+			kinds: { STREAM_SECRET: "secret", NEXT_PUBLIC_MIXPANEL_TOKEN: "variable" },
 		});
 		const kindBySetting: Record<string, VaultKind> = {
 			STREAM_SECRET: "secret",
-			MANAGEMENT_ORG_ID: "variable",
+			NEXT_PUBLIC_MIXPANEL_TOKEN: "variable",
 		};
 
 		expect(findProblems({ workspace: "containers", kindBySetting, pull })).toEqual([]);
@@ -62,18 +62,18 @@ describe("findProblems", () => {
 
 	it("names every problem at once, in the declaration's order", () => {
 		const pull = pulled({
-			values: { CLERK_SECRET_KEY: "", APIFY_TOKEN: "apify_1", STREAM_SECRET: "9f3a" },
-			kinds: { CLERK_SECRET_KEY: "secret", APIFY_TOKEN: "variable", STREAM_SECRET: "secret" },
+			values: { REDIS_PASSWORD: "", APIFY_TOKEN: "apify_1", STREAM_SECRET: "9f3a" },
+			kinds: { REDIS_PASSWORD: "secret", APIFY_TOKEN: "variable", STREAM_SECRET: "secret" },
 		});
 		const kindBySetting: Record<string, VaultKind> = {
-			CLERK_SECRET_KEY: "secret",
+			REDIS_PASSWORD: "secret",
 			APIFY_TOKEN: "secret",
 			STREAM_SECRET: "secret",
 			GITHUB_TOKEN: "secret",
 		};
 
 		expect(findProblems({ workspace: "containers", kindBySetting, pull })).toEqual([
-			"CLERK_SECRET_KEY is empty in the vault",
+			"REDIS_PASSWORD is empty in the vault",
 			"APIFY_TOKEN must be a secret in the vault, not a variable",
 			"GITHUB_TOKEN is not in the vault's production settings for containers",
 		]);

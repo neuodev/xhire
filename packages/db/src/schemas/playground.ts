@@ -20,7 +20,7 @@ import { jsonColumn } from "@/columns";
  *   recorded  the engine, once Egress finished writing the recordings
  *   video     the engine, once the final video is built; `failure` once a step of it failed
  *
- *   { id: "5d1c…", createdBy: "user_2Z…", locale: "en", voice: DEFAULT_SETUP,
+ *   { id: "5d1c…", createdBy: "3f9a…", locale: "en", voice: DEFAULT_SETUP,
  *     container: "voice-agent-0", createdAt: 1_790_000_000_000, joinedAt: 1_790_000_004_000,
  *     endedAt: 1_790_000_190_000, recordedAt: 1_790_000_200_000,
  *     video: "playground/calls/5d1c…/final.mp4", failure: null }

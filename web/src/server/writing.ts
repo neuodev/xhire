@@ -81,8 +81,8 @@ async function renameIfChanged({
  * Assigns the authors when they are not the post's, in order: the byline names them in it, so the
  * same people reordered are a change too. The public reads them once it is published again, so
  * the cache stays.
- *   ["user_2a…"] on ["user_2a…"]                          → nothing written
- *   ["user_9f…", "user_2a…"] on ["user_2a…", "user_9f…"] → assigned
+ *   ["3f9a…"] on ["3f9a…"]                    → nothing written
+ *   ["9c0d…", "3f9a…"] on ["3f9a…", "9c0d…"] → assigned
  */
 async function setAuthorsIfChanged({
 	post,

@@ -1,8 +1,6 @@
 import { DirectionProvider } from "@base-ui/react/direction-provider";
 import previewAr from "@brand/preview/ar.png";
 import previewEn from "@brand/preview/en.png";
-import { arSA, enUS } from "@clerk/localizations";
-import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata } from "next";
 import { Geist_Mono, Rubik } from "next/font/google";
 import { cookies } from "next/headers";
@@ -13,7 +11,6 @@ import type { ReactNode } from "react";
 
 import { readIdentity } from "@/analytics/identity";
 import { Analytics } from "@/analytics/provider";
-import { clerkAppearance } from "@/auth/appearance";
 import { hasDevTools } from "@/auth/preview";
 import { Toaster } from "@/components/common/toaster";
 import { Commands } from "@/components/dev/commands";
@@ -78,8 +75,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * Every page, in the visitor's language and its direction, and in their theme (data-theme;
- * globals.css follows the system's for "system"). Clerk's components speak that language and
- * wear the page's theme; Base UI's menus and popups position and navigate the page's way.
+ * globals.css follows the system's for "system"). Base UI's menus and popups position and
+ * navigate the page's way.
  * Under `next dev`, and on preview for the accounts on its allowlist (auth/preview.ts), every
  * page has the command palette (⌘K). Analytics watches every page, and
  * every page can show a toast, at its bottom end.
@@ -114,19 +111,13 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
 			className={`${rubik.variable} ${geistMono.variable}`}
 		>
 			<body className="min-h-dvh bg-canvas font-sans text-ink antialiased" suppressHydrationWarning>
-				<ClerkProvider
-					localization={locale === "en" ? enUS : arSA}
-					appearance={clerkAppearance}
-					afterSignOutUrl="/"
-				>
-					<NextIntlClientProvider>
-						<Analytics identity={await readIdentity()} />
-						<DirectionProvider direction={dir}>
-							<Commands enabled={devTools}>{children}</Commands>
-						</DirectionProvider>
-						<Toaster dir={dir} />
-					</NextIntlClientProvider>
-				</ClerkProvider>
+				<NextIntlClientProvider>
+					<Analytics identity={await readIdentity()} />
+					<DirectionProvider direction={dir}>
+						<Commands enabled={devTools}>{children}</Commands>
+					</DirectionProvider>
+					<Toaster dir={dir} />
+				</NextIntlClientProvider>
 			</body>
 		</html>
 	);

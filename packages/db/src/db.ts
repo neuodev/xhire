@@ -975,7 +975,7 @@ export type Tables = {
 	playgroundCalls: {
 		/** The call, and its LiveKit room. */
 		id: string;
-		/** Who made it: their Clerk user id. */
+		/** Who made it (users). */
 		createdBy: string;
 		/** The language it was held in. */
 		locale: Locale;

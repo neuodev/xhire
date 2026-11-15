@@ -80,8 +80,8 @@ function answer(body: unknown, status: number): Response {
 
 /**
  * The names the query asks for, each once, in order:
- *   ?names=APP_URL,CLERK_SECRET_KEY,APP_URL → ["APP_URL", "CLERK_SECRET_KEY"]
- *   ?names=, none                           → []
+ *   ?names=APP_URL,GITHUB_TOKEN,APP_URL → ["APP_URL", "GITHUB_TOKEN"]
+ *   ?names=, none                       → []
  */
 function namesOf(url: URL): string[] {
 	const listed = url.searchParams.get("names");

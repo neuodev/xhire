@@ -154,7 +154,7 @@ function applicant(applicationId: ApplicationId, overrides: Partial<Applicant> =
 		linkedinUsername: "galal-ahmed",
 		githubUsername: "galal",
 		experienceYears: 5,
-		cvKey: "cvs/user_2Z/cv.pdf",
+		cvKey: "cvs/3f9a/cv.pdf",
 		...overrides,
 	};
 }

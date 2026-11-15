@@ -199,7 +199,7 @@ async function postFor({
 /**
  * The authors, with the member who wrote this after them when they are not among them already:
  * a translation names its translator too.
- *   (["user_2a…"], "user_9f…") → ["user_2a…", "user_9f…"];  (["user_2a…"], "user_2a…") → ["user_2a…"]
+ *   (["3f9a…"], "9c0d…") → ["3f9a…", "9c0d…"];  (["3f9a…"], "3f9a…") → ["3f9a…"]
  */
 function authorsWith(authors: UserId[], userId: UserId): UserId[] {
 	if (authors.includes(userId)) return authors;

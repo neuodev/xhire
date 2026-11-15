@@ -33,9 +33,9 @@ const SECRET: VaultEntry = {
 	value: null,
 	hint: "d242",
 	note: null,
-	createdBy: asUserId("user_2Z"),
+	createdBy: asUserId("9e3b5d71-2a4c-4e6f-b8d0-1c3e5f7a9b2d"),
 	createdAt: SAVED_AT,
-	updatedBy: asUserId("user_2Z"),
+	updatedBy: asUserId("9e3b5d71-2a4c-4e6f-b8d0-1c3e5f7a9b2d"),
 	updatedAt: SAVED_AT,
 };
 

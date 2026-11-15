@@ -5,7 +5,7 @@ import type { Plugin } from "vite";
  * Server actions in Storybook, as Next serves them to the browser: a `"use server"` module is never
  * sent there; the browser gets one stub per action, which calls the server. Storybook has no
  * server, and its Vite build would bundle the module itself, with all it imports (D1 through
- * @xhire/db/worker, Clerk, `cloudflare:workers`), which no browser can load. So each such module is
+ * @xhire/db/worker, `cloudflare:workers`), which no browser can load. So each such module is
  * loaded as stubs instead, one per action, each rejecting with what it would have asked: a story
  * that needs an answer hands its component one as a prop (call/screening.tsx's `connect`).
  *

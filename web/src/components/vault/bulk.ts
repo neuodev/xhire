@@ -59,7 +59,7 @@ export function readBulk(text: string): Bulk {
 
 /**
  * One line, read.
- *   "", "# Clerk"         → nothing
+ *   "", "# GitHub"        → nothing
  *   "APP_URL=https://x"   → { APP_URL: "https://x" }
  *   "REDIS_PASSWORD="     → { REDIS_PASSWORD: "" }   (empty is a value too)
  *   "A= # none"           → { A: "" }

@@ -115,7 +115,7 @@ function callShape<const T extends string>(task: T) {
 		 */
 		container: VoiceAgentContainerIdSchema.nullable(),
 		/**
-		 * The candidate's first name, from their Clerk account, which the agent takes as a first
+		 * The candidate's first name, from their account, which the agent takes as a first
 		 * hint at the gender Arabic addresses them in; null when their account has none.
 		 */
 		candidate: z.strictObject({ name: z.string().min(1).nullable() }),
@@ -147,7 +147,7 @@ export const AgentMetadataSchema = z.discriminatedUnion("task", [
 		voice: VoiceSetupSchema,
 		/** The voice agent container the call is seated on; null in development (see callShape). */
 		container: VoiceAgentContainerIdSchema.nullable(),
-		/** The tester's first name, from their Clerk account; null when their account has none. */
+		/** The tester's first name, from their account; null when their account has none. */
 		caller: z.strictObject({ name: z.string().min(1).nullable() }),
 	}),
 ]);

@@ -24,7 +24,7 @@ export const BUCKET_ENDPOINT_ENV = "TEST_BUCKET_ENDPOINT";
  *   vi.mock("@aws-sdk/client-s3", () => import("@test/s3"));
  *   const { put, text, stubEnv } = await localBucket("xhire");
  *   beforeAll(stubEnv);
- *   put("cvs/user_2Z…/cv.pdf", pdf({ pages: [["Galal Ahmed"]] }));
+ *   put("cvs/3f9a…/cv.pdf", pdf({ pages: [["Galal Ahmed"]] }));
  *   text("prompts/0b6f…/cv.txt")   // "# Job …", or null
  */
 export async function localBucket(

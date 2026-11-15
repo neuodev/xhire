@@ -12,7 +12,7 @@ import {
  * stops it when the call is deleted:
  *
  *   await workflows.callPlayground.end({ callId });
- *   await workflows.callPlayground.terminate({ callId }, "deleted by user_2Z…");
+ *   await workflows.callPlayground.terminate({ callId }, "deleted by 3f9a…");
  */
 export class CallPlaygroundWorkflow {
 	constructor(private readonly temporal: Temporal) {}

@@ -20,7 +20,10 @@ describe("the call playground's workflow", () => {
 	it("starts with the call alone", () => {
 		expect(CallPlaygroundArgsSchema.parse({ callId })).toEqual({ callId });
 		expect(CallPlaygroundArgsSchema.safeParse({ callId: "1" }).success).toBe(false);
-		expect(CallPlaygroundArgsSchema.safeParse({ callId, userId: "user_2Z" }).success).toBe(false);
+		expect(
+			CallPlaygroundArgsSchema.safeParse({ callId, userId: "9e3b5d71-2a4c-4e6f-b8d0-1c3e5f7a9b2d" })
+				.success,
+		).toBe(false);
 	});
 
 	it("is told the call ended, with nothing more", () => {

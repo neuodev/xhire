@@ -21,7 +21,7 @@ const MADE_AT = 1_794_499_200_000;
 /** The call just made, on the first container: every step after that still to come. */
 export const MADE: PlaygroundCall = {
 	id: PlaygroundCallIdSchema.parse("5d1c8e2a-7b3f-4a9e-b6c1-2e8f4a7d9b03"),
-	createdBy: asUserId("user_2Z"),
+	createdBy: asUserId("9e3b5d71-2a4c-4e6f-b8d0-1c3e5f7a9b2d"),
 	locale: "ar",
 	voice: DEFAULT_SETUP,
 	container: VoiceAgentContainerIdSchema.parse("voice-agent-0"),

@@ -12,7 +12,7 @@ import { buildSteps, isSettled, readCurrentStep } from "@/components/call/steps"
 /** A call just made, on the first container, at 1,000 ms: every step after it still to come. */
 const MADE: PlaygroundCall = {
 	id: PlaygroundCallIdSchema.parse("5d1c8e2a-7b3f-4a9e-b6c1-2e8f4a7d9b03"),
-	createdBy: asUserId("user_2Z"),
+	createdBy: asUserId("9e3b5d71-2a4c-4e6f-b8d0-1c3e5f7a9b2d"),
 	locale: "ar",
 	voice: DEFAULT_SETUP,
 	container: VoiceAgentContainerIdSchema.parse("voice-agent-0"),

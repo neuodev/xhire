@@ -2,8 +2,8 @@
  * Env files as ./start.sh and our workspaces keep them: one setting per line, `KEY=value`, the
  * value unquoted and everything after the first `=`; comments and blank lines between them.
  *
- *   # Clerk (dashboard → API keys)
- *   CLERK_SECRET_KEY=sk_test_1
+ *   # GitHub (settings → developer settings → fine-grained token)
+ *   GITHUB_TOKEN=github_pat_1
  *
  *   APP_URL=http://localhost:3000
  *
@@ -29,8 +29,8 @@ type Setting = [key: string, value: string];
 /**
  * The file's settings, by key, in the file's order. A key set twice keeps its last value, as a
  * shell reading the file would.
- *   "# Clerk\nCLERK_SECRET_KEY=sk_test_1\n\nEMPTY=\n"
- *   → { CLERK_SECRET_KEY: "sk_test_1", EMPTY: "" }
+ *   "# GitHub\nGITHUB_TOKEN=github_pat_1\n\nEMPTY=\n"
+ *   → { GITHUB_TOKEN: "github_pat_1", EMPTY: "" }
  *   "A=1\nA=2\n" → { A: "2" }
  */
 export function readEnv(text: string): Map<string, string> {

@@ -72,7 +72,7 @@ describe("seal and unseal", () => {
 
 	it.each([
 		["environment", { env: "production", name: "APP_URL" }],
-		["name", { env: "local", name: "CLERK_SECRET_KEY" }],
+		["name", { env: "local", name: "GITHUB_TOKEN" }],
 	])("refuse to open a value moved to another %s", async (_, moved) => {
 		const key = await vaultKey(HEX_KEY);
 		const sealed = await seal({ key, slot, value: "secret" });

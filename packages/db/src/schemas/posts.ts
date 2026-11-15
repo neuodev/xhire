@@ -33,7 +33,7 @@ export const MAX_AUTHORS = 10;
 /**
  * A post's authors as its editor assigns them, by user id, in the order its byline names them,
  * each once.
- *   ["user_2a…", "user_9f…"] → valid;  ["user_2a…", "user_2a…"] → invalid
+ *   ["3f9a…", "9c0d…"] → valid;  ["3f9a…", "3f9a…"] → invalid
  */
 export const PostAuthorIdsSchema = z
 	.array(UserIdSchema)
@@ -42,7 +42,7 @@ export const PostAuthorIdsSchema = z
 
 /**
  * An author as a published version names them: by their name as it was when it was published.
- *   { id: "user_2a…", name: "Galal Adel" }
+ *   { id: "3f9a…", name: "Galal Adel" }
  */
 export const PostAuthorSchema = z.strictObject({
 	id: UserIdSchema,

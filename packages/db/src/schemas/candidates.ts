@@ -72,8 +72,8 @@ export const MAX_EXPERIENCE_YEARS = 50;
 export const MAX_CANDIDATE_SKILLS = 30;
 
 /**
- * What a candidate tells us about themselves, as saved here. Their name is in their Clerk account
- * instead (see migrations/0009_candidate_identity.sql).
+ * What a candidate tells us about themselves, as saved here. Their name and photo are on their
+ * account instead (users).
  */
 export const CandidateProfileSchema = z.strictObject({
 	/**

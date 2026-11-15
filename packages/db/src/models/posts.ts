@@ -201,7 +201,7 @@ export class Posts {
 	 * Assigns the post's authors, as the user, in the order its byline will name them (none
 	 * leaves it with no byline), and gives the post; null for an unknown post. The public reads
 	 * them once the post is published again.
-	 *   { authors: ["user_2a…", "user_9f…"] } → the post, by both
+	 *   { authors: ["3f9a…", "9c0d…"] } → the post, by both
 	 */
 	async setAuthors({
 		id,
@@ -418,7 +418,7 @@ export class Posts {
 				),
 			touch({ id, userId, now })
 				.set({
-					// The byline's ids, in its order: [{ id: "user_2a…", … }] → ["user_2a…"].
+					// The byline's ids, in its order: [{ id: "3f9a…", … }] → ["3f9a…"].
 					authors: sql<string>`(select json_group_array(author) from (select json_extract(value, '$.id') as author from post_revisions, json_each(post_revisions.authors) where post_revisions.id = ${revisionId} order by key))`,
 				})
 				.where(ofPost),

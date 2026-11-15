@@ -279,7 +279,7 @@ const ACTIONS_WITH_WORKSPACE: readonly VaultAction[] = ["create-workspace", "del
  * An access as it is written to the log: what VaultAccessSchema reads, held to the rules the table
  * kept as CHECKs before 0068_vault_reveal.sql moved them here.
  *   a pull or a denial is a token's, so names no admin; every other action is an admin's
- *     { action: "reveal", userId: "user_2Z…" } → valid;  { action: "pull", userId: "user_2Z…" } → invalid
+ *     { action: "reveal", userId: "3f9a…" } → valid;  { action: "pull", userId: "3f9a…" } → invalid
  *   a pull, a token made or a token revoked names its token
  *     { action: "create-token", tokenId: null } → invalid
  *   a workspace added or removed names it
@@ -318,7 +318,7 @@ export const MAX_PULL_NAMES = 500;
 
 /**
  * The names a pull asks for: at least one, each a valid name, at most MAX_PULL_NAMES.
- *   ["APP_URL", "CLERK_SECRET_KEY"] → valid;  [], ["app-url"] → invalid
+ *   ["APP_URL", "GITHUB_TOKEN"] → valid;  [], ["app-url"] → invalid
  */
 export const VaultPullNamesSchema = z.array(VaultNameSchema).min(1).max(MAX_PULL_NAMES);
 
