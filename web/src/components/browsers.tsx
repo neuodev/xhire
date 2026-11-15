@@ -5,10 +5,12 @@ import type { Session } from "@xhire/db/schemas";
 import { LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useLocale, useNow, useTranslations } from "next-intl";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { toast } from "sonner";
 
+import { openSignIn } from "@/auth/signout";
 import { Button } from "@/components/common/button";
+import { ToastAction } from "@/components/common/toaster";
 import { Tooltip } from "@/components/common/tooltip";
 import { SettingRow, SettingsSection } from "@/components/settings";
 
@@ -58,7 +60,10 @@ export function BrowserList({ sessions, current, signOutOf, signOutOthers }: Pro
 	);
 }
 
-/** One browser: its browser and system, then this one marked, or when another was last used. */
+/**
+ * One browser: its browser and system, then this one marked, or when another was last used.
+ * Signing this one out opens sign-in, as every way out does; another leaves the list.
+ */
 function Browser({
 	session,
 	current,
@@ -69,10 +74,12 @@ function Browser({
 	signOut(): Promise<void>;
 }) {
 	const t = useTranslations("settings.sessions");
+	const router = useRouter();
 	const when = useDaysAgo(session.lastSeenAt);
+	const after = current ? openSignIn : () => router.refresh();
 	return (
 		<SettingRow label={session.device} hint={current ? t("current") : t("used", { when })}>
-			<SignOut label={t("signOut")} track="sign-out-session" signOut={signOut} />
+			<SignOut label={t("signOut")} track="sign-out-session" signOut={signOut} after={after} />
 		</SettingRow>
 	);
 }
@@ -80,37 +87,53 @@ function Browser({
 /** The row signing out every other browser; none while this is the only one. */
 function Others({ show, signOutOthers }: { show: boolean; signOutOthers(): Promise<void> }) {
 	const t = useTranslations("settings.sessions");
+	const router = useRouter();
 	if (!show) return null;
 	return (
 		<SettingRow label={t("others")}>
-			<SignOut label={t("signOutOthers")} track="sign-out-other-sessions" signOut={signOutOthers} />
+			<SignOut
+				label={t("signOutOthers")}
+				track="sign-out-other-sessions"
+				signOut={signOutOthers}
+				after={() => router.refresh()}
+			/>
 		</SettingRow>
 	);
 }
 
 /**
- * A row's sign-out, an icon with what it does in a tooltip. It waits while signing out, then
- * shows the list as it is now; a failure is told in a toast, and the browser stays in the list.
+ * A row's sign-out, an icon with what it does in a tooltip. It waits while signing out, then does
+ * what comes `after` (sign-in, or the list as it is now); a failure is told in a toast whose Try
+ * again signs out again, and the browser stays in the list.
  */
 function SignOut({
 	label,
 	track,
 	signOut,
+	after,
 }: {
 	label: string;
 	track: string;
 	signOut(): Promise<void>;
+	after(): void;
 }) {
 	const t = useTranslations("settings.sessions");
-	const router = useRouter();
 	const [busy, setBusy] = useState(false);
+	/** The id of the row's failure toast, so it shows once however often signing out fails. */
+	const toastId = useId();
 
 	async function run() {
+		toast.dismiss(toastId);
 		setBusy(true);
 		const done = await safe(signOut());
 		setBusy(false);
-		if (done.errored()) return toast.error(t("failed"));
-		router.refresh();
+		if (done.succeeded()) return after();
+		const retryButton = (
+			<ToastAction track="retry-sign-out-session" onClick={run}>
+				{t("retry")}
+			</ToastAction>
+		);
+		toast.error(t("failed"), { id: toastId, action: retryButton });
 	}
 
 	return (

@@ -93,24 +93,29 @@ export type Session = z.infer<typeof SessionSchema>;
 export type SignedInMember = { orgId: OrgId; role: MemberRole; earlyAccess: boolean };
 
 /**
- * Who is signed in on a browser, as read on each request: their session, what the guards ask of
- * their user, and their place in the session's company, from the same query (Sessions.read), so no
- * guard reads them again. The query gives one flat row, split here:
- *   { id: "9b1e…", userId: "3f9a…", orgId: "7c1d…", …, type: "recruiter", firstName: "Galal",
- *     role: "admin", earlyAccess: 1 }
+ * Who is signed in on a browser, as read on each request: their session, their user (what the
+ * guards ask, and what their sidebar's account shows), and their place in the session's company,
+ * from the same query (Sessions.read), so nothing reads them again. The query gives one flat row,
+ * split here:
+ *   { id: "9b1e…", userId: "3f9a…", orgId: "7c1d…", …, email: "galal@xhire.net", type: "recruiter",
+ *     firstName: "Galal", lastName: null, photo: null, role: "admin", earlyAccess: 1 }
  *     → { session: { id: "9b1e…", userId: "3f9a…", orgId: "7c1d…", … },
- *         user: { id: "3f9a…", type: "recruiter", firstName: "Galal" },
+ *         user: { id: "3f9a…", email: "galal@xhire.net", type: "recruiter", firstName: "Galal",
+ *                 lastName: null, photo: null },
  *         member: { orgId: "7c1d…", role: "admin", earlyAccess: true } }
  * `member` is null for a session in no company, or in one the user has since left.
  */
 export const SignedInSchema = SessionSchema.extend({
+	email: UserSchema.shape.email,
 	type: UserSchema.shape.type,
 	firstName: UserSchema.shape.firstName,
+	lastName: UserSchema.shape.lastName,
+	photo: UserSchema.shape.photo,
 	role: z.enum(MEMBER_ROLES).nullable(),
 	earlyAccess: flagColumn.nullable(),
-}).transform(({ type, firstName, role, earlyAccess, ...session }) => ({
+}).transform(({ email, type, firstName, lastName, photo, role, earlyAccess, ...session }) => ({
 	session,
-	user: { id: session.userId, type, firstName },
+	user: { id: session.userId, email, type, firstName, lastName, photo } satisfies User,
 	member: readMember({ orgId: session.orgId, role, earlyAccess }),
 }));
 

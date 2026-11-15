@@ -1,15 +1,16 @@
 "use server";
 
-import { type AuthSessionId, AuthSessionIdSchema, route } from "@xhire/common";
+import { type AuthSessionId, AuthSessionIdSchema } from "@xhire/common";
 import { models } from "@xhire/db/worker";
-import { redirect } from "next/navigation";
 
 import { endSession, protect } from "@/auth/session";
 
-/** Signs out on this browser, then home. */
+/**
+ * Signs out on this browser. The caller then opens sign-in (auth/signout.ts, openSignIn), so a
+ * failure can be told where the click was, as a redirect from here could not.
+ */
 export async function signOut(): Promise<void> {
 	await endSession();
-	redirect(route("home"));
 }
 
 /**

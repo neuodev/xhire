@@ -20,6 +20,7 @@ import {
 import { toast } from "sonner";
 
 import { signOut } from "@/auth/actions";
+import { openSignIn } from "@/auth/signout";
 import { browserStorage } from "@/browser/storage";
 import { Button } from "@/components/common/button";
 import { dialogBackdrop, dialogPopup } from "@/components/common/dialog";
@@ -279,7 +280,12 @@ function useGlobalCommands(): Command[] {
 				run: () => setLocale(locale),
 			}),
 		),
-		{ id: "sign-out", section: "account", label: t("commands.signOut"), run: () => signOut() },
+		{
+			id: "sign-out",
+			section: "account",
+			label: t("commands.signOut"),
+			run: () => signOut().then(openSignIn),
+		},
 	];
 }
 

@@ -1483,7 +1483,8 @@
 			"signOut": "Sign out",
 			"others": "Other browsers",
 			"signOutOthers": "Sign out of every other browser",
-			"failed": "We couldn't sign out. Try again."
+			"failed": "We couldn't sign out.",
+			"retry": "Try again"
 		},
 		"tabs": {
 			"account": "Account",
@@ -2743,6 +2744,12 @@
 		"invitations": "Invitations",
 		"newCompany": "New company",
 		"failed": "We couldn't switch to {name}.",
+		"retry": "Try again"
+	},
+	"account": {
+		"label": "Account",
+		"signOut": "Sign out",
+		"failed": "We couldn't sign you out.",
 		"retry": "Try again"
 	}
 }

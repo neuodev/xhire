@@ -63,7 +63,14 @@ describe("Sessions.read", () => {
 		const signedIn = await sessions.read(token);
 		expect(signedIn).toMatchObject({
 			session: { userId, orgId, device: "Chrome on macOS" },
-			user: { id: userId, type: "recruiter", firstName: "Galal" },
+			user: {
+				id: userId,
+				email: `${userId}@xhire.net`,
+				type: "recruiter",
+				firstName: "Galal",
+				lastName: null,
+				photo: null,
+			},
 			member: { orgId, role: "admin", earlyAccess: true },
 		});
 		expect(signedIn?.session).not.toHaveProperty("tokenHash");

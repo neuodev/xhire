@@ -25,6 +25,7 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { ComponentProps, ComponentType, ReactNode } from "react";
 
+import { AccountMenu, type AccountProps } from "@/components/account";
 import { AgentCursor } from "@/components/agent/cursor";
 import { Pending } from "@/components/common/pending";
 import { ResizeHandle } from "@/components/common/resize";
@@ -33,14 +34,19 @@ import { OrganizationSwitcher, type SwitcherProps } from "@/components/organizat
 
 /**
  * The recruiter's navigation. The company switcher heads it: everything below is that
- * company's. Our staff (`staff`) also find the way to /admin, at the foot of the links.
+ * company's. Our staff (`staff`) also find the way to /admin, at the foot of the links; their
+ * `account` sits at the sidebar's foot.
  */
-export function RecruiterSidebar({ staff, ...switcherProps }: { staff: boolean } & SwitcherProps) {
+export function RecruiterSidebar({
+	staff,
+	account,
+	...switcherProps
+}: { staff: boolean; account: AccountProps } & SwitcherProps) {
 	const t = useTranslations("sidebar");
 	const switcher = <OrganizationSwitcher {...switcherProps} />;
 
 	return (
-		<Frame head={switcher}>
+		<Frame head={switcher} foot={<AccountMenu {...account} />}>
 			<NavLink
 				to="rAgent"
 				current={["rAgent", "rAgentSession"]}
@@ -68,8 +74,8 @@ function ToAdmin({ show }: { show: boolean }) {
 
 /**
  * The candidate's navigation. Candidates belong to no company, so our logo heads it. A job's
- * public page counts as browsing the jobs. `foot` holds the ways in for a visitor
- * (candidates/signup.tsx).
+ * public page counts as browsing the jobs. `foot` holds their account, or the ways in for a
+ * visitor (candidates/signup.tsx).
  */
 export function CandidateSidebar({ foot }: { foot: ReactNode }) {
 	const t = useTranslations("sidebar");
@@ -94,13 +100,13 @@ export function CandidateSidebar({ foot }: { foot: ReactNode }) {
  * vault with its tokens, workspaces and access log under it, our blog with its publishing tokens
  * under it, the voice agent's test calls, and the admin's settings. It belongs to no company, so
  * our logo heads it, leading back to the companies; the way back to the platform sits at the foot
- * of the links.
+ * of the links, and the `account` at the sidebar's foot.
  */
-export function AdminSidebar() {
+export function AdminSidebar({ account }: { account: AccountProps }) {
 	const t = useTranslations("sidebar");
 
 	return (
-		<Frame head={<Brand to="admin" />}>
+		<Frame head={<Brand to="admin" />} foot={<AccountMenu {...account} />}>
 			<NavLink
 				to="admin"
 				current={["admin", "adminCompany"]}
@@ -188,7 +194,7 @@ function Frame({
 	children,
 }: {
 	head: ReactNode;
-	foot?: ReactNode;
+	foot: ReactNode;
 	children: ReactNode;
 }) {
 	const t = useTranslations("sidebar");
