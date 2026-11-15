@@ -4,6 +4,7 @@ import type { UserId } from "@xhire/common";
 import { fullName, type User } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 
+import { protect } from "@/auth/session";
 import type { Person } from "@/components/applicants/person";
 import { photoUrl } from "@/users/photo";
 
@@ -19,6 +20,14 @@ import { photoUrl } from "@/users/photo";
 export async function readPeople(userIds: readonly UserId[]): Promise<Map<UserId, Person>> {
 	const users = await models.users.byIds(userIds);
 	return new Map(users.map((user) => [user.id, personOf(user)]));
+}
+
+/**
+ * Who is signed in, as their sidebar's account shows them; signed out, they go to sign-in
+ * (protect). Read with their session (auth's per-request cache), so it costs no query of its own.
+ */
+export async function readAccount(): Promise<Person> {
+	return personOf((await protect()).user);
 }
 
 /**

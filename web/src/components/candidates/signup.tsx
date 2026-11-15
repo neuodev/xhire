@@ -2,12 +2,15 @@ import { route, type StaticRouteName } from "@xhire/common";
 import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
 
+import { signOut } from "@/auth/actions";
 import { routeBack } from "@/auth/back";
 import { auth } from "@/auth/session";
+import { AccountMenu } from "@/components/account";
 import account from "@/components/candidates/drawings/account.svg";
 import { ButtonLink } from "@/components/common/button";
 import { Empty } from "@/components/common/empty";
 import { Picture } from "@/components/common/picture";
+import { personOf } from "@/server/people";
 
 /**
  * What a signed-out visitor sees on a page holding someone's own information, under its navbar and
@@ -48,12 +51,12 @@ export function SignUpPrompt({
 }
 
 /**
- * The candidate sidebar's foot for a signed-out visitor: the ways to create an account, or to sign
- * in, and come back to the jobs. Nothing once signed in.
+ * The candidate sidebar's foot: their account once signed in (AccountMenu); for a signed-out
+ * visitor, the ways to create an account, or to sign in, and come back to the jobs.
  */
-export async function SidebarSignUp() {
-	const session = await auth();
-	if (session !== null) return null;
+export async function SidebarFoot() {
+	const signedIn = await auth();
+	if (signedIn !== null) return <AccountMenu person={personOf(signedIn.user)} signOut={signOut} />;
 	const t = await getTranslations("sidebar");
 	return (
 		<div className="flex flex-col gap-1">

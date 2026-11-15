@@ -1,6 +1,6 @@
 import { type ReactNode, Suspense } from "react";
 
-import { SidebarSignUp } from "@/components/candidates/signup";
+import { SidebarFoot } from "@/components/candidates/signup";
 import { Shell } from "@/components/shell";
 import { CandidateSidebar } from "@/components/sidebar";
 
@@ -12,13 +12,13 @@ import { CandidateSidebar } from "@/components/sidebar";
  *
  * It checks no one: each page does (readCandidate, requireCandidate), under its loading skeleton. A
  * layout's check would run above the skeleton, so arriving from outside the group (a job's page, to the
- * application just sent) would wait on it with nothing on screen. The sidebar's ways in for a
- * visitor load beside the page for the same reason (Suspense).
+ * application just sent) would wait on it with nothing on screen. The sidebar's foot, the account
+ * or a visitor's ways in, loads beside the page for the same reason (Suspense).
  */
 export default function CandidateLayout({ children }: { children: ReactNode }) {
 	const foot = (
 		<Suspense>
-			<SidebarSignUp />
+			<SidebarFoot />
 		</Suspense>
 	);
 	return <Shell sidebar={<CandidateSidebar foot={foot} />}>{children}</Shell>;

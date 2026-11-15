@@ -85,8 +85,11 @@ export class Sessions {
 				"sessions.createdAt",
 				"sessions.lastSeenAt",
 				"sessions.expiresAt",
+				"users.email",
 				"users.type",
 				"users.firstName",
+				"users.lastName",
+				"users.photo",
 				"members.role",
 				"organizations.earlyAccess",
 			])

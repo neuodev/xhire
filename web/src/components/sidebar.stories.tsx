@@ -22,13 +22,17 @@ const XSOCIAL: Membership = {
 
 /**
  * The recruiter's sidebar on their jobs, as stills, at the app's default width (192px), the
- * company switcher at its head.
+ * company switcher at its head and their account at its foot.
  */
 const meta = {
 	title: "Sidebar/Recruiter",
 	component: RecruiterSidebar,
 	args: {
 		staff: false,
+		account: {
+			person: { name: "Galal Qassas", email: "galal@xhire.net", imageUrl: null },
+			signOut: async () => {},
+		},
 		companies: [XHIRE, XSOCIAL],
 		current: XHIRE,
 		invitations: [],

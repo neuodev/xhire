@@ -2,6 +2,7 @@ import { models } from "@xhire/db/worker";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 
+import { signOut } from "@/auth/actions";
 import { readerInManagement } from "@/auth/management";
 import { requireRecruiter } from "@/auth/recruiter";
 import { AgentBar, AgentDock, AgentPanel } from "@/components/agent/dock";
@@ -9,6 +10,7 @@ import { Shell } from "@/components/shell";
 import { RecruiterSidebar } from "@/components/sidebar";
 import { AGENT_OPEN_COOKIE, isAgentOpen } from "@/panes/config";
 import { acceptInvitation, declineInvitation, switchOrganization } from "@/server/organizations";
+import { readAccount } from "@/server/people";
 
 /**
  * The recruiter's side: their company's jobs and settings, beside their sidebar, headed by their
@@ -20,13 +22,15 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
 	const recruiter = await requireRecruiter();
 
 	/**
-	 * Their companies and the invitations waiting for them, for the switcher, and whether they are
-	 * staff too, which shows them the way to /admin, read with their session.
+	 * Their companies and the invitations waiting for them, for the switcher; whether they are
+	 * staff too, which shows them the way to /admin; and who they are, for their account at the
+	 * sidebar's foot. The last two are read with their session.
 	 */
-	const [companies, invitations, staff] = await Promise.all([
+	const [companies, invitations, staff, person] = await Promise.all([
 		models.members.listForUser(recruiter.userId),
 		models.invitations.listForUser(recruiter.userId),
 		readerInManagement(),
+		readAccount(),
 	]);
 
 	/** The company this browser works in, which requireRecruiter found them a member of. */
@@ -42,6 +46,7 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
 				sidebar={
 					<RecruiterSidebar
 						staff={staff}
+						account={{ person, signOut }}
 						companies={companies}
 						current={current}
 						invitations={invitations}

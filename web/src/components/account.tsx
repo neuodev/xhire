@@ -1,0 +1,118 @@
+"use client";
+
+import { Menu } from "@base-ui/react/menu";
+import { safe } from "@xhire/common";
+import { LogOut } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { useState } from "react";
+import { toast } from "sonner";
+
+import { openSignIn } from "@/auth/signout";
+import { Avatar } from "@/components/applicants/avatar";
+import { displayName, type Person } from "@/components/applicants/person";
+import { fittedPopup, menuItem, menuList } from "@/components/common/select";
+import { Spinner } from "@/components/common/spinner";
+import { ToastAction } from "@/components/common/toaster";
+
+/** The id of the toast a failed sign-out shows, so there is one at a time, gone once tried again. */
+const FAILED_TOAST_ID = "sign-out-failed";
+
+/** The photo's size, in px: a 20px avatar in a 28px sidebar row. */
+const PHOTO_PX = 20;
+
+/** AccountMenu's props, which the layout passes, so stories can stand in for the action. */
+export type AccountProps = {
+	/** Who is signed in: their name (or email while they have none), email and photo. */
+	person: Person;
+	/** Ends this browser's session (auth/actions.ts). */
+	signOut(): Promise<void>;
+	/** Whether the menu is open as it first draws, for a story's still; closed in the app. */
+	defaultOpen?: boolean;
+};
+
+/**
+ * The account at the sidebar's foot, as Clerk's account button was: a sidebar link's size and
+ * states, the user's photo then their name. It opens a menu above it: who is signed in, then Sign
+ * out, which waits with a spinner and then opens sign-in. A failure keeps the session and says so
+ * in a toast that tries again.
+ *
+ *   ┌──────────────────────────┐
+ *   │ galal@xhire.net          │
+ *   │──────────────────────────│
+ *   │ ⎋ Sign out               │
+ *   └──────────────────────────┘
+ *   ◉ Galal Qassas
+ */
+export function AccountMenu({ person, signOut, defaultOpen = false }: AccountProps) {
+	const t = useTranslations("account");
+	const [busy, setBusy] = useState(false);
+
+	/** Signs out, then opens sign-in; the spinner stays until the page goes. */
+	async function leave() {
+		toast.dismiss(FAILED_TOAST_ID);
+		setBusy(true);
+		const done = await safe(signOut());
+		if (done.succeeded()) return openSignIn();
+		setBusy(false);
+		const retryButton = (
+			<ToastAction track="retry-sign-out" onClick={leave}>
+				{t("retry")}
+			</ToastAction>
+		);
+		toast.error(t("failed"), { id: FAILED_TOAST_ID, action: retryButton });
+	}
+
+	return (
+		<Menu.Root defaultOpen={defaultOpen}>
+			<Menu.Trigger
+				data-track="account"
+				className="flex h-7 w-full min-w-0 cursor-pointer items-center gap-2 rounded-[8px] ps-1.5 pe-[9px] text-ui-label text-sidebar-text transition-colors duration-150 hover:bg-nav-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-link data-popup-open:bg-nav-active data-popup-open:text-ink"
+			>
+				<Avatar person={person} size={PHOTO_PX} />
+				<span dir="auto" className="truncate">
+					{displayName(person, t("label"))}
+				</span>
+			</Menu.Trigger>
+			<Menu.Portal>
+				<Menu.Positioner side="top" align="start" sideOffset={4} className="z-50">
+					<Menu.Popup className={fittedPopup}>
+						<Email email={person.email} />
+						<div className={menuList}>
+							<Menu.Item
+								closeOnClick={false}
+								disabled={busy}
+								onClick={leave}
+								data-track="sign-out"
+								className={menuItem()}
+							>
+								<SignOutIcon busy={busy} />
+								{t("signOut")}
+							</Menu.Item>
+						</div>
+					</Menu.Popup>
+				</Menu.Positioner>
+			</Menu.Portal>
+		</Menu.Root>
+	);
+}
+
+/** Who is signed in, in grey over a divider; nothing for no email, which a signed-in user has. */
+function Email({ email }: { email: string | null }) {
+	if (email === null) return null;
+	return (
+		<>
+			<div className={menuList}>
+				<p className="h-7 truncate px-2 text-body-sm text-mute leading-7">
+					<span dir="ltr">{email}</span>
+				</p>
+			</div>
+			<Menu.Separator className="border-hairline border-t" />
+		</>
+	);
+}
+
+/** The door, mirrored in Arabic as the way out is; a spinner while signing out. */
+function SignOutIcon({ busy }: { busy: boolean }) {
+	if (busy) return <Spinner className="size-3.5" />;
+	return <LogOut className="size-3.5 text-mute rtl:-scale-x-100" aria-hidden />;
+}
