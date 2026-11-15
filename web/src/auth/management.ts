@@ -1,12 +1,11 @@
-import { orNull, type UserId } from "@xhire/common";
-import type { User } from "@xhire/db/schemas";
+import type { UserId } from "@xhire/common";
 import { models } from "@xhire/db/worker";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 
 import { protect, readViewer } from "@/auth/session";
-import { assetUrl } from "@/blog/posts";
 import type { Person } from "@/components/applicants/person";
+import { personOf } from "@/server/people";
 
 /**
  * Management: our staff, the users of type "staff" (users.type), set by hand in D1. They run the
@@ -49,14 +48,3 @@ export const readManagement = cache(async (): Promise<Map<UserId, Person>> => {
 	const members = await models.users.listStaff();
 	return new Map(members.map((member) => [member.id, personOf(member)]));
 });
-
-/**
- * A member as a Person: their first and last names joined (null with neither), and their photo's
- * address (null with none).
- *   { firstName: "Galal", lastName: null, photo: null } → name "Galal", imageUrl null
- */
-function personOf(user: User): Person {
-	const name = [user.firstName, user.lastName].filter((part) => part !== null).join(" ");
-	const imageUrl = user.photo === null ? null : assetUrl(user.photo);
-	return { name: orNull(name), email: user.email, imageUrl };
-}

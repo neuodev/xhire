@@ -5,7 +5,7 @@
  * read from the call (live.tsx); in the lobby, its preview.
  */
 
-import { useUser } from "@clerk/nextjs";
+import { useLocalParticipant } from "@livekit/components-react";
 import { cva } from "class-variance-authority";
 import type { LocalVideoTrack } from "livekit-client";
 import { useTranslations } from "next-intl";
@@ -16,6 +16,7 @@ import { Avatar } from "@/components/applicants/avatar";
 import { useLive } from "@/components/call/live";
 import { Voice } from "@/components/call/voice";
 import { useDrag } from "@/hooks/drag";
+import { PHOTO_ATTRIBUTE } from "@/users/photo";
 
 /**
  * The user's camera in a tile they move by drag or arrow keys, starting at the top end on a phone
@@ -81,12 +82,16 @@ function Feed() {
 	return <camera.Video className={MIRRORED} fallback={<Photo />} />;
 }
 
-/** The user's Clerk photo, or a blank circle until Clerk has loaded. */
+/**
+ * The user's photo, as their join token carried it (PHOTO_ATTRIBUTE), read from the room's own
+ * participant, which a call and a story both provide (live.tsx); the empty profile when they have
+ * none.
+ */
 function Photo() {
-	const { user } = useUser();
-	if (user === null || user === undefined) return <Avatar person={null} size={PHOTO_PX} />;
-	const person = { name: user.fullName, email: null, imageUrl: user.imageUrl };
-	return <Avatar person={person} size={PHOTO_PX} />;
+	const { localParticipant } = useLocalParticipant();
+	const photo = localParticipant.attributes[PHOTO_ATTRIBUTE];
+	if (photo === undefined) return <Avatar person={null} size={PHOTO_PX} />;
+	return <Avatar person={{ name: null, email: null, imageUrl: photo }} size={PHOTO_PX} />;
 }
 
 /**

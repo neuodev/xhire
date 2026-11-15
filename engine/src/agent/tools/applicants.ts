@@ -8,7 +8,7 @@
  * get-applicant-interview (the screening or technical interview) and get-applicant-assessment (the
  * submission and what evaluating it found). Each reads the very models the page reads, and draws
  * its output with the same functions the MCP server's twins do (@xhire/db, schemas/review.ts), in
- * the session's language; Clerk for names. Read-only, as the dashboard is today: recruiters do not
+ * the session's language; names from D1's users. Read-only, as the dashboard is today: recruiters do not
  * yet act on applicants.
  */
 import {
@@ -35,6 +35,7 @@ import {
 	describeInterview,
 	describeOverview,
 	EXPERIENCE_RANGES,
+	fullName,
 	type Job,
 	type ListedApplicant,
 	locationLabel,
@@ -53,13 +54,15 @@ import { z } from "zod";
 
 import { AfterInput } from "@/agent/tools/pages";
 import { ToolError, tool } from "@/agent/tools/tool";
-import { type Person, readPeople, searchPeople } from "@/clients/clerk";
 
 /** How many applicants a page of list-applicants holds; `total` says how many there are. */
 const LIST_LIMIT = 20;
 
-/** What the model is told of a person Clerk no longer has. */
-const NO_ONE = { name: null, email: null };
+/** A person as the agent names them: their full name (null with none) and email. */
+type Person = { name: string | null; email: string | null };
+
+/** What the model is told of a deleted account. */
+const NO_ONE: Person = { name: null, email: null };
 
 /**
  * What list-applicants narrows the applicants to: the applicants' page's filters
@@ -154,12 +157,13 @@ function placeView(place: ApplicantPlace, locale: Locale) {
 	return { id: place.id, name: locationLabel({ ...place, parent: null }, locale) };
 }
 
-/** The people behind these applicants, by user id. */
+/** The people behind these applicants, by user id; a deleted account is missing. */
 async function peopleOf(applicants: readonly Applicant[]): Promise<Map<UserId, Person>> {
-	return readPeople(applicants.map((applicant) => applicant.userId));
+	const users = await models.users.byIds(applicants.map((applicant) => applicant.userId));
+	return new Map(users.map((user) => [user.id, { name: fullName(user), email: user.email }]));
 }
 
-/** The person by their user id; NO_ONE once Clerk has deleted them. */
+/** The person by their user id; NO_ONE for a deleted account. */
 function personIn(people: Map<UserId, Person>, userId: UserId): Person {
 	const person = people.get(userId);
 	if (person === undefined) return NO_ONE;
@@ -170,7 +174,7 @@ function personIn(people: Map<UserId, Person>, userId: UserId): Person {
  * Whose applications a listing reads, as the page's scope: the organisation's, to the job, those
  * the filters keep, and, with a search, only those of the people whose name or email holds it.
  */
-async function scopeOf({
+function scopeOf({
 	orgId,
 	jobId,
 	filters,
@@ -183,7 +187,7 @@ async function scopeOf({
 }) {
 	const scope = { orgId, jobId, filters };
 	if (query === undefined) return scope;
-	return { ...scope, people: await searchPeople(query) };
+	return { ...scope, search: query };
 }
 
 /**
@@ -222,7 +226,7 @@ export const listApplicants = tool({
 	async run({ session }, input) {
 		const job = await models.jobs.readOrgJob(session.orgId, input.jobId);
 		if (job === null) throw new ToolError("No such job in this organisation.");
-		const scope = await scopeOf({ orgId: session.orgId, ...input });
+		const scope = scopeOf({ orgId: session.orgId, ...input });
 
 		/** The page, the counts by stage, and the places, read at once. */
 		const [page, counts, places] = await Promise.all([

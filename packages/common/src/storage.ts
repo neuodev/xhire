@@ -522,6 +522,16 @@ export const storage = {
 		image: (post: string, name: string) => join("blog", post, name),
 	},
 
-	/** Users' photos, in the public bucket, a folder per user: photos/3f9a…/8c2e4d6f-….webp */
+	/**
+	 * Users' photos, in the private bucket, a folder per user: photos/3f9a…/8c2e4d6f-….jpg. Web
+	 * serves each at the same path to whoever may see it (app/photos).
+	 */
 	photo: (userId: UserId, name: string): string => join("photos", userId, name),
 };
+
+/**
+ * Each type a user's photo may be, by its file's extension: JPG and PNG, the formats the
+ * interview video's slate can draw (the engine's rsvg-convert reads no WebP).
+ *   photos/3f9a…/8c2e….jpg → "image/jpeg"
+ */
+export const PHOTO_TYPE_BY_EXTENSION = { jpg: "image/jpeg", png: "image/png" } as const;

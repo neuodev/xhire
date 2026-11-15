@@ -1,4 +1,4 @@
-import { newSha256 } from "@test/fixtures";
+import { newSha256, newWord } from "@test/fixtures";
 import { application, candidate, job, type Profile } from "@test/seed";
 import {
 	type ApplicationId,
@@ -272,8 +272,19 @@ async function applicant(
 	return { ...applied, cv };
 }
 
+/** The candidate's account, named and with the email given, as signing up makes it. */
+async function account(
+	userId: UserId,
+	{ firstName, lastName, email }: { firstName: string; lastName: string | null; email: string },
+) {
+	await db
+		.insertInto("users")
+		.values({ id: userId, email, type: "candidate", firstName, lastName, createdAt: Date.now() })
+		.execute();
+}
+
 /**
- * The first page of a job's applicants, newest first, at `stage`, of `people` and of those
+ * The first page of a job's applicants, newest first, at `stage`, of those a `search` names and
  * `filters` keep when given.
  */
 function firstPage({
@@ -283,7 +294,7 @@ function firstPage({
 	orgId: OrgId;
 	jobId: JobId;
 	stage?: Stage | null;
-	people?: UserId[];
+	search?: string;
 	filters?: ApplicantFilters;
 }) {
 	return applications.pageForJob({ ...scope, stage, sort: "newest", limit: 10, after: null });
@@ -404,21 +415,31 @@ describe("Applications.pageForJob, countByStage and countForJob", () => {
 		await expect(applications.saveProgress(applied.id, standing)).rejects.toThrow();
 	});
 
-	it("narrows to the people a search found", async () => {
+	it("narrows to those whose name or email holds the search, whatever its case", async () => {
 		const orgId = newOrgId();
 		const open = await job(orgId);
-		const found = await applicant(open.id);
+		const word = newWord();
+		const galal = await applicant(open.id);
+		const omar = await applicant(open.id);
+		/** A deleted account's application, which no search finds. */
 		await applicant(open.id);
+		await account(galal.userId, { firstName: "Galal", lastName: word, email: `galal@${word}.net` });
+		await account(omar.userId, { firstName: "Omar", lastName: null, email: `${word}@xhire.net` });
 
+		/** The ids of those the search finds, newest first. */
+		const found = async (search: string) =>
+			(await firstPage({ orgId, jobId: open.id, search })).items.map((item) => item.id);
+
+		expect(await found(` GALAL ${word.toUpperCase()} `)).toEqual([galal.id]);
+		expect(await found(word)).toEqual([omar.id, galal.id]);
+		expect(await found("omar")).toEqual([omar.id]);
+		expect(await found("galal omar")).toEqual([]);
 		expect(
-			(await firstPage({ orgId, jobId: open.id, people: [found.userId] })).items,
-		).toMatchObject([{ id: found.id }]);
-		expect(
-			await applications.countByStage({ orgId, jobId: open.id, people: [found.userId] }),
+			await applications.countByStage({ orgId, jobId: open.id, search: "galal" }),
 		).toMatchObject({ analysis: 1 });
-		expect(await applications.countByStage({ orgId, jobId: open.id, people: [] })).toMatchObject({
-			analysis: 0,
-		});
+		expect(
+			await applications.countByStage({ orgId, jobId: open.id, search: newWord() }),
+		).toMatchObject({ analysis: 0 });
 	});
 
 	it("gives nothing for a job with no applicants yet", async () => {
@@ -516,6 +537,20 @@ async function place(name: string) {
 	return found;
 }
 
+describe("Applications.hasApplied", () => {
+	it("says whether the user applied to any of the organization's jobs", async () => {
+		const applied = await application();
+		const other = await application();
+
+		expect(await applications.hasApplied(applied)).toBe(true);
+		expect(await applications.hasApplied({ orgId: other.orgId, userId: applied.userId })).toBe(
+			false,
+		);
+		expect(await applications.hasApplied({ orgId: newOrgId(), userId: applied.userId })).toBe(
+			false,
+		);
+	});
+});
 /** The ids of a job's applicants in a sort, every page of `limit` read in order. */
 async function paged(orgId: OrgId, jobId: JobId, sort: ApplicantSort, limit: number) {
 	const ids: string[] = [];

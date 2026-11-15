@@ -3,7 +3,6 @@ import { type ApplicationId, type InterviewKind, route } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { type InterviewReminderType, type ReminderType, renderEmail } from "@xhire/email";
 
-import { readContact } from "@/clients/clerk";
 import { sendEmail } from "@/clients/email";
 import { config } from "@/config";
 
@@ -52,16 +51,16 @@ export async function sendStageEmail({
 	const [job, candidate, recipient] = await Promise.all([
 		models.jobs.readJob(application.jobId),
 		models.candidates.get(application.userId),
-		readContact(application.userId),
+		models.users.byId(application.userId),
 	]);
 	if (job === null || job.role === null || candidate === null)
 		throw ApplicationFailure.nonRetryable(
 			`Application ${applicationId} has lost its job, its title, or its candidate`,
 			"ApplicationIncomplete",
 		);
-	if (recipient === null || recipient.firstName === null || recipient.email === null)
+	if (recipient === null || recipient.firstName === null)
 		throw ApplicationFailure.nonRetryable(
-			`The candidate of application ${applicationId} has no name or email`,
+			`The candidate of application ${applicationId} has deleted their account or given no name`,
 			"CandidateUnreachable",
 		);
 

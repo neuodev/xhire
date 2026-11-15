@@ -41,7 +41,6 @@ export class EngineContainer extends Container<Env> {
 				APIFY_TOKEN: this.env.APIFY_TOKEN,
 				GITHUB_TOKEN: this.env.GITHUB_TOKEN,
 				ANTHROPIC_API_KEY: this.env.ANTHROPIC_API_KEY,
-				CLERK_SECRET_KEY: this.env.CLERK_SECRET_KEY,
 				STREAM_SECRET: this.env.STREAM_SECRET,
 				// What the engine reads the interviews' rooms and recordings with.
 				LIVEKIT_API_KEY: this.env.LIVEKIT_API_KEY,

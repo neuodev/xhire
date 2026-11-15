@@ -92,7 +92,7 @@ export type Scope = { jobId: JobId; sort: ApplicantSort; filters: ApplicantFilte
  * A job's applicants under its tabs, or the page saying there are none yet. `initial` is the
  * page's reading of them in `display` and `filters`, with nothing searched; another grouping,
  * order or filter, or a name searched once the typing pauses, reads them again on the server,
- * where the search runs as the names live in Clerk. The filters are kept in the URL
+ * where the database runs the search on the candidates' names. The filters are kept in the URL
  * (applicants/query.ts).
  */
 export function ApplicantList({

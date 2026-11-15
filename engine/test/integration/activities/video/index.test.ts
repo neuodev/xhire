@@ -6,15 +6,10 @@ import { basename, join } from "node:path";
 import { promisify } from "node:util";
 import { MockActivityEnvironment } from "@temporalio/testing";
 import { localBucket } from "@test/bucket";
-import { application, memoryDb } from "@test/db";
-import {
-	ApplicationIdSchema,
-	PlaygroundCallIdSchema,
-	safe,
-	storage,
-	UserIdSchema,
-} from "@xhire/common";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { application, candidateOf, deleteAccount, memoryDb } from "@test/db";
+import { ApplicationIdSchema, PlaygroundCallIdSchema, safe, storage } from "@xhire/common";
+import { models } from "@xhire/db/node";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import {
 	composeVideo,
@@ -245,54 +240,51 @@ describe("the final video", () => {
 /** A photo's first bytes, as a JPEG starts: base64 "/9j/4A==". */
 const PHOTO = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]);
 
-/** Where Clerk keeps the candidate's photo. */
-const PHOTO_URL = "https://img.clerk.com/galal";
+/**
+ * The slate of an application whose candidate, Galal, has a photo under this file name (none for
+ * null), with PHOTO stored there when `stored`.
+ */
+async function slateWith({ photo, stored }: { photo: string | null; stored: boolean }) {
+	const applicationId = await application({ linkedin: null });
+	const candidate = await candidateOf(applicationId);
+	const key = photo === null ? null : storage.photo(candidate.id, photo);
+	if (key !== null && stored) put(key, PHOTO);
+	await models.users.setPhoto(candidate.id, key);
 
-/** Clerk, with the candidate named Galal and their photo served as `type`. */
-function fakeClerk(type: string): void {
-	vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-		const url = new URL(String(input));
-		if (url.href === PHOTO_URL) return new Response(PHOTO, { headers: { "content-type": type } });
-		return Response.json([
-			{
-				id: url.searchParams.get("user_id"),
-				first_name: "Galal",
-				last_name: null,
-				primary_email_address_id: null,
-				email_addresses: [],
-				image_url: PHOTO_URL,
-			},
-		]);
-	});
+	await runActivity(storeSlate, { applicationId, folder: SLATE_FOLDER });
+	return text(storage.applications.interviews.video.slate(SLATE_FOLDER));
 }
 
 describe("storeSlate", () => {
 	beforeAll(() => memoryDb());
 
-	beforeEach(() => vi.stubEnv("CLERK_SECRET_KEY", "sk_test"));
+	it("labels the photo with the type its extension names, so ffmpeg can draw it", async () => {
+		const slate = await slateWith({ photo: "8c2e.jpg", stored: true });
 
-	afterEach(() => vi.restoreAllMocks());
-
-	it("labels the photo with the format Clerk sends, so ffmpeg can draw it", async () => {
-		fakeClerk("image/jpeg; charset=binary");
-		const applicationId = await application({ linkedin: null });
-
-		await runActivity(storeSlate, { applicationId, folder: SLATE_FOLDER });
-
-		const slate = text(storage.applications.interviews.video.slate(SLATE_FOLDER));
 		expect(slate).toContain('href="data:image/jpeg;base64,/9j/4A=="');
 		expect(slate).toContain(">Galal</text>");
 	});
 
-	it("leaves a plain circle for a photo in a format SVG cannot hold", async () => {
-		fakeClerk("image/webp");
+	it.each([
+		["no photo", null, false],
+		["a photo of a type SVG cannot hold", "8c2e.webp", true],
+		["a photo gone from the bucket", "9d3f.png", false],
+	])("leaves a plain circle for %s", async (_, photo, stored) => {
+		const slate = await slateWith({ photo, stored });
+
+		expect(slate).toContain('href=""');
+		expect(slate).toContain(">Galal</text>");
+	});
+
+	it("names no one for a deleted account", async () => {
 		const applicationId = await application({ linkedin: null });
+		deleteAccount((await candidateOf(applicationId)).id);
 
 		await runActivity(storeSlate, { applicationId, folder: SLATE_FOLDER });
 
 		const slate = text(storage.applications.interviews.video.slate(SLATE_FOLDER));
 		expect(slate).toContain('href=""');
-		expect(slate).toContain(">Galal</text>");
+		expect(slate).not.toContain("Galal");
 	});
 
 	it("fails without retry for an application that is not kept", async () => {
@@ -312,18 +304,16 @@ const CALL_FOLDER = storage.playground.folder(
 	PlaygroundCallIdSchema.parse("5d1c8e2a-7b3f-4c9d-a1e6-0f2b4d6c8a9e"),
 );
 
-/** The member of our team who tested the call. */
-const TESTER = UserIdSchema.parse("9e3b5d71-2a4c-4e6f-b8d0-1c3e5f7a9b2d");
-
 describe("storeUserSlate", () => {
-	beforeEach(() => vi.stubEnv("CLERK_SECRET_KEY", "sk_test"));
+	beforeAll(() => memoryDb());
 
-	afterEach(() => vi.restoreAllMocks());
+	it("keeps the person's photo and name in the call's folder", async () => {
+		const tester = await candidateOf(await application({ linkedin: null }));
+		const key = storage.photo(tester.id, "8c2e.png");
+		put(key, PHOTO);
+		await models.users.setPhoto(tester.id, key);
 
-	it("keeps the tester's photo and name in the call's folder", async () => {
-		fakeClerk("image/png");
-
-		await runActivity(storeUserSlate, { userId: TESTER, folder: CALL_FOLDER });
+		await runActivity(storeUserSlate, { userId: tester.id, folder: CALL_FOLDER });
 
 		const slate = text(storage.applications.interviews.video.slate(CALL_FOLDER));
 		expect(slate).toContain('href="data:image/png;base64,/9j/4A=="');

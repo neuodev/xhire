@@ -9,7 +9,7 @@
  * get-applicant-assessment, read through the page's own loaders (server/overview.ts,
  * server/analysis.ts, server/interview.ts, server/assessments/report.ts) and drawn with the same
  * functions as the agent's (@xhire/db, schemas/review.ts). All read inside the recruiter's own
- * organization, and Clerk for names (server/people.ts). Read-only, as the dashboard is today.
+ * organization, and D1's users for names (server/people.ts). Read-only, as the dashboard is today.
  *
  * An MCP client tells us no language, so places and skills read in English (MCP_LOCALE), which
  * the client's model translates as it talks; summaries, written in English and Arabic, read in the
@@ -59,7 +59,7 @@ import { loadFindingsIn, readSummaries } from "@/server/analysis";
 import { loadAssessmentRecordIn } from "@/server/assessments/report";
 import { loadCallIn } from "@/server/interview";
 import { loadOverview } from "@/server/overview";
-import { readPeople, searchPeople } from "@/server/people";
+import { readPeople } from "@/server/people";
 
 /** How many applicants a page of list-applicants holds; `total` says how many there are. */
 const LIST_LIMIT = 20;
@@ -67,10 +67,10 @@ const LIST_LIMIT = 20;
 /** The language places and skills read in, as an MCP client tells us none. */
 const MCP_LOCALE = "en";
 
-/** A person as the model reads them; both null for an account Clerk no longer has. */
+/** A person as the model reads them; both null for a deleted account. */
 type Person = { name: string | null; email: string | null };
 
-/** What the model is told of a person Clerk no longer has. */
+/** What the model is told of a deleted account. */
 const NO_ONE: Person = { name: null, email: null };
 
 /** The people a page's applicants are, by user id; a deleted account is missing. */
@@ -183,7 +183,7 @@ function placeView(place: ApplicantPlace) {
 	return { id: place.id, name: locationLabel({ ...place, parent: null }, MCP_LOCALE) };
 }
 
-/** The person by their user id, their name and email only; NO_ONE once Clerk has deleted them. */
+/** The person by their user id, their name and email only; NO_ONE for a deleted account. */
 function personIn(people: People, userId: UserId): Person {
 	const person = people.get(userId);
 	if (person === undefined) return NO_ONE;
@@ -194,7 +194,7 @@ function personIn(people: People, userId: UserId): Person {
  * Whose applications a listing reads, as the page's scope: the organization's, to the job, those
  * the filters keep, and, with a search, only those of the people whose name or email holds it.
  */
-async function scopeOf({
+function scopeOf({
 	orgId,
 	jobId,
 	filters,
@@ -207,7 +207,7 @@ async function scopeOf({
 }) {
 	const scope = { orgId, jobId, filters };
 	if (query === undefined) return scope;
-	return { ...scope, people: await searchPeople(query) };
+	return { ...scope, search: query };
 }
 
 /**
@@ -227,7 +227,7 @@ function totalOf(counts: Record<Stage, number>, stage: Stage | null): number {
 async function listApplicants(orgId: OrgId, input: z.output<typeof ListInput>) {
 	const job = await models.jobs.readOrgJob(orgId, input.jobId);
 	if (job === null) throw new Error("No such job in this organization.");
-	const scope = await scopeOf({ orgId, ...input });
+	const scope = scopeOf({ orgId, ...input });
 
 	/** The page, the counts by stage, and the places, read at once. */
 	const [page, counts, places] = await Promise.all([

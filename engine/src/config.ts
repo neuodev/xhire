@@ -136,16 +136,6 @@ export const config = {
 	app: () => ({ url: hosts().appUrlByDeployment[readCurrentDeployment()] }),
 
 	/**
-	 * Clerk's Backend API (clients/clerk.ts), which holds people's names and emails: the agent
-	 * reads applicants' from it, as their page does. The instance's secret key, as web's.
-	 */
-	clerk: once(() =>
-		z
-			.strictObject({ secretKey: z.string().min(1) })
-			.parse({ secretKey: process.env.CLERK_SECRET_KEY }),
-	),
-
-	/**
 	 * The agent's live stream (@xhire/workflows, stream.ts), which the agent's pages watch as it
 	 * writes, and the secret web shares with the engine to publish to it:
 	 *   development → web's explorer, http://localhost:8787

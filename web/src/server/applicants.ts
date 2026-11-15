@@ -13,7 +13,7 @@ import { z } from "zod";
 import { requireRecruiter } from "@/auth/recruiter";
 import { DisplaySchema } from "@/components/applicants/display";
 import type { ApplicantRow } from "@/components/applicants/list";
-import { readPeople, searchPeople } from "@/server/people";
+import { readPeople } from "@/server/people";
 
 /**
  * The recruiter's server actions for a job's applicants list, which reads each stage, or them all
@@ -114,7 +114,7 @@ async function scopeOf(view: z.output<typeof ScopeSchema>) {
 	const { orgId } = await requireRecruiter();
 	const scope = { orgId, jobId: view.jobId, filters: view.filters };
 	if (view.query === "") return scope;
-	return { ...scope, people: await searchPeople(view.query) };
+	return { ...scope, search: view.query };
 }
 
 /** Who applied on the pages, read at once. */

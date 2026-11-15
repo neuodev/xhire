@@ -1,4 +1,4 @@
-import { newUserId, type UserId } from "@xhire/common";
+import { batch as inGroups, newUserId, type UserId } from "@xhire/common";
 
 import { checkPassword } from "@/cipher";
 import { batch, db } from "@/db";
@@ -11,6 +11,9 @@ import {
 	UserSchema,
 	type UserType,
 } from "@/schemas/auth";
+
+/** The most ids one query of byIds binds: D1 takes at most 100 parameters a query. */
+const IDS_PER_QUERY = 100;
 
 /** Everyone who signs in (users): candidates, recruiters and our staff. */
 export class Users {
@@ -157,6 +160,36 @@ export class Users {
 			.limit(limit)
 			.execute();
 		return rows.map((row) => UserSchema.parse(row));
+	}
+
+	/**
+	 * The users with these ids, as many queries as D1 needs; an id with no user (a deleted
+	 * account) is left out, and none ask nothing:
+	 *   byIds(["3f9a…", "9c0d…"]), 9c0d… deleted → [{ id: "3f9a…", firstName: "Omar", … }]
+	 *   250 ids → ⌈250 / 100⌉ = 3 queries, of 100, 100 and 50
+	 */
+	async byIds(ids: readonly UserId[]): Promise<User[]> {
+		const pages = await Promise.all(
+			inGroups(ids, IDS_PER_QUERY).map((group) =>
+				db
+					.selectFrom("users")
+					.select(UserSchema.keyof().options)
+					.where("id", "in", group)
+					.execute(),
+			),
+		);
+		return pages.flat().map((row) => UserSchema.parse(row));
+	}
+
+	/** The user with this id; null for none, a deleted account. */
+	async byId(id: UserId): Promise<User | null> {
+		const row = await db
+			.selectFrom("users")
+			.select(UserSchema.keyof().options)
+			.where("id", "=", id)
+			.executeTakeFirst();
+		if (row === undefined) return null;
+		return UserSchema.parse(row);
 	}
 
 	/**

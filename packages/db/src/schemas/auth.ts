@@ -2,6 +2,7 @@ import {
 	AuthSessionIdSchema,
 	type OrgId,
 	OrgIdSchema,
+	orNull,
 	type UserId,
 	UserIdSchema,
 } from "@xhire/common";
@@ -60,6 +61,17 @@ export type User = z.infer<typeof UserSchema>;
 
 /** A user's name, null while they have given none: sign-up does not ask for it. */
 export type UserName = Pick<User, "firstName" | "lastName">;
+
+/**
+ * A user's name as a page shows it, their first and last joined; null with neither:
+ *   { firstName: "Galal", lastName: "Qassas" } → "Galal Qassas"
+ *   { firstName: "Galal", lastName: null }     → "Galal"
+ *   { firstName: null, lastName: null }        → null
+ */
+export function fullName(name: UserName): string | null {
+	const parts = [name.firstName, name.lastName].filter((part) => part !== null);
+	return orNull(parts.join(" "));
+}
 
 /** A signed-in browser, as read: everything but its token's hash, which never leaves the database. */
 export const SessionSchema = z.strictObject({

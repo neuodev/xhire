@@ -1,6 +1,6 @@
 /**
- * The assessment activities against D1 in memory and a local bucket, with Clerk's, Cloudflare's,
- * GitHub's and Clef's APIs stood in for: sending the assessment's emails, assigning it, archiving
+ * The assessment activities against D1 in memory and a local bucket, with Cloudflare's, GitHub's
+ * and Clef's APIs stood in for: sending the assessment's emails, assigning it, archiving
  * what the candidate submitted, reading that archive back, and judging it.
  */
 import { ApplicationFailure } from "@temporalio/activity";
@@ -8,7 +8,7 @@ import { MockActivityEnvironment } from "@temporalio/testing";
 import { submission } from "@test/assessment";
 import { localBucket } from "@test/bucket";
 import { mockClef } from "@test/clef";
-import { application, memoryDb } from "@test/db";
+import { application, candidateOf, memoryDb } from "@test/db";
 import { bundled, cleanUp } from "@test/git";
 import { mockGithub } from "@test/github";
 import { readTarball } from "@test/tar";
@@ -53,7 +53,6 @@ beforeAll(() => {
 
 /** The settings the activities read, the bucket's among them, set anew before each test. */
 beforeEach(() => {
-	vi.stubEnv("CLERK_SECRET_KEY", "sk_test");
 	vi.stubEnv("CLOUDFLARE_API_TOKEN", "cf_test");
 	vi.stubEnv("GITHUB_TOKEN", "github-token");
 	stubEnv();
@@ -69,27 +68,15 @@ afterEach(async () => {
 /** Cloudflare's endpoint for sending from the test account. */
 const SEND_URL = `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE.account}/email/sending/send`;
 
-/**
- * Answers Clerk with the candidate, by `firstName`, and Cloudflare with a sent email; gives the
- * fetch spy, to read what was sent.
- */
-function answer(firstName: string | null) {
-	return vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
-		if (String(url) === SEND_URL) return Response.json({ result: { message_id: "msg_1" } });
-		return Response.json([
-			{
-				id: "8a4e1f03-2b6c-4d9e-a5f7-1c3b5d7e9f0a",
-				first_name: firstName,
-				last_name: null,
-				primary_email_address_id: "idn_1",
-				email_addresses: [{ id: "idn_1", email_address: "galal@xhire.net" }],
-			},
-		]);
-	});
+/** Stubs Cloudflare's Email Sending, which accepts every email; gives the fetch spy, to read what was sent. */
+function stubEmailSending() {
+	return vi
+		.spyOn(globalThis, "fetch")
+		.mockImplementation(async () => Response.json({ result: { message_id: "msg_1" } }));
 }
 
 /** The body of the email sent to Cloudflare. */
-function sent(fetch: ReturnType<typeof answer>): unknown {
+function sent(fetch: ReturnType<typeof stubEmailSending>): unknown {
 	const call = fetch.mock.calls.find(([url]) => String(url) === SEND_URL);
 	if (call === undefined) throw new Error("no email was sent");
 	const [, init] = call;
@@ -105,7 +92,7 @@ describe("sendAssessmentEmail", () => {
 		"sends $template about the job in the candidate's language, linking to the assessment",
 		async (email) => {
 			const applicationId = await application({ linkedin: null, locale: "en" });
-			const fetch = answer("Galal");
+			const fetch = stubEmailSending();
 
 			await sendAssessmentEmail({ applicationId, email });
 
@@ -118,13 +105,17 @@ describe("sendAssessmentEmail", () => {
 				company: "Xhire",
 				link,
 			});
-			expect(sent(fetch)).toMatchObject({ to: "galal@xhire.net", subject, html, text });
+			const candidate = await candidateOf(applicationId);
+			expect(sent(fetch)).toMatchObject({ to: candidate.email, subject, html, text });
 		},
 	);
 
 	it("fails without retry, sending nothing, for a candidate with no first name", async () => {
-		const applicationId = await application({ linkedin: null });
-		const fetch = answer(null);
+		const applicationId = await application({
+			linkedin: null,
+			name: { firstName: null, lastName: null },
+		});
+		const fetch = stubEmailSending();
 
 		const failure = await sendAssessmentEmail({
 			applicationId,
