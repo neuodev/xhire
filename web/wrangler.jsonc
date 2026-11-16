@@ -6,8 +6,14 @@
 	// One Worker, two deployments (@xhire/common's DEPLOYMENTS): the product, and its preview for
 	// demos, which worker.ts hands its own database and buckets (src/deployment/bindings.ts).
 	"routes": [
-		{ "pattern": "xhire.net", "custom_domain": true },
-		{ "pattern": "p.xhire.net", "custom_domain": true }
+		{
+			"pattern": "xhire.net",
+			"custom_domain": true
+		},
+		{
+			"pattern": "p.xhire.net",
+			"custom_domain": true
+		}
 	],
 	// The agent's live stream ahead of Next, which `opennextjs-cloudflare build` writes to
 	// .open-next/worker.js.
@@ -16,7 +22,9 @@
 	// nodejs_compat: Next's server runtime needs Node APIs. global_fetch_strictly_public:
 	// fetch() to our own hostname goes out to the internet instead of looping back.
 	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
-	"observability": { "enabled": true },
+	"observability": {
+		"enabled": true
+	},
 	"assets": {
 		"directory": ".open-next/assets",
 		"binding": "ASSETS"
@@ -110,9 +118,19 @@
 	// The agent's live stream (src/stream): one Session per agent session, by its id. It reads
 	// STREAM_SECRET, shared with the engine, set with `wrangler secret put`.
 	"durable_objects": {
-		"bindings": [{ "name": "SESSIONS", "class_name": "Session" }]
+		"bindings": [
+			{
+				"name": "SESSIONS",
+				"class_name": "Session"
+			}
+		]
 	},
-	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["Session"] }]
+	"migrations": [
+		{
+			"tag": "v1",
+			"new_sqlite_classes": ["Session"]
+		}
+	]
 	// KV bindings are added here as the features that need them land; run `pnpm cf-typegen`
 	// afterwards to refresh cloudflare-env.d.ts.
 }
