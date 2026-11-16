@@ -1,6 +1,6 @@
 /**
- * Deploys web to production: `pnpm web release`, from this machine or the deploy workflow
- * (.github/workflows/deploy.yml), on every push to main. Its settings come from our vault,
+ * Deploys web to production: `pnpm web release`, from this machine (`pnpm scripts release` runs it),
+ * or the deploy workflow (.github/workflows/deploy.yml), when run by hand. Its settings come from our vault,
  * production's for the web workspace, and nowhere else. Turbo runs the typecheck and tests first.
  * It is web's only way to production: a plain `wrangler deploy` would drop the Worker's variables,
  * which only the release sets.
