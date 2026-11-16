@@ -487,6 +487,12 @@
 		scrollbar-color: var(--hairline) transparent;
 	}
 
+	/* Safari and Chrome draw their own clear button, tinted with macOS's accent colour, in a
+	   search field with text; our search fields hide it. */
+	input[type="search"]::-webkit-search-cancel-button {
+		appearance: none;
+	}
+
 	/* A link to a place on the page (a post's table of contents, the landing page's sections)
 	   glides there, unless the visitor asks for less motion. data-scroll-behavior on <html> (the
 	   root layout) tells Next to jump, not glide, when it moves to another page. */
