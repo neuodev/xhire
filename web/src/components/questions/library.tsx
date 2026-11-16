@@ -16,6 +16,7 @@ import { useLatest } from "@/hooks/latest";
 import { useLoaded } from "@/hooks/loaded";
 import { SEARCH_DELAY_MS } from "@/hooks/search";
 import { useVisible } from "@/hooks/visible";
+import { usePageTranslations } from "@/i18n/english";
 import { getQuestion, getTopics, listQuestions } from "@/server/questions";
 
 /** What narrows the list: the words searched, and the difficulty and topic picked, null for any. */
@@ -106,7 +107,6 @@ export function QuestionLibrary({
 			query={filters.query}
 			onQuery={(query) => setFilters({ ...filters, query })}
 			filters={<LibraryNarrowBy filters={filters} onChange={setFilters} />}
-			count={pages.total}
 			status={questions.length === 0 ? pages.status : "ready"}
 			onRetry={retry}
 			onClear={() => setFilters(NO_FILTERS)}
@@ -164,9 +164,11 @@ export function NarrowBy<Narrowed extends Narrowing>({
 	onChange(filters: Narrowed): void;
 }) {
 	const t = useTranslations("question");
+	/** The page's copy, for the difficulties and "Any …", in the page's language in the English library. */
+	const page = usePageTranslations();
 	const difficulties = QUESTION_DIFFICULTIES.map((value) => ({
 		value,
-		label: t(`difficulties.${value}`),
+		label: page(`question.difficulties.${value}`),
 	}));
 	const topicOptions = topics.map((topic) => ({ value: topic, label: topic }));
 	return (
@@ -174,8 +176,8 @@ export function NarrowBy<Narrowed extends Narrowing>({
 			<Select
 				value={filters.difficulty}
 				options={difficulties}
-				placeholder={{ label: t("library.anyDifficulty") }}
-				any={t("library.anyDifficulty")}
+				placeholder={{ label: page("question.library.anyDifficulty") }}
+				any={page("question.library.anyDifficulty")}
 				look="property"
 				onChange={(difficulty) => onChange({ ...filters, difficulty: difficultyOf(difficulty) })}
 				aria-label={t("difficulty")}
@@ -183,8 +185,8 @@ export function NarrowBy<Narrowed extends Narrowing>({
 			<Select
 				value={filters.topic}
 				options={topicOptions}
-				placeholder={{ label: t("library.anyTopic") }}
-				any={t("library.anyTopic")}
+				placeholder={{ label: page("question.library.anyTopic") }}
+				any={page("question.library.anyTopic")}
 				look="property"
 				searchable
 				onChange={(topic) => onChange({ ...filters, topic })}
@@ -209,14 +211,15 @@ function Item({
 	picked: boolean;
 	onPick(id: QuestionId): void;
 }) {
-	const t = useTranslations("question");
+	/** The page's copy, for the difficulty, in the page's language in the English library. */
+	const page = usePageTranslations();
 	return (
 		<LibraryItem
 			title={question.title}
 			own={question.orgId !== null}
 			meta={
 				<span className="flex min-w-0 gap-3 text-body-sm text-mute">
-					<span className="shrink-0">{t(`difficulties.${question.difficulty}`)}</span>
+					<span className="shrink-0">{page(`question.difficulties.${question.difficulty}`)}</span>
 					<bdi className="truncate">{question.tags.join(", ")}</bdi>
 				</span>
 			}
