@@ -1,8 +1,8 @@
-import { cx } from "class-variance-authority";
-import Image, { type StaticImageData } from "next/image";
+import Image from "next/image";
 
 import github from "@/components/brands/github.svg";
 import linkedin from "@/components/brands/linkedin.svg";
+import { Masked } from "@/components/common/mask";
 
 /**
  * The brand marks the app names (the landing page's scenes, an applicant's links), from
@@ -24,15 +24,4 @@ export function LinkedIn({ className, mono }: { className?: string; mono?: boole
  */
 export function GitHub({ className }: { className?: string }) {
 	return <Masked src={github} className={className} />;
-}
-
-/** A mark drawn through a mask: its shape, filled with the text colour around it. */
-function Masked({ src, className }: { src: StaticImageData; className?: string }) {
-	return (
-		<span
-			aria-hidden
-			className={cx("inline-block bg-current", className)}
-			style={{ mask: `url(${src.src}) center / contain no-repeat` }}
-		/>
-	);
 }
