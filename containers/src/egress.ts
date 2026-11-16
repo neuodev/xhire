@@ -1,5 +1,5 @@
 import { Container } from "@cloudflare/containers";
-import { CLOUDFLARE, hosts, reachFromDocker, safe } from "@xhire/common";
+import { hosts, reachFromDocker, safe } from "@xhire/common";
 import { z } from "zod";
 
 import type { Env } from "@/types";
@@ -48,16 +48,17 @@ const HealthSchema = z.looseObject({ CpuLoad: z.number() });
 
 /**
  * Egress's settings, as the YAML it reads from EGRESS_CONFIG_BODY: JSON is YAML, so no YAML
- * library is needed. Recordings go over the S3 API to the bucket web and the engine use, in each
- * call's folder under applications/ (the agent names each file). Where everything is comes from
- * this environment's hosts (@xhire/common, hosts: wrangler writes NODE_ENV in as it bundles,
- * production on deploy, development on dev), as Egress reaches them from its container
- * (reachFromDocker); only the keys and passwords are the Worker's secrets:
+ * library is needed. There is no storage here: every recording request names its own upload, its
+ * call's deployment's bucket and keys (agents/src/recording.ts), as one Egress takes any call's
+ * recordings, main's or preview's. A request that named none would fail rather than land in the
+ * wrong deployment's bucket. Where everything else is comes from this environment's hosts
+ * (@xhire/common, hosts: wrangler writes NODE_ENV in as it bundles, production on deploy,
+ * development on dev), as Egress reaches them from its container (reachFromDocker); only the keys
+ * and passwords are the Worker's secrets:
  *
  *                 production                                 development (local Docker)
  *   LiveKit       wss://livekit.xhire.net                    ws://host.docker.internal:7880
  *   Redis         redis.xhire.net:6380, TLS                  host.docker.internal:6379, plaintext
- *   S3 endpoint   https://<account>.r2.cloudflarestorage.com http://host.docker.internal:9100 (r2dev)
  */
 export function egressConfig(env: Env): string {
 	return JSON.stringify({
@@ -72,17 +73,6 @@ export function egressConfig(env: Env): string {
 		health_port: HEALTH_PORT,
 		session_limits: { file_output_max_duration: MAX_RECORDING },
 		cpu_cost: CPU_COST,
-		storage: {
-			s3: {
-				access_key: env.R2_ACCESS_KEY_ID,
-				secret: env.R2_SECRET_ACCESS_KEY,
-				// R2 has one region, which the S3 API calls auto; r2dev takes any.
-				region: "auto",
-				endpoint: reachFromDocker(hosts().r2),
-				bucket: CLOUDFLARE.bucket,
-				force_path_style: true,
-			},
-		},
 		logging: { level: "info", json: true },
 	});
 }

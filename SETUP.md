@@ -33,6 +33,10 @@ ERROR: .env has no VAULT_TOKEN, which fills every workspace's keys to outside se
 
 Every later run does the same; only what is missing is filled in.
 
+`./start.sh --lite` is much lighter on CPU and memory: web's dev task and the containers Worker as
+they are, the engine and the agents built once and run as built, and no Remotion Studio or React
+Email. A change to the engine or the agents then takes a restart of `./start.sh --lite`.
+
 ## Where each setting comes from
 
 Each workspace has its own env file, made from its example:

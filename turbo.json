@@ -48,6 +48,22 @@
 			"cache": false,
 			"persistent": true
 		},
+		"start": {
+			"dependsOn": ["build"],
+			"cache": false,
+			"persistent": true
+		},
+		"@xhire/engine#start": {
+			"dependsOn": ["build"],
+			"cache": false,
+			"persistent": true,
+			"with": ["@xhire/engine#start:media"]
+		},
+		"start:media": {
+			"dependsOn": ["build"],
+			"cache": false,
+			"persistent": true
+		},
 		"preview": {
 			"dependsOn": ["^build"],
 			"cache": false,
@@ -112,6 +128,10 @@
 			"cache": false
 		},
 		"vault": {
+			"dependsOn": ["build"],
+			"cache": false
+		},
+		"prune:images": {
 			"dependsOn": ["build"],
 			"cache": false
 		},

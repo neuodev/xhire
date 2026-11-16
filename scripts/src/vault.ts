@@ -32,7 +32,7 @@ import { resolve } from "@/lib/resolve";
 import { ROOT } from "@/lib/root";
 
 /** Where the vault is when the root .env does not say: web in production, https://xhire.net. */
-const DEFAULT_VAULT_URL = HOSTS_BY_ENVIRONMENT.production.app;
+const DEFAULT_VAULT_URL = HOSTS_BY_ENVIRONMENT.production.appUrlByDeployment.main;
 
 /** The only environment a checkout pulls: production's or staging's settings never land here. */
 const LOCAL = "local";

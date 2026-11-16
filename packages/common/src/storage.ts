@@ -1,10 +1,12 @@
+import type { Deployment } from "@/hosts";
 import type { ApplicationId, CvId, PlaygroundCallId, SessionId, UserId } from "@/ids";
 import type { InterviewKind } from "@/interview";
 
 /**
- * Where we keep every file, in our private bucket (`xhire`) and our public one (`xhire-assets`): the
- * one place a path is written, which every workspace reads, so a path is changed here and nowhere
- * else. Pure, so a workflow may name its keys.
+ * Where we keep every file, in our private buckets, a deployment's each (`xhire`, `xhire-preview`:
+ * BUCKET_BY_DEPLOYMENT), and our public one (`xhire-assets`): the one place a bucket or a path is
+ * written, which every workspace reads, so either is changed here and nowhere else. Pure, so a
+ * workflow may name its keys.
  *
  * A change here only moves where new files go: what is already stored stays under its old key until
  * it is copied, so a path changed is a data migration too. test/storage.test.ts pins each path, so
@@ -105,6 +107,23 @@ function join(...parts: readonly string[]): string {
 		.filter((part) => part !== "")
 		.join("/");
 }
+
+/** Our private buckets, one per deployment, each holding everything `storage` names. */
+export const BUCKETS = ["xhire", "xhire-preview"] as const;
+
+/** One of our private buckets: `xhire` or `xhire-preview`. */
+export type BucketName = (typeof BUCKETS)[number];
+
+/**
+ * Each deployment's private bucket (@xhire/common, DEPLOYMENTS), the same keys in each; the local
+ * stack has main's alone, through r2dev:
+ *   main    → xhire
+ *   preview → xhire-preview
+ */
+export const BUCKET_BY_DEPLOYMENT: Record<Deployment, BucketName> = {
+	main: "xhire",
+	preview: "xhire-preview",
+};
 
 /**
  * A name from outside, as it may go in a key; one that would leave its folder, or holds anything but a

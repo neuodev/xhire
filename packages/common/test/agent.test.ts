@@ -20,7 +20,16 @@ describe("AgentMetadataSchema", () => {
 	it.each(["screening-interview", "technical-interview"] as const)(
 		"accepts a %s, with the interview it holds",
 		(task) => {
-			const call = { task, applicationId, interviewId, locale: "en", voice, container, candidate };
+			const call = {
+				task,
+				deployment: "main",
+				applicationId,
+				interviewId,
+				locale: "en",
+				voice,
+				container,
+				candidate,
+			};
 			expect(AgentMetadataSchema.parse(call)).toEqual(call);
 
 			const { interviewId: _, ...uninvited } = call;
@@ -31,6 +40,7 @@ describe("AgentMetadataSchema", () => {
 	it("accepts a candidate whose account has no first name", () => {
 		const call = {
 			task: "technical-interview",
+			deployment: "main",
 			applicationId,
 			interviewId,
 			locale: "ar",
@@ -44,6 +54,7 @@ describe("AgentMetadataSchema", () => {
 	it("accepts a call no container was woken for, as in development", () => {
 		const call = {
 			task: "screening-interview",
+			deployment: "main",
 			applicationId,
 			interviewId,
 			locale: "ar",
@@ -54,9 +65,24 @@ describe("AgentMetadataSchema", () => {
 		expect(AgentMetadataSchema.parse(call)).toEqual(call);
 	});
 
-	it("rejects an unknown task, a bad locale, no or a bad application id, or extra context", () => {
+	it("accepts a preview call, for the deployment it is on", () => {
+		const call = {
+			task: "screening-interview",
+			deployment: "preview",
+			applicationId,
+			interviewId,
+			locale: "ar",
+			voice,
+			container,
+			candidate,
+		};
+		expect(AgentMetadataSchema.parse(call)).toEqual(call);
+	});
+
+	it("rejects an unknown task, a bad locale, no or a bad application id or deployment, or extra context", () => {
 		const call = {
 			task: "technical-interview",
+			deployment: "main",
 			applicationId,
 			interviewId,
 			locale: "ar",
@@ -65,6 +91,9 @@ describe("AgentMetadataSchema", () => {
 			candidate,
 		};
 		const { applicationId: _, ...anonymous } = call;
+		const { deployment: __, ...placeless } = call;
+		expect(AgentMetadataSchema.safeParse(placeless).success).toBe(false);
+		expect(AgentMetadataSchema.safeParse({ ...call, deployment: "staging" }).success).toBe(false);
 		expect(AgentMetadataSchema.safeParse({ ...call, task: "job-drafting" }).success).toBe(false);
 		expect(AgentMetadataSchema.safeParse({ ...call, locale: "fr" }).success).toBe(false);
 		expect(AgentMetadataSchema.safeParse(anonymous).success).toBe(false);
@@ -80,6 +109,7 @@ describe("AgentMetadataSchema", () => {
 	it("rejects a call without the candidate, or with an empty name", () => {
 		const call = {
 			task: "technical-interview",
+			deployment: "main",
 			applicationId,
 			interviewId,
 			locale: "ar",

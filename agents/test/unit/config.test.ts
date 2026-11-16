@@ -115,22 +115,21 @@ describe("database", () => {
 		expect(() => config.database()).toThrow();
 	});
 
-	it("is production's D1 database in production, whatever D1_FILE says", async () => {
+	it("is D1 over its REST API in production, whatever D1_FILE says", async () => {
 		vi.stubEnv("NODE_ENV", "production");
 		vi.stubEnv("D1_FILE", "../web/.wrangler/state/v3/d1/db.sqlite");
 		const config = await importFreshConfig();
-		expect(config.database()).toEqual({ kind: "remote", databaseId: CLOUDFLARE.database });
+		expect(config.database()).toEqual({ kind: "remote" });
 	});
 });
 
 describe("r2", () => {
-	it("reads r2dev, the bucket and the S3 keys in development", async () => {
+	it("reads r2dev and the S3 keys in development", async () => {
 		vi.stubEnv("R2_ACCESS_KEY_ID", "devkey");
 		vi.stubEnv("R2_SECRET_ACCESS_KEY", "secret");
 		const config = await importFreshConfig();
 		expect(config.r2()).toEqual({
 			endpoint: "http://localhost:9100",
-			bucket: "xhire",
 			accessKeyId: "devkey",
 			secretAccessKey: "secret",
 		});
@@ -191,7 +190,7 @@ describe("temporal", () => {
 		vi.stubEnv("NODE_ENV", "production");
 		vi.stubEnv("TEMPORAL_API_KEY", "jwt");
 		const config = await importFreshConfig();
-		expect(config.temporal().url).toBe("https://temporal.xhire.net");
+		expect(config.temporal()).toEqual({ url: "https://temporal.xhire.net", apiKey: "jwt" });
 	});
 
 	it("refuses a missing key", async () => {

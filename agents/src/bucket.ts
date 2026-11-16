@@ -4,10 +4,10 @@
  * writes; R2 itself in production.
  *
  *   await putObject({ key: "applications/0b6f…/interviews/screening/transcript.json",
- *     body: "{…}", contentType: "application/json" });
+ *     body: "{…}", contentType: "application/json", bucket: "xhire-preview" });
  */
 import { GetObjectCommand, NoSuchKey, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { once, safe } from "@xhire/common";
+import { type BucketName, once, safe } from "@xhire/common";
 
 import { config } from "@/config";
 
@@ -28,12 +28,19 @@ const client = once(() => {
 	});
 });
 
-/** The bytes stored under `key`, whole; null when nothing is. Any other failure is thrown. */
-export async function getObject(key: string): Promise<Uint8Array | null> {
+/**
+ * The bytes stored under `key` in `bucket`, the call's deployment's (BUCKET_BY_DEPLOYMENT), whole;
+ * null when nothing is. Any other failure is thrown.
+ */
+export async function getObject({
+	key,
+	bucket,
+}: {
+	key: string;
+	bucket: BucketName;
+}): Promise<Uint8Array | null> {
 	const read = await safe(async () => {
-		const object = await client().send(
-			new GetObjectCommand({ Bucket: config.r2().bucket, Key: key }),
-		);
+		const object = await client().send(new GetObjectCommand({ Bucket: bucket, Key: key }));
 		if (object.Body === undefined) throw new Error(`The bucket answered no body for ${key}`);
 		return object.Body.transformToByteArray();
 	});
@@ -43,19 +50,24 @@ export async function getObject(key: string): Promise<Uint8Array | null> {
 	throw error;
 }
 
-/** Stores `body` under `key`, replacing anything there, with its content type. */
+/**
+ * Stores `body` under `key` in `bucket`, the call's deployment's, replacing anything there, with its
+ * content type.
+ */
 export async function putObject({
 	key,
 	body,
 	contentType,
+	bucket,
 }: {
 	key: string;
 	body: string;
 	contentType: string;
+	bucket: BucketName;
 }): Promise<void> {
 	await client().send(
 		new PutObjectCommand({
-			Bucket: config.r2().bucket,
+			Bucket: bucket,
 			Key: key,
 			Body: body,
 			ContentType: contentType,

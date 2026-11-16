@@ -38,7 +38,7 @@ describe("in its container, with no agents/.env", () => {
 		const config = await importFreshConfig();
 		expect(load).not.toHaveBeenCalled();
 		expect(config.livekit().url).toBe("wss://livekit.xhire.net");
-		expect(config.database()).toEqual({ kind: "remote", databaseId: CLOUDFLARE.database });
+		expect(config.database()).toEqual({ kind: "remote" });
 		expect(config.cloudflare()).toEqual({ accountId: CLOUDFLARE.account, token: "token" });
 	});
 });

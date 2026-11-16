@@ -26,16 +26,6 @@ describe("egressConfig", () => {
 			health_port: 8080,
 			session_limits: { file_output_max_duration: "1h" },
 			cpu_cost: { sdk_audio_room_composite_cpu_cost: 0.2, track_cpu_cost: 0.1 },
-			storage: {
-				s3: {
-					access_key: env.R2_ACCESS_KEY_ID,
-					secret: env.R2_SECRET_ACCESS_KEY,
-					region: "auto",
-					endpoint: "http://host.docker.internal:9100",
-					bucket: "xhire",
-					force_path_style: true,
-				},
-			},
 			logging: { level: "info", json: true },
 		});
 	});
@@ -49,9 +39,11 @@ describe("egressConfig", () => {
 			password: env.REDIS_PASSWORD,
 			use_tls: true,
 		});
-		expect(config.storage.s3.endpoint).toBe(
-			"https://71ff617ac9880739917258ea4cde751b.r2.cloudflarestorage.com",
-		);
+	});
+
+	it("names no storage, as every recording request names its own deployment's bucket", () => {
+		vi.stubEnv("NODE_ENV", "production");
+		expect(JSON.parse(egressConfig(env))).not.toHaveProperty("storage");
 	});
 });
 

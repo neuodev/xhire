@@ -3,6 +3,7 @@ import {
 	type ApplicationId,
 	buildTimers,
 	CLOSING_MINUTES,
+	type Deployment,
 	INTERVIEW_TOPIC,
 	type InterviewId,
 	safe,
@@ -52,6 +53,8 @@ type CallScope = {
 	applicationId: ApplicationId;
 	/** The interview. */
 	interviewId: InterviewId;
+	/** The call's deployment, whose workflow hears the interview end. */
+	deployment: Deployment;
 };
 
 /**
@@ -59,12 +62,24 @@ type CallScope = {
  * the end is logged and the call still closes, as the engine's next look ends it from the time talked,
  * and every further minute costs models. An end already written stays as it is.
  */
-async function endCallOutOfTime({ ctx, session, applicationId, interviewId }: CallScope) {
+async function endCallOutOfTime({
+	ctx,
+	session,
+	applicationId,
+	interviewId,
+	deployment,
+}: CallScope) {
 	const ended = await safe(
 		models.interviews.end({ id: interviewId, reason: "out-of-time", endedAt: Date.now() }),
 	);
 	if (ended.errored()) log().error({ err: ended.error(), interviewId }, "could not end the call");
-	await announceInterviewEnd({ applicationId, interviewId, room: ctx.room, reason: "out-of-time" });
+	await announceInterviewEnd({
+		applicationId,
+		interviewId,
+		deployment,
+		room: ctx.room,
+		reason: "out-of-time",
+	});
 	/** Not drained: a model that is stuck would hold the call open, which is what this is here to end. */
 	session.shutdown({ drain: false });
 }

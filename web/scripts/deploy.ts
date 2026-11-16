@@ -10,8 +10,9 @@
  *      with local), and checks them before anything is sent: every one there and of the kind
  *      SETTINGS says, Clerk's keys the production instance's. No address is among them: each is
  *      @xhire/common's hosts.ts, which the build reads as production's (NODE_ENV).
- *   2. Applies the database migrations, so the new code never runs against an old schema, without
- *      asking first (UNATTENDED).
+ *   2. Applies the database migrations to each deployment's database (DATABASES), main's and
+ *      preview's, so the new code never runs against an old schema on either, without asking first
+ *      (UNATTENDED). One Worker serves both, on the same settings: production's in the vault.
  *   3. Builds, the variables in the build's environment: Next bakes NEXT_PUBLIC_* into the browser
  *      bundle, and a value set there wins over any .env file's.
  *   4. Empties the values OpenNext compiled from .env files into the Worker (NEXT_ENV): it reads
@@ -66,6 +67,12 @@ const SETTINGS: Record<string, VaultKind> = {
  * seals the vault itself, so it cannot be kept in it (set with `wrangler secret put VAULT_KEY`).
  */
 const KEPT = ["VAULT_KEY"];
+
+/**
+ * Each deployment's D1 database, by its name in wrangler.jsonc: both take every migration, as one
+ * build of web runs on both (@xhire/common, DATABASE_BY_DEPLOYMENT).
+ */
+const DATABASES = ["xhire", "xhire-preview"];
 
 /** The environment and workspace the release pulls. */
 const PRODUCTION = "production";
@@ -168,7 +175,8 @@ if (options.check) {
 }
 
 /** 2–4. The migrations, the build with the variables, and no .env value left in the Worker. */
-step(["wrangler", "d1", "migrations", "apply", "xhire", "--remote"], UNATTENDED);
+for (const database of DATABASES)
+	step(["wrangler", "d1", "migrations", "apply", database, "--remote"], UNATTENDED);
 step(["opennextjs-cloudflare", "build"], settings.variables);
 writeFileSync(NEXT_ENV, EMPTY_NEXT_ENV);
 

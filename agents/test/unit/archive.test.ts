@@ -31,8 +31,12 @@ vi.mock("@aws-sdk/client-s3", async (importOriginal) => {
 	return { ...sdk, S3Client };
 });
 
-/** The folder of the application's screening interview's calls. */
-const FOLDER = buildInterviewFolder({ applicationId: APPLICATION, task: "screening-interview" });
+/** The folder of the application's screening interview's calls, a preview call's, in xhire-preview. */
+const FOLDER = buildInterviewFolder({
+	applicationId: APPLICATION,
+	task: "screening-interview",
+	deployment: "preview",
+});
 
 /** Its key, as the files below are named in it. */
 const CALLS = `applications/${APPLICATION}/interviews/screening/calls`;
@@ -59,23 +63,42 @@ describe("buildInterviewFolder", () => {
 		["screening-interview", "screening"],
 		["technical-interview", "technical"],
 	] as const)("files a %s's calls in its application's %s folder", (task, kind) => {
-		const folder = buildInterviewFolder({ applicationId: APPLICATION, task });
+		const folder = buildInterviewFolder({ applicationId: APPLICATION, task, deployment: "main" });
 		const calls = `applications/${APPLICATION}/interviews/${kind}/calls`;
 
 		expect(folder.record("transcript", ROOM)).toBe(`${calls}/transcript-${ROOM}.json`);
 		expect(folder.audio()).toBe(`${calls}/audio-{utc}`);
 		expect(folder.camera("TR_1")).toBe(`${calls}/camera-TR_1-{utc}`);
 	});
+
+	it.each([
+		["main", "xhire"],
+		["preview", "xhire-preview"],
+	] as const)("keeps a %s call's folder in the %s bucket", (deployment, bucket) => {
+		const folder = buildInterviewFolder({
+			applicationId: APPLICATION,
+			task: "technical-interview",
+			deployment,
+		});
+		expect(folder.bucket).toBe(bucket);
+	});
 });
 
 describe("buildPlaygroundFolder", () => {
 	it("files a playground call's files in its own folder, under no application", () => {
-		const folder = buildPlaygroundFolder(CALL_ID);
+		const folder = buildPlaygroundFolder({ callId: CALL_ID, deployment: "main" });
 		const calls = `playground/calls/${CALL_ID}`;
 
 		expect(folder.record("request", ROOM)).toBe(`${calls}/request-${ROOM}.json`);
 		expect(folder.audio()).toBe(`${calls}/audio-{utc}`);
 		expect(folder.camera("TR_1")).toBe(`${calls}/camera-TR_1-{utc}`);
+	});
+
+	it.each([
+		["main", "xhire"],
+		["preview", "xhire-preview"],
+	] as const)("keeps a %s test call's folder in the %s bucket", (deployment, bucket) => {
+		expect(buildPlaygroundFolder({ callId: CALL_ID, deployment }).bucket).toBe(bucket);
 	});
 });
 
@@ -83,6 +106,7 @@ describe("buildCallFolder", () => {
 	it("files an interview's call under its application, by its kind", () => {
 		const folder = buildCallFolder({
 			task: "technical-interview",
+			deployment: "main",
 			applicationId: APPLICATION,
 			interviewId: InterviewIdSchema.parse("7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c"),
 			locale: "ar",
@@ -91,14 +115,16 @@ describe("buildCallFolder", () => {
 			candidate: { name: "Galal" },
 		});
 
+		expect(folder.bucket).toBe("xhire");
 		expect(folder.audio()).toBe(
 			`applications/${APPLICATION}/interviews/technical/calls/audio-{utc}`,
 		);
 	});
 
-	it("files a playground call in its own folder", () => {
+	it("files a playground call in its own folder, in its deployment's bucket", () => {
 		const folder = buildCallFolder({
 			task: "playground-call",
+			deployment: "preview",
 			callId: CALL_ID,
 			locale: "en",
 			voice: DEFAULT_SETUP,
@@ -106,6 +132,7 @@ describe("buildCallFolder", () => {
 			caller: { name: "Galal" },
 		});
 
+		expect(folder.bucket).toBe("xhire-preview");
 		expect(folder.record("transcript", ROOM)).toBe(
 			`playground/calls/${CALL_ID}/transcript-${ROOM}.json`,
 		);
@@ -217,6 +244,7 @@ describe("buildCallArchive", () => {
 		expect(s3.send).toHaveBeenCalledWith(
 			expect.objectContaining({
 				input: expect.objectContaining({
+					Bucket: "xhire-preview",
 					Key: `${CALLS}/transcript-${ROOM}.json`,
 					Body: JSON.stringify({ items: [{ role: "assistant", content: ["Hi"] }] }, null, 2),
 				}),

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ApplicationIdSchema, asCvId, asSessionId, asUserId, PlaygroundCallIdSchema } from "@/ids";
-import { storage } from "@/storage";
+import { BUCKET_BY_DEPLOYMENT, storage } from "@/storage";
 
 /** An application's id, in the paths below. */
 const APPLICATION = ApplicationIdSchema.parse("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90");
@@ -35,6 +35,12 @@ function clefFiles(folder: string) {
  * Every path, written out. A path changed in storage.ts only moves where new files go, so one that
  * fails here is a data migration to plan, never a test to update in passing.
  */
+describe("BUCKET_BY_DEPLOYMENT", () => {
+	it("gives each deployment its own bucket", () => {
+		expect(BUCKET_BY_DEPLOYMENT).toEqual({ main: "xhire", preview: "xhire-preview" });
+	});
+});
+
 describe("storage", () => {
 	it("keeps an application's own files under its folder", () => {
 		expect(application.root).toBe("applications");

@@ -7,7 +7,7 @@ import { type Connection, Temporal } from "@/client/temporal";
 /**
  * Web's one door to the engine's workflows, one resource per workflow, all on one Temporal:
  *
- *   const workflows = new Workflows({ url, apiKey });
+ *   const workflows = new Workflows({ url, apiKey, deployment: "main" });
  *   await workflows.job.signal(jobId, "applied", { applicationId });
  *   await workflows.application.signal(applicationId, "assessment-submitted", {});
  *   await workflows.agent.send(args, { kind: "message", id, text });

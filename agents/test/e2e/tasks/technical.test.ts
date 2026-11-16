@@ -69,6 +69,7 @@ async function joining(seeded: {
 	agents.push(room);
 	return technical.prepare(jobOf(room).ctx, {
 		task: "technical-interview",
+		deployment: "main",
 		applicationId: seeded.applicationId,
 		interviewId: seeded.interviewId,
 		locale: "en",

@@ -33,7 +33,7 @@ function readConfig(id: string) {
 }
 
 describe("an Egress woken", () => {
-	it("records to the local stack from local Docker, in development", async () => {
+	it("takes recordings from the local stack from local Docker, in development, with no bucket of its own", async () => {
 		const config = readConfig(await wakeEgress());
 		expect(config.ws_url).toBe("ws://host.docker.internal:7880");
 		expect(config.redis).toEqual({
@@ -41,23 +41,16 @@ describe("an Egress woken", () => {
 			password: env.REDIS_PASSWORD,
 			use_tls: false,
 		});
-		expect(config.storage.s3).toMatchObject({
-			access_key: env.R2_ACCESS_KEY_ID,
-			secret: env.R2_SECRET_ACCESS_KEY,
-			endpoint: "http://host.docker.internal:9100",
-			bucket: "xhire",
-		});
+		expect(config).not.toHaveProperty("storage");
 	});
 
-	it("records to production's services, over TLS, in production", async () => {
+	it("takes recordings from production's services, over TLS, in production, with no bucket of its own", async () => {
 		vi.stubEnv("NODE_ENV", "production");
 		const config = readConfig(await wakeEgress());
 		expect(config.ws_url).toBe("wss://livekit.xhire.net");
 		expect(config.redis.address).toBe("redis.xhire.net:6380");
 		expect(config.redis.use_tls).toBe(true);
-		expect(config.storage.s3.endpoint).toBe(
-			"https://71ff617ac9880739917258ea4cde751b.r2.cloudflarestorage.com",
-		);
+		expect(config).not.toHaveProperty("storage");
 	});
 
 	it("fails the request when it would not start, its error logged", async () => {

@@ -8,6 +8,10 @@
  *   await getObject("prompts/0b6f…/cv.txt")   // the bytes, or null for no such key
  *   await downloadObject({ key: "applications/0b6f…/assessment/repo.bundle", file })   // false for no such key
  *   await listKeys("applications/0b6f…/interviews/screening/")   // every key under it
+ *
+ * Each call reaches the bucket of the running activity's deployment (readDeploymentBucket): main's
+ * `xhire`, or preview's `xhire-preview`. The payload codec, which runs outside any activity, names
+ * its bucket itself (codec/index.ts).
  */
 import { createWriteStream } from "node:fs";
 import { Readable } from "node:stream";
@@ -20,10 +24,11 @@ import {
 	S3Client,
 	S3ServiceException,
 } from "@aws-sdk/client-s3";
-import { once, safe } from "@xhire/common";
+import { BUCKET_BY_DEPLOYMENT, type BucketName, once, safe } from "@xhire/common";
 
 import { failure } from "@/clients/failure";
 import { config } from "@/config";
+import { readCurrentDeployment } from "@/deployment";
 
 /** R2 takes any region and routes by the endpoint, but the S3 client still needs one named. */
 const R2_REGION = "auto";
@@ -42,9 +47,26 @@ const client = once(() => {
 	});
 });
 
-/** The object's bytes, or null when the bucket holds no such key. */
-export async function getObject(key: string): Promise<Uint8Array | null> {
-	const body = await read(key);
+/**
+ * The bucket of the running activity's deployment (deployment.ts), where every call reads and
+ * writes unless told another:
+ *   an activity of preview:application-0b6f… → xhire-preview
+ *   an activity of main:job-7c9e…            → xhire
+ *   development                              → xhire, r2dev's
+ */
+export function readDeploymentBucket(): BucketName {
+	return BUCKET_BY_DEPLOYMENT[readCurrentDeployment()];
+}
+
+/**
+ * The object's bytes, or null when the bucket holds no such key: the running activity's
+ * deployment's bucket unless `bucket` names another.
+ */
+export async function getObject(
+	key: string,
+	bucket: BucketName = readDeploymentBucket(),
+): Promise<Uint8Array | null> {
+	const body = await read(key, bucket);
 	if (body === null) return null;
 	return await body.transformToByteArray();
 }
@@ -63,7 +85,7 @@ export async function downloadObject({
 	file: string;
 	signal?: AbortSignal;
 }): Promise<boolean> {
-	const body = await read(key);
+	const body = await read(key, readDeploymentBucket());
 	if (body === null) return false;
 	if (!(body instanceof Readable)) throw new Error(`R2 answered no stream for ${key}`);
 	await pipeline(body, createWriteStream(file), { signal });
@@ -74,8 +96,7 @@ export async function downloadObject({
  * The object's body, or null when the bucket holds no such key. A request R2 refuses (bad keys,
  * no such bucket) fails without retry; a passing failure is retried by the activity.
  */
-async function read(key: string) {
-	const { bucket } = config.r2();
+async function read(key: string, bucket: BucketName) {
 	const result = await safe(() =>
 		client().send(new GetObjectCommand({ Bucket: bucket, Key: key })),
 	);
@@ -91,7 +112,7 @@ async function read(key: string) {
 
 /** Every key under `prefix`, following S3's pages from the token `after`, in name order. */
 export async function listKeys(prefix: string, after?: string): Promise<string[]> {
-	const { bucket } = config.r2();
+	const bucket = readDeploymentBucket();
 	const result = await safe(() =>
 		client().send(
 			new ListObjectsV2Command({ Bucket: bucket, Prefix: prefix, ContinuationToken: after }),
@@ -106,17 +127,21 @@ export async function listKeys(prefix: string, after?: string): Promise<string[]
 	return [...keys, ...(await listKeys(prefix, page.NextContinuationToken))];
 }
 
-/** Stores the object under the key, replacing any there, with its content type. */
+/**
+ * Stores the object under the key, replacing any there, with its content type, in the running
+ * activity's deployment's bucket unless `bucket` names another.
+ */
 export async function putObject({
 	key,
 	bytes,
 	contentType,
+	bucket = readDeploymentBucket(),
 }: {
 	key: string;
 	bytes: Uint8Array;
 	contentType: string;
+	bucket?: BucketName;
 }): Promise<void> {
-	const { bucket } = config.r2();
 	const result = await safe(() =>
 		client().send(
 			new PutObjectCommand({ Bucket: bucket, Key: key, Body: bytes, ContentType: contentType }),

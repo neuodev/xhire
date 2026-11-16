@@ -1,7 +1,7 @@
 /**
- * The playground's test call on a real room on the local LiveKit, a real D1 file and the local
- * Temporal, as main.ts runs it: the plan prepared from the dispatch, its record from the session's
- * start to its close, and end-call. Needs the local stack running.
+ * The playground's test call on a real room on the local LiveKit and a real D1 file, Temporal's HTTP
+ * API faked (test/temporal.ts), as main.ts runs it: the plan prepared from the dispatch, its record
+ * from the session's start to its close, and end-call. Needs the local LiveKit running.
  */
 import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
@@ -9,6 +9,7 @@ import { log, voice } from "@livekit/agents";
 import { type Room, RoomEvent } from "@livekit/rtc-node";
 import { migratedFile } from "@test/db";
 import { jobOf, joined, made, toolOptions } from "@test/livekit";
+import { type FakeTemporal, fakeTemporal } from "@test/temporal";
 import {
 	DEFAULT_SETUP,
 	INTERVIEW_TOPIC,
@@ -38,6 +39,7 @@ let room: Room;
 function dispatch(callId: PlaygroundCallId): TaskMetadata<"playground-call"> {
 	return {
 		task: "playground-call",
+		deployment: "main",
 		callId,
 		locale: "ar",
 		voice: { kind: "live", voice: "cinder" },
@@ -68,8 +70,12 @@ afterAll(async () => {
 	await room.disconnect();
 });
 
+/** Temporal's HTTP API, faked afresh for each test (test/temporal.ts). */
+let temporal: FakeTemporal;
+
 beforeEach(() => {
 	vi.stubEnv("D1_FILE", FILE);
+	temporal = fakeTemporal();
 });
 
 it("prepares the call from its dispatch: Arabic, by name, end-call delegated on Live", async () => {
@@ -116,5 +122,13 @@ it("keeps the call from its start to its close, the engine told, and end-call cl
 	await tester.disconnect();
 	expect(shutdown).toHaveBeenCalledWith({ drain: true });
 	expect(await models.playground.byId(callId)).toMatchObject({ endedAt: expect.any(Number) });
+	expect(temporal.readSignals()).toEqual([
+		{
+			workflowId: `main:call-playground-${callId}`,
+			signal: "call-ended",
+			type: "call-playground",
+			input: {},
+		},
+	]);
 	expect(error).not.toHaveBeenCalled();
 });

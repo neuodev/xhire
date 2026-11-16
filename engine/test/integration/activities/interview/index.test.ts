@@ -271,7 +271,7 @@ describe("sendInterviewReminder", () => {
 			name: "Galal",
 			role: "Senior Backend Engineer",
 			company: "Xhire",
-			link: `${HOSTS_BY_ENVIRONMENT.development.app}/c/applications/${applicationId}/${page}`,
+			link: `${HOSTS_BY_ENVIRONMENT.development.appUrlByDeployment.main}/c/applications/${applicationId}/${page}`,
 		});
 		const call = fetch.mock.calls.find(([url]) => String(url) === SEND_URL);
 		if (call === undefined) throw new Error("no email was sent");
@@ -304,7 +304,7 @@ describe("sendInterviewInvitation", () => {
 				name: "Galal",
 				role: "Senior Backend Engineer",
 				company: "Xhire",
-				link: `${HOSTS_BY_ENVIRONMENT.development.app}/c/applications/${applicationId}/${page}`,
+				link: `${HOSTS_BY_ENVIRONMENT.development.appUrlByDeployment.main}/c/applications/${applicationId}/${page}`,
 			});
 			const call = fetch.mock.calls.find(([url]) => String(url) === SEND_URL);
 			if (call === undefined) throw new Error("no email was sent");

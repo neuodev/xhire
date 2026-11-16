@@ -62,6 +62,7 @@ function metadata(seeded: {
 }): TaskMetadata<"technical-interview"> {
 	return {
 		task: "technical-interview",
+		deployment: "main",
 		applicationId: seeded.applicationId,
 		interviewId: seeded.interviewId,
 		locale: "ar",

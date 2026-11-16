@@ -103,6 +103,22 @@
 			"instance_type": "standard-1",
 			"max_instances": 10
 		},
+		// Build v3 (engine/build.json): its activities work on the main or the preview deployment's
+		// data. The same instance types and caps as v2's, for the same reasons.
+		{
+			"name": "engine-main-v3",
+			"class_name": "EngineMainV3",
+			"image": "registry.cloudflare.com/71ff617ac9880739917258ea4cde751b/engine-main:v3",
+			"instance_type": "basic",
+			"max_instances": 10
+		},
+		{
+			"name": "engine-media-v3",
+			"class_name": "EngineMediaV3",
+			"image": "registry.cloudflare.com/71ff617ac9880739917258ea4cde751b/engine-media:v3",
+			"instance_type": "standard-1",
+			"max_instances": 10
+		},
 		// LiveKit Egress, one per interview while it records (src/egress.ts). Its public image
 		// on Docker Hub as it is, pinned to a release: no build of ours. "standard-1" (1/2 vCPU,
 		// 4 GiB, 8 GB disk) for the 1.2 GB image and its GStreamer pipelines; memory is billed
@@ -125,7 +141,7 @@
 		{
 			"name": "voice-agents",
 			"class_name": "VoiceAgentContainer",
-			"image": "registry.cloudflare.com/71ff617ac9880739917258ea4cde751b/agents:1.0.0",
+			"image": "registry.cloudflare.com/71ff617ac9880739917258ea4cde751b/agents:1.1.0",
 			"instance_type": "standard-2",
 			"max_instances": 20
 		}
@@ -148,6 +164,14 @@
 			{
 				"name": "ENGINE_MEDIA_V2",
 				"class_name": "EngineMediaV2"
+			},
+			{
+				"name": "ENGINE_MAIN_V3",
+				"class_name": "EngineMainV3"
+			},
+			{
+				"name": "ENGINE_MEDIA_V3",
+				"class_name": "EngineMediaV3"
 			},
 			{
 				"name": "EGRESS",
@@ -191,6 +215,11 @@
 		{
 			"tag": "v6",
 			"new_sqlite_classes": ["EngineMainV2", "EngineMediaV2"]
+		},
+		// The engine's build v3: its own classes, for the same reason.
+		{
+			"tag": "v7",
+			"new_sqlite_classes": ["EngineMainV3", "EngineMediaV3"]
 		}
 	],
 
@@ -220,6 +249,8 @@
 					{ "name": "ENGINE_MEDIA_V1", "class_name": "EngineMediaV1" },
 					{ "name": "ENGINE_MAIN_V2", "class_name": "EngineMainV2" },
 					{ "name": "ENGINE_MEDIA_V2", "class_name": "EngineMediaV2" },
+					{ "name": "ENGINE_MAIN_V3", "class_name": "EngineMainV3" },
+					{ "name": "ENGINE_MEDIA_V3", "class_name": "EngineMediaV3" },
 					{ "name": "EGRESS", "class_name": "EgressContainer" },
 					{ "name": "VOICE_AGENTS", "class_name": "VoiceAgentContainer" },
 					{ "name": "VOICE_AGENT_POOL", "class_name": "VoiceAgentPool" }

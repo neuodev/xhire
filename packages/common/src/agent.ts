@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { DeploymentSchema } from "@/hosts";
 import {
 	type ApplicationId,
 	ApplicationIdSchema,
@@ -89,6 +90,11 @@ export type Localized<T> = Record<Locale, T>;
 function callShape<const T extends string>(task: T) {
 	return {
 		task: z.literal(task),
+		/**
+		 * The deployment the call is for, the one whose page dispatched it (main or preview): it
+		 * decides the database and bucket the agent reads and writes, and the workflows it reaches.
+		 */
+		deployment: DeploymentSchema,
 		applicationId: ApplicationIdSchema,
 		/**
 		 * The interview the call holds; its id is the call's LiveKit room, the same each time the
@@ -131,6 +137,8 @@ export const AgentMetadataSchema = z.discriminatedUnion("task", [
 	 */
 	z.strictObject({
 		task: z.literal("playground-call"),
+		/** The deployment the test call is for (see callShape). */
+		deployment: DeploymentSchema,
 		/** The test call; its id is the call's LiveKit room, and names its folder in the bucket. */
 		callId: PlaygroundCallIdSchema,
 		/** The language the call is held in, as the tester picks it. */

@@ -37,6 +37,7 @@ import { keys } from "remeda";
 import { unstable_readConfig } from "wrangler";
 import { z } from "zod";
 
+import type { VersionStatus } from "@/lib/prune";
 import { ROOT } from "@/lib/root";
 import { stopRelease } from "@/release/command";
 import { readEngineBuild } from "@/release/images";
@@ -310,6 +311,79 @@ async function makeCurrent({
 		buildId: version.buildId,
 		identity: IDENTITY,
 	});
+}
+
+/** Temporal's Worker Deployment Version statuses, as it numbers them. */
+const VersionStatusEnum = proto.temporal.api.enums.v1.WorkerDeploymentVersionStatus;
+
+/** Each of Temporal's statuses, by its number, under the name lib/prune.ts reads. */
+const STATUS_BY_NUMBER: Record<number, VersionStatus> = {
+	[VersionStatusEnum.WORKER_DEPLOYMENT_VERSION_STATUS_UNSPECIFIED]: "unspecified",
+	[VersionStatusEnum.WORKER_DEPLOYMENT_VERSION_STATUS_INACTIVE]: "inactive",
+	[VersionStatusEnum.WORKER_DEPLOYMENT_VERSION_STATUS_CURRENT]: "current",
+	[VersionStatusEnum.WORKER_DEPLOYMENT_VERSION_STATUS_RAMPING]: "ramping",
+	[VersionStatusEnum.WORKER_DEPLOYMENT_VERSION_STATUS_DRAINING]: "draining",
+	[VersionStatusEnum.WORKER_DEPLOYMENT_VERSION_STATUS_DRAINED]: "drained",
+	[VersionStatusEnum.WORKER_DEPLOYMENT_VERSION_STATUS_CREATED]: "created",
+};
+
+/**
+ * Each engine build's status on each of its deployments, with the containers Worker's Temporal key,
+ * by `<deployment>:<build>`, for `pnpm scripts prune:images`; `missing` for a version Temporal has no
+ * record of:
+ *   ["v1", "v2"] → { "engine-main:v1": "drained", "engine-media:v1": "missing",
+ *                    "engine-main:v2": "current", "engine-media:v2": "current" }
+ */
+export async function readVersionStatuses({
+	apiKey,
+	builds,
+}: {
+	apiKey: string;
+	builds: readonly string[];
+}): Promise<Record<string, VersionStatus>> {
+	const connection = await Connection.connect({
+		address: HOSTS.temporal.grpc,
+		tls: HOSTS.temporal.tls,
+		apiKey,
+	});
+	const versions = builds.flatMap((buildId) =>
+		keys(TASK_TYPES_BY_DEPLOYMENT).map((deploymentName) => ({ deploymentName, buildId })),
+	);
+	const read = await safe(
+		Promise.all(
+			versions.map(async (version): Promise<[string, VersionStatus]> => {
+				const status = await readVersionStatus({ connection, version });
+				return [`${version.deploymentName}:${version.buildId}`, status];
+			}),
+		),
+	);
+	await connection.close();
+	return Object.fromEntries(read.unwrap());
+}
+
+/** One version's status (STATUS_BY_NUMBER); `missing` when Temporal has no record of it. */
+async function readVersionStatus({
+	connection,
+	version,
+}: {
+	connection: Connection;
+	version: Version;
+}): Promise<VersionStatus> {
+	const described = await safe(
+		connection.workflowService.describeWorkerDeploymentVersion({
+			namespace: NAMESPACE,
+			deploymentVersion: version,
+		}),
+	);
+	if (described.errored()) {
+		if (hasCode(described.error(), GRPC_NOT_FOUND)) return "missing";
+		throw described.error();
+	}
+	const number = described.unwrap().workerDeploymentVersionInfo?.status;
+	if (number === undefined || number === null) return "unspecified";
+	const status = STATUS_BY_NUMBER[number];
+	if (status === undefined) return "unspecified";
+	return status;
 }
 
 /** Whether Temporal refused with this gRPC status: GRPC_NOT_FOUND, GRPC_ALREADY_EXISTS. */

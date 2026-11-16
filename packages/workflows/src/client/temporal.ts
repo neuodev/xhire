@@ -1,12 +1,14 @@
+import type { Deployment } from "@xhire/common";
 import { z } from "zod";
 
-import { TASK_QUEUE, TEMPORAL_NAMESPACE } from "@/temporal";
+import { buildDeploymentWorkflowId, TASK_QUEUE, TEMPORAL_NAMESPACE } from "@/temporal";
 
 /**
  * Where Temporal's HTTP API is (https://temporal.xhire.net, or http://localhost:7243 locally),
- * and the JWT the server requires on every call (scripts/src/temporal/token.ts).
+ * the JWT the server requires on every call (scripts/src/temporal/token.ts), and the deployment
+ * whose workflows are reached: a preview client reaches only preview's (buildDeploymentWorkflowId).
  */
-export type Connection = { url: string; apiKey: string };
+export type Connection = { url: string; apiKey: string; deployment: Deployment };
 
 /** "started" when the signal started a new run, "signalled" when a run was already open. */
 export type SignalResult = "started" | "signalled";
@@ -40,11 +42,13 @@ export class Temporal {
 	constructor(private readonly connection: Connection) {}
 
 	/**
-	 * Sends the signal to the workflow with this id, starting it with `args` first when no run
-	 * is open: signalWithStart, the only way our workflows are reached from outside.
+	 * Sends the signal to the workflow with this id on the connection's deployment, starting it
+	 * with `args` first when no run is open: signalWithStart, the only way our workflows are reached
+	 * from outside.
+	 *   preview, application-0b6f2c9e-… → workflows/preview%3Aapplication-0b6f2c9e-…/…
 	 */
 	async signalWithStart({ type, id, args, signal, input }: SignalWithStart): Promise<SignalResult> {
-		const path = `workflows/${encodeURIComponent(id)}/signal-with-start/${encodeURIComponent(signal)}`;
+		const path = `workflows/${this.workflowPath(id)}/signal-with-start/${encodeURIComponent(signal)}`;
 		const answer = await this.post(path, {
 			workflowType: { name: type },
 			taskQueue: { name: TASK_QUEUE },
@@ -68,11 +72,20 @@ export class Temporal {
 		id: string;
 		reason: string;
 	}): Promise<"terminated" | "not-running"> {
-		const path = `workflows/${encodeURIComponent(id)}/terminate`;
+		const path = `workflows/${this.workflowPath(id)}/terminate`;
 		const response = await this.request(path, { reason });
 		if (response.status === HTTP_NOT_FOUND) return "not-running";
 		await answer(path, response);
 		return "terminated";
+	}
+
+	/**
+	 * The workflow's id on the connection's deployment (buildDeploymentWorkflowId), as a path segment:
+	 *   main,    application-0b6f… → main%3Aapplication-0b6f…
+	 *   preview, application-0b6f… → preview%3Aapplication-0b6f…
+	 */
+	private workflowPath(id: string): string {
+		return encodeURIComponent(buildDeploymentWorkflowId(this.connection.deployment, id));
 	}
 
 	/**

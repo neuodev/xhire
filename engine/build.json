@@ -1,6 +1,11 @@
 {
-	"latest": "v2",
+	"latest": "v3",
 	"builds": [
+		{
+			"date": "2026-11-16",
+			"desc": "Activities work on the main or the preview deployment's database and bucket, as their workflow's id says (main:… or preview:…). A run started on v2 stays pinned to v2, which knows only main.",
+			"buildId": "v3"
+		},
 		{
 			"date": "2026-11-13",
 			"desc": "The video activities move to the media task queue, from engine-media. A run started on v1 stays pinned to v1, whose engine-media workers keep its renders.",

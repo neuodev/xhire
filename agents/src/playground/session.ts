@@ -11,7 +11,7 @@
  * step left null shows the tester what failed.
  */
 import { log, voice } from "@livekit/agents";
-import { type PlaygroundCallId, type RetryPolicy, safe } from "@xhire/common";
+import { type Deployment, type PlaygroundCallId, type RetryPolicy, safe } from "@xhire/common";
 
 import { models } from "@/database";
 import { workflows } from "@/workflows";
@@ -32,8 +32,14 @@ const END_RETRY: RetryPolicy = {
  * Tells the call playground's workflow the call ended, starting it, so it renders the video. One
  * that never gets through leaves the call without a video, which its steps show, and is logged.
  */
-export async function announcePlaygroundEnd(callId: PlaygroundCallId): Promise<void> {
-	const ended = await safe(() => workflows().callPlayground.end({ callId }), END_RETRY);
+export async function announcePlaygroundEnd({
+	callId,
+	deployment,
+}: {
+	callId: PlaygroundCallId;
+	deployment: Deployment;
+}): Promise<void> {
+	const ended = await safe(() => workflows(deployment).callPlayground.end({ callId }), END_RETRY);
 	if (ended.errored())
 		log().error({ err: ended.error(), callId }, "could not tell the call playground's workflow");
 }
@@ -49,11 +55,17 @@ async function markJoined(callId: PlaygroundCallId): Promise<void> {
  * Marks the call ended now, then tells the workflow, which should find it so: the end is written
  * first, and its failing does not keep the workflow from being told.
  */
-async function closePlaygroundCall(callId: PlaygroundCallId): Promise<void> {
+async function closePlaygroundCall({
+	callId,
+	deployment,
+}: {
+	callId: PlaygroundCallId;
+	deployment: Deployment;
+}): Promise<void> {
 	const marked = await safe(models.playground.markEnded({ id: callId, at: Date.now() }));
 	if (marked.errored())
 		log().warn({ err: marked.error(), callId }, "could not mark the call ended");
-	await announcePlaygroundEnd(callId);
+	await announcePlaygroundEnd({ callId, deployment });
 }
 
 /**
@@ -65,15 +77,20 @@ async function closePlaygroundCall(callId: PlaygroundCallId): Promise<void> {
 export function trackPlaygroundSession({
 	session,
 	callId,
+	deployment,
 	onClose,
 }: {
 	/** The call's session, started. */
 	session: voice.AgentSession;
 	/** The test call. */
 	callId: PlaygroundCallId;
+	/** The call's deployment, whose workflow renders its video. */
+	deployment: Deployment;
 	/** Told what to wait for once the session closes. */
 	onClose: (closing: Promise<void>) => void;
 }): void {
 	void markJoined(callId);
-	session.on(voice.AgentSessionEventTypes.Close, () => onClose(closePlaygroundCall(callId)));
+	session.on(voice.AgentSessionEventTypes.Close, () =>
+		onClose(closePlaygroundCall({ callId, deployment })),
+	);
 }

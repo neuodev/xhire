@@ -2,7 +2,7 @@
  * Checks that every service of production answers once the release is out, all at once, each
  * tried again for about a minute (POLICY) while a new deploy comes up:
  *
- *   web         https://xhire.net answers 200
+ *   web         https://xhire.net and https://p.xhire.net (main and preview, one Worker) answer 200
  *   containers  https://containers.xhire.net would wake engine-main and engine-media at
  *               engine/build.json's build (`validate`, which starts nothing)
  *   temporal    https://temporal.xhire.net gives the `default` namespace to our API key
@@ -14,7 +14,13 @@
  * for a call, so they are not: checking them would start one.
  */
 
-import { buildRedisUrl, HOSTS_BY_ENVIRONMENT, type RetryPolicy, safe } from "@xhire/common";
+import {
+	buildRedisUrl,
+	DEPLOYMENTS,
+	HOSTS_BY_ENVIRONMENT,
+	type RetryPolicy,
+	safe,
+} from "@xhire/common";
 import { Redis } from "ioredis";
 import { RoomServiceClient } from "livekit-server-sdk";
 import { stopRelease } from "@/release/command";
@@ -66,7 +72,11 @@ export async function checkHealth(settings: ContainersSettings): Promise<void> {
 function listChecks(settings: ContainersSettings): Check[] {
 	const build = readEngineBuild();
 	return [
-		{ name: "web", address: HOSTS.app, probe: () => probeWeb() },
+		...DEPLOYMENTS.map((deployment) => ({
+			name: `web (${deployment})`,
+			address: HOSTS.appUrlByDeployment[deployment],
+			probe: () => probeWeb(HOSTS.appUrlByDeployment[deployment]),
+		})),
 		...ENGINE_DEPLOYMENTS.map((deployment) => ({
 			name: `containers (${deployment}:${build})`,
 			address: HOSTS.containers,
@@ -107,9 +117,12 @@ function printOutcome(outcome: Outcome): void {
 	console.error(`✗ ${service}: ${outcome.problem}`);
 }
 
-/** Web's home page answers 200. */
-async function probeWeb(): Promise<void> {
-	const response = await fetch(HOSTS.app, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+/**
+ * Web's home page answers 200 at a deployment's URL, the one Worker serving both:
+ *   https://xhire.net, https://p.xhire.net
+ */
+async function probeWeb(url: string): Promise<void> {
+	const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
 	if (!response.ok) throw new Error(`answered ${response.status}`);
 }
 

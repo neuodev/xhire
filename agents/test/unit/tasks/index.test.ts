@@ -27,6 +27,7 @@ describe("prepareTask", () => {
 
 		const plan = await prepareTask(ctx, {
 			task: "playground-call",
+			deployment: "main",
 			callId: PlaygroundCallIdSchema.parse("5d1c8e2a-3b4f-4a6d-9c7e-1f2a3b4c5d6e"),
 			locale: "en",
 			voice: DEFAULT_SETUP,

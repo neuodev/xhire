@@ -11,7 +11,18 @@ import { AgentArgsSchema, type AgentInput } from "@/agent";
 import { Workflows } from "@/client";
 
 const applicationId = ApplicationIdSchema.parse("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90");
-const workflows = new Workflows({ url: "http://localhost:7243", apiKey: "jwt" });
+const workflows = new Workflows({
+	url: "http://localhost:7243",
+	apiKey: "jwt",
+	deployment: "main",
+});
+
+/** The same Temporal, as the preview deployment reaches it. */
+const preview = new Workflows({
+	url: "http://localhost:7243",
+	apiKey: "jwt",
+	deployment: "preview",
+});
 
 /** Answers the next request, and returns the mock to inspect it. */
 function respond(status: number, body: object) {
@@ -32,7 +43,7 @@ describe("workflows.application.signal", () => {
 
 		const [url, init] = fetch.mock.calls.at(0) ?? [];
 		expect(url).toBe(
-			`http://localhost:7243/api/v1/namespaces/default/workflows/application-${applicationId}/signal-with-start/applied`,
+			`http://localhost:7243/api/v1/namespaces/default/workflows/main%3Aapplication-${applicationId}/signal-with-start/applied`,
 		);
 		expect(init).toMatchObject({ method: "POST", headers: { authorization: "Bearer jwt" } });
 		expect(JSON.parse(String(init?.body))).toEqual({
@@ -41,6 +52,17 @@ describe("workflows.application.signal", () => {
 			input: [{ applicationId }],
 			signalInput: [{}],
 		});
+	});
+
+	it("reaches preview's workflow under its prefixed id", async () => {
+		const fetch = respond(200, { runId: "run", started: true });
+
+		await preview.application.signal(applicationId, "applied", {});
+
+		const [url] = fetch.mock.calls.at(0) ?? [];
+		expect(url).toBe(
+			`http://localhost:7243/api/v1/namespaces/default/workflows/preview%3Aapplication-${applicationId}/signal-with-start/applied`,
+		);
 	});
 
 	it("sends each event on its own signal, its payload without the name", async () => {
@@ -66,7 +88,7 @@ describe("workflows.application.signal", () => {
 		respond(403, { code: 7, message: "Request unauthorized." });
 
 		await expect(workflows.application.signal(applicationId, "applied", {})).rejects.toThrow(
-			/Temporal refused POST workflows\/application-.*\/signal-with-start\/applied \(HTTP 403\): .*Request unauthorized/,
+			/Temporal refused POST workflows\/main%3Aapplication-.*\/signal-with-start\/applied \(HTTP 403\): .*Request unauthorized/,
 		);
 	});
 
@@ -95,7 +117,7 @@ describe("workflows.job.signal", () => {
 
 		const [url, init] = fetch.mock.calls.at(0) ?? [];
 		expect(url).toBe(
-			`http://localhost:7243/api/v1/namespaces/default/workflows/job-${jobId}/signal-with-start/applied`,
+			`http://localhost:7243/api/v1/namespaces/default/workflows/main%3Ajob-${jobId}/signal-with-start/applied`,
 		);
 		expect(JSON.parse(String(init?.body))).toMatchObject({
 			workflowType: { name: "job" },
@@ -125,10 +147,21 @@ describe("workflows.application.terminate", () => {
 
 		const [url, init] = fetch.mock.calls.at(0) ?? [];
 		expect(url).toBe(
-			`http://localhost:7243/api/v1/namespaces/default/workflows/application-${applicationId}/terminate`,
+			`http://localhost:7243/api/v1/namespaces/default/workflows/main%3Aapplication-${applicationId}/terminate`,
 		);
 		expect(init).toMatchObject({ method: "POST", headers: { authorization: "Bearer jwt" } });
 		expect(JSON.parse(String(init?.body))).toEqual({ reason: "Rewound" });
+	});
+
+	it("ends preview's run under its prefixed id", async () => {
+		const fetch = respond(200, {});
+
+		await preview.application.terminate(applicationId, "Rewound");
+
+		const [url] = fetch.mock.calls.at(0) ?? [];
+		expect(url).toBe(
+			`http://localhost:7243/api/v1/namespaces/default/workflows/preview%3Aapplication-${applicationId}/terminate`,
+		);
 	});
 
 	it("says not-running when no run is open, as Temporal answers 404", async () => {
@@ -168,7 +201,7 @@ describe("workflows.agent.send", () => {
 
 		const [url, init] = fetch.mock.calls.at(0) ?? [];
 		expect(url).toBe(
-			`http://localhost:7243/api/v1/namespaces/default/workflows/agent-${sessionId}/signal-with-start/agent-input`,
+			`http://localhost:7243/api/v1/namespaces/default/workflows/main%3Aagent-${sessionId}/signal-with-start/agent-input`,
 		);
 		expect(JSON.parse(String(init?.body))).toEqual({
 			workflowType: { name: "agent" },
@@ -196,7 +229,7 @@ describe("workflows.callPlayground.end", () => {
 
 		const [url, init] = fetch.mock.calls.at(0) ?? [];
 		expect(url).toBe(
-			`http://localhost:7243/api/v1/namespaces/default/workflows/call-playground-${callId}/signal-with-start/call-ended`,
+			`http://localhost:7243/api/v1/namespaces/default/workflows/main%3Acall-playground-${callId}/signal-with-start/call-ended`,
 		);
 		expect(JSON.parse(String(init?.body))).toEqual({
 			workflowType: { name: "call-playground" },
@@ -213,7 +246,7 @@ describe("workflows.callPlayground.end", () => {
 
 		const [url, init] = fetch.mock.calls.at(0) ?? [];
 		expect(url).toBe(
-			`http://localhost:7243/api/v1/namespaces/default/workflows/call-playground-${callId}/terminate`,
+			`http://localhost:7243/api/v1/namespaces/default/workflows/main%3Acall-playground-${callId}/terminate`,
 		);
 		expect(JSON.parse(String(init?.body))).toEqual({ reason: "Deleted" });
 

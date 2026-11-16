@@ -3,6 +3,8 @@ import type { Room } from "@livekit/rtc-node";
 import {
 	type ApplicationId,
 	ASSESSMENT_REVIEW_MINUTES,
+	BUCKET_BY_DEPLOYMENT,
+	type Deployment,
 	HIGHLIGHT_TOPIC,
 	INTERVIEW_TOPIC,
 	isReviewPending,
@@ -480,6 +482,7 @@ export async function prepareBothHalves({
 			...buildInterviewTools({
 				applicationId,
 				interviewId,
+				deployment: metadata.deployment,
 				room,
 				clock: reviewClock,
 				onQuestionStart: highlightQuestion,
@@ -495,20 +498,35 @@ export async function prepareBothHalves({
 		readContext: () => describeBothHalves({ review, reviewClock, callClock, code, editor, room }),
 		onStart(session) {
 			pauseWithoutCamera(room, session);
-			scheduleCallClose({ ctx, session, clock: callClock, applicationId, interviewId });
+			scheduleCallClose({
+				ctx,
+				session,
+				clock: callClock,
+				applicationId,
+				interviewId,
+				deployment: metadata.deployment,
+			});
 			syncClock(ctx, callClock);
 			repeatReviewEnd(ctx, review);
 		},
 	};
 }
 
-/** The repository the review reads, or null when there is nothing to review: no plan, or no archive. */
-async function loadReviewedRepository(
-	applicationId: ApplicationId,
-	sections: readonly InterviewSection[],
-): Promise<Repository | null> {
+/**
+ * The repository the review reads, from the call's deployment's bucket, or null when there is
+ * nothing to review: no plan, or no archive.
+ */
+async function loadReviewedRepository({
+	applicationId,
+	deployment,
+	sections,
+}: {
+	applicationId: ApplicationId;
+	deployment: Deployment;
+	sections: readonly InterviewSection[];
+}): Promise<Repository | null> {
 	if (sections.length === 0) return null;
-	return loadRepository(applicationId);
+	return loadRepository({ applicationId, bucket: BUCKET_BY_DEPLOYMENT[deployment] });
 }
 
 /**
@@ -527,7 +545,11 @@ export const technical: Task<TaskMetadata<"technical-interview">> = {
 			loadStopwatch(interviewId),
 		]);
 		if (asked === null) throw new Error(`The job of application ${applicationId} asks no question`);
-		const repository = await loadReviewedRepository(applicationId, sections);
+		const repository = await loadReviewedRepository({
+			applicationId,
+			deployment: metadata.deployment,
+			sections,
+		});
 		if (repository !== null)
 			return prepareBothHalves({ ctx, metadata, asked, code, sections, repository, stopwatch });
 		/** The coding question alone has no question to start the clock, so it runs from the call. */
@@ -544,12 +566,25 @@ export const technical: Task<TaskMetadata<"technical-interview">> = {
 			tools: [
 				buildHighlightCodeTool(code, ctx.room),
 				buildSaveSolutionTool(code, interviewId),
-				buildEndInterviewTool({ applicationId, interviewId, room: ctx.room, clock }),
+				buildEndInterviewTool({
+					applicationId,
+					interviewId,
+					deployment: metadata.deployment,
+					room: ctx.room,
+					clock,
+				}),
 			],
 			readContext: () => describeCodingAlone(code, ctx.room),
 			onStart(session) {
 				pauseWithoutCamera(ctx.room, session);
-				scheduleCallClose({ ctx, session, clock, applicationId, interviewId });
+				scheduleCallClose({
+					ctx,
+					session,
+					clock,
+					applicationId,
+					interviewId,
+					deployment: metadata.deployment,
+				});
 				syncClock(ctx, clock);
 			},
 		};

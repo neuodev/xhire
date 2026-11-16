@@ -20,7 +20,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
-import { CLOUDFLARE, safe } from "@xhire/common";
+import { BUCKET_BY_DEPLOYMENT, CLOUDFLARE, safe } from "@xhire/common";
 import { entries, filter, groupBy, map, pipe, unique } from "remeda";
 
 import type { Bucket } from "@/lib/buckets";
@@ -239,14 +239,15 @@ async function downloadWithWrangler({
 	remote: boolean;
 }): Promise<string> {
 	/**
-	 * wrangler's command: xhire/questions/leetcode.tar.gz → tmp/leetcode/raw.tar.gz. An archive
-	 * an interrupted run left there is removed first, so the progress counts none of it: 866 MB
-	 * left over would show as 866 MB downloaded until wrangler starts writing over it.
+	 * wrangler's command, which names the object `<bucket>/<key>`, from main's bucket, where every
+	 * backup goes first: xhire/questions/leetcode.tar.gz → tmp/leetcode/raw.tar.gz. An archive an
+	 * interrupted run left there is removed first, so the progress counts none of it: 866 MB left
+	 * over would show as 866 MB downloaded until wrangler starts writing over it.
 	 */
 	const archive = locateArchive(dir);
 	await mkdir(path.dirname(archive), { recursive: true });
 	await rm(archive, { force: true });
-	const object = `${CLOUDFLARE.bucket}/${key}`;
+	const object = `${BUCKET_BY_DEPLOYMENT.main}/${key}`;
 	const args = [WRANGLER, "r2", "object", "get", object, ...chooseStorage(remote)];
 	const options = { env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: CLOUDFLARE.account } };
 

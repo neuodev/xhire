@@ -22,12 +22,16 @@ async function freshArchive() {
 	return import("@/archive");
 }
 
-/** A fresh call's folder, as buildInterviewFolder names a screening interview's, of an application apart. */
+/**
+ * A fresh call's folder, as buildInterviewFolder names a screening interview's, of an application
+ * apart, a main call's, as the local stack is main alone.
+ */
 async function freshFolder(): Promise<CallFolder> {
 	const { buildInterviewFolder } = await freshArchive();
 	return buildInterviewFolder({
 		applicationId: newApplicationId(),
 		task: "screening-interview",
+		deployment: "main",
 	});
 }
 
@@ -78,6 +82,7 @@ describe("a playground call's record", () => {
 		const callId = PlaygroundCallIdSchema.parse(randomUUID());
 		const folder = buildCallFolder({
 			task: "playground-call",
+			deployment: "main",
 			callId,
 			locale: "en",
 			voice: DEFAULT_SETUP,
@@ -98,8 +103,9 @@ describe("a playground call's record", () => {
 	it("records into its own folder, as Egress names the files", async () => {
 		const { buildPlaygroundFolder } = await freshArchive();
 		const callId = PlaygroundCallIdSchema.parse(randomUUID());
-		const folder = buildPlaygroundFolder(callId);
+		const folder = buildPlaygroundFolder({ callId, deployment: "preview" });
 
+		expect(folder.bucket).toBe("xhire-preview");
 		expect(folder.audio()).toBe(`playground/calls/${callId}/audio-{utc}`);
 		expect(folder.camera("TR_1")).toBe(`playground/calls/${callId}/camera-TR_1-{utc}`);
 	});
@@ -111,6 +117,7 @@ describe("an interview's call's folder, as its dispatch names it", () => {
 		const applicationId = newApplicationId();
 		const folder = buildCallFolder({
 			task: "screening-interview",
+			deployment: "main",
 			applicationId,
 			interviewId: newInterviewId(),
 			locale: "ar",
@@ -135,6 +142,7 @@ it("logs a file it cannot store when the bucket refuses it, and the call goes on
 	const folder = buildInterviewFolder({
 		applicationId: newApplicationId(),
 		task: "technical-interview",
+		deployment: "preview",
 	});
 	expect(buildCallArchive({ folder, room: ROOM }).storeRequest("{}")).toBeUndefined();
 	await vi.waitFor(() =>

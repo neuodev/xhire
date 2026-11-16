@@ -59,6 +59,7 @@ import { CachedClaude } from "@/cache";
 import { captionCall } from "@/captions";
 import { config } from "@/config";
 import { dropUnansweredCalls, wrapContextNote } from "@/context";
+import { connectDb } from "@/database";
 import { trackInterviewSession } from "@/interview/session";
 import { meterClaude, meterOpenAi } from "@/meter";
 import { record } from "@/recording";
@@ -615,6 +616,8 @@ export default defineAgent({
 	prewarm: () => loadVad(),
 	entry: async (ctx: JobContext) => {
 		const metadata = AgentMetadataSchema.parse(JSON.parse(ctx.job.metadata));
+		/** The call's deployment's database, before any query: LiveKit gives each call its process. */
+		connectDb(metadata.deployment);
 		await ctx.connect();
 
 		const plan = await prepareTask(ctx, metadata);

@@ -4,6 +4,7 @@ import {
 	type ApplicationId,
 	type CodeHighlight,
 	check,
+	type Deployment,
 	type FailedCheck,
 	failedChecks,
 	type HIGHLIGHT_TOPIC,
@@ -55,6 +56,8 @@ export type InterviewScope = {
 	applicationId: ApplicationId;
 	/** The interview the call holds. */
 	interviewId: InterviewId;
+	/** The call's deployment, whose workflow hears the interview end. */
+	deployment: Deployment;
 	/** The room the candidate's call is in. */
 	room: Room;
 	/** The call's clock. */
@@ -308,7 +311,10 @@ export async function safeTell(room: Room, { topic, message }: CallMessage): Pro
 }
 
 /** How an interview ended, and everyone there is to tell. */
-type InterviewEnd = Pick<InterviewScope, "applicationId" | "interviewId" | "room"> & {
+type InterviewEnd = Pick<
+	InterviewScope,
+	"applicationId" | "interviewId" | "deployment" | "room"
+> & {
 	reason: InterviewEndReason;
 };
 
@@ -425,7 +431,7 @@ export function buildInterviewTools(scope: InterviewScope): llm.ToolContextEntry
  * nothing is left unfinished to refuse it.
  */
 export function buildEndInterviewTool(
-	scope: Pick<InterviewScope, "applicationId" | "interviewId" | "room" | "clock">,
+	scope: Pick<InterviewScope, "applicationId" | "interviewId" | "deployment" | "room" | "clock">,
 ) {
 	const interviewId = scope.interviewId;
 	return llm.tool({
@@ -445,6 +451,7 @@ export function buildEndInterviewTool(
 			await announceInterviewEnd({
 				applicationId: scope.applicationId,
 				interviewId,
+				deployment: scope.deployment,
 				room: scope.room,
 				reason,
 			});

@@ -14,6 +14,7 @@ export default defineConfig({
 				"src/lib/archive.ts",
 				"src/lib/env.ts",
 				"src/lib/images.ts",
+				"src/lib/prune.ts",
 				"src/lib/pull.ts",
 				"src/lib/resolve.ts",
 				"src/lib/settings.ts",

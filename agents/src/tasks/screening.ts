@@ -272,7 +272,7 @@ export const screening: Task<TaskMetadata<"screening-interview">> = {
 	 * Reads the plan and the job, and sets the clock from the time already talked, still until the
 	 * first question unless the interview started in an earlier call.
 	 */
-	async prepare(ctx, { applicationId, interviewId, locale, voice, candidate }) {
+	async prepare(ctx, { applicationId, interviewId, deployment, locale, voice, candidate }) {
 		const [sections, details, stopwatch] = await Promise.all([
 			models.interviews.readSections(interviewId),
 			readAppliedJob(applicationId),
@@ -290,10 +290,16 @@ export const screening: Task<TaskMetadata<"screening-interview">> = {
 			}),
 			backend: renderBackendPrompt(voice, sections),
 			opening: buildOpening(sections, LANGUAGES[locale]),
-			tools: buildInterviewTools({ applicationId, interviewId, room: ctx.room, clock }),
+			tools: buildInterviewTools({
+				applicationId,
+				interviewId,
+				deployment,
+				room: ctx.room,
+				clock,
+			}),
 			readContext: clock.describeTime,
 			onStart(session) {
-				scheduleCallClose({ ctx, session, clock, applicationId, interviewId });
+				scheduleCallClose({ ctx, session, clock, applicationId, interviewId, deployment });
 				syncClock(ctx, clock);
 			},
 		};

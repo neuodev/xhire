@@ -1,6 +1,6 @@
 import type { Payload, PayloadCodec } from "@temporalio/common";
 import proto from "@temporalio/proto";
-import { safe, storage } from "@xhire/common";
+import { type BucketName, safe, storage } from "@xhire/common";
 import { REFERENCE_ENCODING, REFERENCE_KEYS } from "@xhire/workflows";
 
 import type { PayloadCache } from "@/codec/cache";
@@ -14,7 +14,7 @@ const { temporal } = proto;
 
 /** The bucket the payloads' bytes are kept in, by key: R2 (clients/r2.ts). */
 export type PayloadStore = {
-	readonly bucket: string;
+	readonly bucket: BucketName;
 	put(key: string, bytes: Uint8Array): Promise<void>;
 	/** The bytes under the key; throws when the bucket holds none. */
 	get(key: string): Promise<Uint8Array>;

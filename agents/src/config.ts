@@ -17,12 +17,17 @@ import { z } from "zod";
 const ENV_FILE = new URL("../.env", import.meta.url);
 if (existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
 
-/** Where the tasks' database is: D1 by its id, over its REST API, or a local SQLite file. */
-type DatabaseSettings = { kind: "remote"; databaseId: string } | { kind: "local"; file: string };
+/**
+ * Where the tasks' database is: D1 over its REST API, the call's deployment's (database.ts), or a
+ * local SQLite file.
+ */
+type DatabaseSettings = { kind: "remote" } | { kind: "local"; file: string };
 
 /**
  * Each group of settings is parsed the first time it is read, so a setting only some tasks need
- * (an API key) never stops the worker from starting, nor a script that does not use it.
+ * (an API key) never stops the worker from starting, nor a script that does not use it. Both
+ * deployments' calls run on these same settings, the vault's production ones; what differs, the
+ * database, the bucket and the workflows reached, comes from the call's own metadata.
  */
 export const config = {
 	/**
@@ -81,14 +86,14 @@ export const config = {
 	),
 
 	/**
-	 * The bucket web keeps its files in (CLOUDFLARE.bucket, `xhire`), over R2's S3 API, where each
-	 * call's Claude requests and transcript are archived (archive.ts): r2dev locally
-	 * (http://localhost:9100, any keys), as the engine reaches it; R2's own endpoint in production,
-	 * with an R2 API token's S3 keys.
+	 * R2's S3 API, over the buckets web keeps each deployment's files in (BUCKET_BY_DEPLOYMENT),
+	 * where each call's Claude requests and transcript are archived (archive.ts), and its recordings
+	 * uploaded (recording.ts), in the call's folder's bucket: r2dev locally (http://localhost:9100,
+	 * any keys), as the engine reaches it; R2's own endpoint in production, with an R2 API token's
+	 * S3 keys, which reach both deployments' buckets.
 	 */
 	r2: once(() => ({
 		endpoint: hosts().r2,
-		bucket: CLOUDFLARE.bucket,
 		...z
 			.strictObject({ accessKeyId: z.string().min(1), secretAccessKey: z.string().min(1) })
 			.parse({
@@ -98,14 +103,15 @@ export const config = {
 	})),
 
 	/**
-	 * Where every task reads and writes (database.ts), by the environment: in production the D1
-	 * database (CLOUDFLARE.database) over its REST API; in development the SQLite file `pnpm web dev`
-	 * keeps its local D1 in (D1_FILE, named by a hash, which ./start.sh fills in), as the engine does.
-	 *   production  → { kind: "remote", databaseId: "2d45adc9-…" }
+	 * Where every task reads and writes (database.ts), by the environment: in production the call's
+	 * deployment's D1 database (DATABASE_BY_DEPLOYMENT) over its REST API; in development the SQLite
+	 * file `pnpm web dev` keeps its local D1 in (D1_FILE, named by a hash, which ./start.sh fills
+	 * in), as the engine does.
+	 *   production  → { kind: "remote" }
 	 *   development → { kind: "local", file: "../web/.wrangler/state/v3/d1/…/<hash>.sqlite" }
 	 */
 	database: once((): DatabaseSettings => {
-		if (isProd()) return { kind: "remote", databaseId: CLOUDFLARE.database };
+		if (isProd()) return { kind: "remote" };
 		return {
 			kind: "local",
 			...z.strictObject({ file: z.string().min(1) }).parse({ file: process.env.D1_FILE }),

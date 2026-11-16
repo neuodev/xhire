@@ -202,7 +202,7 @@ describe("signalPhaseReached", () => {
 
 		const [url, init] = fetch.mock.calls.at(0) ?? [];
 		expect(url).toBe(
-			`http://localhost:7243/api/v1/namespaces/default/workflows/job-${jobId}/signal-with-start/phase-reached`,
+			`http://localhost:7243/api/v1/namespaces/default/workflows/main%3Ajob-${jobId}/signal-with-start/phase-reached`,
 		);
 		expect(JSON.parse(String(init?.body))).toMatchObject({
 			signalInput: [{ applicationId, phase, version: 1 }],
@@ -239,7 +239,7 @@ describe("advanceApplications", () => {
 
 		const [url, init] = fetch.mock.calls.at(0) ?? [];
 		expect(url).toBe(
-			`http://localhost:7243/api/v1/namespaces/default/workflows/application-${applicationId}/signal-with-start/advance`,
+			`http://localhost:7243/api/v1/namespaces/default/workflows/main%3Aapplication-${applicationId}/signal-with-start/advance`,
 		);
 		expect(JSON.parse(String(init?.body))).toMatchObject({ signalInput: [{ from }] });
 	});
@@ -272,7 +272,7 @@ describe("signalApplications", () => {
 		expect(fetch.mock.calls.map(([url]) => url)).toEqual(
 			applicationIds.map(
 				(id) =>
-					`http://localhost:7243/api/v1/namespaces/default/workflows/application-${id}/signal-with-start/applied`,
+					`http://localhost:7243/api/v1/namespaces/default/workflows/main%3Aapplication-${id}/signal-with-start/applied`,
 			),
 		);
 	});
