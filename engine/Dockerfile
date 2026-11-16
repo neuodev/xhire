@@ -16,14 +16,29 @@ WORKDIR /app
 COPY . .
 RUN npx -y turbo@2.11.5 prune @xhire/engine --docker
 
+# Every package the pruned lockfile names, downloaded once into a store of this stage's own
+# (/pnpm-store), for both installs below to install offline from. Its layer depends on the
+# lockfile alone (and the root manifest, whose packageManager picks pnpm's version), so a
+# version bump, a script or a source change downloads nothing; only a dependency changed does.
+# A layer, not a cache mount: Docker's builder drops cache mounts as it collects garbage.
+FROM node:24-slim AS fetch
+WORKDIR /app
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+RUN corepack enable
+COPY --from=prune /app/out/json/package.json ./
+COPY --from=prune /app/out/pnpm-lock.yaml /app/out/pnpm-workspace.yaml ./
+RUN pnpm fetch --store-dir=/pnpm-store
+
 FROM node:24-slim AS build
 WORKDIR /app
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable
 COPY --from=prune /app/out/json/ ./
 COPY --from=prune /app/out/pnpm-lock.yaml /app/out/pnpm-workspace.yaml ./
-RUN --mount=type=cache,id=pnpm,target=/pnpm-store \
-    pnpm install --frozen-lockfile --store-dir=/pnpm-store
+# Offline, from fetch's store, mounted rather than copied, and copied from (not linked to), as
+# the store is gone once this step ends; writable for pnpm's index, whose writes are dropped.
+RUN --mount=type=bind,from=fetch,source=/pnpm-store,target=/pnpm-store,rw \
+    pnpm install --frozen-lockfile --offline --package-import-method=copy --store-dir=/pnpm-store
 COPY --from=prune /app/out/full/ ./
 # Compiles the workspace packages and the engine, and pre-bundles the workflows
 # (dist/bundle.js).
@@ -41,8 +56,9 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=prune /app/out/json/ ./
 COPY --from=prune /app/out/pnpm-lock.yaml /app/out/pnpm-workspace.yaml ./
-RUN --mount=type=cache,id=pnpm,target=/pnpm-store \
-    pnpm install --frozen-lockfile --prod --store-dir=/pnpm-store
+RUN --mount=type=bind,from=fetch,source=/pnpm-store,target=/pnpm-store,rw \
+    pnpm install --frozen-lockfile --prod --offline --package-import-method=copy \
+    --store-dir=/pnpm-store
 COPY --from=build /app/packages/api/dist packages/api/dist
 COPY --from=build /app/packages/common/dist packages/common/dist
 COPY --from=build /app/packages/db/dist packages/db/dist
