@@ -6,10 +6,14 @@ import {
 	type QuestionFilters,
 	type QuestionSummary,
 } from "@xhire/db/schemas";
+import { CodeXml } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { DifficultyIcon } from "@/components/common/difficulty";
+import { MetaItem } from "@/components/common/meta";
 import { Select } from "@/components/common/select";
+import { Tooltip } from "@/components/common/tooltip";
 import { LibraryDialog, LibraryItem } from "@/components/jobs/library";
 import { useDebounced } from "@/hooks/debounce";
 import { useLatest } from "@/hooks/latest";
@@ -211,22 +215,49 @@ function Item({
 	picked: boolean;
 	onPick(id: QuestionId): void;
 }) {
-	/** The page's copy, for the difficulty, in the page's language in the English library. */
-	const page = usePageTranslations();
 	return (
 		<LibraryItem
 			title={question.title}
 			own={question.orgId !== null}
-			meta={
-				<span className="flex min-w-0 gap-3 text-body-sm text-mute">
-					<span className="shrink-0">{page(`question.difficulties.${question.difficulty}`)}</span>
-					<bdi className="truncate">{question.tags.join(", ")}</bdi>
-				</span>
-			}
+			meta={<Meta question={question} />}
 			picked={picked}
 			track="pick-question"
 			onPick={() => onPick(question.id)}
 		/>
+	);
+}
+
+/**
+ * A question's difficulty, as its bars and its name in the page's language, then its topics.
+ *   ▂▄░ Medium   </> Array, Hash Table
+ */
+function Meta({ question }: { question: QuestionSummary }) {
+	const page = usePageTranslations();
+	return (
+		<span className="flex min-w-0 items-center gap-3 text-meta text-tertiary">
+			<MetaItem icon={<DifficultyIcon difficulty={question.difficulty} className="size-3.5" />}>
+				{page(`question.difficulties.${question.difficulty}`)}
+			</MetaItem>
+			<Topics tags={question.tags} />
+		</span>
+	);
+}
+
+/**
+ * A question's topics by a code mark, in one line cut to the row, the whole list in a tooltip;
+ * nothing for none. Unlike a MetaItem, it shrinks, so the topics give way first on a narrow row.
+ *   ["Array", "Hash Table"] → </> Array, Hash Table
+ */
+function Topics({ tags }: { tags: string[] }) {
+	if (tags.length === 0) return null;
+	const topics = tags.join(", ");
+	return (
+		<span className="flex min-w-0 items-center gap-1">
+			<CodeXml className="size-3.5 shrink-0" aria-hidden />
+			<Tooltip content={topics}>
+				<bdi className="truncate">{topics}</bdi>
+			</Tooltip>
+		</span>
 	);
 }
 

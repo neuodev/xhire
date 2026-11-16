@@ -1,23 +1,45 @@
 import type { AssessmentSummary } from "@xhire/db/schemas";
+import { Clock } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-import { labelOf, useLabels } from "@/components/assessments/labels";
+import { useLabels } from "@/components/assessments/labels";
+import { DifficultyIcon } from "@/components/common/difficulty";
+import { MetaItem } from "@/components/common/meta";
 
-/** What a recruiter weighs first: the level an assessment fits and the time it asks for. */
+/**
+ * What a recruiter weighs first, each by its icon: the level an assessment fits and the time it
+ * asks for.
+ *   ▂▄░ Mid-level   ◷ 5 h
+ */
 export function Meta({ assessment }: { assessment: AssessmentSummary }) {
-	const labels = useLabels();
 	return (
-		<span className="flex gap-3 text-body-sm text-mute">
-			<MetaItem text={labelOf(assessment.difficulty, labels.level)} />
-			<MetaItem text={labelOf(assessment.durationMinutes, labels.duration)} />
+		<span className="flex items-center gap-3 text-meta text-tertiary">
+			<Level difficulty={assessment.difficulty} />
+			<Duration minutes={assessment.durationMinutes} />
 		</span>
 	);
 }
 
-/** One of them; none while it is unset. */
-function MetaItem({ text }: { text: string | null }) {
-	if (text === null) return null;
-	return <span>{text}</span>;
+/** The level an assessment fits, as its bars and its name; none while it is unset. */
+function Level({ difficulty }: { difficulty: AssessmentSummary["difficulty"] }) {
+	const labels = useLabels();
+	if (difficulty === null) return null;
+	return (
+		<MetaItem icon={<DifficultyIcon difficulty={difficulty} className="size-3.5" />}>
+			{labels.level(difficulty)}
+		</MetaItem>
+	);
+}
+
+/** The time an assessment asks for, by a clock; none while it is unset. */
+function Duration({ minutes }: { minutes: number | null }) {
+	const labels = useLabels();
+	if (minutes === null) return null;
+	return (
+		<MetaItem icon={<Clock className="size-3.5" aria-hidden />}>
+			{labels.duration(minutes)}
+		</MetaItem>
+	);
 }
 
 /** Choosing an assessment failed; the recruiter can try again. */
