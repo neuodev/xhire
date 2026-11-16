@@ -3,8 +3,6 @@
 import { safe } from "@xhire/common";
 import {
 	ArrowLeftRight,
-	ClipboardList,
-	CodeXml,
 	Library as LibraryIcon,
 	Lock,
 	type LucideIcon,
@@ -20,6 +18,7 @@ import { Document, DocumentTitle } from "@/components/common/document";
 import { FieldError } from "@/components/common/field";
 import { Skeleton } from "@/components/common/skeleton";
 import { Tooltip } from "@/components/common/tooltip";
+import { AlgorithmArt, GradingArt } from "@/components/jobs/art";
 import type { Loading } from "@/hooks/loaded";
 
 /**
@@ -88,17 +87,23 @@ export function LinkedTitle({
 	);
 }
 
-/** Each kind's icons: its step's, and its library's on the button opening it. */
-const ICONS: Record<Kind, { step: LucideIcon; browse: LucideIcon }> = {
-	assessment: { step: ClipboardList, browse: LibraryIcon },
-	question: { step: CodeXml, browse: TextSearch },
+/** Each kind's art, over its empty step. */
+const ART_BY_KIND: Record<Kind, () => ReactNode> = {
+	assessment: GradingArt,
+	question: AlgorithmArt,
+};
+
+/** Each kind's library icon, on the button opening it. */
+const BROWSE_ICON_BY_KIND: Record<Kind, LucideIcon> = {
+	assessment: LibraryIcon,
+	question: TextSearch,
 };
 
 /**
- * A draft's step before it links anything, in the document's column like every step: what it is
- * for, whatever helps choose (`children`), then the library, how many it holds told on hover
- * (`count`, asked for through `onAsk` when it is not loaded yet). `required` marks it as what
- * Publish found missing.
+ * A draft's step before it links anything, as Linear's page empty state (DESIGN.md §13) at the
+ * start of the document's column: its art, what it is for, the library, how many it holds told on
+ * hover (`count`, asked for through `onAsk` when it is not loaded yet), then whatever helps choose
+ * (`children`). `required` marks it as what Publish found missing.
  */
 export function EmptyStep({
 	kind,
@@ -118,19 +123,19 @@ export function EmptyStep({
 	children?: ReactNode;
 }) {
 	const t = useTranslations(kind);
-	const { step: Icon } = ICONS[kind];
+	const Art = ART_BY_KIND[kind];
 	return (
 		<Document header={steps}>
-			<span className="flex size-10 items-center justify-center rounded-md border border-hairline bg-canvas-elevated">
-				<Icon className="size-5 text-body" aria-hidden />
-			</span>
-			<div className="flex flex-col gap-1.5">
-				<h2 className="text-heading-md text-ink">{t("empty.title")}</h2>
-				<p className="text-body-md text-body">{t("empty.body")}</p>
-			</div>
-			{children}
-			<Browse kind={kind} count={count} onAsk={onAsk} onBrowse={onBrowse} />
-			<Required show={required} />
+			<section className="mt-6 flex max-w-105 flex-col items-start">
+				<Art />
+				<h2 className="mt-5 text-section text-body">{t("empty.title")}</h2>
+				<p className="mt-1.5 text-ui-label leading-5 text-tertiary">{t("empty.body")}</p>
+				<div className="mt-5 flex flex-col items-start gap-2">
+					<Browse kind={kind} count={count} onAsk={onAsk} onBrowse={onBrowse} />
+					<Required show={required} />
+				</div>
+				{children}
+			</section>
 		</Document>
 	);
 }
@@ -148,14 +153,9 @@ function Browse({
 	onBrowse(): void;
 }) {
 	const t = useTranslations(kind);
-	const { browse: Icon } = ICONS[kind];
+	const Icon = BROWSE_ICON_BY_KIND[kind];
 	const button = (
-		<Button
-			variant="secondary"
-			track={`browse-${kind}-library`}
-			onClick={onBrowse}
-			className="self-start"
-		>
+		<Button track={`browse-${kind}-library`} onClick={onBrowse}>
 			<Icon className="size-4" aria-hidden />
 			{t("empty.browse")}
 		</Button>
