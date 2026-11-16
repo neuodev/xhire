@@ -124,7 +124,7 @@ function buildEndCallTool(room: Room) {
 
 /** The playground call's task: its prompts and end-call, and its record kept from its start. */
 export const playground: Task<TaskMetadata<"playground-call">> = {
-	async prepare(ctx, { callId, locale, voice, caller }) {
+	async prepare(ctx, { callId, deployment, locale, voice, caller }) {
 		return {
 			instructions: instructions.render({
 				tags: usesAudioTags(voice),
@@ -140,6 +140,7 @@ export const playground: Task<TaskMetadata<"playground-call">> = {
 				trackPlaygroundSession({
 					session,
 					callId,
+					deployment,
 					onClose: (closing) => ctx.addShutdownCallback(() => closing),
 				});
 			},

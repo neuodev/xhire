@@ -1,8 +1,15 @@
 /**
- * The D1 databases the scripts index into: the local one `pnpm web dev` uses, or production's over
- * D1's REST API, at the account and database @xhire/common names (hosts.ts, CLOUDFLARE).
+ * The D1 databases the scripts index into: the local one `pnpm web dev` uses, or in production
+ * each deployment's (main's and preview's) over D1's REST API, at the account and databases
+ * @xhire/common names (hosts.ts, CLOUDFLARE, DATABASE_BY_DEPLOYMENT).
  */
-import { CLOUDFLARE, safe } from "@xhire/common";
+import {
+	CLOUDFLARE,
+	DATABASE_BY_DEPLOYMENT,
+	DEPLOYMENTS,
+	type Deployment,
+	safe,
+} from "@xhire/common";
 import { type Database, remote, setDb } from "@xhire/db/node";
 import { groupBy, map, mapWithFeedback, pipe, values, zip } from "remeda";
 import { getPlatformProxy } from "wrangler";
@@ -22,29 +29,48 @@ const TokenSchema = z.strictObject({ token: z.string().min(1) });
 type Place = { batch: number; bytes: number };
 
 /**
- * Plugs in production's database, or the local one; returns what closes it. Production's is
- * reached over D1's REST API with CLOUDFLARE_API_TOKEN; the local one through wrangler, from the
- * files `pnpm web dev` keeps.
+ * The deployments whose databases a run writes, one after another: in production every one, as
+ * both are released with the same data; locally main's alone, the only one this machine has:
+ *   production → ["main", "preview"]
+ *   local      → ["main"]
  */
-async function connectDatabase(production: boolean): Promise<() => Promise<void>> {
+export function listTargetDeployments(production: boolean): readonly Deployment[] {
+	if (production) return DEPLOYMENTS;
+	return ["main"];
+}
+
+/**
+ * Plugs in a deployment's production database, or the local one; returns what closes it.
+ * Production's is reached over D1's REST API with CLOUDFLARE_API_TOKEN; the local one, main's,
+ * through wrangler, from the files `pnpm web dev` keeps:
+ *   production, preview → D1 xhire-preview (ed9c7543-…)
+ *   local               → web's MAIN_DB, from .wrangler/state
+ */
+async function connectDatabase({
+	production,
+	deployment,
+}: {
+	production: boolean;
+	deployment: Deployment;
+}): Promise<() => Promise<void>> {
 	if (production) {
 		const settings = readSettings(TokenSchema, () => ({ token: process.env.CLOUDFLARE_API_TOKEN }));
 		const database = remote({
 			accountId: CLOUDFLARE.account,
 			token: settings.token,
-			databaseId: CLOUDFLARE.database,
+			databaseId: DATABASE_BY_DEPLOYMENT[deployment],
 		});
 		setDb(() => database);
 		return async () => {};
 	}
 
-	/** The local database, as wrangler serves web's DB binding from its state. */
-	const proxy = await getPlatformProxy<{ DB: Database }>({
+	/** The local database, as wrangler serves web's MAIN_DB binding from its state. */
+	const proxy = await getPlatformProxy<{ MAIN_DB: Database }>({
 		configPath: WEB_CONFIG,
 		persist: { path: LOCAL_BINDINGS },
 		envFiles: [],
 	});
-	setDb(() => proxy.env.DB);
+	setDb(() => proxy.env.MAIN_DB);
 	return proxy.dispose;
 }
 
@@ -79,23 +105,26 @@ function batchRows<T>(rows: readonly T[]): T[][] {
 }
 
 /**
- * Writes the rows to production's database, or the local one, in batches; what each batch's write
- * gave, in order. Each batch is all or nothing; a run that fails partway leaves the batches before
- * it written. The database is closed either way:
+ * Writes the rows to a deployment's production database, or the local one, in batches; what each
+ * batch's write gave, in order. Each batch is all or nothing; a run that fails partway leaves the
+ * batches before it written. The database is closed either way:
  *   3 batches, each adding its new rows and counting them → [12, 0, 4]
  */
 export async function writeInBatches<T, R>({
 	rows,
 	write,
 	production,
+	deployment,
 }: {
 	rows: readonly T[];
 	/** Writes one batch, e.g. an upsert. */
 	write: (batch: T[]) => Promise<R>;
 	/** Whether to write production's database rather than the local one. */
 	production: boolean;
+	/** Whose production database: main's or preview's (listTargetDeployments). */
+	deployment: Deployment;
 }): Promise<R[]> {
-	const close = await connectDatabase(production);
+	const close = await connectDatabase({ production, deployment });
 
 	/**
 	 * One batch after another, so a failure stops the rest; rethrown once the database is closed.

@@ -7,11 +7,8 @@ afterEach(() => {
 	vi.unstubAllEnvs();
 });
 
-it("reaches the workflows over Temporal's HTTP API, made once", () => {
+it("reaches the workflows over Temporal's HTTP API", () => {
 	vi.stubEnv("TEMPORAL_API_KEY", "jwt");
 
-	const client = workflows();
-
-	expect(client).toBeInstanceOf(Workflows);
-	expect(workflows()).toBe(client);
+	expect(workflows()).toBeInstanceOf(Workflows);
 });

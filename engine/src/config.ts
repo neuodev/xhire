@@ -8,10 +8,16 @@
  *
  *   development  config.livekit().url → ws://localhost:7880
  *   production   config.livekit().url → wss://livekit.xhire.net
+ *
+ * Both deployments (main and preview) run on these same settings, the vault's production ones:
+ * only their database, bucket and web address differ, which follow the running activity's
+ * deployment (deployment.ts) where they are read.
  */
 import { existsSync } from "node:fs";
 import { buildRedisUrl, CLOUDFLARE, hosts, isProd, once, REQUEST_MODES } from "@xhire/common";
 import { z } from "zod";
+
+import { readCurrentDeployment } from "@/deployment";
 
 /** engine/.env, which only this machine has. */
 const ENV_FILE = new URL("../.env", import.meta.url);
@@ -46,7 +52,8 @@ export const config = {
 
 	/**
 	 * Where the models' queries run (database.ts), by the environment:
-	 *   production   → D1 over its REST API: { kind: "remote", databaseId: "2d45adc9-…" }
+	 *   production   → D1 over its REST API, each deployment's own (DATABASE_BY_DEPLOYMENT):
+	 *                  { kind: "remote" }
 	 *   development  → the SQLite file `pnpm web dev` keeps its local D1 in, D1_FILE, which
 	 *                  ./start.sh fills in, as wrangler names it by a hash:
 	 *                  { kind: "local", file: "../web/.wrangler/state/v3/d1/…/9f3c….sqlite" }
@@ -55,22 +62,22 @@ export const config = {
 	database: once(() =>
 		z
 			.discriminatedUnion("kind", [
-				z.strictObject({ kind: z.literal("remote"), databaseId: z.string().min(1) }),
+				z.strictObject({ kind: z.literal("remote") }),
 				z.strictObject({ kind: z.literal("local"), file: z.string().min(1) }),
 			])
 			.parse(readDatabaseSettings()),
 	),
 
 	/**
-	 * The R2 bucket web keeps its files in (CLOUDFLARE.bucket), over R2's S3 API (clients/r2.ts):
-	 * the CVs the engine reads, the prompts and plans it writes, and the Temporal payloads too large
-	 * for a run's history (codec/). In production R2's own endpoint, with an R2 API token's S3
-	 * keys; locally r2dev, which serves that API over web's local bucket and takes any keys:
-	 *   development → http://localhost:9100, bucket xhire
+	 * R2's S3 API (clients/r2.ts), over each deployment's bucket (BUCKET_BY_DEPLOYMENT): the CVs
+	 * the engine reads, the prompts and plans it writes, and the Temporal payloads too large for a
+	 * run's history (codec/). In production R2's own endpoint, with an R2 API token's S3 keys, which
+	 * reach both buckets; locally r2dev, which serves that API over web's local bucket, `xhire`, and
+	 * takes any keys:
+	 *   development → http://localhost:9100
 	 */
 	r2: once(() => ({
 		endpoint: hosts().r2,
-		bucket: CLOUDFLARE.bucket,
 		...z
 			.strictObject({ accessKeyId: z.string().min(1), secretAccessKey: z.string().min(1) })
 			.parse({
@@ -124,12 +131,14 @@ export const config = {
 	})),
 
 	/**
-	 * The web app's public origin: the agent hands recruiters the links to their jobs on it, and
-	 * emails link candidates to their pages:
-	 *   development → http://localhost:3000/<code>
-	 *   production  → https://xhire.net/<code>
+	 * The web app's public URL, the running activity's deployment's (deployment.ts): the agent
+	 * hands recruiters the links to their jobs on it, and emails link candidates to their pages.
+	 * Read on every call, as each activity may be another deployment's:
+	 *   development                → http://localhost:3000
+	 *   production, a main run     → https://xhire.net
+	 *   production, a preview run  → https://p.xhire.net
 	 */
-	app: once(() => ({ url: hosts().app })),
+	app: () => ({ url: hosts().appUrlByDeployment[readCurrentDeployment()] }),
 
 	/**
 	 * Clerk's Backend API (clients/clerk.ts), which holds people's names and emails: the agent
@@ -169,11 +178,11 @@ export const config = {
 /**
  * The database's settings, by the environment, before they are parsed (config.database): D1 in
  * production, and the local file in development, which D1_FILE names:
- *   production                   → { kind: "remote", databaseId: "2d45adc9-…" }
+ *   production                   → { kind: "remote" }
  *   development, D1_FILE=…sqlite → { kind: "local", file: "…sqlite" }
  *   development, D1_FILE unset   → { kind: "local", file: undefined }, which fails the parse
  */
 function readDatabaseSettings() {
-	if (isProd()) return { kind: "remote", databaseId: CLOUDFLARE.database };
+	if (isProd()) return { kind: "remote" };
 	return { kind: "local", file: process.env.D1_FILE };
 }

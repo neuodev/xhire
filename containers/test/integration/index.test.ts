@@ -134,4 +134,14 @@ describe("the Worker Controller asking for an engine worker", () => {
 		expect(readContainerByName(env.ENGINE_MAIN_V2, FIRST_INSTANCE).status).toBe("running");
 		expect(readContainerByName(env.ENGINE_MEDIA_V2, FIRST_INSTANCE).status).toBe("running");
 	});
+
+	it("gets 202 for build v3 too, starting its own classes' workers", async () => {
+		const bodies = ["engine-main", "engine-media"].map((deployment) =>
+			JSON.stringify({ ...INVOKE, deployment, build_id: "v3" }),
+		);
+		const responses = await Promise.all(bodies.map((body) => send(invoke(body))));
+		expect(responses.map((response) => response.status)).toEqual([202, 202]);
+		expect(readContainerByName(env.ENGINE_MAIN_V3, FIRST_INSTANCE).status).toBe("running");
+		expect(readContainerByName(env.ENGINE_MEDIA_V3, FIRST_INSTANCE).status).toBe("running");
+	});
 });

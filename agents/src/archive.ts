@@ -29,8 +29,11 @@ import { log } from "@livekit/agents";
 import {
 	type AgentMetadata,
 	type ApplicationId,
+	BUCKET_BY_DEPLOYMENT,
+	type BucketName,
 	type CallRecord,
 	type CallTask,
+	type Deployment,
 	type PlaygroundCallId,
 	safe,
 	storage,
@@ -57,8 +60,13 @@ export type Archive = {
 	storeEditorMoves(moves: readonly object[]): void;
 };
 
-/** The keys of a call's folder, its application's or its test call's already given. */
+/**
+ * A call's folder: the bucket it is in, its deployment's, and its keys, its application's or its
+ * test call's already given.
+ */
 export type CallFolder = {
+	/** The call's deployment's bucket (BUCKET_BY_DEPLOYMENT): xhire, or xhire-preview. */
+	bucket: BucketName;
 	/** A record written again as the call goes on, by its room's sid: …/calls/transcript-RM_9kFi.json */
 	record: (record: CallRecord, room: string) => string;
 	/** Both voices, mixed, as Egress names them: …/calls/audio-{utc} */
@@ -68,19 +76,24 @@ export type CallFolder = {
 };
 
 /**
- * The folder of an interview's calls, by the task the call is (storage in @xhire/common):
- *   buildInterviewFolder({ applicationId: "0b6f…", task: "screening-interview" }).record("transcript", "RM_9kFi")
- *   → applications/0b6f…/interviews/screening/calls/transcript-RM_9kFi.json
+ * The folder of an interview's calls, by the task the call is (storage in @xhire/common), in its
+ * deployment's bucket:
+ *   buildInterviewFolder({ applicationId: "0b6f…", task: "screening-interview", deployment: "preview" })
+ *   → bucket xhire-preview; .record("transcript", "RM_9kFi")
+ *     → applications/0b6f…/interviews/screening/calls/transcript-RM_9kFi.json
  */
 export function buildInterviewFolder({
 	applicationId,
 	task,
+	deployment,
 }: {
 	applicationId: ApplicationId;
 	task: CallTask;
+	deployment: Deployment;
 }): CallFolder {
 	const calls = storage.applications.interviews[KIND_BY_TASK[task]].calls;
 	return {
+		bucket: BUCKET_BY_DEPLOYMENT[deployment],
 		record: (record, room) => calls.record(applicationId, record, room),
 		audio: () => calls.audio(applicationId),
 		camera: (track) => calls.camera(applicationId, track),
@@ -88,12 +101,20 @@ export function buildInterviewFolder({
 }
 
 /**
- * The folder of a playground test call, which belongs to no application (storage.playground):
- *   buildPlaygroundFolder("5d1c…").record("transcript", "RM_9kFi")
- *   → playground/calls/5d1c…/transcript-RM_9kFi.json
+ * The folder of a playground test call, which belongs to no application (storage.playground), in
+ * its deployment's bucket:
+ *   buildPlaygroundFolder({ callId: "5d1c…", deployment: "main" })
+ *   → bucket xhire; .record("transcript", "RM_9kFi") → playground/calls/5d1c…/transcript-RM_9kFi.json
  */
-export function buildPlaygroundFolder(callId: PlaygroundCallId): CallFolder {
+export function buildPlaygroundFolder({
+	callId,
+	deployment,
+}: {
+	callId: PlaygroundCallId;
+	deployment: Deployment;
+}): CallFolder {
 	return {
+		bucket: BUCKET_BY_DEPLOYMENT[deployment],
 		record: (record, room) => storage.playground.record(callId, record, room),
 		audio: () => storage.playground.audio(callId),
 		camera: (track) => storage.playground.camera(callId, track),
@@ -101,12 +122,15 @@ export function buildPlaygroundFolder(callId: PlaygroundCallId): CallFolder {
 }
 
 /**
- * The folder of the call the metadata dispatches the agent to, by its task:
- *   { task: "technical-interview", applicationId: "0b6f…", … } → applications/0b6f…/interviews/technical/calls
- *   { task: "playground-call", callId: "5d1c…", … }           → playground/calls/5d1c…
+ * The folder of the call the metadata dispatches the agent to, by its task, in its deployment's
+ * bucket:
+ *   { task: "technical-interview", deployment: "main", applicationId: "0b6f…", … }
+ *   → xhire, applications/0b6f…/interviews/technical/calls
+ *   { task: "playground-call", deployment: "preview", callId: "5d1c…", … }
+ *   → xhire-preview, playground/calls/5d1c…
  */
 export function buildCallFolder(metadata: AgentMetadata): CallFolder {
-	if (metadata.task === "playground-call") return buildPlaygroundFolder(metadata.callId);
+	if (metadata.task === "playground-call") return buildPlaygroundFolder(metadata);
 	return buildInterviewFolder(metadata);
 }
 
@@ -142,7 +166,9 @@ export function buildCallArchive({ folder, room }: { folder: CallFolder; room: s
 		while (slot.waiting !== null) {
 			const body = slot.waiting;
 			slot.waiting = null;
-			const stored = await safe(putObject({ key, body, contentType: JSON_TYPE }));
+			const stored = await safe(
+				putObject({ key, body, contentType: JSON_TYPE, bucket: folder.bucket }),
+			);
 			if (stored.errored()) log().error({ err: stored.error(), key }, "could not archive the call");
 		}
 		slot.uploading = false;

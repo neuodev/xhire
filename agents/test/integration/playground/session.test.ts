@@ -1,7 +1,7 @@
 /**
- * A playground call kept in a real D1 file and handed to the local Temporal, as agents/.env names
- * it: the session a LiveKit one in all this module reads of it, and its Close event. The workflow is
- * started for a call of its own each run. Needs the local stack running.
+ * A playground call kept in a real D1 file and handed to Temporal, whose HTTP API is faked
+ * (test/temporal.ts): the session a LiveKit one in all this module reads of it, and its Close event.
+ * The workflow is told for a call of its own each run.
  */
 import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
@@ -9,6 +9,7 @@ import { DatabaseSync } from "node:sqlite";
 import { log, voice } from "@livekit/agents";
 import { migratedFile } from "@test/db";
 import { made } from "@test/livekit";
+import { type FakeTemporal, fakeTemporal } from "@test/temporal";
 import {
 	DEFAULT_SETUP,
 	type PlaygroundCallId,
@@ -50,7 +51,10 @@ async function createdCall(
 	return id;
 }
 
-/** A started session tracked for the call, closed once the test fires its Close. */
+/**
+ * A started session tracked for the call, a main one, as the local stack is main alone, closed once
+ * the test fires its Close.
+ */
 function sessionFor(
 	trackPlaygroundSession: Awaited<ReturnType<typeof freshModules>>["trackPlaygroundSession"],
 	callId: PlaygroundCallId,
@@ -58,7 +62,12 @@ function sessionFor(
 	const events = new EventEmitter();
 	const session = made(voice.AgentSession.prototype, { on: events.on.bind(events) });
 	const closings: Promise<void>[] = [];
-	trackPlaygroundSession({ session, callId, onClose: (closing) => closings.push(closing) });
+	trackPlaygroundSession({
+		session,
+		callId,
+		deployment: "main",
+		onClose: (closing) => closings.push(closing),
+	});
 	const close = async () => {
 		events.emit(voice.AgentSessionEventTypes.Close, { reason: voice.CloseReason.USER_INITIATED });
 		await Promise.all(closings);
@@ -66,11 +75,15 @@ function sessionFor(
 	return { close };
 }
 
+/** Temporal's HTTP API, faked afresh for each test (test/temporal.ts). */
+let temporal: FakeTemporal;
+
 beforeEach(() => {
 	vi.stubEnv("D1_FILE", FILE);
+	temporal = fakeTemporal();
 });
 
-it("marks the call joined, then ended, and starts its workflow on the local Temporal", async () => {
+it("marks the call joined, then ended, and tells its workflow on main's deployment", async () => {
 	const error = vi.spyOn(log(), "error");
 	const { trackPlaygroundSession, models } = await freshModules();
 	const callId = await createdCall(models);
@@ -82,6 +95,14 @@ it("marks the call joined, then ended, and starts its workflow on the local Temp
 	await call.close();
 
 	expect(await models.playground.byId(callId)).toMatchObject({ endedAt: expect.any(Number) });
+	expect(temporal.readSignals()).toEqual([
+		{
+			workflowId: `main:call-playground-${callId}`,
+			signal: "call-ended",
+			type: "call-playground",
+			input: {},
+		},
+	]);
 	expect(error).not.toHaveBeenCalled();
 });
 

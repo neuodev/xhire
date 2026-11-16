@@ -403,6 +403,7 @@ describe("loadCallUsage", () => {
 		const { ctx, later } = job({ name: "screening-interview-4", people: [] });
 		const usage = await loadCallUsage(ctx, {
 			task: "screening-interview",
+			deployment: "main",
 			applicationId: seeded.applicationId,
 			interviewId: newInterviewId(),
 			locale: "ar",
@@ -429,6 +430,7 @@ describe("loadCallUsage", () => {
 		const { ctx, later } = job({ name: "technical-interview-1", people: [] });
 		const usage = await loadCallUsage(ctx, {
 			task: "technical-interview",
+			deployment: "main",
 			applicationId,
 			interviewId: newInterviewId(),
 			locale: "en",
@@ -447,6 +449,7 @@ describe("loadCallUsage", () => {
 		const { ctx, later } = job({ name: "playground-call-1", people: [] });
 		const usage = await loadCallUsage(ctx, {
 			task: "playground-call",
+			deployment: "main",
 			callId: PlaygroundCallIdSchema.parse("5d1c8e2a-3b4f-4a6d-9c7e-1f2a3b4c5d6e"),
 			locale: "en",
 			voice: { kind: "pipeline", ...ELEVEN_MODELS },

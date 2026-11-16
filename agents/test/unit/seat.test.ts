@@ -23,6 +23,7 @@ const VOICE_AGENT_1 = VoiceAgentContainerIdSchema.parse("voice-agent-1");
 function dispatch(container: VoiceAgentContainerId | null): string {
 	return JSON.stringify({
 		task: "screening-interview",
+		deployment: "main",
 		applicationId: "0b6f2c9e-1d4a-4c8e-9f3b-5a7d2e1c4b60",
 		interviewId: "7c1e5a2b-9d4f-4e8a-b6c3-2f1d0e9a8b7c",
 		locale: "ar",

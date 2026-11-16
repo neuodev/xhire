@@ -20,6 +20,7 @@ import { z } from "zod";
 
 import { requireApplication } from "@/auth/candidate";
 import { readIdentity } from "@/auth/identity";
+import { readCurrentDeployment } from "@/deployment/current";
 import { agentConnection, type Connection, readCallRoom } from "@/server/livekit";
 import { assignVoiceAgent } from "@/server/voice";
 import { workflows } from "@/server/workflows";
@@ -78,6 +79,7 @@ export async function connectScreening(
 	if (interview === "filled") return "filled";
 	return agentConnection(userId, {
 		task: "screening-interview",
+		deployment: readCurrentDeployment(),
 		applicationId: ApplicationIdSchema.parse(applicationId),
 		interviewId: interview.id,
 		locale: CALL_LOCALE,
@@ -100,6 +102,7 @@ export async function connectTechnical(
 	if (interview === "filled") return "filled";
 	return agentConnection(userId, {
 		task: "technical-interview",
+		deployment: readCurrentDeployment(),
 		applicationId: ApplicationIdSchema.parse(applicationId),
 		interviewId: interview.id,
 		locale: CALL_LOCALE,

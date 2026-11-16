@@ -1,8 +1,9 @@
 name: Deploy
 
+# By hand only (Actions → Deploy → Run workflow): a push to main deploys nothing. It releases web
+# alone, so web would run ahead of the engine, the agents and the containers Worker, which only
+# `pnpm scripts release` deploys; that is the release, from this machine.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 # One deploy at a time, and never cancel one halfway through its migrations.

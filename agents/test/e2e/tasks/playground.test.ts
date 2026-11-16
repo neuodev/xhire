@@ -37,6 +37,7 @@ let agent: Room;
 function dispatch(callId: PlaygroundCallId): TaskMetadata<"playground-call"> {
 	return {
 		task: "playground-call",
+		deployment: "main",
 		callId,
 		locale: "en",
 		voice: DEFAULT_SETUP,

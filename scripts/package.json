@@ -11,6 +11,7 @@
 		"call": "node dist/call.js",
 		"vault": "node dist/vault.js",
 		"release": "node dist/release.js",
+		"prune:images": "node dist/prune/images.js",
 		"leetcode:scrape": "node dist/leetcode/scrape.js",
 		"leetcode:premium": "node dist/leetcode/premium.js",
 		"leetcode:package": "node dist/leetcode/package.js",

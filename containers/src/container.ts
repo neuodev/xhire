@@ -77,3 +77,12 @@ export class EngineMainV2 extends EngineContainer {}
 
 /** Build v2's engine-media worker, from engine-media:v2, polling the media queue. */
 export class EngineMediaV2 extends EngineContainer {}
+
+/**
+ * Build v3's main worker, from engine-main:v3: its activities work on the main or the preview
+ * deployment's data, as their workflow's id says.
+ */
+export class EngineMainV3 extends EngineContainer {}
+
+/** Build v3's engine-media worker, from engine-media:v3, polling the media queue. */
+export class EngineMediaV3 extends EngineContainer {}

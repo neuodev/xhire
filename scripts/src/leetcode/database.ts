@@ -1,6 +1,6 @@
 /** Indexes the packaged questions in D1's questions and question_templates, for indexing and sync. */
 import path from "node:path";
-import { route } from "@xhire/common";
+import { type Deployment, route } from "@xhire/common";
 import { models, type NewQuestion } from "@xhire/db/node";
 import { firstBy, map } from "remeda";
 
@@ -55,13 +55,24 @@ async function buildRow(slug: string): Promise<NewQuestion> {
 }
 
 /**
- * Adds every packaged question to the database with its solution, or updates it, keeping its
- * id. Each batch is all or nothing; a run that fails partway leaves the batches before it
- * written, and running it again finishes the rest. Returns how many it indexed.
+ * Adds every packaged question to a deployment's database with its solution, or updates it,
+ * keeping its id. Each batch is all or nothing; a run that fails partway leaves the batches before
+ * it written, and running it again finishes the rest. Returns how many it indexed.
  */
-export async function indexQuestions({ production }: { production: boolean }): Promise<number> {
+export async function indexQuestions({
+	production,
+	deployment,
+}: {
+	production: boolean;
+	deployment: Deployment;
+}): Promise<number> {
 	/** Every packaged question's row, read one at a time, as there are thousands. */
 	const rows = await mapInSequence(await slugs(PACKAGED), buildRow);
-	await writeInBatches({ rows, write: (batch) => models.questions.upsert(batch), production });
+	await writeInBatches({
+		rows,
+		write: (batch) => models.questions.upsert(batch),
+		production,
+		deployment,
+	});
 	return rows.length;
 }

@@ -4,6 +4,7 @@ import { llm } from "@livekit/agents";
 import type { Room } from "@livekit/rtc-node";
 import {
 	type ApplicationId,
+	type BucketName,
 	EDITOR_TOPIC,
 	HIGHLIGHT_TOPIC,
 	INTERVIEW_TOPIC,
@@ -187,9 +188,19 @@ export class Repository {
 	}
 }
 
-/** The application's repository, read from the bucket; null when its archive holds none. */
-export async function loadRepository(applicationId: ApplicationId): Promise<Repository | null> {
-	const tarball = await getObject(storage.applications.assessment.head(applicationId));
+/**
+ * The application's repository, read from `bucket`, its deployment's; null when its archive holds
+ * none.
+ */
+export async function loadRepository({
+	applicationId,
+	bucket,
+}: {
+	applicationId: ApplicationId;
+	bucket: BucketName;
+}): Promise<Repository | null> {
+	const key = storage.applications.assessment.head(applicationId);
+	const tarball = await getObject({ key, bucket });
 	if (tarball === null) return null;
 	return Repository.readFromTarball(tarball);
 }

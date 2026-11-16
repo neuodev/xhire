@@ -35,7 +35,13 @@ function answerUnavailable(): Response {
 /** The interview's end announced in a room whose publishing is `publishData`. */
 function announce(publishData: () => Promise<void>): Promise<void> {
 	const room = made(Room.prototype, { localParticipant: { publishData } });
-	return announceInterviewEnd({ applicationId, interviewId, room, reason: "covered" });
+	return announceInterviewEnd({
+		applicationId,
+		interviewId,
+		deployment: "main",
+		room,
+		reason: "covered",
+	});
 }
 
 beforeEach(() => {
@@ -49,7 +55,10 @@ function buildCallClock(talkedMs = 0) {
 	return buildClock({ minutes: CALL_MINUTES, stopwatch });
 }
 
-/** A seeded interview's end-interview tool, as the model calls it, and what it reaches. */
+/**
+ * A seeded interview's end-interview tool, a preview call's, as the model calls it, and what it
+ * reaches.
+ */
 function buildEndTool(clock = buildCallClock()) {
 	const seeded = seededInvitation(FILE);
 	const publishData = vi.fn(async () => {});
@@ -57,6 +66,7 @@ function buildEndTool(clock = buildCallClock()) {
 	const tool = buildInterviewTools({
 		applicationId: seeded.applicationId,
 		interviewId: seeded.interviewId,
+		deployment: "preview",
 		room,
 		clock,
 	}).find(({ id }) => id === "end-interview");
@@ -71,6 +81,7 @@ function buildEndTool(clock = buildCallClock()) {
 	return {
 		end,
 		parameters: tool.parameters,
+		applicationId: seeded.applicationId,
 		interviewId: seeded.interviewId,
 		publishData,
 		addDoneCallback,
@@ -94,6 +105,7 @@ describe("the start-question tool", () => {
 		const tool = buildInterviewTools({
 			applicationId: seeded.applicationId,
 			interviewId: seeded.interviewId,
+			deployment: "main",
 			room,
 			clock,
 		}).find(({ id }) => id === "start-question");
@@ -125,6 +137,7 @@ describe("the start-question tool", () => {
 		const tool = buildInterviewTools({
 			applicationId: seeded.applicationId,
 			interviewId: seeded.interviewId,
+			deployment: "main",
 			room,
 			clock,
 		}).find(({ id }) => id === "start-question");
@@ -155,21 +168,27 @@ describe("the end-interview tool", () => {
 	});
 
 	it("writes the end to D1, tells the workflow and the call, and closes once its turn is over", async () => {
-		const fetch = vi.fn(async () => answerAccepted());
-		vi.stubGlobal("fetch", fetch);
-		const { end, interviewId, publishData, addDoneCallback, shutdown } = buildEndTool();
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => answerAccepted()),
+		);
+		const tool = buildEndTool();
 
-		expect(await end("covered")).toEqual({ ended: true });
+		expect(await tool.end("covered")).toEqual({ ended: true });
 
-		expect(await models.interviews.get(interviewId)).toMatchObject({
+		expect(await models.interviews.get(tool.interviewId)).toMatchObject({
 			status: "completed",
 			endReason: "covered",
 		});
 		expect(fetch).toHaveBeenCalledTimes(1);
-		expect(publishData).toHaveBeenCalledTimes(1);
-		expect(shutdown).not.toHaveBeenCalled();
-		addDoneCallback.mock.calls.at(0)?.at(0)?.();
-		expect(shutdown).toHaveBeenCalledWith({ drain: true });
+		/** The call's deployment's workflow, preview:application-…, its colon escaped in the URL. */
+		expect(String(vi.mocked(fetch).mock.calls.at(0)?.at(0))).toContain(
+			`/workflows/preview%3Aapplication-${tool.applicationId}/`,
+		);
+		expect(tool.publishData).toHaveBeenCalledTimes(1);
+		expect(tool.shutdown).not.toHaveBeenCalled();
+		tool.addDoneCallback.mock.calls.at(0)?.at(0)?.();
+		expect(tool.shutdown).toHaveBeenCalledWith({ drain: true });
 	});
 
 	it("keeps the end in D1, and still closes, when the workflow cannot be told", async () => {

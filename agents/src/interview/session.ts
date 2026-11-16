@@ -10,6 +10,7 @@ import { log, voice } from "@livekit/agents";
 import {
 	type AgentMetadata,
 	type ApplicationId,
+	type Deployment,
 	type InterviewId,
 	type RetryPolicy,
 	safe,
@@ -62,14 +63,17 @@ function readCloseReason(reason: string): SessionCloseReason {
 export async function hintInterviewChanged({
 	applicationId,
 	interviewId,
+	deployment,
 }: {
 	/** The application the interview belongs to. */
 	applicationId: ApplicationId;
 	/** The interview to look at. */
 	interviewId: InterviewId;
+	/** The call's deployment, whose workflow is told. */
+	deployment: Deployment;
 }): Promise<void> {
 	const signal = () =>
-		workflows().application.signal(applicationId, "interview-changed", { interviewId });
+		workflows(deployment).application.signal(applicationId, "interview-changed", { interviewId });
 	const signalled = await safe(signal, HINT_RETRY);
 	if (signalled.errored())
 		log().error({ err: signalled.error(), interviewId }, "could not tell the workflow to look");
@@ -86,6 +90,7 @@ export function trackSession({
 	session,
 	applicationId,
 	interviewId,
+	deployment,
 	roomSid,
 	onClose,
 }: {
@@ -95,6 +100,8 @@ export function trackSession({
 	applicationId: ApplicationId;
 	/** The interview it is a call of. */
 	interviewId: InterviewId;
+	/** The call's deployment, whose workflow is told as it closes. */
+	deployment: Deployment;
 	/** This instance of the interview's room. */
 	roomSid: string;
 	/** Told what to wait for once the session closes. */
@@ -119,7 +126,7 @@ export function trackSession({
 	/** The last write, then the look, which should find it: neither failing stops the other. */
 	const closeSession = async (reason: string) => {
 		await safe(writeSession(readCloseReason(reason)));
-		await safe(hintInterviewChanged({ applicationId, interviewId }));
+		await safe(hintInterviewChanged({ applicationId, interviewId, deployment }));
 	};
 
 	/** The heartbeat, from the first write to the close. */
@@ -161,6 +168,7 @@ export function trackInterviewSession({
 		session,
 		applicationId: metadata.applicationId,
 		interviewId: metadata.interviewId,
+		deployment: metadata.deployment,
 		roomSid,
 		onClose,
 	});

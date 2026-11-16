@@ -1,0 +1,38 @@
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { getPlatformProxy } from "wrangler";
+
+import { bindDeployment } from "@/deployment/bindings";
+
+/** wrangler.jsonc's bindings, as local Miniflare ones, the Worker's own types and all. */
+const platform = await getPlatformProxy<CloudflareEnv>({ configPath: "wrangler.jsonc" });
+
+afterEach(() => {
+	vi.unstubAllEnvs();
+});
+
+afterAll(async () => {
+	await platform.dispose();
+});
+
+describe("bindDeployment", () => {
+	it("binds main's own on xhire.net", () => {
+		vi.stubEnv("NODE_ENV", "production");
+
+		const bound = bindDeployment(new Request("https://xhire.net/r/jobs"), platform.env);
+
+		expect(bound.DEPLOYMENT).toBe("main");
+		expect(bound.BUCKET).toBe(platform.env.BUCKET);
+		expect(bound.NEXT_INC_CACHE_R2_BUCKET).toBe(platform.env.NEXT_INC_CACHE_R2_BUCKET);
+	});
+
+	it("binds preview's files and cached pages in main's place on p.xhire.net", () => {
+		vi.stubEnv("NODE_ENV", "production");
+
+		const bound = bindDeployment(new Request("https://p.xhire.net/r/jobs"), platform.env);
+
+		expect(bound.DEPLOYMENT).toBe("preview");
+		expect(bound.BUCKET).toBe(platform.env.PREVIEW_BUCKET);
+		expect(bound.NEXT_INC_CACHE_R2_BUCKET).toBe(platform.env.PREVIEW_NEXT_INC_CACHE_R2_BUCKET);
+		expect(bound.PUBLIC_BUCKET).toBe(platform.env.PUBLIC_BUCKET);
+	});
+});

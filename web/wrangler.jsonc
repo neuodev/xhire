@@ -3,7 +3,12 @@
 	"name": "xhire",
 	// The account that holds the xhire.net zone.
 	"account_id": "71ff617ac9880739917258ea4cde751b",
-	"routes": [{ "pattern": "xhire.net", "custom_domain": true }],
+	// One Worker, two deployments (@xhire/common's DEPLOYMENTS): the product, and its preview for
+	// demos, which worker.ts hands its own database and buckets (src/deployment/bindings.ts).
+	"routes": [
+		{ "pattern": "xhire.net", "custom_domain": true },
+		{ "pattern": "p.xhire.net", "custom_domain": true }
+	],
 	// The agent's live stream ahead of Next, which `opennextjs-cloudflare build` writes to
 	// .open-next/worker.js.
 	"main": "worker.ts",
@@ -31,17 +36,33 @@
 			"entrypoint": "VoiceAgentSeats"
 		}
 	],
-	// The primary database, used through @xhire/db; the scripts reach production's by its
-	// database_id, as @xhire/common names it (CLOUDFLARE.database). preview_database_id names the local copy, which
-	// wrangler names after it: "DB" keeps the file .wrangler/state/v3/d1/ has always had, which
-	// start.sh points the engine and the agents at (D1_FILE). The migrations live with the models:
+	// The main deployment's database (xhire.net), used through @xhire/db, which reads the request's
+	// deployment's (src/server/workers.ts); the scripts reach production's by its database_id, as
+	// @xhire/common names it (DATABASE_BY_DEPLOYMENT.main). The migrations live with the models:
 	//   pnpm --filter @xhire/web exec wrangler d1 migrations apply xhire --local   (or --remote)
 	"d1_databases": [
 		{
-			"binding": "DB",
+			"binding": "MAIN_DB",
 			"database_name": "xhire",
 			"database_id": "2d45adc9-2496-4b3f-b501-8a7b380b3a5d",
+			// Local development only; it has nothing to do with the preview deployment (p.xhire.net),
+			// despite its name, and production never reads it. `next dev` and `wrangler dev` use this
+			// id in place of database_id, so they never touch production's database, and wrangler names
+			// its local SQLite file after it:
+			//   .wrangler/state/v3/d1/miniflare-D1DatabaseObject/<hash of "DB">.sqlite
+			// "DB" is the binding's old name, kept so that file stays the one this machine's data is in,
+			// and the one start.sh points the engine and the agents at (D1_FILE). Changing it starts a
+			// new, empty local database.
 			"preview_database_id": "DB",
+			"migrations_dir": "../packages/db/migrations"
+		},
+		// The preview deployment's database (p.xhire.net), MAIN_DB's twin on the same migrations,
+		// which @xhire/db reads on its requests (src/server/workers.ts); @xhire/common names it
+		// (DATABASE_BY_DEPLOYMENT.preview).
+		{
+			"binding": "PREVIEW_DB",
+			"database_name": "xhire-preview",
+			"database_id": "ed9c7543-e1a1-479e-ad07-9ef0e8915b45",
 			"migrations_dir": "../packages/db/migrations"
 		},
 		// OpenNext's tag cache (open-next.config.ts): when each of Next's cache tags was revalidated.
@@ -65,6 +86,18 @@
 		{
 			"binding": "NEXT_INC_CACHE_R2_BUCKET",
 			"bucket_name": "xhire-cache"
+		},
+		// The preview deployment's twins of BUCKET and NEXT_INC_CACHE_R2_BUCKET, which worker.ts
+		// binds in their place on p.xhire.net's requests: its own files, and its own cached pages,
+		// as the cache's keys are paths, the same on both hosts. The tag cache stays shared: a tag
+		// revalidated on one deployment only makes the other read its own data again.
+		{
+			"binding": "PREVIEW_BUCKET",
+			"bucket_name": "xhire-preview"
+		},
+		{
+			"binding": "PREVIEW_NEXT_INC_CACHE_R2_BUCKET",
+			"bucket_name": "xhire-preview-cache"
 		},
 		// Our public files, served as they are at https://assets.xhire.net: the blog's images,
 		// blog/<post id>/<random id>.<extension>, uploaded from /admin/blog. Under `next dev`, a

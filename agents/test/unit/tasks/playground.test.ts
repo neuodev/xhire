@@ -32,6 +32,7 @@ function dispatch(
 ): TaskMetadata<"playground-call"> {
 	return {
 		task: "playground-call",
+		deployment: "main",
 		callId: PlaygroundCallIdSchema.parse(randomUUID()),
 		locale: "en",
 		voice: DEFAULT_SETUP,
@@ -176,8 +177,9 @@ describe("once the session starts", () => {
 		await Promise.all(later.shutdown.map((callback) => callback()));
 
 		expect(await models.playground.byId(callId)).toMatchObject({ endedAt: expect.any(Number) });
+		/** The workflow's id on main, main:call-playground-…, its colon escaped in the URL. */
 		expect(String(vi.mocked(fetch).mock.calls.at(0)?.at(0))).toMatch(
-			new RegExp(`/workflows/call-playground-${callId}/signal-with-start/call-ended$`),
+			new RegExp(`/workflows/main%3Acall-playground-${callId}/signal-with-start/call-ended$`),
 		);
 	});
 });

@@ -110,7 +110,7 @@ describe("sendAssessmentEmail", () => {
 
 			await sendAssessmentEmail({ applicationId, email });
 
-			const link = `${HOSTS_BY_ENVIRONMENT.development.app}/c/applications/${applicationId}/assessment`;
+			const link = `${HOSTS_BY_ENVIRONMENT.development.appUrlByDeployment.main}/c/applications/${applicationId}/assessment`;
 			const { subject, html, text } = await renderEmail({
 				...email,
 				locale: "en",

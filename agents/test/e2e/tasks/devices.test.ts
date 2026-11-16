@@ -43,6 +43,7 @@ it("notes the microphone and the camera as the candidate mutes each, never reply
 	const seeded = seededInterview(FILE);
 	const plan = await technical.prepare(jobOf(agent).ctx, {
 		task: "technical-interview",
+		deployment: "main",
 		applicationId: seeded.applicationId,
 		interviewId: seeded.interviewId,
 		locale: "en",

@@ -214,6 +214,7 @@ describe("loadCallUsage", () => {
 		const { ctx, later } = job({ name: "screening-interview-3", people: [] });
 		const usage = await loadCallUsage(ctx, {
 			task: "screening-interview",
+			deployment: "main",
 			applicationId: application.applicationId,
 			interviewId: newInterviewId(),
 			locale: "ar",
@@ -235,6 +236,7 @@ describe("loadCallUsage", () => {
 		const { ctx, later } = job({ name: "technical-interview-1", people: [] });
 		const usage = await loadCallUsage(ctx, {
 			task: "technical-interview",
+			deployment: "main",
 			applicationId: application.applicationId,
 			interviewId: newInterviewId(),
 			locale: "en",
@@ -253,6 +255,7 @@ describe("loadCallUsage", () => {
 		const { ctx, later } = job({ name: "playground-call-1", people: [] });
 		const usage = await loadCallUsage(ctx, {
 			task: "playground-call",
+			deployment: "main",
 			callId: PlaygroundCallIdSchema.parse(randomUUID()),
 			locale: "en",
 			voice: { kind: "pipeline", ...ELEVEN_MODELS },

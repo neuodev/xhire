@@ -1,9 +1,27 @@
 #!/bin/bash
 # Starts the whole local dev stack: Docker services (Temporal, r2dev, LiveKit), the local D1
 # database, and every workspace's dev task (web, engine, agents, containers).
+#
+#   ./start.sh          every workspace's dev task: watchers that reload on each change, and
+#                       Storybook, Remotion Studio and React Email's preview
+#   ./start.sh --lite   lighter on CPU and memory: web's dev task (next dev, its stream explorer and
+#                       Storybook) and the containers Worker's `wrangler dev`, as they are; the
+#                       engine and the agents built once and run as built (`start`), so a change
+#                       to either takes a restart; no Remotion Studio or React Email
 set -e
 
 cd "$(dirname "$0")"
+
+# Whether to start the lite stack (--lite above); any other argument stops with the usage.
+LITE=false
+for arg in "$@"; do
+	if [[ "$arg" == "--lite" ]]; then
+		LITE=true
+	else
+		echo "ERROR: unknown argument '$arg'. Usage: ./start.sh [--lite]" >&2
+		exit 1
+	fi
+done
 
 require_cmd() {
 	if ! command -v "$1" >/dev/null 2>&1; then
@@ -266,6 +284,13 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM
 
+# The lite stack runs the engine and the agents as built, so they are built first, before the
+# promotion below starts its minute of waiting for the engine's worker to register.
+if [[ "$LITE" == true ]]; then
+	echo "Building the engine and the agents..."
+	pnpm turbo run build --filter=@xhire/engine --filter=@xhire/agents
+fi
+
 # Temporal dispatches to the engine only once its build is the deployment's current
 # version; this waits in the background for the worker to register, then promotes it.
 pnpm engine dev:promote &
@@ -273,6 +298,15 @@ pnpm engine dev:promote &
 # Applies pending D1 migrations to the local database in the background, so the dev servers
 # start meanwhile; only pending ones are applied, so every run is safe.
 pnpm web migrate:local &
+
+# The lite stack: web's dev task (next dev, its stream explorer and Storybook), the containers
+# Worker's local Egress, and the engine's two workers and the agents as built; one failing does not
+# stop the others.
+if [[ "$LITE" == true ]]; then
+	pnpm turbo run @xhire/web#dev @xhire/containers#dev @xhire/engine#start \
+		@xhire/agents#start --continue=always
+	exit
+fi
 
 # Every workspace's dev task in parallel; one failing does not stop the others. The containers
 # Worker's runs its local environment: Egress containers only, as the engine runs directly.

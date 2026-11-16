@@ -5,6 +5,7 @@ import { made } from "@test/livekit";
 import {
 	ApplicationIdSchema,
 	DEFAULT_SETUP,
+	type Deployment,
 	type InterviewId,
 	newInterviewId,
 	PlaygroundCallIdSchema,
@@ -34,8 +35,11 @@ const OPENED_AT = 1_000_000;
 /** The application the interviews belong to, as the workflow is told it. */
 const APPLICATION_ID = ApplicationIdSchema.parse("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90");
 
-/** A session being tracked for the interview, what fires its Close, and what its job waits for. */
-function track(interviewId: InterviewId) {
+/**
+ * A session being tracked for the interview, a call on `deployment` (main unless said), what fires
+ * its Close, and what its job waits for.
+ */
+function track(interviewId: InterviewId, deployment: Deployment = "main") {
 	const events = new EventEmitter();
 	const session = made(voice.AgentSession.prototype, { on: events.on.bind(events) });
 	const closings: Promise<void>[] = [];
@@ -43,6 +47,7 @@ function track(interviewId: InterviewId) {
 		session,
 		applicationId: APPLICATION_ID,
 		interviewId,
+		deployment,
 		roomSid: `RM_${interviewId}`,
 		onClose: (closing) => closings.push(closing),
 	});
@@ -143,7 +148,29 @@ describe("trackSession", () => {
 
 		expect(fetch).toHaveBeenCalledTimes(1);
 		const url = vi.mocked(fetch).mock.calls.at(0)?.at(0);
-		expect(String(url)).toMatch(/\/signal-with-start\/interview-changed$/);
+		/** The application's workflow on main, main:application-…, its colon escaped in the URL. */
+		expect(String(url)).toMatch(
+			new RegExp(
+				`/workflows/main%3Aapplication-${APPLICATION_ID}/signal-with-start/interview-changed$`,
+			),
+		);
+	});
+
+	it("tells a preview call's workflow, on preview, as it closes", async () => {
+		const seeded = seededInvitation(FILE);
+		const tracked = track(seeded.interviewId, "preview");
+
+		tracked.events.emit(voice.AgentSessionEventTypes.Close, {
+			reason: voice.CloseReason.PARTICIPANT_DISCONNECTED,
+		});
+		await Promise.all(tracked.closings);
+
+		const url = vi.mocked(fetch).mock.calls.at(0)?.at(0);
+		expect(String(url)).toMatch(
+			new RegExp(
+				`/workflows/preview%3Aapplication-${APPLICATION_ID}/signal-with-start/interview-changed$`,
+			),
+		);
 	});
 
 	it("logs a look it could not ask for, and the job still ends", async () => {
@@ -190,13 +217,14 @@ describe("trackInterviewSession", () => {
 		};
 	}
 
-	it("keeps an interview's call in D1, and tells its workflow to look as it closes", async () => {
+	it("keeps an interview's call in D1, and tells its deployment's workflow to look as it closes", async () => {
 		const seeded = seededInvitation(FILE);
 		const call = closable();
 
 		trackInterviewSession({
 			metadata: {
 				task: "screening-interview",
+				deployment: "preview",
 				applicationId: seeded.applicationId,
 				interviewId: seeded.interviewId,
 				locale: "ar",
@@ -219,6 +247,9 @@ describe("trackInterviewSession", () => {
 			]);
 		});
 		expect(fetch).toHaveBeenCalledTimes(1);
+		expect(String(vi.mocked(fetch).mock.calls.at(0)?.at(0))).toContain(
+			`/workflows/preview%3Aapplication-${seeded.applicationId}/`,
+		);
 	});
 
 	it("leaves a playground call alone, which keeps its own record", async () => {
@@ -227,6 +258,7 @@ describe("trackInterviewSession", () => {
 		trackInterviewSession({
 			metadata: {
 				task: "playground-call",
+				deployment: "main",
 				callId: PlaygroundCallIdSchema.parse("5d1c8e2a-3b4f-4a6d-9c7e-1f2a3b4c5d6e"),
 				locale: "en",
 				voice: DEFAULT_SETUP,

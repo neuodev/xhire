@@ -1,7 +1,7 @@
 import { log } from "@livekit/agents";
 import { ParticipantKind, TrackSource } from "@livekit/rtc-node";
 import { job, type Later, participant, publication } from "@test/livekit";
-import { DirectFileOutput, EgressInfo, EncodedFileOutput } from "livekit-server-sdk";
+import { DirectFileOutput, EgressInfo, EncodedFileOutput, S3Upload } from "livekit-server-sdk";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CallFolder } from "@/archive";
@@ -36,11 +36,32 @@ const ROOM = "screening-interview-9c1e";
 /** The key of the call's folder its files go in, beside its request and transcript (archive.ts). */
 const CALLS = "applications/0b6f/interviews/screening/calls";
 
-/** That folder's keys, as buildInterviewFolder gives them (archive.ts). */
+/**
+ * That folder, a preview call's, so its bucket is preview's, and its keys, as buildInterviewFolder
+ * gives them (archive.ts).
+ */
 const FOLDER: CallFolder = {
+	bucket: "xhire-preview",
 	record: (record, room) => `${CALLS}/${record}-${room}.json`,
 	audio: () => `${CALLS}/audio-{utc}`,
 	camera: (track) => `${CALLS}/camera-${track}-{utc}`,
+};
+
+/**
+ * Where each recording uploads, as its request names it: the folder's bucket, `xhire-preview`,
+ * through r2dev at http://localhost:9100, which Egress reaches from its Docker container as
+ * host.docker.internal, with the S3 keys the environment stubs.
+ */
+const UPLOAD = {
+	case: "s3",
+	value: new S3Upload({
+		accessKey: "r2-key",
+		secret: "r2-secret",
+		region: "auto",
+		endpoint: "http://host.docker.internal:9100",
+		bucket: "xhire-preview",
+		forcePathStyle: true,
+	}),
 };
 
 /** The one listener a job registered of `kind`, which a test then calls: it fails if none was. */
@@ -66,6 +87,8 @@ beforeEach(() => {
 	vi.stubEnv("LIVEKIT_API_KEY", "devkey");
 	vi.stubEnv("LIVEKIT_API_SECRET", "secret");
 	vi.stubEnv("EGRESS_TOKEN", "egress-token");
+	vi.stubEnv("R2_ACCESS_KEY_ID", "r2-key");
+	vi.stubEnv("R2_SECRET_ACCESS_KEY", "r2-secret");
 	vi.stubGlobal(
 		"fetch",
 		vi.fn(async () => new Response(null, { status: 204 })),
@@ -100,7 +123,7 @@ describe("the audio", () => {
 		);
 		expect(egress.startRoomCompositeEgress).toHaveBeenCalledWith(
 			ROOM,
-			expect.objectContaining({ filepath: `${CALLS}/audio-{utc}` }),
+			expect.objectContaining({ filepath: `${CALLS}/audio-{utc}`, output: UPLOAD }),
 			{ audioOnly: true },
 		);
 	});
@@ -174,7 +197,7 @@ describe("the cameras", () => {
 		);
 		expect(egress.startTrackEgress).toHaveBeenCalledWith(
 			ROOM,
-			expect.objectContaining({ filepath: `${CALLS}/camera-TR_cam-{utc}` }),
+			expect.objectContaining({ filepath: `${CALLS}/camera-TR_cam-{utc}`, output: UPLOAD }),
 			"TR_cam",
 		);
 	});

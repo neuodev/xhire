@@ -1,12 +1,17 @@
 /**
- * The bucket backup writes to, over the S3 API: the local one r2dev serves when scripts/.env holds
- * r2dev's keys, else production's R2, and the helpers to list it and work through its files a few
- * at a time. Both hold the one bucket web keeps its files in, named with their addresses in
- * @xhire/common (hosts.ts), so neither is a setting. Sync reads production's with wrangler instead
- * (lib/archive.ts).
+ * The buckets backup writes to, over the S3 API: the local one r2dev serves when scripts/.env holds
+ * r2dev's keys, else every deployment's on production's R2 (main's and preview's), and the helpers
+ * to list one and work through its files a few at a time. Each is a bucket web keeps its files in,
+ * named with their addresses in @xhire/common (hosts.ts, storage.ts's BUCKET_BY_DEPLOYMENT), so none is a
+ * setting. Sync reads main's with wrangler instead (lib/archive.ts).
  */
 import { paginateListObjectsV2, S3Client } from "@aws-sdk/client-s3";
-import { CLOUDFLARE, HOSTS_BY_ENVIRONMENT } from "@xhire/common";
+import {
+	BUCKET_BY_DEPLOYMENT,
+	type BucketName,
+	DEPLOYMENTS,
+	HOSTS_BY_ENVIRONMENT,
+} from "@xhire/common";
 import { chunk, filter, flatMap, isDefined, map, pipe } from "remeda";
 import { z } from "zod";
 
@@ -25,8 +30,8 @@ const REGION = "auto";
 
 /** A bucket over the S3 API: its name, and a client signed with keys that reach it. */
 export type Bucket = {
-	/** The bucket's name: CLOUDFLARE.bucket, `xhire`, in both. */
-	name: string;
+	/** The bucket's name (BUCKET_BY_DEPLOYMENT): `xhire` locally; `xhire` or `xhire-preview` on R2. */
+	name: BucketName;
 	/** The S3 client its requests go through. */
 	client: S3Client;
 };
@@ -55,17 +60,17 @@ const LOCAL: Address = {
 };
 
 /**
- * The bucket at the address, addressed as <endpoint>/<bucket>/<key> (path style): r2dev needs it,
- * R2 takes it.
+ * The bucket named `name` at the address, addressed as <endpoint>/<bucket>/<key> (path style):
+ * r2dev needs it, R2 takes it.
  */
-function connect(address: Address): Bucket {
+function connect({ address, name }: { address: Address; name: BucketName }): Bucket {
 	const client = new S3Client({
 		region: REGION,
 		endpoint: address.endpoint,
 		forcePathStyle: true,
 		credentials: address.credentials,
 	});
-	return { name: CLOUDFLARE.bucket, client };
+	return { name, client };
 }
 
 /**
@@ -80,21 +85,27 @@ function isLocal(credentials: Credentials): boolean {
 }
 
 /**
- * The bucket R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY in scripts/.env reach: the local one
- * `pnpm web dev` reads for r2dev's keys, which ./start.sh fills in; production's R2 for an R2 API
- * token's. Says which, as nothing on the command line does.
+ * The buckets R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY in scripts/.env reach, which a backup
+ * writes one after another: the local one `pnpm web dev` reads for r2dev's keys, which ./start.sh
+ * fills in; every deployment's on production's R2 for an R2 API token's, which must reach both.
+ * Says which, as nothing on the command line does:
+ *   r2dev's keys       → [xhire, on r2dev]
+ *   an R2 token's keys → [xhire, xhire-preview, on R2]
  */
-export function chooseBucket(): Bucket {
+export function chooseBuckets(): Bucket[] {
 	const credentials = readSettings(CredentialsSchema, () => ({
 		accessKeyId: process.env.R2_ACCESS_KEY_ID,
 		secretAccessKey: process.env.R2_SECRET_ACCESS_KEY,
 	}));
 	if (isLocal(credentials)) {
 		console.log("using the local bucket: scripts/.env holds r2dev's keys");
-		return connect(LOCAL);
+		return [connect({ address: LOCAL, name: BUCKET_BY_DEPLOYMENT.main })];
 	}
-	console.log("using production's R2, with the R2 API token's keys in scripts/.env");
-	return connect({ endpoint: HOSTS_BY_ENVIRONMENT.production.r2, credentials });
+	console.log("using production's R2, every deployment's bucket, with the keys in scripts/.env");
+	const address = { endpoint: HOSTS_BY_ENVIRONMENT.production.r2, credentials };
+	return map(DEPLOYMENTS, (deployment) =>
+		connect({ address, name: BUCKET_BY_DEPLOYMENT[deployment] }),
+	);
 }
 
 /** A page of a listing, as S3 sends it: its objects, none when the prefix holds none. */

@@ -11,6 +11,7 @@ import { migratedFile } from "@test/db";
 import { made } from "@test/livekit";
 import {
 	DEFAULT_SETUP,
+	type Deployment,
 	type PlaygroundCallId,
 	PlaygroundCallIdSchema,
 	safe,
@@ -52,12 +53,20 @@ async function createdCall(): Promise<PlaygroundCallId> {
 	return id;
 }
 
-/** A started session being tracked for the call, what fires its Close, and what its job waits for. */
-function track(callId: PlaygroundCallId) {
+/**
+ * A started session being tracked for the call, a call on `deployment` (main unless said), what
+ * fires its Close, and what its job waits for.
+ */
+function track(callId: PlaygroundCallId, deployment: Deployment = "main") {
 	const events = new EventEmitter();
 	const session = made(voice.AgentSession.prototype, { on: events.on.bind(events) });
 	const closings: Promise<void>[] = [];
-	trackPlaygroundSession({ session, callId, onClose: (closing) => closings.push(closing) });
+	trackPlaygroundSession({
+		session,
+		callId,
+		deployment,
+		onClose: (closing) => closings.push(closing),
+	});
 	return { events, closings };
 }
 
@@ -123,8 +132,20 @@ describe("trackPlaygroundSession", () => {
 		});
 		expect(fetch).toHaveBeenCalledOnce();
 		const url = vi.mocked(fetch).mock.calls.at(0)?.at(0);
+		/** The workflow's id on main, main:call-playground-…, its colon escaped in the URL. */
 		expect(String(url)).toMatch(
-			new RegExp(`/workflows/call-playground-${callId}/signal-with-start/call-ended$`),
+			new RegExp(`/workflows/main%3Acall-playground-${callId}/signal-with-start/call-ended$`),
+		);
+	});
+
+	it("tells a preview call's workflow, on preview, as it closes", async () => {
+		const callId = await createdCall();
+
+		await close(track(callId, "preview"));
+
+		const url = vi.mocked(fetch).mock.calls.at(0)?.at(0);
+		expect(String(url)).toMatch(
+			new RegExp(`/workflows/preview%3Acall-playground-${callId}/signal-with-start/call-ended$`),
 		);
 	});
 
@@ -171,7 +192,7 @@ describe("announcePlaygroundEnd", () => {
 		vi.mocked(fetch).mockResolvedValueOnce(new Response("unavailable", { status: 503 }));
 		const callId = newCallId();
 
-		const announcing = announcePlaygroundEnd(callId);
+		const announcing = announcePlaygroundEnd({ callId, deployment: "main" });
 		await vi.advanceTimersByTimeAsync(RETRIES_MS);
 		await announcing;
 
@@ -187,7 +208,7 @@ describe("announcePlaygroundEnd", () => {
 		const error = vi.spyOn(log(), "error");
 		const callId = newCallId();
 
-		const announcing = announcePlaygroundEnd(callId);
+		const announcing = announcePlaygroundEnd({ callId, deployment: "preview" });
 		await vi.advanceTimersByTimeAsync(RETRIES_MS);
 		await announcing;
 

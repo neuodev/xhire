@@ -6,22 +6,24 @@ import {
 	RoomEvent,
 	TrackSource,
 } from "@livekit/rtc-node";
-import { once, type RetryPolicy, safe } from "@xhire/common";
+import { type BucketName, once, type RetryPolicy, reachFromDocker, safe } from "@xhire/common";
 import {
 	DirectFileOutput,
 	EgressClient,
 	type EgressInfo,
 	EncodedFileOutput,
 	EncodedFileType,
+	S3Upload,
 } from "livekit-server-sdk";
 
 import type { CallFolder } from "@/archive";
 import { config } from "@/config";
 
 /**
- * Records a call with LiveKit Egress, which uploads to the bucket in its own settings: the
- * `xhire` bucket, web's local one through r2dev in development (docker-compose.yml), R2's in
- * production. The files go in the call's folder (archive.ts), beside its request and transcript:
+ * Records a call with LiveKit Egress, which uploads to the bucket each request names (upload): the
+ * call's deployment's, `xhire` or `xhire-preview`, R2's in production; web's local `xhire` through
+ * r2dev in development (docker-compose.yml). The files go in the call's folder (archive.ts),
+ * beside its request and transcript:
  *
  *   applications/<application id>/interviews/<kind>/calls/audio-<start>.ogg               both voices, mixed
  *   applications/<application id>/interviews/<kind>/calls/camera-<track id>-<start>.webm  the candidate's camera
@@ -89,6 +91,31 @@ async function wake(room: string): Promise<void> {
 		);
 }
 
+/** R2 has one region, which the S3 API calls auto; r2dev takes any. */
+const R2_REGION = "auto";
+
+/**
+ * Where a recording uploads: the call's folder's bucket, its deployment's, named in each request,
+ * as LiveKit hands a recording to whichever Egress is free, whose own settings name main's bucket.
+ * Egress reaches the S3 API from its container (reachFromDocker), as its settings do:
+ *   production, xhire-preview → https://<account>.r2.cloudflarestorage.com, bucket xhire-preview
+ *   development, xhire        → http://host.docker.internal:9100, bucket xhire
+ */
+function upload(bucket: BucketName): { case: "s3"; value: S3Upload } {
+	const r2 = config.r2();
+	return {
+		case: "s3",
+		value: new S3Upload({
+			accessKey: r2.accessKeyId,
+			secret: r2.secretAccessKey,
+			region: R2_REGION,
+			endpoint: reachFromDocker(r2.endpoint),
+			bucket,
+			forcePathStyle: true,
+		}),
+	};
+}
+
 /** The name of the room the job is in, which it has once the agent has connected. */
 function readRoomName(ctx: JobContext): string {
 	const name = ctx.room.name;
@@ -122,7 +149,10 @@ export function record(ctx: JobContext, folder: CallFolder): void {
 		const track = publication.sid;
 		if (participant.kind !== ParticipantKind.STANDARD) return;
 		if (publication.source !== TrackSource.SOURCE_CAMERA || track === undefined) return;
-		const output = new DirectFileOutput({ filepath: folder.camera(track) });
+		const output = new DirectFileOutput({
+			filepath: folder.camera(track),
+			output: upload(folder.bucket),
+		});
 		void start("the camera", () => egress().startTrackEgress(room, output, track));
 	}
 
@@ -130,6 +160,7 @@ export function record(ctx: JobContext, folder: CallFolder): void {
 	const audio = new EncodedFileOutput({
 		fileType: EncodedFileType.OGG,
 		filepath: folder.audio(),
+		output: upload(folder.bucket),
 	});
 	void start("the audio", () =>
 		egress().startRoomCompositeEgress(room, audio, { audioOnly: true }),

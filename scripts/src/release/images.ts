@@ -61,7 +61,7 @@ type Build = Image & { dockerfile: string; target: string };
 export function pushMissingImages(): void {
 	const builds = listBuilds();
 	const plan = planImages({
-		running: listRunningImages(),
+		running: listWranglerImages(),
 		registry: listRegistryImages(),
 		built: builds,
 	});
@@ -105,7 +105,7 @@ export function readEngineBuild(): string {
 }
 
 /** Our images containers/wrangler.jsonc runs; a public one (Egress's) is not ours to build. */
-function listRunningImages(): Image[] {
+export function listWranglerImages(): Image[] {
 	const config = unstable_readConfig(
 		{ config: path.join(CONTAINERS, "wrangler.jsonc") },
 		{ hideWarnings: true },
@@ -119,12 +119,31 @@ function listRunningImages(): Image[] {
 }
 
 /** What the registry holds, as `wrangler containers images list --json` prints it. */
-function listRegistryImages(): Repository[] {
+export function listRegistryImages(): Repository[] {
 	const printed = readCommandOutput({
 		command: [WRANGLER, "containers", "images", "list", "--json"],
 		cwd: CONTAINERS,
 	});
 	return z.array(RepositorySchema).parse(JSON.parse(printed));
+}
+
+/**
+ * Our images production's container applications run now, as `wrangler containers list --json`
+ * prints them, each with its image; a public one (Egress's) is not ours:
+ *   [{ "name": "engine-main-v2", "image": "registry.cloudflare.com/71ff…/engine-main:v2", … }]
+ *   → [engine-main:v2]
+ */
+export function listProductionImages(): Image[] {
+	const printed = readCommandOutput({
+		command: [WRANGLER, "containers", "list", "--json"],
+		cwd: CONTAINERS,
+	});
+	const applications = ContainersSchema.parse(JSON.parse(printed));
+	return applications.flatMap((application) => {
+		const image = parseImageReference(application.image, CLOUDFLARE.account);
+		if (image === null) return [];
+		return [image];
+	});
 }
 
 /**

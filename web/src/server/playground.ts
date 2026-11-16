@@ -15,6 +15,7 @@ import { z } from "zod";
 
 import { readIdentity } from "@/auth/identity";
 import { requireManagement } from "@/auth/management";
+import { readCurrentDeployment } from "@/deployment/current";
 import { deleteAll } from "@/server/bucket";
 import type { JoinAnswer } from "@/server/calls";
 import { agentConnection } from "@/server/livekit";
@@ -73,6 +74,7 @@ export async function connectPlaygroundCall(
 	const identity = await readIdentity(userId);
 	return agentConnection(userId, {
 		task: "playground-call",
+		deployment: readCurrentDeployment(),
 		callId: call.id,
 		locale: call.locale,
 		voice: call.voice,

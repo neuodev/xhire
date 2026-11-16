@@ -24,6 +24,7 @@ import {
 	type ApplicationIdlePhase,
 	type ApplicationPhase,
 	applicationWorkflowId,
+	buildDeploymentWorkflowId,
 	JOB_WORKFLOW,
 	jobWorkflowId,
 	TASK_QUEUE,
@@ -173,12 +174,29 @@ async function runWorker(
 
 /** The job's latest run. */
 function jobHandle(jobId: JobId) {
-	return env.client.workflow.getHandle(jobWorkflowId(jobId));
+	return env.client.workflow.getHandle(buildMainJobId(jobId));
+}
+
+/**
+ * The id of the application's workflow, as the job workflow reaches it: through the engine's
+ * client, on main's deployment, the local stack's (@/deployment):
+ *   0b6f2c9e-… → main:application-0b6f2c9e-…
+ */
+function buildMainApplicationId(applicationId: ApplicationId): string {
+	return buildDeploymentWorkflowId("main", applicationWorkflowId(applicationId));
+}
+
+/**
+ * The id of the job's workflow, as web and the engine's client reach it, on main's deployment:
+ *   7c9e6679-… → main:job-7c9e6679-…
+ */
+function buildMainJobId(jobId: JobId): string {
+	return buildDeploymentWorkflowId("main", jobWorkflowId(jobId));
 }
 
 /** The application's latest run. */
 function applicationHandle(applicationId: ApplicationId) {
-	return env.client.workflow.getHandle(applicationWorkflowId(applicationId));
+	return env.client.workflow.getHandle(buildMainApplicationId(applicationId));
 }
 
 /** Ends the job's run. */
@@ -200,7 +218,7 @@ async function readSignals(workflowId: string): Promise<{ name: string; input: u
 
 /** How many of this signal the application's latest run has received. */
 async function countSignals(applicationId: ApplicationId, name: string): Promise<number> {
-	const signals = await readSignals(applicationWorkflowId(applicationId));
+	const signals = await readSignals(buildMainApplicationId(applicationId));
 	return signals.filter((signal) => signal.name === name).length;
 }
 
@@ -298,7 +316,7 @@ function buildQueuedPhases(queue: readonly ApplicationId[]): JobRunState["phaseB
 function startHanded(jobId: JobId, state: unknown) {
 	return env.client.workflow.start(JOB_WORKFLOW, {
 		taskQueue: TASK_QUEUE,
-		workflowId: jobWorkflowId(jobId),
+		workflowId: buildMainJobId(jobId),
 		args: [{ jobId, state }],
 	});
 }
@@ -433,7 +451,7 @@ describe("the job workflow", () => {
 			await endRun(jobId);
 		});
 
-		expect(await readSignals(applicationWorkflowId(applicationId))).toContainEqual({
+		expect(await readSignals(buildMainApplicationId(applicationId))).toContainEqual({
 			name: "advance",
 			input: { from: ANALYZED },
 		});
@@ -497,7 +515,7 @@ describe("the job workflow", () => {
 				await waitUntil(() => asked.length === 1);
 				await waitUntilSettled(jobHandle(jobId));
 				expect(asked.at(0)).toMatchObject({ phaseByReleasedApplication: {}, unreleasedCount: 0 });
-				expect(await readSignals(applicationWorkflowId(applicationId))).toEqual([]);
+				expect(await readSignals(buildMainApplicationId(applicationId))).toEqual([]);
 				await endRun(jobId);
 			},
 			{ activities },
@@ -663,7 +681,7 @@ describe("the job workflow", () => {
 		await runWorker(async () => {
 			await env.client.workflow.signalWithStart(JOB_WORKFLOW, {
 				taskQueue: TASK_QUEUE,
-				workflowId: jobWorkflowId(jobId),
+				workflowId: buildMainJobId(jobId),
 				args: [{ jobId }],
 				signal: "applied",
 				signalArgs: [{ applicationId: "1" }],
@@ -938,7 +956,7 @@ describe("a job and its applications in step", () => {
 	it("hears again from a live, real application at rest when its run is restarted", async () => {
 		const { applicationId, jobId } = await buildAnalyzed();
 		const readReports = async () => {
-			const signals = await readSignals(jobWorkflowId(jobId));
+			const signals = await readSignals(buildMainJobId(jobId));
 			return signals.filter((signal) => signal.name === "phase-reached");
 		};
 

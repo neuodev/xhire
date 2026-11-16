@@ -62,6 +62,7 @@ function scheduleCall(talkedMs: number, started = true) {
 		clock,
 		applicationId: seeded.applicationId,
 		interviewId: seeded.interviewId,
+		deployment: "main",
 	});
 	return { id: seeded.interviewId, clock, generateReply, close, publishData, shutdown };
 }

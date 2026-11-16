@@ -3,6 +3,10 @@
  * then web, then checks every service answers. The VPS (Temporal, LiveKit, Redis) is not deployed
  * here: `pnpm infra plan` and `pnpm infra apply` do that, apart, and first when it changes.
  *
+ * It releases both deployments at once, main (xhire.net) and preview (p.xhire.net), as they are
+ * one: the same Workers, containers and settings, the vault's production ones. Only their
+ * databases differ, which web's release migrates both of (@xhire/common, DATABASE_BY_DEPLOYMENT).
+ *
  *   pnpm scripts release
  *
  *   1. Vault: pulls production's settings for the containers Worker (release/containers.ts) and
@@ -17,8 +21,10 @@
  *   5. Workers: registers the engine's Worker Deployment Versions at engine/build.json's build with
  *      Temporal, so its Worker Controller starts their containers, waits for each to poll, and
  *      makes each current (release/workers.ts).
- *   6. Web: `pnpm web release` (web/scripts/deploy.ts): migrations, build, deploy, secrets.
- *   7. Health: web, the containers Worker, Temporal, LiveKit and Redis each answer (release/health.ts).
+ *   6. Web: `pnpm web release` (web/scripts/deploy.ts): both databases' migrations, build, deploy,
+ *      secrets.
+ *   7. Health: web on both deployments, the containers Worker, Temporal, LiveKit and Redis each
+ *      answer (release/health.ts).
  *
  * It stops at the first step that fails, saying why; what earlier steps deployed stays deployed.
  * Wrangler deploys as this machine's login (`wrangler login`), and Docker must be running when an

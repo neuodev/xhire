@@ -33,6 +33,10 @@ ERROR: .env has no VAULT_TOKEN, which fills every workspace's keys to outside se
 
 Every later run does the same; only what is missing is filled in.
 
+`./start.sh --lite` is much lighter on CPU and memory: web's dev task and the containers Worker as
+they are, the engine and the agents built once and run as built, and no Remotion Studio or React
+Email. A change to the engine or the agents then takes a restart of `./start.sh --lite`.
+
 ## Where each setting comes from
 
 Each workspace has its own env file, made from its example:
@@ -127,10 +131,11 @@ the engine alone: [engine/README.md](engine/README.md).
 
 ## Releasing web
 
-Every push to `main` releases web (`.github/workflows/deploy.yml`), with the GitHub production
-environment's `VAULT_TOKEN` secret, a token pulling Production alone. To release from this
-machine, `pnpm web release` does the same, with production's settings from the vault and no env
-file's. The root `.env`'s `VAULT_TOKEN` must pull Production: make one with Local and Production
+A push to `main` releases nothing. The whole release, web with the engine, the agents and the
+containers Worker, is `pnpm scripts release`, from this machine; `pnpm web release` releases web
+alone, with production's settings from the vault and no env file's. The deploy workflow
+(`.github/workflows/deploy.yml`) does the same as `pnpm web release`, with the GitHub production
+environment's `VAULT_TOKEN` secret, a token pulling Production alone, only when run by hand. The root `.env`'s `VAULT_TOKEN` must pull Production: make one with Local and Production
 picked, and put it there in place of a Local-only one.
 
 The settings it takes, and whether each is a secret or a variable, are `SETTINGS` in
