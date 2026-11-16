@@ -1,6 +1,8 @@
 import { type AssessmentSummary, type Job, MINUTES_PER_HOUR } from "@xhire/db/schemas";
 import { useTranslations } from "next-intl";
 
+import { usePageTranslations } from "@/i18n/english";
+
 /** How hard an assessment is: easy, medium or hard. */
 type Difficulty = NonNullable<AssessmentSummary["difficulty"]>;
 
@@ -14,9 +16,10 @@ const LEVELS: Record<Difficulty, NonNullable<Job["seniority"]>> = {
 	hard: "senior",
 };
 
-/** An assessment's labels in the page's language. */
+/** An assessment's labels, its level always in the page's language, even in English's box. */
 export function useLabels() {
 	const t = useTranslations();
+	const page = usePageTranslations();
 	return {
 		/**
 		 * A duration, kept in minutes and always whole hours, in hours with Western digits:
@@ -27,7 +30,7 @@ export function useLabels() {
 			return t("assessment.duration", { count: hours, shown: String(hours) });
 		},
 		/** The seniority a difficulty fits: hard → "Senior". */
-		level: (difficulty: Difficulty) => t(`job.form.seniorities.${LEVELS[difficulty]}`),
+		level: (difficulty: Difficulty) => page(`job.form.seniorities.${LEVELS[difficulty]}`),
 		/** A category's name: "ai-engineering" → "AI engineering". */
 		category: (category: Category) => t(`assessment.categories.${category}`),
 	};

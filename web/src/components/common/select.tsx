@@ -1,6 +1,7 @@
 "use client";
 
 import { Combobox } from "@base-ui/react/combobox";
+import { useDirection } from "@base-ui/react/direction-provider";
 import { cva, cx } from "class-variance-authority";
 import { Check, ChevronDown, type LucideIcon, Search, X } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -87,6 +88,8 @@ export function Select({
 }: Props) {
 	/** The option chosen, which the field shows; null while none is. */
 	const chosen = findOption(options, value);
+	/** The direction around the field, which its list, portaled out of the field's box, takes. */
+	const direction = useDirection();
 	return (
 		<Combobox.Root
 			items={withAny(options, any)}
@@ -125,7 +128,7 @@ export function Select({
 			</div>
 			<Combobox.Portal>
 				<Combobox.Positioner align="start" sideOffset={4} className="z-50">
-					<Combobox.Popup className={fit === true ? fittedPopup : menuPopup}>
+					<Combobox.Popup dir={direction} className={fit === true ? fittedPopup : menuPopup}>
 						<SearchBox show={searchable === true || onSearch !== undefined} />
 						<MenuLoading show={loading === true} />
 						<MenuEmpty show={loading !== true} />
@@ -399,16 +402,17 @@ export function MenuEmpty({ show }: { show: boolean }) {
 
 /**
  * One option in the menu, as Linear lists them: its icon and label, and at the row's end a check
- * while it is chosen; shared with MultiSelect.
+ * while it is chosen; shared with MultiSelect. Each row takes its direction from its label, so an
+ * Arabic one reads from the right in a left-to-right menu: «متوسط الخبرة» ✓ ← ✓ Mid-level. Its
+ * label, cut to the row, gets a 20px line, so Arabic letters falling below the menu's 16px one
+ * («ي») are not clipped; the row stays 32px: 6 + 20 + 6.
  */
 export function OptionItem({ option }: { option: Option }) {
 	return (
-		<Combobox.Item value={option} className={menuItem({ columns: "check" })}>
+		<Combobox.Item value={option} dir="auto" className={menuItem({ columns: "check" })}>
 			<span className="col-start-1 flex min-w-0 items-center gap-2.5">
 				<OptionIcon icon={option.icon} />
-				<span dir="auto" className="truncate text-start">
-					{option.label}
-				</span>
+				<span className="truncate text-start leading-5">{option.label}</span>
 			</span>
 			<Combobox.ItemIndicator className="col-start-2 text-ink">
 				<Check className="size-3.5" aria-hidden />

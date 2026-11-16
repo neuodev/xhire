@@ -6,19 +6,20 @@ import { Search, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
 
-import { useAmount } from "@/components/applications/salary";
 import { Button } from "@/components/common/button";
 import { dialogBackdrop, dialogPopupLarge } from "@/components/common/dialog";
 import { Markdown } from "@/components/common/markdown";
 import { Skeleton, TextSkeleton } from "@/components/common/skeleton";
 import type { Kind } from "@/components/jobs/linked";
 import { type Loading, useLoaded } from "@/hooks/loaded";
+import { English, usePageTranslations } from "@/i18n/english";
 
 /**
  * The library a draft chooses its assessment or question from (`kind`, which names its messages
  * and analytics): searched and narrowed at the top, its entries beside a preview of the one
  * picked, read as candidates will, and the way to use it at the foot. Each library lists its own
- * entries (`children`), each a LibraryItem.
+ * entries (`children`), each a LibraryItem. It is in English, left to right, in every language,
+ * as the entries it lists are.
  */
 
 /** An entry of the list, as the preview and the use button read it. */
@@ -38,8 +39,6 @@ type Props<Id extends string> = {
 	onQuery(query: string): void;
 	/** The selects narrowing the list. */
 	filters: ReactNode;
-	/** How many entries the search and filters leave. */
-	count: number;
 	/** Where loading the list stands: its skeleton, then why it failed, or the list. */
 	status: Loading<unknown>["status"];
 	/** Loads the list again, after it failed. */
@@ -56,15 +55,26 @@ type Props<Id extends string> = {
 	children: ReactNode;
 };
 
-/** The dialog, over the draft's step. */
-export function LibraryDialog<Id extends string>({
+/** The dialog, over the draft's step, in English whatever the page's language. */
+export function LibraryDialog<Id extends string>(props: Props<Id>) {
+	return (
+		<English>
+			<Library {...props} />
+		</English>
+	);
+}
+
+/**
+ * The dialog itself. Portaled out of English's box, its popup sets its own direction and
+ * language.
+ */
+function Library<Id extends string>({
 	kind,
 	open,
 	onClose,
 	query,
 	onQuery,
 	filters,
-	count,
 	...body
 }: Props<Id>) {
 	const t = useTranslations(kind);
@@ -72,9 +82,9 @@ export function LibraryDialog<Id extends string>({
 		<Dialog.Root open={open} onOpenChange={(next) => next || onClose()}>
 			<Dialog.Portal>
 				<Dialog.Backdrop className={dialogBackdrop} />
-				<Dialog.Popup className={dialogPopupLarge}>
+				<Dialog.Popup dir="ltr" lang="en" className={dialogPopupLarge}>
 					<Dialog.Title className="sr-only">{t("library.title")}</Dialog.Title>
-					<SearchBar kind={kind} query={query} onQuery={onQuery} filters={filters} count={count} />
+					<SearchBar kind={kind} query={query} onQuery={onQuery} filters={filters} />
 					<Body kind={kind} query={query} {...body} />
 					<Footer kind={kind} shown={body.shown} onUse={body.onUse} onUsed={onClose} />
 				</Dialog.Popup>
@@ -86,21 +96,19 @@ export function LibraryDialog<Id extends string>({
 /**
  * The dialog's head, in one row as Linear's views put their search and filters together: the
  * search taking the room left, the selects narrowing the list (in the property look, as the job's),
- * how many entries they leave, and the button closing it. 44px, the navbar's height; on a narrow
- * screen the selects wrap under the search. The close button is pulled out by its icon's inset,
- * so its × lines up with the content's edge: 28px button, 16px icon → (28 − 16) / 2 = 6px.
- *   ⌕ rate limiter            All categories  All levels   279 assessments   ×
+ * and the button closing it. 44px, the navbar's height; on a narrow screen the selects wrap under
+ * the search. The close button is pulled out by its icon's inset, so its × lines up with the
+ * content's edge: 28px button, 16px icon → (28 − 16) / 2 = 6px.
+ *   ⌕ rate limiter            All categories  All levels   ×
  */
 function SearchBar({
 	kind,
 	query,
 	onQuery,
 	filters,
-	count,
-}: Pick<Props<string>, "kind" | "query" | "onQuery" | "filters" | "count">) {
+}: Pick<Props<string>, "kind" | "query" | "onQuery" | "filters">) {
 	const t = useTranslations(kind);
 	const modal = useTranslations("modal");
-	const amount = useAmount();
 	return (
 		<div className="flex min-h-11 flex-wrap items-center gap-x-2 border-b border-hairline px-4">
 			<Search className="size-3.5 shrink-0 text-mute" aria-hidden />
@@ -113,9 +121,6 @@ function SearchBar({
 				className="h-11 min-w-48 flex-1 bg-transparent text-body-md text-ink outline-none placeholder:text-faint"
 			/>
 			<span className="flex items-center gap-1">{filters}</span>
-			<span className="shrink-0 text-body-sm text-mute tabular-nums">
-				{t("empty.count", { count, shown: amount(count) })}
-			</span>
 			<Dialog.Close
 				aria-label={modal("close")}
 				render={<Button variant="ghost" size="icon" track="close-library" className="-me-1.5" />}
@@ -136,7 +141,7 @@ function Body<Id extends string>({
 	shown,
 	preview,
 	children,
-}: Omit<Props<Id>, "open" | "onClose" | "onQuery" | "filters" | "count" | "onUse">) {
+}: Omit<Props<Id>, "open" | "onClose" | "onQuery" | "filters" | "onUse">) {
 	const t = useTranslations(kind);
 	const library = useTranslations("library");
 	if (status === "loading") return <LibrarySkeleton />;
@@ -296,6 +301,8 @@ function Footer<Id extends string>({
 	onUsed(): void;
 }) {
 	const t = useTranslations(kind);
+	/** The page's copy, for the button, which stays in the page's language. */
+	const page = usePageTranslations();
 	const [busy, setBusy] = useState(false);
 	const [failed, setFailed] = useState(false);
 
@@ -314,7 +321,7 @@ function Footer<Id extends string>({
 		<footer className="flex items-center justify-end gap-2 border-t border-hairline px-4 py-2.5">
 			<Failed show={failed} message={t("useFailed")} />
 			<Button track={`use-${kind}`} busy={busy} disabled={shown === undefined} onClick={use}>
-				{t("library.use")}
+				{page(`${kind}.library.use`)}
 			</Button>
 		</footer>
 	);

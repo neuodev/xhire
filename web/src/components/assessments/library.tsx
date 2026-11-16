@@ -10,6 +10,7 @@ import { Meta } from "@/components/assessments/meta";
 import { Select } from "@/components/common/select";
 import { LibraryDialog, LibraryItem } from "@/components/jobs/library";
 import type { Loading } from "@/hooks/loaded";
+import { usePageTranslations } from "@/i18n/english";
 import { getAssessment, getLibrary, type Library } from "@/server/assessments";
 
 /** The library as loaded, loading it if it is not yet (`ensure`), and again after a failure. */
@@ -48,8 +49,8 @@ type Filters = { query: string; category: string | null; level: string | null };
 /** The list unfiltered. */
 const NO_FILTERS: Filters = { query: "", category: null, level: null };
 
-/** A titled part of the list. */
-type Group = { label: string; entries: AssessmentSummary[] };
+/** A part of the list, under its title: the message `library.<name>`. */
+type Group = { name: "results" | "suggested" | "all"; entries: AssessmentSummary[] };
 
 /**
  * The library (jobs/library.tsx), searched by title, focus, category and tags and narrowed by
@@ -67,11 +68,10 @@ export function AssessmentLibrary({
 	library: LibraryState;
 	onUse(id: AssessmentId): Promise<void>;
 }) {
-	const t = useTranslations("assessment");
 	const [filters, setFilters] = useState(NO_FILTERS);
 	const [picked, setPicked] = useState<AssessmentId | null>(null);
 
-	const groups = library.state.status === "ready" ? group(library.state.value, filters, t) : [];
+	const groups = library.state.status === "ready" ? group(library.state.value, filters) : [];
 	const entries = groups.flatMap((part) => part.entries);
 	const shown = entries.find((entry) => entry.id === picked) ?? entries.at(0);
 
@@ -88,7 +88,6 @@ export function AssessmentLibrary({
 					onChange={(narrowed) => setFilters({ ...filters, ...narrowed })}
 				/>
 			}
-			count={entries.length}
 			status={library.state.status}
 			onRetry={library.retry}
 			onClear={() => setFilters(NO_FILTERS)}
@@ -97,7 +96,7 @@ export function AssessmentLibrary({
 			onUse={onUse}
 		>
 			{groups.map((part) => (
-				<ListGroup key={part.label} group={part} picked={shown?.id} onPick={setPicked} />
+				<ListGroup key={part.name} group={part} picked={shown?.id} onPick={setPicked} />
 			))}
 		</LibraryDialog>
 	);
@@ -112,24 +111,20 @@ async function briefOf(id: AssessmentId): Promise<string | null> {
  * The list's parts: unfiltered, the job's suggestions, then everything else in the library's
  * order (the company's own first); filtered, the matches.
  */
-function group(library: Library, filters: Filters, t: ReturnType<typeof useTranslations>): Group[] {
+function group(library: Library, filters: Filters): Group[] {
 	const { assessments, suggested } = library;
 	if (!isEmpty(filters))
-		return [
-			{
-				label: t("library.results"),
-				entries: assessments.filter((entry) => matches(entry, filters)),
-			},
-		];
+		return [{ name: "results", entries: assessments.filter((entry) => matches(entry, filters)) }];
 	const top = assessments.filter((entry) => suggested.includes(entry.id));
 	const rest = assessments.filter((entry) => !suggested.includes(entry.id));
-	return [
+	const groups: Group[] = [
 		{
-			label: t("library.suggested"),
+			name: "suggested",
 			entries: suggested.flatMap((id) => top.filter((entry) => entry.id === id)),
 		},
-		{ label: t("library.all"), entries: rest },
-	].filter((part) => part.entries.length > 0);
+		{ name: "all", entries: rest },
+	];
+	return groups.filter((part) => part.entries.length > 0);
 }
 
 /** Whether nothing narrows the list: no words searched, any category, any level. */
@@ -167,6 +162,7 @@ export function NarrowBy({
 	onChange(value: Narrowing): void;
 }) {
 	const t = useTranslations("assessment");
+	const page = usePageTranslations();
 	const labels = useLabels();
 	const categories = CATEGORIES.map((each) => ({ value: each, label: labels.category(each) }));
 	const levels = DIFFICULTIES.map((each) => ({ value: each, label: labels.level(each) }));
@@ -175,8 +171,8 @@ export function NarrowBy({
 			<Select
 				value={value.category}
 				options={categories}
-				placeholder={{ label: t("library.anyCategory") }}
-				any={t("library.anyCategory")}
+				placeholder={{ label: page("assessment.library.anyCategory") }}
+				any={page("assessment.library.anyCategory")}
 				look="property"
 				searchable
 				onChange={(category) => onChange({ ...value, category })}
@@ -185,8 +181,8 @@ export function NarrowBy({
 			<Select
 				value={value.level}
 				options={levels}
-				placeholder={{ label: t("library.anyLevel") }}
-				any={t("library.anyLevel")}
+				placeholder={{ label: page("assessment.library.anyLevel") }}
+				any={page("assessment.library.anyLevel")}
 				look="property"
 				onChange={(level) => onChange({ ...value, level })}
 				aria-label={t("level")}
@@ -205,9 +201,10 @@ function ListGroup({
 	picked: AssessmentId | undefined;
 	onPick(id: AssessmentId): void;
 }) {
+	const t = useTranslations("assessment");
 	return (
 		<section className="flex flex-col gap-0.5 pb-3">
-			<h3 className="px-2 py-1.5 font-mono text-mono-eyebrow text-mute uppercase">{group.label}</h3>
+			<h3 className="px-2 py-1.5 text-meta font-medium text-mute">{t(`library.${group.name}`)}</h3>
 			{group.entries.map((entry) => (
 				<Item key={entry.id} entry={entry} picked={entry.id === picked} onPick={onPick} />
 			))}
