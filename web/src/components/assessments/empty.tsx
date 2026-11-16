@@ -51,7 +51,10 @@ function countOf(state: Loading<Library>): Loading<number> {
 	return { status: "ready", value: state.value.assessments.length };
 }
 
-/** The job's best matches as a card, its skeleton while they load; nothing while it has none. */
+/**
+ * The job's best matches as Linear's list rows under their group's label, its skeleton while they
+ * load, why they could not; nothing while it has none.
+ */
 function Suggestions({
 	library,
 	onUse,
@@ -65,8 +68,8 @@ function Suggestions({
 	if (state.status === "loading") return <SuggestionsSkeleton />;
 	if (state.status === "failed")
 		return (
-			<Card>
-				<p className="text-body-md text-body">{loading("failed")}</p>
+			<Group>
+				<p className="px-2 text-ui-label leading-5 text-tertiary">{loading("failed")}</p>
 				<Button
 					variant="ghost"
 					track="retry-library"
@@ -75,19 +78,19 @@ function Suggestions({
 				>
 					{loading("retry")}
 				</Button>
-			</Card>
+			</Group>
 		);
 	const suggested = suggestions(state.value);
 	if (suggested.length === 0) return null;
 	return (
-		<Card>
-			<h3 className="font-mono text-mono-eyebrow text-mute uppercase">{t("empty.suggested")}</h3>
-			<ul className="-mx-2 flex flex-col">
+		<Group>
+			<h3 className="px-2 pb-1.5 text-meta font-medium text-tertiary">{t("empty.suggested")}</h3>
+			<ul className="flex flex-col">
 				{suggested.map((entry) => (
 					<Suggestion key={entry.id} entry={entry} onUse={onUse} />
 				))}
 			</ul>
-		</Card>
+		</Group>
 	);
 }
 
@@ -96,7 +99,10 @@ function suggestions({ assessments, suggested }: Library): AssessmentSummary[] {
 	return suggested.flatMap((id) => assessments.filter((entry) => entry.id === id));
 }
 
-/** A suggested assessment: its title, whose it is, its level, time and focus, and using it. */
+/**
+ * A suggested assessment in one row: its title, whose it is, its level and time, then using it,
+ * shown while the row is hovered or focused, or while it is being used.
+ */
 function Suggestion({
 	entry,
 	onUse,
@@ -118,50 +124,45 @@ function Suggestion({
 	}
 
 	return (
-		<li className="flex items-center gap-4 rounded-sm px-2 py-2.5 hover:bg-hairline-soft">
-			<div className="flex min-w-0 flex-1 flex-col gap-0.5">
-				<span className="flex min-w-0 items-center gap-2">
-					<span dir="auto" className="truncate text-label-sm text-ink">
-						{entry.title}
-					</span>
-					<CompanyTag own={entry.kind === "custom"} />
-					<Meta assessment={entry} />
-				</span>
-				<span dir="auto" className="truncate text-body-sm text-mute">
-					{entry.focus}
-				</span>
-				<UseFailed show={failed} />
-			</div>
-			<Button variant="secondary" track="use-suggested-assessment" busy={busy} onClick={use}>
+		<li className="group flex min-h-10 items-center gap-2 rounded-[8px] px-2 hover:bg-ghost-hover">
+			<span dir="auto" className="truncate text-label-sm text-ink">
+				{entry.title}
+			</span>
+			<CompanyTag own={entry.kind === "custom"} />
+			<Meta assessment={entry} />
+			<UseFailed show={failed} />
+			<Button
+				variant="secondary"
+				track="use-suggested-assessment"
+				busy={busy}
+				onClick={use}
+				className="ms-auto opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 aria-busy:opacity-100"
+			>
 				{t("empty.use")}
 			</Button>
 		</li>
 	);
 }
 
-/** The card the suggestions sit on. */
-function Card({ children }: { children: ReactNode }) {
-	return (
-		<div className="flex flex-col gap-3 rounded-md border border-hairline bg-canvas-elevated p-4">
-			{children}
-		</div>
-	);
+/** Where the suggestions sit, under the step's action: the full width of its column. */
+function Group({ children }: { children: ReactNode }) {
+	return <section className="mt-7 flex w-full flex-col">{children}</section>;
 }
 
-/** The suggestions while they load. */
+/** The suggestions while they load: the label's line, then one row for each on its way. */
 function SuggestionsSkeleton() {
 	const t = useTranslations("assessment.empty");
 	return (
-		<Card>
+		<Group>
 			<span className="sr-only">{t("loading")}</span>
-			<Skeleton className="h-4 w-40" />
+			<Skeleton className="mx-2 mb-3 h-3 w-28" />
 			{SKELETON_ROWS.map((row) => (
-				<div key={row} className="flex flex-col gap-1.5 py-1">
-					<Skeleton className="h-4 w-2/3" />
-					<Skeleton className="h-3 w-1/2" />
+				<div key={row} className="flex h-10 items-center gap-2 px-2">
+					<Skeleton className="h-4 w-1/2" />
+					<Skeleton className="h-4 w-20" />
 				</div>
 			))}
-		</Card>
+		</Group>
 	);
 }
 
