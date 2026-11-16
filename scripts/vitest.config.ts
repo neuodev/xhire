@@ -12,6 +12,7 @@ export default defineConfig({
 			// The libraries the commands run on; the commands themselves are run, not unit tested.
 			include: [
 				"src/lib/archive.ts",
+				"src/lib/buckets.ts",
 				"src/lib/env.ts",
 				"src/lib/images.ts",
 				"src/lib/prune.ts",
