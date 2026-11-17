@@ -47,7 +47,7 @@
 		"mdast-util-gfm": "3.1.0",
 		"mdast-util-to-markdown": "2.2.0",
 		"remeda": "2.59.0",
-		"wrangler": "4.144.0",
+		"wrangler": "4.164.0",
 		"zod": "4.6.5"
 	}
 }

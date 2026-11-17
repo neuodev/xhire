@@ -75,7 +75,6 @@ COPY --from=build /app/packages/db/dist packages/db/dist
 COPY --from=build /app/packages/workflows/dist packages/workflows/dist
 COPY --from=build /app/email/dist email/dist
 COPY --from=build /app/engine/dist engine/dist
-COPY --from=build /app/engine/build.json engine/build.json
 
 WORKDIR /app/engine
 USER node

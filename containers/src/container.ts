@@ -24,7 +24,7 @@ export class EngineContainer extends Container<Env> {
 	 * so blocking on the cold start would only burn the WCI's activity budget.
 	 *
 	 * The namespace, task queue and deployment are fixed in the engine's code, and the
-	 * build ID is baked into its image (engine/build.json), which this class pins.
+	 * build ID is baked into its image (engine/package.json's version), which this class pins.
 	 */
 	async startEngine(): Promise<void> {
 		/** A container already up has nothing to start. */
@@ -62,23 +62,14 @@ export class EngineContainer extends Container<Env> {
 }
 
 /**
- * One subclass per live Worker Deployment Version. Cloudflare binds an image to a
- * class name, so each build ID needs its own class, binding and migration entry in
- * wrangler.jsonc. Retire a class only once its Pinned workflows have drained
- * (`pnpm scripts prune:images` says when). Build v3's main worker, running the workflows, from
- * engine-main:v3: its activities work on the main or the preview deployment's data, as their
- * workflow's id says.
+ * One subclass per live Worker Deployment Version, named for its deployment and its build, the
+ * engine's semver version, with underscores for dots: engine-main 1.0.1 → EngineMain_1_0_1.
+ * Cloudflare binds an image to a class name, so each build needs its own class, binding and
+ * migration entry in wrangler.jsonc. Retire a class only once its pinned workflows have drained
+ * (`pnpm scripts prune:images` says when). Build 1.0.1's main worker, running the workflows, from
+ * engine-main:1.0.1: it records an analysis's every request to a model, however many.
  */
-export class EngineMainV3 extends EngineContainer {}
+export class EngineMain_1_0_1 extends EngineContainer {}
 
-/** Build v3's engine-media worker, from engine-media:v3, with ffmpeg, polling the media queue. */
-export class EngineMediaV3 extends EngineContainer {}
-
-/**
- * Build v4's main worker, from engine-main:v4: it reads a candidate's GitHub when GitHub hides
- * some of their items from our token.
- */
-export class EngineMainV4 extends EngineContainer {}
-
-/** Build v4's engine-media worker, from engine-media:v4, polling the media queue. */
-export class EngineMediaV4 extends EngineContainer {}
+/** Build 1.0.1's engine-media worker, from engine-media:1.0.1, with ffmpeg, polling the media queue. */
+export class EngineMedia_1_0_1 extends EngineContainer {}

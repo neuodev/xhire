@@ -44,9 +44,11 @@
 	//
 	// Names are derived by this Worker from the invoke request, so they must match. The
 	// WCI's Worker Deployment names are therefore "engine-main" and "engine-media":
-	//   application -> <deployment>-<build>       e.g. engine-main-v1, engine-media-v1
-	//   class       -> PascalCase of the same     e.g. EngineMainV1, EngineMediaV1
-	//   binding     -> UPPER_SNAKE of the same    e.g. ENGINE_MAIN_V1, ENGINE_MEDIA_V1
+	// The build is the engine's semver version (engine/package.json), its dots dashes in a name and
+	// underscores in an identifier:
+	//   application -> <deployment>-<build>                e.g. engine-main-1-0-1, engine-media-1-0-1
+	//   class       -> PascalCase, then the build          e.g. EngineMain_1_0_1, EngineMedia_1_0_1
+	//   binding     -> UPPER_SNAKE of the same             e.g. ENGINE_MAIN_1_0_1, ENGINE_MEDIA_1_0_1
 	//
 	// Images are immutable registry references, never Dockerfile paths: wrangler
 	// rebuilds a Dockerfile from the working tree on every deploy, which would make
@@ -54,52 +56,36 @@
 	// expects that build's artifact never to change.
 	//
 	// Releasing a new version:
-	//   1. add the build to engine/build.json (`latest`: v2)
+	//   1. bump engine/package.json's version by semver (engine/src/version.ts): 1.0.1 → 1.1.0
 	//   2. add its containers + bindings + a NEW migration tag below, for both deployments, and
 	//      rows in containerBindings (src/index.ts) and Env (src/types.ts)
-	//   3. pnpm scripts release     (builds and pushes v2's images, deploys this Worker, then
-	//                                registers both Temporal Worker Deployment Versions at v2 and
-	//                                makes them current; it stops if build.json's latest has no
+	//   3. pnpm scripts release     (builds and pushes 1.1.0's images, deploys this Worker, then
+	//                                registers both Temporal Worker Deployment Versions at 1.1.0
+	//                                and makes them current; it stops if the version has no
 	//                                container here)
-	//   4. once v1's pinned workflows drain, drop its entries here
+	//   4. once 1.0.1's pinned workflows drain, drop its entries here
 	//
 	// Do not run `wrangler containers images delete` for a build that still has pinned
 	// workflows: reverting to a deleted image errors.
 	"containers": [
-		// Build v3 (engine/build.json): its activities work on the main or the preview deployment's
-		// data. Its main worker is "basic" (1 GiB): Node plus the Temporal SDK's native core does
+		// Build 1.0.1 (engine/package.json): records an analysis's every request to a model, however
+		// many. Its main worker is "basic" (1 GiB): Node plus the Temporal SDK's native core does
 		// not fit reliably in "lite" (256 MiB); raise it only when an activity measurably needs
 		// more. Its engine-media worker, from its own image, the engine's with ffmpeg
 		// (engine/Dockerfile's engine-media stage), renders interviews' final videos, one activity
 		// at a time: "standard-1" (1/2 vCPU, 4 GiB, 8 GB disk) for the files an hour's call
 		// downloads. max_instances caps the workers, and so the renders, running at once.
 		{
-			"name": "engine-main-v3",
-			"class_name": "EngineMainV3",
-			"image": "registry.cloudflare.com/71ff617ac9880739917258ea4cde751b/engine-main:v3",
+			"name": "engine-main-1-0-1",
+			"class_name": "EngineMain_1_0_1",
+			"image": "registry.cloudflare.com/71ff617ac9880739917258ea4cde751b/engine-main:1.0.1",
 			"instance_type": "basic",
 			"max_instances": 10
 		},
 		{
-			"name": "engine-media-v3",
-			"class_name": "EngineMediaV3",
-			"image": "registry.cloudflare.com/71ff617ac9880739917258ea4cde751b/engine-media:v3",
-			"instance_type": "standard-1",
-			"max_instances": 10
-		},
-		// Build v4 (engine/build.json): reads a candidate's GitHub when GitHub hides some of their
-		// items from our token. The same instance types and caps as v3's, for the same reasons.
-		{
-			"name": "engine-main-v4",
-			"class_name": "EngineMainV4",
-			"image": "registry.cloudflare.com/71ff617ac9880739917258ea4cde751b/engine-main:v4",
-			"instance_type": "basic",
-			"max_instances": 10
-		},
-		{
-			"name": "engine-media-v4",
-			"class_name": "EngineMediaV4",
-			"image": "registry.cloudflare.com/71ff617ac9880739917258ea4cde751b/engine-media:v4",
+			"name": "engine-media-1-0-1",
+			"class_name": "EngineMedia_1_0_1",
+			"image": "registry.cloudflare.com/71ff617ac9880739917258ea4cde751b/engine-media:1.0.1",
 			"instance_type": "standard-1",
 			"max_instances": 10
 		},
@@ -134,20 +120,12 @@
 	"durable_objects": {
 		"bindings": [
 			{
-				"name": "ENGINE_MAIN_V3",
-				"class_name": "EngineMainV3"
+				"name": "ENGINE_MAIN_1_0_1",
+				"class_name": "EngineMain_1_0_1"
 			},
 			{
-				"name": "ENGINE_MEDIA_V3",
-				"class_name": "EngineMediaV3"
-			},
-			{
-				"name": "ENGINE_MAIN_V4",
-				"class_name": "EngineMainV4"
-			},
-			{
-				"name": "ENGINE_MEDIA_V4",
-				"class_name": "EngineMediaV4"
+				"name": "ENGINE_MEDIA_1_0_1",
+				"class_name": "EngineMedia_1_0_1"
 			},
 			{
 				"name": "EGRESS",
@@ -203,6 +181,13 @@
 			"tag": "v8",
 			"new_sqlite_classes": ["EngineMainV4", "EngineMediaV4"],
 			"deleted_classes": ["EngineMainV1", "EngineMediaV1", "EngineMainV2", "EngineMediaV2"]
+		},
+		// The engine on semver, from build 1.0.1: its own classes; and builds v3 and v4 gone, no
+		// workflow open on either.
+		{
+			"tag": "v9",
+			"new_sqlite_classes": ["EngineMain_1_0_1", "EngineMedia_1_0_1"],
+			"deleted_classes": ["EngineMainV3", "EngineMediaV3", "EngineMainV4", "EngineMediaV4"]
 		}
 	],
 
@@ -228,10 +213,8 @@
 			],
 			"durable_objects": {
 				"bindings": [
-					{ "name": "ENGINE_MAIN_V3", "class_name": "EngineMainV3" },
-					{ "name": "ENGINE_MEDIA_V3", "class_name": "EngineMediaV3" },
-					{ "name": "ENGINE_MAIN_V4", "class_name": "EngineMainV4" },
-					{ "name": "ENGINE_MEDIA_V4", "class_name": "EngineMediaV4" },
+					{ "name": "ENGINE_MAIN_1_0_1", "class_name": "EngineMain_1_0_1" },
+					{ "name": "ENGINE_MEDIA_1_0_1", "class_name": "EngineMedia_1_0_1" },
 					{ "name": "EGRESS", "class_name": "EgressContainer" },
 					{ "name": "VOICE_AGENTS", "class_name": "VoiceAgentContainer" },
 					{ "name": "VOICE_AGENT_POOL", "class_name": "VoiceAgentPool" }

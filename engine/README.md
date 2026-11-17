@@ -7,14 +7,13 @@ src/worker.ts          the engine worker: every workflow, and every activity but
 src/media.ts           the engine-media worker: the video activities, on a larger container
 src/runner.ts          connects to Temporal and runs a worker (Worker Versioning, PINNED)
 src/config.ts          the few environment settings: address, API key, TLS
-src/version.ts         the build ID, from build.json
+src/version.ts         the build ID: package.json's version, semver
 src/workflows/         deterministic orchestration (no I/O), bundled by webpack
 src/activities/        everything that talks to the world (LLMs, D1, R2, WAHA, LiveKit)
 scripts/bundle.ts      pre-bundles the workflows into dist/bundle.js at build time
 scripts/promote.ts     development only: makes the local build current (see below)
 scripts/plan.ts        development only: writes an assessment review's plan, to check by hand
 scripts/render.ts      development only: builds an interview's final video, to watch
-build.json             the build ID (`latest`) and the history of releases
 assets/video/          the logo, muted mic and camera-off slate drawn on a final video, as SVG
 Dockerfile             node:24-slim images for Cloudflare Containers, built from the repo root
 ```
@@ -59,14 +58,15 @@ downloads; no Docker needed.
 
 ## Release
 
-A release is an immutable pair of images (engine-main and engine-media) per build ID. Add the build
-to `build.json` (newest first, with what it changes for in-flight workflows) and point `latest`
-at it, then:
+A release is an immutable pair of images (engine-main and engine-media) per version: package.json's
+`version`, which is the build ID Temporal pins workflows to, and the images' tag. Bump it by semver,
+by what the release changes for runs pinned to the build before it (`src/version.ts`):
 
-```sh
-pnpm engine image:build
-pnpm engine image:push    # needs CLOUDFLARE_API_TOKEN, or `wrangler login`
+```
+major   workflow code a run started on the old build could not replay    1.0.1 → 2.0.0
+minor   something new, the old build's runs replaying as they were       1.0.1 → 1.1.0
+patch   a fix that leaves workflow code as it was, as an activity's      1.0.0 → 1.0.1
 ```
 
-and follow the rest of the procedure in `containers/wrangler.jsonc`. Bump the build ID whenever
-workflow code changes in a way that could break replay of a run started on the old build.
+Then give the version its containers in `containers/wrangler.jsonc` (the procedure is there) and
+run `pnpm scripts release`, which builds and pushes the images the registry lacks.

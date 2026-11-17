@@ -22,12 +22,12 @@ describe("invokeRequestSchema", () => {
 		const parsed = invokeRequestSchema.parse({
 			namespace: "xhire",
 			deployment: "engine-main",
-			build_id: "v3",
+			build_id: "1.0.1",
 		});
 		expect(parsed).toEqual({
 			namespace: "xhire",
 			deployment: "engine-main",
-			buildId: "v3",
+			buildId: "1.0.1",
 			poolSize: 1,
 			validate: false,
 		});
@@ -37,7 +37,7 @@ describe("invokeRequestSchema", () => {
 		const parsed = invokeRequestSchema.parse({
 			namespace: "xhire",
 			deployment: "engine-media",
-			build_id: "v3",
+			build_id: "1.0.1",
 			pool_size: MAX_POOL_SIZE,
 			validate: true,
 		});
@@ -46,7 +46,7 @@ describe("invokeRequestSchema", () => {
 	});
 
 	it("refuses a pool of none, one past the largest, or a fraction of one", () => {
-		const body = { namespace: "xhire", deployment: "engine-main", build_id: "v3" };
+		const body = { namespace: "xhire", deployment: "engine-main", build_id: "1.0.1" };
 		const sizes = [0, MAX_POOL_SIZE + 1, 1.5];
 		const results = sizes.map((size) =>
 			invokeRequestSchema.safeParse({ ...body, pool_size: size }),
@@ -55,7 +55,7 @@ describe("invokeRequestSchema", () => {
 	});
 
 	it("refuses an empty namespace, deployment or build", () => {
-		const body = { namespace: "xhire", deployment: "engine-main", build_id: "v3" };
+		const body = { namespace: "xhire", deployment: "engine-main", build_id: "1.0.1" };
 		const emptied = ["namespace", "deployment", "build_id"].map((key) => ({ ...body, [key]: "" }));
 		const results = emptied.map((invalid) => invokeRequestSchema.safeParse(invalid));
 		expect(results.map((result) => result.success)).toEqual([false, false, false]);
