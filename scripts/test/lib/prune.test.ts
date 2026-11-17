@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { type Inventory, listEngineBuilds, planPrune } from "@/lib/prune";
+import { type Inventory, listEngineBuilds, listImagesToDelete, planPrune } from "@/lib/prune";
 
 /**
  * The inventory of a fresh release: v3 latest and in containers/wrangler.jsonc, v2 in production,
@@ -109,6 +109,25 @@ describe("planPrune: the engine's builds", () => {
 				{ name: "engine-media", tag: "v1" },
 			],
 		});
+	});
+});
+
+describe("listImagesToDelete", () => {
+	it("lists every image of the plan's delete-images steps, the engine's first", () => {
+		expect(listImagesToDelete(planPrune(INVENTORY))).toEqual([
+			{ name: "engine-main", tag: "v1" },
+			{ name: "engine-media", tag: "v1" },
+			{ name: "agents", tag: "0.9.0" },
+		]);
+	});
+
+	it("lists none when every step keeps or removes from the code", () => {
+		const inventory = withStatuses({ ...INVENTORY.statusByVersion, "engine-main:v1": "draining" });
+		const plan = planPrune({
+			...inventory,
+			images: { ...inventory.images, registry: [] },
+		});
+		expect(listImagesToDelete(plan)).toEqual([]);
 	});
 });
 
