@@ -66,45 +66,13 @@
 	// Do not run `wrangler containers images delete` for a build that still has pinned
 	// workflows: reverting to a deleted image errors.
 	"containers": [
-		{
-			"name": "engine-main-v1",
-			"class_name": "EngineMainV1",
-			"image": "registry.cloudflare.com/71ff617ac9880739917258ea4cde751b/engine-main:v1",
-			// "basic" (1 GiB): Node plus the Temporal SDK's native core does not fit
-			// reliably in "lite" (256 MiB). Raise it only when an activity measurably needs
-			// more.
-			"instance_type": "basic",
-			"max_instances": 10
-		},
-		// The engine-media worker, from its own image, the engine's with ffmpeg (engine/Dockerfile's
-		// engine-media stage): it renders interviews' final videos, one activity at a time.
-		// "standard-1" (1/2 vCPU, 4 GiB, 8 GB disk) for the files an hour's call downloads.
-		// max_instances caps the renders running at once.
-		{
-			"name": "engine-media-v1",
-			"class_name": "EngineMediaV1",
-			"image": "registry.cloudflare.com/71ff617ac9880739917258ea4cde751b/engine-media:v1",
-			"instance_type": "standard-1",
-			"max_instances": 10
-		},
-		// Build v2 (engine/build.json): its video activities go to the media task queue. The same
-		// instance types and caps as v1's, for the same reasons.
-		{
-			"name": "engine-main-v2",
-			"class_name": "EngineMainV2",
-			"image": "registry.cloudflare.com/71ff617ac9880739917258ea4cde751b/engine-main:v2",
-			"instance_type": "basic",
-			"max_instances": 10
-		},
-		{
-			"name": "engine-media-v2",
-			"class_name": "EngineMediaV2",
-			"image": "registry.cloudflare.com/71ff617ac9880739917258ea4cde751b/engine-media:v2",
-			"instance_type": "standard-1",
-			"max_instances": 10
-		},
 		// Build v3 (engine/build.json): its activities work on the main or the preview deployment's
-		// data. The same instance types and caps as v2's, for the same reasons.
+		// data. Its main worker is "basic" (1 GiB): Node plus the Temporal SDK's native core does
+		// not fit reliably in "lite" (256 MiB); raise it only when an activity measurably needs
+		// more. Its engine-media worker, from its own image, the engine's with ffmpeg
+		// (engine/Dockerfile's engine-media stage), renders interviews' final videos, one activity
+		// at a time: "standard-1" (1/2 vCPU, 4 GiB, 8 GB disk) for the files an hour's call
+		// downloads. max_instances caps the workers, and so the renders, running at once.
 		{
 			"name": "engine-main-v3",
 			"class_name": "EngineMainV3",
@@ -116,6 +84,22 @@
 			"name": "engine-media-v3",
 			"class_name": "EngineMediaV3",
 			"image": "registry.cloudflare.com/71ff617ac9880739917258ea4cde751b/engine-media:v3",
+			"instance_type": "standard-1",
+			"max_instances": 10
+		},
+		// Build v4 (engine/build.json): reads a candidate's GitHub when GitHub hides some of their
+		// items from our token. The same instance types and caps as v3's, for the same reasons.
+		{
+			"name": "engine-main-v4",
+			"class_name": "EngineMainV4",
+			"image": "registry.cloudflare.com/71ff617ac9880739917258ea4cde751b/engine-main:v4",
+			"instance_type": "basic",
+			"max_instances": 10
+		},
+		{
+			"name": "engine-media-v4",
+			"class_name": "EngineMediaV4",
+			"image": "registry.cloudflare.com/71ff617ac9880739917258ea4cde751b/engine-media:v4",
 			"instance_type": "standard-1",
 			"max_instances": 10
 		},
@@ -150,28 +134,20 @@
 	"durable_objects": {
 		"bindings": [
 			{
-				"name": "ENGINE_MAIN_V1",
-				"class_name": "EngineMainV1"
-			},
-			{
-				"name": "ENGINE_MEDIA_V1",
-				"class_name": "EngineMediaV1"
-			},
-			{
-				"name": "ENGINE_MAIN_V2",
-				"class_name": "EngineMainV2"
-			},
-			{
-				"name": "ENGINE_MEDIA_V2",
-				"class_name": "EngineMediaV2"
-			},
-			{
 				"name": "ENGINE_MAIN_V3",
 				"class_name": "EngineMainV3"
 			},
 			{
 				"name": "ENGINE_MEDIA_V3",
 				"class_name": "EngineMediaV3"
+			},
+			{
+				"name": "ENGINE_MAIN_V4",
+				"class_name": "EngineMainV4"
+			},
+			{
+				"name": "ENGINE_MEDIA_V4",
+				"class_name": "EngineMediaV4"
 			},
 			{
 				"name": "EGRESS",
@@ -220,6 +196,13 @@
 		{
 			"tag": "v7",
 			"new_sqlite_classes": ["EngineMainV3", "EngineMediaV3"]
+		},
+		// The engine's build v4: its own classes; and builds v1 and v2 gone, their pinned
+		// workflows drained (`pnpm scripts prune:images`).
+		{
+			"tag": "v8",
+			"new_sqlite_classes": ["EngineMainV4", "EngineMediaV4"],
+			"deleted_classes": ["EngineMainV1", "EngineMediaV1", "EngineMainV2", "EngineMediaV2"]
 		}
 	],
 
@@ -245,12 +228,10 @@
 			],
 			"durable_objects": {
 				"bindings": [
-					{ "name": "ENGINE_MAIN_V1", "class_name": "EngineMainV1" },
-					{ "name": "ENGINE_MEDIA_V1", "class_name": "EngineMediaV1" },
-					{ "name": "ENGINE_MAIN_V2", "class_name": "EngineMainV2" },
-					{ "name": "ENGINE_MEDIA_V2", "class_name": "EngineMediaV2" },
 					{ "name": "ENGINE_MAIN_V3", "class_name": "EngineMainV3" },
 					{ "name": "ENGINE_MEDIA_V3", "class_name": "EngineMediaV3" },
+					{ "name": "ENGINE_MAIN_V4", "class_name": "EngineMainV4" },
+					{ "name": "ENGINE_MEDIA_V4", "class_name": "EngineMediaV4" },
 					{ "name": "EGRESS", "class_name": "EgressContainer" },
 					{ "name": "VOICE_AGENTS", "class_name": "VoiceAgentContainer" },
 					{ "name": "VOICE_AGENT_POOL", "class_name": "VoiceAgentPool" }

@@ -34,20 +34,16 @@ export interface Env {
 
 	/**
 	 * One binding per live Worker Deployment Version, named UPPER_SNAKE of
-	 * <deployment>-<build>: engine-main and v1 → ENGINE_MAIN_V1. Adding a version means adding it
+	 * <deployment>-<build>: engine-main and v3 → ENGINE_MAIN_V3. Adding a version means adding it
 	 * here, in wrangler.jsonc, and in the containerBindings map.
 	 */
-	ENGINE_MAIN_V1: DurableObjectNamespace<EngineContainer>;
-	/** The engine-media worker's version of the same build. */
-	ENGINE_MEDIA_V1: DurableObjectNamespace<EngineContainer>;
-	/** Build v2's main worker. */
-	ENGINE_MAIN_V2: DurableObjectNamespace<EngineContainer>;
-	/** Build v2's engine-media worker. */
-	ENGINE_MEDIA_V2: DurableObjectNamespace<EngineContainer>;
-	/** Build v3's main worker. */
 	ENGINE_MAIN_V3: DurableObjectNamespace<EngineContainer>;
 	/** Build v3's engine-media worker. */
 	ENGINE_MEDIA_V3: DurableObjectNamespace<EngineContainer>;
+	/** Build v4's main worker. */
+	ENGINE_MAIN_V4: DurableObjectNamespace<EngineContainer>;
+	/** Build v4's engine-media worker. */
+	ENGINE_MEDIA_V4: DurableObjectNamespace<EngineContainer>;
 
 	/** What our LiveKit agent presents to POST /egress, so neither caller can act as the other. */
 	EGRESS_TOKEN: string;

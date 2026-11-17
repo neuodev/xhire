@@ -211,6 +211,20 @@ export function listEngineBuilds(images: ImageSources): string[] {
 	return listTags(images, ENGINE_DEPLOYMENTS).sort();
 }
 
+/**
+ * The images the plan deletes from the registry: every image of its delete-images steps, engine
+ * builds' first, then the voice agent's:
+ *   v1 delete-images [engine-main:v1, engine-media:v1], v3 keep, agents 1.0.0 delete-images
+ *   → [engine-main:v1, engine-media:v1, agents:1.0.0]
+ */
+export function listImagesToDelete(plan: PrunePlan): Image[] {
+	return pipe(
+		[...plan.engine, ...plan.agents],
+		filter((step) => step.action === "delete-images"),
+		flatMap((step) => step.images),
+	);
+}
+
 /** What to do with every engine build and voice agent tag known anywhere, in tag order. */
 export function planPrune(inventory: Inventory): PrunePlan {
 	return {

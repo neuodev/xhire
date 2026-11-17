@@ -11,8 +11,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import worker from "@/index";
 
-/** The compute provider's request for a worker of the engine's build v1. */
-const INVOKE = { namespace: "xhire", deployment: "engine-main", build_id: "v1" };
+/** The compute provider's request for a worker of the engine's build v3. */
+const INVOKE = { namespace: "xhire", deployment: "engine-main", build_id: "v3" };
 
 /** That request's body, as the provider sends it. */
 const INVOKE_BODY = JSON.stringify(INVOKE);
@@ -94,45 +94,32 @@ describe("the compute provider's request", () => {
 		const request = buildRequest({ path: "/", token: env.WORKER_CONTROLLER_TOKEN, body });
 		const response = await worker.fetch(request, env);
 		expect(response.status).toBe(204);
-		expect(readContainerByName(env.ENGINE_MAIN_V1, FIRST_INSTANCE).starts).toEqual([]);
+		expect(readContainerByName(env.ENGINE_MAIN_V3, FIRST_INSTANCE).starts).toEqual([]);
 	});
 
 	it("answers 202 once it has started a worker of the build's deployment", async () => {
 		const token = env.WORKER_CONTROLLER_TOKEN;
 		const engine = await worker.fetch(buildRequest({ path: "/", token, body: INVOKE_BODY }), env);
 		expect(engine.status).toBe(202);
-		expect(readContainerByName(env.ENGINE_MAIN_V1, FIRST_INSTANCE).status).toBe("running");
+		expect(readContainerByName(env.ENGINE_MAIN_V3, FIRST_INSTANCE).status).toBe("running");
 
 		const body = JSON.stringify({ ...INVOKE, deployment: "engine-media" });
 		const media = await worker.fetch(buildRequest({ path: "/", token, body }), env);
 		expect(media.status).toBe(202);
-		expect(readContainerByName(env.ENGINE_MEDIA_V1, FIRST_INSTANCE).status).toBe("running");
-	});
-
-	it("answers 202 for build v2 too, starting its own classes' workers", async () => {
-		const token = env.WORKER_CONTROLLER_TOKEN;
-		const bodies = ["engine-main", "engine-media"].map((deployment) =>
-			JSON.stringify({ ...INVOKE, deployment, build_id: "v2" }),
-		);
-		const responses = await Promise.all(
-			bodies.map((body) => worker.fetch(buildRequest({ path: "/", token, body }), env)),
-		);
-		expect(responses.map((response) => response.status)).toEqual([202, 202]);
-		expect(readContainerByName(env.ENGINE_MAIN_V2, FIRST_INSTANCE).status).toBe("running");
-		expect(readContainerByName(env.ENGINE_MEDIA_V2, FIRST_INSTANCE).status).toBe("running");
-	});
-
-	it("answers 202 for build v3 too, starting its own classes' workers", async () => {
-		const token = env.WORKER_CONTROLLER_TOKEN;
-		const bodies = ["engine-main", "engine-media"].map((deployment) =>
-			JSON.stringify({ ...INVOKE, deployment, build_id: "v3" }),
-		);
-		const responses = await Promise.all(
-			bodies.map((body) => worker.fetch(buildRequest({ path: "/", token, body }), env)),
-		);
-		expect(responses.map((response) => response.status)).toEqual([202, 202]);
-		expect(readContainerByName(env.ENGINE_MAIN_V3, FIRST_INSTANCE).status).toBe("running");
 		expect(readContainerByName(env.ENGINE_MEDIA_V3, FIRST_INSTANCE).status).toBe("running");
+	});
+
+	it("answers 202 for build v4 too, starting its own classes' workers", async () => {
+		const token = env.WORKER_CONTROLLER_TOKEN;
+		const bodies = ["engine-main", "engine-media"].map((deployment) =>
+			JSON.stringify({ ...INVOKE, deployment, build_id: "v4" }),
+		);
+		const responses = await Promise.all(
+			bodies.map((body) => worker.fetch(buildRequest({ path: "/", token, body }), env)),
+		);
+		expect(responses.map((response) => response.status)).toEqual([202, 202]);
+		expect(readContainerByName(env.ENGINE_MAIN_V4, FIRST_INSTANCE).status).toBe("running");
+		expect(readContainerByName(env.ENGINE_MEDIA_V4, FIRST_INSTANCE).status).toBe("running");
 	});
 
 	it("fails when the worker's container would not start", async () => {

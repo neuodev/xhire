@@ -1,6 +1,11 @@
 {
-	"latest": "v3",
+	"latest": "v4",
 	"builds": [
+		{
+			"date": "2026-11-17",
+			"desc": "readGithubProfile reads a candidate's GitHub when GitHub hides some of their items from our token (FORBIDDEN, as an organisation that forbids long-lived tokens), rather than failing the application, and a failure says each of GitHub's messages once. Workflow code is unchanged: a run started on v3 replays on v3 as before.",
+			"buildId": "v4"
+		},
 		{
 			"date": "2026-11-16",
 			"desc": "Activities work on the main or the preview deployment's database and bucket, as their workflow's id says (main:… or preview:…). A run started on v2 stays pinned to v2, which knows only main.",

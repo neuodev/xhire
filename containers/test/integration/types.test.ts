@@ -14,8 +14,8 @@ import { describe, expect, it } from "vitest";
 /** The largest pool the compute provider may ask for. */
 const MAX_POOL_SIZE = 64;
 
-/** The compute provider's request for a worker of the engine's build v1, without its options. */
-const INVOKE = { namespace: "xhire", deployment: "engine-main", build_id: "v1" };
+/** The compute provider's request for a worker of the engine's build v3, without its options. */
+const INVOKE = { namespace: "xhire", deployment: "engine-main", build_id: "v3" };
 
 /** Sends the compute provider's request for `body`, with its token. */
 function invoke(body: Record<string, unknown>): Promise<Response> {
@@ -25,7 +25,7 @@ function invoke(body: Record<string, unknown>): Promise<Response> {
 
 /** The Durable Object ids of every engine-main-v1 worker in a pool of `size`: instance-0 … */
 function listPoolIds(size: number): string[] {
-	return times(size, (index) => env.ENGINE_MAIN_V1.idFromName(`instance-${index}`).toString());
+	return times(size, (index) => env.ENGINE_MAIN_V3.idFromName(`instance-${index}`).toString());
 }
 
 describe("the compute provider's body", () => {

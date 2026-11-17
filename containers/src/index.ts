@@ -6,12 +6,10 @@ import { type Env, invokeRequestSchema, wakeEgressSchema } from "@/types";
 
 export {
 	EngineContainer,
-	EngineMainV1,
-	EngineMainV2,
 	EngineMainV3,
-	EngineMediaV1,
-	EngineMediaV2,
+	EngineMainV4,
 	EngineMediaV3,
+	EngineMediaV4,
 } from "@/container";
 export { EgressContainer } from "@/egress";
 export { VoiceAgentContainer } from "@/voice/container";
@@ -27,12 +25,10 @@ const EGRESS_PATH = "/egress";
  * means adding a row here alongside wrangler.jsonc and Env.
  */
 const containerBindings = new Map<string, (env: Env) => DurableObjectNamespace<EngineContainer>>([
-	["ENGINE_MAIN_V1", (env) => env.ENGINE_MAIN_V1],
-	["ENGINE_MEDIA_V1", (env) => env.ENGINE_MEDIA_V1],
-	["ENGINE_MAIN_V2", (env) => env.ENGINE_MAIN_V2],
-	["ENGINE_MEDIA_V2", (env) => env.ENGINE_MEDIA_V2],
 	["ENGINE_MAIN_V3", (env) => env.ENGINE_MAIN_V3],
 	["ENGINE_MEDIA_V3", (env) => env.ENGINE_MEDIA_V3],
+	["ENGINE_MAIN_V4", (env) => env.ENGINE_MAIN_V4],
+	["ENGINE_MEDIA_V4", (env) => env.ENGINE_MEDIA_V4],
 ]);
 
 /**
