@@ -10,6 +10,8 @@
 	// Must not exceed the installed workerd runtime's date.
 	"compatibility_date": "2026-09-11",
 	"observability": { "enabled": true },
+	// No source maps sent with the Worker: wrangler sends them unless told not to (since 4.164).
+	"upload_source_maps": false,
 
 	// Where production reaches this Worker (@xhire/common's hosts.ts, `containers`): our agent wakes
 	// Egress on it. A custom domain, so Cloudflare makes its DNS record and certificate itself.
