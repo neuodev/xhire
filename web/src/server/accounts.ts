@@ -6,7 +6,6 @@ import {
 	ApplicationIdSchema,
 	asUserId,
 	cached,
-	isDev,
 	JobIdSchema,
 	type OrgId,
 	type RetryPolicy,
@@ -18,17 +17,26 @@ import { models } from "@xhire/db/worker";
 import { z } from "zod";
 
 import { requireCandidate } from "@/auth/candidate";
+import { isAllowedOnPreview, requireDevTools } from "@/auth/preview";
 import { firstOrganization, requireRecruiter } from "@/auth/recruiter";
+import { PREVIEW_EMAILS } from "@/deployment/allowlist";
+import { readCurrentDeployment } from "@/deployment/current";
 
 /**
- * Development only: the command palette's "Sign in as …" commands (components/dev/commands.tsx),
- * which switch between the Clerk development instance's accounts, a recruiter and a candidate
- * say, without typing an email and its code each time; and the two sides of an application
- * switching to each other on it (components/dev/side.tsx): the recruiter's applicant page's
- * "View the application as the candidate", the candidate's application page's "View the
- * application as the recruiter". A server action is an endpoint
- * anyone can call, so each one refuses outside `next dev`: a production build never hands out a
- * way into someone else's account.
+ * The development tools' account switching (auth/preview.ts): the command palette's "Sign in as …"
+ * commands (components/dev/commands.tsx), which switch between accounts, a recruiter and a
+ * candidate say, without typing an email and its code each time; and the two sides of an
+ * application switching to each other on it (components/dev/side.tsx): the recruiter's applicant
+ * page's "View the application as the candidate", the candidate's application page's "View the
+ * application as the recruiter".
+ *
+ * A server action is an endpoint anyone can call, so each one throws outside the development
+ * tools' reach (requireDevTools). Preview shares production's Clerk, so there every sign-in token
+ * is for an account on its allowlist alone (signInToken): nobody on preview gets a way into a
+ * customer's account.
+ *   next dev                      → any account of the development instance
+ *   preview, an allowlisted user  → the allowlisted accounts only
+ *   xhire.net                     → throws
  */
 
 /** The most accounts the palette lists, the most recently signed in first. */
@@ -73,38 +81,53 @@ export type Account = {
 };
 
 /**
- * Every account, read from Clerk (readAccounts) and kept in the dev server's memory for ten
- * minutes (cached), so opening the palette again asks Clerk nothing: an account made since shows
- * up within ten minutes, or at once once `next dev` restarts. The palette opening twice at once
- * asks Clerk once; a read that fails is not kept, so the next opening asks again.
+ * The accounts the palette lists, read from Clerk (readAccounts) and cached in the server's
+ * memory for ten minutes, so opening the palette again asks Clerk nothing: an account made since
+ * shows up within ten minutes, or at once once the server restarts. The palette opening twice at
+ * once asks Clerk once; a read that fails is not cached, so the next opening asks again.
+ *   cachedAccounts         the development instance's most recently signed in (`next dev`)
+ *   cachedPreviewAccounts  the accounts with an email on preview's allowlist
  */
-const keptAccounts = cached(readAccounts, "10m");
+const cachedAccounts = cached(() => readAccounts({ orderBy: "-last_sign_in_at" }), "10m");
+const cachedPreviewAccounts = cached(
+	() => readAccounts({ emailAddress: [...PREVIEW_EMAILS] }),
+	"10m",
+);
 
 /**
- * The development instance's accounts, the most recently signed in first, without the one signed
- * in now, which there is no switching to:
- *   signed in as galal@example.com  → [Omar Adel <omar@example.com>, hesham@example.com]
- *   signed out                      → every account, galal@example.com included
+ * The accounts to switch to, the most recently signed in first, without the one signed in now,
+ * which there is no switching to; on preview, the allowlisted ones alone:
+ *   next dev, signed in as galal@example.com  → [Omar Adel <omar@example.com>, hesham@example.com]
+ *   next dev, signed out                      → every account, galal@example.com included
+ *   preview, signed in as me@ahmedghait.com   → [me@ahmedibrahim.dev, galalqassas0@gmail.com]
  */
 export async function listAccounts(): Promise<Account[]> {
-	if (!isDev()) throw new Error("Switching accounts is for development only");
-	const { userId } = await auth();
-	const accounts = await keptAccounts();
-	return accounts.filter((account) => account.id !== userId);
+	await requireDevTools();
+	const session = await auth();
+	const accounts = await readSwitchableAccounts();
+	return accounts.filter((account) => account.id !== session.userId);
+}
+
+/** The accounts this deployment may switch to: preview's allowlisted ones, or the development instance's. */
+function readSwitchableAccounts(): Promise<Account[]> {
+	if (readCurrentDeployment() === "preview") return cachedPreviewAccounts();
+	return cachedAccounts();
 }
 
 /**
- * Every account, read from Clerk: two requests, the accounts and every organization membership of
- * the instance, rather than one per account, which soon ran into Clerk's limit; each tried again
- * when refused (CLERK_RETRY).
+ * Accounts, read from Clerk, up to MAX_ACCOUNTS of those `query` names: two requests, the accounts
+ * and every organization membership of the instance, rather than one per account, which soon ran
+ * into Clerk's limit; each tried again when Clerk answers with an error (CLERK_RETRY).
+ *   { orderBy: "-last_sign_in_at" }            → the 20 most recently signed in
+ *   { emailAddress: ["me@ahmedghait.com", …] } → the accounts with those emails
  */
-async function readAccounts(): Promise<Account[]> {
+async function readAccounts(query: {
+	orderBy?: "-last_sign_in_at";
+	emailAddress?: string[];
+}): Promise<Account[]> {
 	const clerk = await clerkClient();
 	const [users, memberships] = await Promise.all([
-		safe(
-			() => clerk.users.getUserList({ limit: MAX_ACCOUNTS, orderBy: "-last_sign_in_at" }),
-			CLERK_RETRY,
-		).unwrap(),
+		safe(() => clerk.users.getUserList({ ...query, limit: MAX_ACCOUNTS }), CLERK_RETRY).unwrap(),
 		safe(
 			() => clerk.organizations.getInstanceOrganizationMembershipList({ limit: MAX_MEMBERSHIPS }),
 			CLERK_RETRY,
@@ -173,7 +196,7 @@ function emailOf(user: User): string {
  *   /sign-in?__clerk_ticket=eyJhbGciOi…
  */
 export async function signInUrl(accountId: string): Promise<string> {
-	if (!isDev()) throw new Error("Switching accounts is for development only");
+	await requireDevTools();
 	const userId = asUserId(accountId);
 
 	const orgId = await firstOrganization(userId);
@@ -198,7 +221,7 @@ const ApplicationSchema = z.strictObject({
 export async function candidateSignInUrl(
 	application: z.input<typeof ApplicationSchema>,
 ): Promise<string> {
-	if (!isDev()) throw new Error("Switching accounts is for development only");
+	await requireDevTools();
 	const { jobId, applicationId } = ApplicationSchema.parse(application);
 	const { orgId } = await requireRecruiter();
 	const applicant = await models.applications.viewForOrg({ orgId, jobId, id: applicationId });
@@ -219,7 +242,7 @@ export async function candidateSignInUrl(
  *   /sign-in?__clerk_ticket=eyJhbGciOi…&redirect_url=%2Fr%2Fjobs%2F4e2a…%2Fapplicants%2F7b1c…
  */
 export async function recruiterSignInUrl(applicationId: ApplicationId): Promise<string> {
-	if (!isDev()) throw new Error("Switching accounts is for development only");
+	await requireDevTools();
 	const id = ApplicationIdSchema.parse(applicationId);
 	const { userId } = await requireCandidate();
 	const application = await models.applications.view(userId, id);
@@ -236,12 +259,27 @@ export async function recruiterSignInUrl(applicationId: ApplicationId): Promise<
 
 /**
  * A single-use token signing the user in, for a minute (TICKET_SECONDS); with `orgId`, their
- * session starts in that organization.
+ * session starts in that organization. On preview, only for an account on its allowlist
+ * (requireSwitchableAccount), as its Clerk is production's.
  */
 async function signInToken(ticket: { userId: UserId; orgId?: OrgId }): Promise<string> {
-	const { token } = await (await clerkClient()).signInTokens.createSignInToken({
+	await requireSwitchableAccount(ticket.userId);
+	const clerk = await clerkClient();
+	const signIn = await clerk.signInTokens.createSignInToken({
 		...ticket,
 		expiresInSeconds: TICKET_SECONDS,
 	});
-	return token;
+	return signIn.token;
+}
+
+/**
+ * Throws for an account this deployment may not switch to: on preview, one not on its allowlist;
+ * under `next dev`, any account may be switched to.
+ *   preview, me@ahmedibrahim.dev  → passes
+ *   preview, a customer's account → throws
+ */
+async function requireSwitchableAccount(userId: UserId): Promise<void> {
+	if (readCurrentDeployment() !== "preview") return;
+	const allowed = await isAllowedOnPreview(userId);
+	if (!allowed) throw new Error("On preview, only accounts on its allowlist can be switched to");
 }

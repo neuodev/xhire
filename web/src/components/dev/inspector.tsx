@@ -2,7 +2,7 @@
 
 import { Dialog } from "@base-ui/react/dialog";
 import { Menu } from "@base-ui/react/menu";
-import { isDev, STAGES, safe } from "@xhire/common";
+import { STAGES, safe } from "@xhire/common";
 import { cx } from "class-variance-authority";
 import { Check, ChevronDown, Copy, CopyCheck, Download, RefreshCw, X } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -14,7 +14,7 @@ import { Button } from "@/components/common/button";
 import { dialogBackdrop } from "@/components/common/dialog";
 import { fittedPopup, menuItem, menuList } from "@/components/common/select";
 import { Skeleton } from "@/components/common/skeleton";
-import { useCommand } from "@/components/dev/commands";
+import { useCommand, useDevTools } from "@/components/dev/commands";
 import { entryLabel } from "@/components/dev/entries";
 import { type Fold, FoldAll, Json, useFold } from "@/components/dev/json";
 import { UsageCosts } from "@/components/dev/usage";
@@ -101,7 +101,8 @@ export type Loaded<T> =
 
 /** The inspector, on every page of an application (its layouts mount it once). */
 export function Inspector({ target }: { target: Target }) {
-	if (!isDev()) return null;
+	const devTools = useDevTools();
+	if (!devTools) return null;
 	return <Panel target={target} />;
 }
 

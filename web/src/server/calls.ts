@@ -6,7 +6,6 @@ import {
 	DEFAULT_SETUP,
 	INTERVIEW_KINDS,
 	type InterviewKind,
-	isDev,
 	type Locale,
 	newTransactionId,
 	type UserId,
@@ -20,6 +19,7 @@ import { z } from "zod";
 
 import { requireApplication } from "@/auth/candidate";
 import { readIdentity } from "@/auth/identity";
+import { hasDevTools } from "@/auth/preview";
 import { readCurrentDeployment } from "@/deployment/current";
 import { agentConnection, type Connection, readCallRoom } from "@/server/livekit";
 import { assignVoiceAgent } from "@/server/voice";
@@ -38,13 +38,16 @@ const CALL_LOCALE: Locale = "ar";
 
 /**
  * What the call talks through. These are public endpoints and the choice comes from the browser,
- * so only development may make one: outside it, whatever is sent, a call runs on DEFAULT_SETUP, and
- * nobody can pick a costlier model for theirs.
- *   development, { kind: "live" }  → { kind: "live" }
- *   production,  { kind: "live" }  → the default
+ * so only the development tools' reach may make one (`next dev`, or an allowlisted account on
+ * preview: auth/preview.ts): outside it, whatever is sent, a call runs on DEFAULT_SETUP, and nobody
+ * can pick a costlier model for theirs.
+ *   next dev,                        { kind: "live" } → { kind: "live" }
+ *   preview, me@ahmedghait.com       { kind: "live" } → { kind: "live" }
+ *   xhire.net, anyone                { kind: "live" } → the default
  */
-function chooseVoiceSetup(voice: unknown): VoiceSetup {
-	if (!isDev()) return DEFAULT_SETUP;
+async function chooseVoiceSetup(voice: unknown): Promise<VoiceSetup> {
+	const devTools = await hasDevTools();
+	if (!devTools) return DEFAULT_SETUP;
 	return VoiceSetupSchema.parse(voice);
 }
 
@@ -83,7 +86,7 @@ export async function connectScreening(
 		applicationId: ApplicationIdSchema.parse(applicationId),
 		interviewId: interview.id,
 		locale: CALL_LOCALE,
-		voice: chooseVoiceSetup(voice),
+		voice: await chooseVoiceSetup(voice),
 		container: await assignVoiceAgent(readCallRoom(interview.id)),
 		candidate: await readCandidate(userId),
 	});
@@ -106,7 +109,7 @@ export async function connectTechnical(
 		applicationId: ApplicationIdSchema.parse(applicationId),
 		interviewId: interview.id,
 		locale: CALL_LOCALE,
-		voice: chooseVoiceSetup(voice),
+		voice: await chooseVoiceSetup(voice),
 		container: await assignVoiceAgent(readCallRoom(interview.id)),
 		candidate: await readCandidate(userId),
 	});

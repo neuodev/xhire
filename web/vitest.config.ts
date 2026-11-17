@@ -1,5 +1,28 @@
 import path from "node:path";
+import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
+
+/** The image files a component imports, which Next hands it as StaticImageData. */
+const IMAGE_FILE = /\.(svg|png|jpe?g|webp)$/;
+
+/**
+ * An image import as Next makes it, StaticImageData's `{ src }`, rather than the URL string Vite
+ * makes it, so a component reads `image.src` in tests as it does in the app; `src` is the file's
+ * path from web's root:
+ *   import easy from "@/components/common/bars/easy.svg"
+ *   → { src: "/src/components/common/bars/easy.svg" }
+ */
+function importImagesAsNext(): Plugin {
+	return {
+		name: "import-images-as-next",
+		enforce: "pre",
+		load(id) {
+			if (!IMAGE_FILE.test(id)) return null;
+			const src = `/${path.relative(import.meta.dirname, id)}`;
+			return `export default ${JSON.stringify({ src })};`;
+		},
+	};
+}
 
 /**
  * web's unit tests, in Node: the code that runs without Cloudflare's bindings (the blog's MDX,
@@ -9,6 +32,7 @@ import { defineConfig } from "vitest/config";
  * needing the bindings are not tested here.
  */
 export default defineConfig({
+	plugins: [importImagesAsNext()],
 	resolve: {
 		alias: {
 			"@test": path.join(import.meta.dirname, "test"),

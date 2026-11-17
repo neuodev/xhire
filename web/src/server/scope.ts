@@ -10,7 +10,6 @@ import {
 	ApplicationIdSchema,
 	asOrgId,
 	asUserId,
-	isDev,
 	type JobId,
 	JobIdSchema,
 } from "@xhire/common";
@@ -18,6 +17,7 @@ import { models } from "@xhire/db/worker";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 
+import { requireDevTools } from "@/auth/preview";
 import { requireRecruiter } from "@/auth/recruiter";
 
 /**
@@ -90,7 +90,8 @@ type DevApplication = {
 };
 
 /**
- * The application a development tool acts on, once it is checked: development only, and from the
+ * The application a development tool acts on, once it is checked: the development tools' reach
+ * only (`next dev`, or an allowlisted account on preview: auth/preview.ts), and from the
  * recruiter's side an application to a job of their organization, from the candidate's their own
  * application; with the applicant as that page reads them. The target is read alone (pickTargetFields),
  * without what an action takes beside it.
@@ -101,8 +102,8 @@ type DevApplication = {
  * this for every file it shows. D1 then checks the application is theirs.
  */
 export async function requireDevApplication(target: DevTarget): Promise<DevApplication> {
-	/** Refused outside `next dev` before anything is read: a server action is a public endpoint. */
-	if (!isDev()) throw new Error("This is for development only");
+	/** Thrown outside the development tools' reach before anything is read: a server action is a public endpoint. */
+	await requireDevTools();
 	/** The target's own fields parsed: an id of the wrong shape throws here. */
 	const parsed = DevTargetSchema.parse(pickTargetFields(target));
 	/** Checked as the page that sent it checks it: one's own application, or the organization's. */

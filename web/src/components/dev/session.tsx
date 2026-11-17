@@ -1,7 +1,7 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { isDev, type SessionId } from "@xhire/common";
+import type { SessionId } from "@xhire/common";
 import { X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -10,7 +10,7 @@ import { z } from "zod";
 import { Button } from "@/components/common/button";
 import { dialogBackdrop } from "@/components/common/dialog";
 import { Tooltip } from "@/components/common/tooltip";
-import { useCommand } from "@/components/dev/commands";
+import { useCommand, useDevTools } from "@/components/dev/commands";
 import {
 	ContentSkeleton,
 	CopyAll,
@@ -36,7 +36,8 @@ import { type AgentInspection, inspectAgent } from "@/server/agent";
  *   events    every block D1 keeps of the session, in order, each tool result's display too
  */
 export function SessionInspector({ sessionId }: { sessionId: SessionId }) {
-	if (!isDev()) return null;
+	const devTools = useDevTools();
+	if (!devTools) return null;
 	return <Panel sessionId={sessionId} />;
 }
 

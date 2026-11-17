@@ -4,7 +4,6 @@ import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { Dialog } from "@base-ui/react/dialog";
 import { useAuth } from "@clerk/nextjs";
-import { isDev } from "@xhire/common";
 import { Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
@@ -30,11 +29,13 @@ import { themes } from "@/theme/config";
 import { switchTheme } from "@/theme/switch";
 
 /**
- * A development-only command palette, like Zed's: ⌘K (Ctrl+K elsewhere) lists the commands the
- * mounted components registered with useCommand, filtered as you type. Each command exists
- * only while the component that registered it is on screen, so the list fits the page. The
- * palette's own commands (theme, language, sign out, and sign in as each of the development
- * instance's accounts) are there on every page.
+ * The development tools' command palette, like Zed's: ⌘K (Ctrl+K elsewhere) lists the commands the
+ * mounted components registered with useCommand, filtered as you type. It is there under
+ * `next dev`, and on preview for the accounts on its allowlist (auth/preview.ts, hasDevTools),
+ * which the root layout tells it as `enabled`. Each command exists only while the component that
+ * registered it is on screen, so the list fits the page. The palette's own commands (theme,
+ * language, sign out, and sign in as each account it may switch to: server/accounts.ts) are there
+ * on every page.
  *
  * A dangerous command, one that deletes what cannot be got back (rewinding an application),
  * asks first in a dialog of its own once the palette closes; choosing it with Shift held runs it
@@ -85,18 +86,29 @@ type CommandGroup = { id: string; title: string; items: readonly Action[] };
 /** Where a mounted component adds its command; what `register` returns takes it away again. */
 type Registry = { register(command: Command): () => void };
 
-/** The palette's registry; null outside development, where there is no palette. */
+/** The palette's registry; null where the development tools are off, and there is no palette. */
 const CommandsContext = createContext<Registry | null>(null);
 
-/** The palette around the page in development; only the page anywhere else. */
-export function Commands({ children }: { children: ReactNode }) {
-	if (!isDev()) return children;
+/**
+ * The palette around the page where the development tools are on (`enabled`, from hasDevTools);
+ * only the page anywhere else.
+ */
+export function Commands({ enabled, children }: { enabled: boolean; children: ReactNode }) {
+	if (!enabled) return children;
 	return <Palette>{children}</Palette>;
 }
 
 /**
- * Registers a command for as long as the calling component is mounted. Does nothing outside
- * development, where there is no palette.
+ * Whether the development tools are on for this page (the palette is there): what the inspector,
+ * the side switch and the session inspector render by.
+ */
+export function useDevTools(): boolean {
+	return use(CommandsContext) !== null;
+}
+
+/**
+ * Registers a command for as long as the calling component is mounted. Does nothing where the
+ * development tools are off, as there is no palette.
  */
 export function useCommand(command: Command): void {
 	const registry = use(CommandsContext);

@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * Development only: the palette commands (⌘K) switching between the two sides of an application,
+ * Development tools only (auth/preview.ts): the palette commands (⌘K) switching between the two
+ * sides of an application, on preview only between accounts on its allowlist (server/accounts.ts),
  * landing on the same application from the other side, never buttons on the page:
  *   the recruiter's applicant page → "View the application as the candidate": signs in as the
  *     applicant, to /c/applications/:id;
@@ -11,10 +12,10 @@
  */
 
 import { useAuth } from "@clerk/nextjs";
-import { type ApplicationId, isDev, type JobId } from "@xhire/common";
+import type { ApplicationId, JobId } from "@xhire/common";
 import { useTranslations } from "next-intl";
 
-import { useCommand } from "@/components/dev/commands";
+import { useCommand, useDevTools } from "@/components/dev/commands";
 import { candidateSignInUrl, recruiterSignInUrl } from "@/server/accounts";
 
 /**
@@ -25,9 +26,10 @@ type Side =
 	| { side: "recruiter"; jobId: JobId; applicationId: ApplicationId }
 	| { side: "candidate"; applicationId: ApplicationId };
 
-/** The command switching to the other side, registered while the page is open; nothing in production. */
+/** The command switching to the other side, registered while the page is open; nothing where the development tools are off. */
 export function SideCommand({ target }: { target: Side }) {
-	if (!isDev()) return null;
+	const devTools = useDevTools();
+	if (!devTools) return null;
 	return <Command target={target} />;
 }
 
