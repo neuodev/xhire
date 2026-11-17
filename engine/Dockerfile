@@ -1,6 +1,6 @@
 # The engine's two images that Cloudflare Containers runs, each a Temporal worker, one target
-# each: engine-main (src/worker.ts) and engine-media (src/media.ts), engine-main's with ffmpeg, which
-# only it needs. Built from the repository root, so the workspace packages they import
+# each: engine-main (src/worker.ts) and engine-media (src/media.ts), the same engine with ffmpeg,
+# which only it needs. Built from the repository root, so the workspace packages they import
 # (@xhire/api, @xhire/common, @xhire/db, @xhire/email, @xhire/workflows) are in context:
 #   pnpm engine image:build
 #   docker build -f engine/Dockerfile --target engine-media .    (one image alone)
@@ -55,14 +55,10 @@ COPY --from=prune /app/out/full/ ./
 # (dist/bundle.js).
 RUN pnpm turbo run build --filter=@xhire/engine
 
-# The engine's main worker: production dependencies only, plus the compiled output.
-FROM pnpm AS engine-main
-ENV NODE_ENV=production
-# git, with the certificates it reaches GitHub over, to archive the repositories candidates
-# submit (engine/src/assessment/bundle.ts).
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends git ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
+# The engine as it runs: production dependencies only, plus the compiled output, in /app. Both
+# images copy it in last, onto their system packages, so a new build of the engine changes only
+# that last layer, and their system packages stay cached.
+FROM pnpm AS app
 COPY --from=prune /app/out/json/ ./
 COPY --from=prune /app/out/pnpm-lock.yaml /app/out/pnpm-workspace.yaml ./
 RUN --mount=type=bind,from=fetch,source=/pnpm-store,target=/pnpm-store,rw \
@@ -76,18 +72,36 @@ COPY --from=build /app/packages/workflows/dist packages/workflows/dist
 COPY --from=build /app/email/dist email/dist
 COPY --from=build /app/engine/dist engine/dist
 
+# The system packages both workers need: git, with the certificates it reaches GitHub over, to
+# archive the repositories candidates submit (engine/src/assessment/bundle.ts). Built on pnpm
+# alone, never on the engine's code, so a new build installs nothing here.
+FROM pnpm AS runtime
+ENV NODE_ENV=production
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# The engine-media worker's system packages, on the runtime's: ffmpeg, to build interviews' final
+# videos (engine/src/video/ffmpeg.ts), rsvg-convert to draw its SVG marks as PNGs, and a font for
+# the name it draws, Latin or Arabic. On the runtime alone too, so a new build installs nothing here
+# either: the minute and a half ffmpeg takes is paid once, not every release.
+FROM runtime AS media-runtime
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg librsvg2-bin fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/*
+
+# The engine's main worker: the runtime, then the engine.
+FROM runtime AS engine-main
+COPY --from=app /app ./
 WORKDIR /app/engine
 USER node
 CMD ["node", "dist/worker.js"]
 
-# The engine-media worker: engine-main's image with ffmpeg, to build interviews' final videos
-# (engine/src/video/ffmpeg.ts), rsvg-convert to draw its SVG marks as PNGs, a font for the name it
-# draws, Latin or Arabic, and the marks themselves (engine/assets/video/).
-FROM engine-main AS engine-media
-USER root
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg librsvg2-bin fonts-dejavu-core \
-    && rm -rf /var/lib/apt/lists/*
-COPY --from=build /app/engine/assets assets
+# The engine-media worker: the media runtime, then the engine and the marks it draws on a final
+# video (engine/assets/video/).
+FROM media-runtime AS engine-media
+COPY --from=app /app ./
+COPY --from=build /app/engine/assets engine/assets
+WORKDIR /app/engine
 USER node
 CMD ["node", "dist/media.js"]

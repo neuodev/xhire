@@ -17,10 +17,11 @@
  *      (UNTESTED_WORKSPACES).
  *   3. Images: builds and pushes each image containers/wrangler.jsonc runs that Cloudflare's
  *      registry lacks; a tag already there is never pushed again (release/images.ts).
- *   4. Containers: deploys the Worker with its secrets, and deletes those the vault no longer has.
- *   5. Workers: registers the engine's Worker Deployment Versions at engine/package.json's version with
- *      Temporal, so its Worker Controller starts their containers, waits for each to poll, and
- *      makes each current (release/workers.ts).
+ *   4. Containers: deploys the containers Worker (Cloudflare's) with its secrets, and deletes those
+ *      the vault no longer has.
+ *   5. Temporal Workers: registers the engine's Worker Deployment Versions (Temporal's, nothing to
+ *      do with Cloudflare Workers) at engine/package.json's version, so Temporal's Worker Controller
+ *      starts their containers, waits for each to poll, and makes each current (release/temporal.ts).
  *   6. Unused images: deletes from the registry what `pnpm scripts prune:images` would list to
  *      delete (release/prune.ts): an engine build taken out of wrangler.jsonc, drained in Temporal
  *      and no longer deployed, and a voice agent tag nothing runs or ships. A build still deployed
@@ -41,9 +42,9 @@ import { deployContainers, pullContainersSettings } from "@/release/containers";
 import { checkHealth } from "@/release/health";
 import { pushMissingImages } from "@/release/images";
 import { deleteUnusedImages } from "@/release/prune";
+import { registerEngineVersions } from "@/release/temporal";
 import { findVault } from "@/release/vault";
 import { checkWebSettings, deployWeb } from "@/release/web";
-import { registerEngineVersions } from "@/release/workers";
 
 /**
  * The workspaces whose tests a release does not run yet, only their typecheck: agents' never met
@@ -65,7 +66,7 @@ pushMissingImages();
 printSection("Containers");
 deployContainers(containers);
 
-printSection("Workers");
+printSection("Temporal Workers");
 await registerEngineVersions(containers.TEMPORAL_API_KEY);
 
 printSection("Unused images");

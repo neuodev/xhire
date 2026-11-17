@@ -31,7 +31,7 @@ export type EngineDeployment = (typeof ENGINE_DEPLOYMENTS)[number];
 export const AGENTS_IMAGE = "agents";
 
 /**
- * A Worker Deployment Version's status in Temporal, as the release reads it (release/workers.ts),
+ * A Worker Deployment Version's status in Temporal, as the release reads it (release/temporal.ts),
  * and `missing` for a version Temporal has no record of:
  *   current, ramping   new workflows go to it
  *   draining           open workflows are pinned to it
