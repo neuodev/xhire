@@ -21,9 +21,13 @@
  *   5. Workers: registers the engine's Worker Deployment Versions at engine/build.json's build with
  *      Temporal, so its Worker Controller starts their containers, waits for each to poll, and
  *      makes each current (release/workers.ts).
- *   6. Web: `pnpm web release` (web/scripts/deploy.ts): both databases' migrations, build, deploy,
+ *   6. Unused images: deletes from the registry what `pnpm scripts prune:images` would list to
+ *      delete (release/prune.ts): an engine build taken out of wrangler.jsonc, drained in Temporal
+ *      and no longer deployed, and a voice agent tag nothing runs or ships. A build still deployed
+ *      or still draining is kept, so this never deletes an image a container runs.
+ *   7. Web: `pnpm web release` (web/scripts/deploy.ts): both databases' migrations, build, deploy,
  *      secrets.
- *   7. Health: web on both deployments, the containers Worker, Temporal, LiveKit and Redis each
+ *   8. Health: web on both deployments, the containers Worker, Temporal, LiveKit and Redis each
  *      answer (release/health.ts).
  *
  * It stops at the first step that fails, saying why; what earlier steps deployed stays deployed.
@@ -36,6 +40,7 @@ import { printSection, runRequiredCommand } from "@/release/command";
 import { deployContainers, pullContainersSettings } from "@/release/containers";
 import { checkHealth } from "@/release/health";
 import { pushMissingImages } from "@/release/images";
+import { deleteUnusedImages } from "@/release/prune";
 import { findVault } from "@/release/vault";
 import { checkWebSettings, deployWeb } from "@/release/web";
 import { registerEngineVersions } from "@/release/workers";
@@ -62,6 +67,9 @@ deployContainers(containers);
 
 printSection("Workers");
 await registerEngineVersions(containers.TEMPORAL_API_KEY);
+
+printSection("Unused images");
+await deleteUnusedImages(containers.TEMPORAL_API_KEY);
 
 printSection("Web");
 deployWeb();

@@ -64,25 +64,21 @@ export class EngineContainer extends Container<Env> {
 /**
  * One subclass per live Worker Deployment Version. Cloudflare binds an image to a
  * class name, so each build ID needs its own class, binding and migration entry in
- * wrangler.jsonc. Retire a class only once its Pinned workflows have drained. The engine's main
- * worker, running the workflows, from its image engine-main:v1.
- */
-export class EngineMainV1 extends EngineContainer {}
-
-/** The same build's engine-media worker, from its own image (engine-media:v1), with ffmpeg. */
-export class EngineMediaV1 extends EngineContainer {}
-
-/** Build v2's main worker, from engine-main:v2: its video activities go to the media queue. */
-export class EngineMainV2 extends EngineContainer {}
-
-/** Build v2's engine-media worker, from engine-media:v2, polling the media queue. */
-export class EngineMediaV2 extends EngineContainer {}
-
-/**
- * Build v3's main worker, from engine-main:v3: its activities work on the main or the preview
- * deployment's data, as their workflow's id says.
+ * wrangler.jsonc. Retire a class only once its Pinned workflows have drained
+ * (`pnpm scripts prune:images` says when). Build v3's main worker, running the workflows, from
+ * engine-main:v3: its activities work on the main or the preview deployment's data, as their
+ * workflow's id says.
  */
 export class EngineMainV3 extends EngineContainer {}
 
-/** Build v3's engine-media worker, from engine-media:v3, polling the media queue. */
+/** Build v3's engine-media worker, from engine-media:v3, with ffmpeg, polling the media queue. */
 export class EngineMediaV3 extends EngineContainer {}
+
+/**
+ * Build v4's main worker, from engine-main:v4: it reads a candidate's GitHub when GitHub hides
+ * some of their items from our token.
+ */
+export class EngineMainV4 extends EngineContainer {}
+
+/** Build v4's engine-media worker, from engine-media:v4, polling the media queue. */
+export class EngineMediaV4 extends EngineContainer {}
