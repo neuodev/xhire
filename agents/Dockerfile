@@ -19,42 +19,51 @@ FROM node:24-slim AS prune
 WORKDIR /app
 COPY . .
 RUN npx -y turbo@2.11.5 prune @xhire/agents --docker
+# The root manifest's packageManager alone (pnpm@12.16.1+sha512.…), for the pnpm stage to key on.
+RUN node -p "require('./package.json').packageManager" > out/package-manager
 
-# Every package the pruned lockfile names, downloaded once into a store of this stage's own
-# (/pnpm-store), for both installs below to install offline from. Its layer depends on the
-# lockfile alone (and the root manifest, whose packageManager picks pnpm's version, and the
-# patches the workspace names), so a version bump, a script or a source change downloads nothing;
-# only a dependency changed does. A layer, not a cache mount: Docker's builder drops cache mounts
-# as it collects garbage.
-FROM node:24-slim AS fetch
+# pnpm, at the version packageManager pins, downloaded once into this stage's layer, which every
+# stage below builds on, so none downloads it again. Its layer depends on that one line alone: a
+# change to the manifest's scripts or dependencies downloads nothing; a new pnpm does.
+FROM node:24-slim AS pnpm
 WORKDIR /app
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-RUN corepack enable
+COPY --from=prune /app/out/package-manager /tmp/package-manager
+RUN corepack enable \
+    && corepack install --global "$(cat /tmp/package-manager)" \
+    && pnpm --version
+
+# Every package the pruned lockfile names, downloaded once into a store of this stage's own
+# (/pnpm-store), with the packages' metadata (/pnpm-cache), which pnpm checks the lockfile's
+# supply-chain policy against (minimumReleaseAge, pnpm-workspace.yaml), for both installs below to
+# install offline from. Its layer depends on the lockfile alone (and the patches the workspace
+# names), so a version bump, a script or a source change downloads nothing; only a dependency
+# changed does. A layer, not a cache mount: Docker's builder drops cache mounts as it collects
+# garbage.
+FROM pnpm AS fetch
 COPY --from=prune /app/out/json/package.json ./
 COPY --from=prune /app/out/pnpm-lock.yaml /app/out/pnpm-workspace.yaml ./
 COPY patches patches
-RUN pnpm fetch --store-dir=/pnpm-store
+RUN pnpm fetch --store-dir=/pnpm-store --cache-dir=/pnpm-cache
 
-FROM node:24-slim AS build
-WORKDIR /app
-ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-RUN corepack enable
+FROM pnpm AS build
 COPY --from=prune /app/out/json/ ./
 COPY --from=prune /app/out/pnpm-lock.yaml /app/out/pnpm-workspace.yaml ./
 COPY patches patches
-# Offline, from fetch's store, mounted rather than copied, and copied from (not linked to), as
-# the store is gone once this step ends; writable for pnpm's index, whose writes are dropped.
+# Offline, from fetch's store and metadata, mounted rather than copied, and copied from (not
+# linked to), as they are gone once this step ends; writable for pnpm's index, whose writes are
+# dropped.
 RUN --mount=type=bind,from=fetch,source=/pnpm-store,target=/pnpm-store,rw \
-    pnpm install --frozen-lockfile --offline --package-import-method=copy --store-dir=/pnpm-store
+    --mount=type=bind,from=fetch,source=/pnpm-cache,target=/pnpm-cache,rw \
+    pnpm install --frozen-lockfile --offline --package-import-method=copy \
+    --store-dir=/pnpm-store --cache-dir=/pnpm-cache
 COPY --from=prune /app/out/full/ ./
 # Compiles the workspace packages and the agent.
 RUN pnpm turbo run build --filter=@xhire/agents
 
 # The agent: production dependencies only, plus the compiled output.
-FROM node:24-slim AS agents
-WORKDIR /app
-ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 NODE_ENV=production
-RUN corepack enable
+FROM pnpm AS agents
+ENV NODE_ENV=production
 # The certificates the agent reaches LiveKit, the model providers, D1, R2 and Temporal over.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates \
@@ -63,8 +72,9 @@ COPY --from=prune /app/out/json/ ./
 COPY --from=prune /app/out/pnpm-lock.yaml /app/out/pnpm-workspace.yaml ./
 COPY patches patches
 RUN --mount=type=bind,from=fetch,source=/pnpm-store,target=/pnpm-store,rw \
+    --mount=type=bind,from=fetch,source=/pnpm-cache,target=/pnpm-cache,rw \
     pnpm install --frozen-lockfile --prod --offline --package-import-method=copy \
-    --store-dir=/pnpm-store
+    --store-dir=/pnpm-store --cache-dir=/pnpm-cache
 COPY --from=build /app/packages/common/dist packages/common/dist
 COPY --from=build /app/packages/db/dist packages/db/dist
 COPY --from=build /app/packages/workflows/dist packages/workflows/dist

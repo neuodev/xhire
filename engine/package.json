@@ -51,6 +51,7 @@
 		"@vitest/coverage-v8": "4.1.11",
 		"istanbul-lib-coverage": "3.2.2",
 		"istanbul-lib-source-maps": "5.0.6",
+		"remeda": "2.59.0",
 		"tsc-alias": "1.9.5",
 		"tsx": "4.23.15",
 		"typescript": "7.0.2",

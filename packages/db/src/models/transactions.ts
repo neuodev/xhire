@@ -15,7 +15,7 @@ import { sql } from "kysely";
 import { z } from "zod";
 
 import { cutPage, decodeCursor } from "@/cursor";
-import { db, rowid } from "@/db";
+import { among, db, rowid } from "@/db";
 import { takesCandidates } from "@/models/budgets";
 import { CursorSchema, type Page } from "@/schemas/page";
 import {
@@ -371,7 +371,8 @@ const STAGE_POSITION = sql<number>`case ${sql.ref("transactions.stage")} ${sql.j
 
 /**
  * What each organisation's ledger adds up to, one row per organisation that has transactions:
- * its settled amounts, and what its pending charges hold.
+ * its settled amounts, and what its pending charges hold. The ids bind as one value (among), so
+ * the admin's 150 companies ask in one query.
  */
 function sums(orgIds: readonly OrgId[]) {
 	return db
@@ -393,7 +394,7 @@ function sums(orgIds: readonly OrgId[]) {
 				)
 				.as("held"),
 		])
-		.where("orgId", "in", orgIds)
+		.where("orgId", "in", among(orgIds))
 		.groupBy("orgId")
 		.execute();
 }

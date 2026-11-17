@@ -15,7 +15,7 @@ import { type SqlBool, sql } from "kysely";
 import { z } from "zod";
 
 import { jsonColumn } from "@/columns";
-import { batch, db, type Tables } from "@/db";
+import { batch, chunked, db, type Tables } from "@/db";
 import {
 	CALL_HOLD_MS,
 	FINISHED_STATUSES,
@@ -749,26 +749,28 @@ function selectSectionIds(interviewId: InterviewId) {
 }
 
 /**
- * Inserts the sections, each left as it is when its id is there already; no statement for
- * none, as SQL inserts no empty list.
+ * Inserts the sections, each left as it is when its id is there already, in as many statements
+ * as D1's parameters take (chunked); no statement for none, as SQL inserts no empty list.
  */
 function insertSections(rows: Tables["interviewSections"][]) {
-	if (rows.length === 0) return [];
-	return [
+	return chunked(rows, (chunk) =>
 		db
 			.insertInto("interviewSections")
-			.values(rows)
+			.values(chunk)
 			.onConflict((conflict) => conflict.column("id").doNothing()),
-	];
+	);
 }
 
-/** Inserts the questions, as insertSections does the sections. */
+/**
+ * Inserts the questions, as insertSections does the sections. A question binds its 15 columns,
+ * so a plan of 7 or more takes more than one statement:
+ *   12 questions → ⌊100 / 15⌋ = 6 a statement → 2 statements
+ */
 function insertQuestions(rows: Tables["interviewQuestions"][]) {
-	if (rows.length === 0) return [];
-	return [
+	return chunked(rows, (chunk) =>
 		db
 			.insertInto("interviewQuestions")
-			.values(rows)
+			.values(chunk)
 			.onConflict((conflict) => conflict.column("id").doNothing()),
-	];
+	);
 }

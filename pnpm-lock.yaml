@@ -450,6 +450,9 @@ importers:
       istanbul-lib-source-maps:
         specifier: 5.0.6
         version: 5.0.6(supports-color@10.2.2)
+      remeda:
+        specifier: 2.59.0
+        version: 2.59.0
       tsc-alias:
         specifier: 1.9.5
         version: 1.9.5
@@ -558,6 +561,9 @@ importers:
       kysely:
         specifier: 0.29.6
         version: 0.29.6
+      remeda:
+        specifier: 2.59.0
+        version: 2.59.0
       zod:
         specifier: 4.6.5
         version: 4.6.5

@@ -10,6 +10,7 @@ import {
 	type Stage,
 } from "@xhire/common";
 import type { Insertable } from "kysely";
+import { times } from "remeda";
 import { describe, expect, it, vi } from "vitest";
 
 import { db, type Tables } from "@/db";
@@ -340,6 +341,23 @@ describe("Transactions.readBalances", () => {
 			{ orgId: applied.orgId, balance: 48_000, held: 6_000, available: 42_000 },
 			{ orgId: other, balance: 1_000, held: 0, available: 1_000 },
 		]);
+	});
+
+	/** 150 organisations' ids, one parameter each, would be more than a statement binds on D1 (100). */
+	it("works out more organisations' credit than one statement binds, in the order asked", async () => {
+		const applied = await application();
+		await grant(applied.orgId, egp(500));
+		const others = times(149, () => newOrgId());
+
+		const balances = await transactions.readBalances([...others, applied.orgId]);
+
+		expect(balances).toHaveLength(150);
+		expect(balances.at(-1)).toEqual({
+			orgId: applied.orgId,
+			balance: 50_000,
+			held: 0,
+			available: 50_000,
+		});
 	});
 
 	it("works out nothing for no organisation", async () => {

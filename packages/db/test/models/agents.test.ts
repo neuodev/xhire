@@ -8,6 +8,7 @@ import {
 	type SessionId,
 	type UserId,
 } from "@xhire/common";
+import { times } from "remeda";
 import { describe, expect, it } from "vitest";
 
 import { db } from "@/db";
@@ -139,6 +140,25 @@ describe("Agents", () => {
 		await agents.append(events);
 
 		expect(await agents.events({ sessionId: session.id, after: 0 })).toHaveLength(events.length);
+	});
+
+	/** 30 events × 6 columns = 180 parameters: more than one statement binds on D1 (100). */
+	it("adds more events than one statement binds, in order, and moves the session to the last", async () => {
+		const session = newSession(newOrgId(), newUserId());
+		await agents.open(session);
+		const events = times(30, (index) =>
+			event(session.id, index + 1, { kind: "assistant-message", text: `Step ${index + 1}` }),
+		);
+
+		await agents.append(events);
+
+		expect(await agents.events({ sessionId: session.id, after: 0 })).toEqual(events);
+		const moved = await db
+			.selectFrom("agentSessions")
+			.select("updatedAt")
+			.where("id", "=", session.id)
+			.executeTakeFirst();
+		expect(moved).toEqual({ updatedAt: 130 });
 	});
 
 	it("fails a different event at a place taken, keeping none of the batch", async () => {

@@ -1,5 +1,6 @@
 import { type Applied, application } from "@test/seed";
 import { newUsageId } from "@xhire/common";
+import { times } from "remeda";
 import { describe, expect, it } from "vitest";
 
 import { db } from "@/db";
@@ -106,6 +107,20 @@ describe("Usage", () => {
 			.where("id", "=", request.id)
 			.executeTakeFirstOrThrow();
 		expect(ModelUsageSchema.parse(kept)).toEqual({ ...request, applicationId: null });
+	});
+
+	it("records more requests than one statement binds: an analysis's 9, at 26 columns each", async () => {
+		const ids = await application();
+		/** 9 requests × 26 columns = 234 parameters: more than D1's 100, as the analysis that failed sent. */
+		const requests = times(9, (position) => ({
+			...pick(ids),
+			id: newUsageId(),
+			createdAt: position,
+		}));
+
+		await usage.record(requests);
+
+		expect(await usage.ofApplication(ids.applicationId)).toEqual(requests);
 	});
 
 	it("records nothing for no request, and refuses a task or a mode it does not know", async () => {

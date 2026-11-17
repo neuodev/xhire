@@ -21,7 +21,7 @@ import {
 import { z } from "zod";
 
 import { jsonColumn } from "@/columns";
-import { batch, db, rowid, type Tables } from "@/db";
+import { among, batch, db, rowid, type Tables } from "@/db";
 import { selectFullStateColumns } from "@/models/applications";
 import { listedTo, visibleTo } from "@/models/assessments";
 import { copyAssessment } from "@/models/assessments/edits";
@@ -145,15 +145,16 @@ function publishedFrom(from: JobId | null) {
 /**
  * The open jobs a candidate's filters keep (see OpeningFiltersSchema): a job has one of the
  * values chosen in each filter set, and an empty filter adds no condition, so NO_FILTERS keeps
- * every job.
+ * every job. Each set binds one value (among), however many it holds, as a candidate's address can
+ * repeat a choice: `?seniority=junior` 150 times binds 1 parameter, not 150.
  */
 function matching(filters: OpeningFilters) {
 	return (eb: ExpressionBuilder<Tables, "jobs">) => {
 		const { seniorities, employmentTypes, workplaces, locationIds, skillIds } = filters;
 		const conditions = [
-			seniorities.length === 0 ? null : eb("jobs.seniority", "in", seniorities),
-			employmentTypes.length === 0 ? null : eb("jobs.employmentType", "in", employmentTypes),
-			workplaces.length === 0 ? null : eb("jobs.workplace", "in", workplaces),
+			seniorities.length === 0 ? null : eb("jobs.seniority", "in", among(seniorities)),
+			employmentTypes.length === 0 ? null : eb("jobs.employmentType", "in", among(employmentTypes)),
+			workplaces.length === 0 ? null : eb("jobs.workplace", "in", among(workplaces)),
 			locationIds.length === 0 ? null : inAnyPlace(eb, locationIds),
 			skillIds.length === 0 ? null : asksForAny(eb, skillIds),
 		];
@@ -164,13 +165,13 @@ function matching(filters: OpeningFilters) {
 /** Whether the job is at one of these places, or in a district of one that is a governorate. */
 function inAnyPlace(eb: ExpressionBuilder<Tables, "jobs">, locationIds: readonly LocationId[]) {
 	return eb.or([
-		eb("jobs.locationId", "in", locationIds),
+		eb("jobs.locationId", "in", among(locationIds)),
 		eb.exists(
 			eb
 				.selectFrom("locations")
 				.select("locations.id")
 				.whereRef("locations.id", "=", "jobs.locationId")
-				.where("locations.parentId", "in", locationIds),
+				.where("locations.parentId", "in", among(locationIds)),
 		),
 	]);
 }
@@ -182,7 +183,7 @@ function asksForAny(eb: ExpressionBuilder<Tables, "jobs">, skillIds: readonly Sk
 			.selectFrom("jobSkills")
 			.select("jobSkills.jobId")
 			.whereRef("jobSkills.jobId", "=", "jobs.id")
-			.where("jobSkills.skillId", "in", skillIds),
+			.where("jobSkills.skillId", "in", among(skillIds)),
 	);
 }
 
@@ -469,13 +470,16 @@ export class Jobs {
 		};
 	}
 
-	/** The skills of a page of jobs, each job's in order, in one query. */
+	/**
+	 * The skills of a page of jobs, each job's in order, in one query binding the ids as one value
+	 * (among), however long the page.
+	 */
 	private async readSkillsOfJobs(jobIds: JobId[]) {
 		if (jobIds.length === 0) return [];
 		const rows = await selectSkills()
 			.innerJoin("jobSkills", "jobSkills.skillId", "skills.id")
 			.select("jobSkills.jobId")
-			.where("jobSkills.jobId", "in", jobIds)
+			.where("jobSkills.jobId", "in", among(jobIds))
 			.orderBy("jobSkills.position")
 			.execute();
 		return z.array(JobSkillSchema).parse(rows);

@@ -19,13 +19,16 @@ import {
 	expressionBuilder,
 	type Generated,
 	Kysely,
+	type RawBuilder,
 	type SqlBool,
 	sql,
 	type UnknownRow,
 } from "kysely";
+import { takeWhile, times } from "remeda";
+
 // A namespace import: this module's own `db` is the Kysely instance.
 import * as database from "@/database";
-import { d1, prepare } from "@/dialect";
+import { d1, MAX_PARAMETERS, prepare } from "@/dialect";
 import type { AgentBlockKind } from "@/schemas/agents";
 import type { Analysis } from "@/schemas/analyses";
 import type { Assessment, AssessmentKind, CuratedStatus } from "@/schemas/assessments";
@@ -994,14 +997,64 @@ export const expr = expressionBuilder<Tables, keyof Tables>();
 export const rowid = sql<number>`rowid`;
 
 /**
- * Whether `text` holds every word typed (see searchable), each anywhere; true for none.
- *   "rate limit" matches "rate-limiter service"
+ * Whether `text` holds every word typed (see searchable), each anywhere; true for none, and
+ * false for a null text and any word. The words are bound as one JSON value, so a query of any
+ * length binds one parameter, never one a word past D1's MAX_PARAMETERS:
+ *   "rate limit" matches "rate-limiter service": binds '["rate","limit"]', and no word of it
+ *   is missing from the text
  */
 export function hasWords(text: Expression<string>, query: string): Expression<SqlBool> {
 	const words = searchable(query)
 		.split(" ")
 		.filter((word) => word !== "");
-	return expr.and(words.map((word) => expr(text, "like", `%${word}%`)));
+
+	/**
+	 * No word the text does not hold. `is not true` counts a null text as missing a word, as
+	 * `like` on null is null: "rate" against null → missing → false.
+	 */
+	return sql<SqlBool>`not exists (select 1 from json_each(${JSON.stringify(words)}) as word where (${text} like '%' || word.value || '%') is not true)`;
+}
+
+/**
+ * A list for `in`, bound as one JSON value however long it is, rather than a parameter a value
+ * past D1's MAX_PARAMETERS. An empty list matches nothing, as `in ()` does:
+ *   .where("orgId", "in", among(orgIds))
+ *   → org_id in (select value from json_each(?)), binding '["org_2Z8s…","org_9Kq1…"]'
+ */
+export function among<T extends string>(values: readonly T[]): RawBuilder<T> {
+	return sql<T>`(select value from json_each(${JSON.stringify(values)}))`;
+}
+
+/**
+ * A multi-row insert as statements D1 binds, in the rows' order: the first takes as many rows
+ * from the front as fit in MAX_PARAMETERS, the next as many of the rest, and so on, each counted
+ * exactly by compiling it (whatever its rows or the insert itself bind). Run them in one batch()
+ * to keep the insert atomic. No rows give no statement, as SQL inserts no empty list:
+ *   9 usage rows of 26 each → 26 + 26 + 26 = 78 fits, a 4th makes 104 → 3 statements of 3
+ *   rows binding 60, 30, 10, 50 → 60 + 30 + 10 = 100 fits, then 50 → 2 statements
+ *   a row binding 150 alone → a statement of its own, which prepare() refuses
+ *
+ * `insert` builds one statement from a chunk: the rows, from the front, it holds.
+ *   chunked(requests, (chunk) => db.insertInto("modelUsage").values(chunk))
+ */
+export function chunked<Row>(
+	rows: readonly Row[],
+	insert: (chunk: Row[]) => Compilable,
+): Compilable[] {
+	if (rows.length === 0) return [];
+
+	/** Whether an insert of the first `count` rows binds no more than D1 does. */
+	const fits = (count: number) =>
+		insert(rows.slice(0, count)).compile().parameters.length <= MAX_PARAMETERS;
+
+	/**
+	 * How many rows from the front the first statement takes: the longest run that fits, as more
+	 * rows only bind more; at least 1, so a row too wide for any statement still gets one.
+	 *   60, 30, 10, 50 → 1 (60), 2 (90), 3 (100) fit, 4 (150) does not → 3
+	 */
+	const counts: number[] = times(rows.length, (index) => index + 1);
+	const size = Math.max(1, takeWhile(counts, fits).length);
+	return [insert(rows.slice(0, size)), ...chunked(rows.slice(size), insert)];
 }
 
 /**

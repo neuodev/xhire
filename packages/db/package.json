@@ -27,6 +27,7 @@
 	"dependencies": {
 		"@xhire/common": "workspace:*",
 		"kysely": "0.29.6",
+		"remeda": "2.59.0",
 		"zod": "4.6.5"
 	},
 	"devDependencies": {
