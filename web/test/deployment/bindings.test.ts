@@ -1,10 +1,18 @@
+/** bindDeployment: which deployment's database and buckets each host gets, on wrangler.jsonc's bindings. */
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { getPlatformProxy } from "wrangler";
 
 import { bindDeployment } from "@/deployment/bindings";
 
-/** wrangler.jsonc's bindings, as local Miniflare ones, the Worker's own types and all. */
-const platform = await getPlatformProxy<CloudflareEnv>({ configPath: "wrangler.jsonc" });
+/**
+ * wrangler.jsonc's bindings, as local Miniflare ones, the Worker's own types and all, in memory
+ * (`persist: false`): never web/.wrangler/state, the local stack's data, which `pnpm dev` and the
+ * engine may hold open, and where a second workerd fails at start (SQLITE_BUSY).
+ */
+const platform = await getPlatformProxy<CloudflareEnv>({
+	configPath: "wrangler.jsonc",
+	persist: false,
+});
 
 afterEach(() => {
 	vi.unstubAllEnvs();

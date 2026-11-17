@@ -25,6 +25,9 @@
 	"observability": {
 		"enabled": true
 	},
+	// No source maps sent with the Worker: wrangler sends them unless told not to (since 4.164), and
+	// Next's run past Cloudflare's 60 MiB limit (66,838 KiB), which refuses the whole deploy.
+	"upload_source_maps": false,
 	"assets": {
 		"directory": ".open-next/assets",
 		"binding": "ASSETS"
