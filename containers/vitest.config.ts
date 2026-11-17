@@ -34,6 +34,8 @@ const SECRETS = Object.fromEntries(
 const DURABLE_OBJECTS = {
 	ENGINE_MAIN_1_0_1: { className: "EngineMain_1_0_1", useSQLite: true },
 	ENGINE_MEDIA_1_0_1: { className: "EngineMedia_1_0_1", useSQLite: true },
+	ENGINE_MAIN_1_0_2: { className: "EngineMain_1_0_2", useSQLite: true },
+	ENGINE_MEDIA_1_0_2: { className: "EngineMedia_1_0_2", useSQLite: true },
 	EGRESS: { className: "EgressContainer", useSQLite: true },
 	VOICE_AGENTS: { className: "VoiceAgentContainer", useSQLite: true },
 	VOICE_AGENT_POOL: { className: "VoiceAgentPool", useSQLite: true },
