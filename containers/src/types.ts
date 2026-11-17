@@ -24,7 +24,10 @@ export interface Env {
 	APIFY_TOKEN: string;
 	/** The engine's token for GitHub. */
 	GITHUB_TOKEN: string;
-	/** The engine's key for Claude, reached through the Batch API, as ANTHROPIC_MODE is left unset. */
+	/**
+	 * The engine's key for Claude: main's requests go through the Batch API, preview's straight to
+	 * the Messages API (engine/src/config.ts).
+	 */
 	ANTHROPIC_API_KEY: string;
 
 	/** Clerk's secret key, web's, for applicants' names. */
@@ -40,6 +43,10 @@ export interface Env {
 	ENGINE_MAIN_1_0_1: DurableObjectNamespace<EngineContainer>;
 	/** Build 1.0.1's engine-media worker. */
 	ENGINE_MEDIA_1_0_1: DurableObjectNamespace<EngineContainer>;
+	/** Build 1.0.2's main worker. */
+	ENGINE_MAIN_1_0_2: DurableObjectNamespace<EngineContainer>;
+	/** Build 1.0.2's engine-media worker. */
+	ENGINE_MEDIA_1_0_2: DurableObjectNamespace<EngineContainer>;
 
 	/** What our LiveKit agent presents to POST /egress, so neither caller can act as the other. */
 	EGRESS_TOKEN: string;

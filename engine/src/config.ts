@@ -14,7 +14,15 @@
  * deployment (deployment.ts) where they are read.
  */
 import { existsSync } from "node:fs";
-import { buildRedisUrl, CLOUDFLARE, hosts, isProd, once, REQUEST_MODES } from "@xhire/common";
+import {
+	buildRedisUrl,
+	CLOUDFLARE,
+	hosts,
+	isDev,
+	isProd,
+	once,
+	type RequestMode,
+} from "@xhire/common";
 import { z } from "zod";
 
 import { readCurrentDeployment } from "@/deployment";
@@ -101,23 +109,10 @@ export const config = {
 	})),
 
 	/**
-	 * Claude (clients/anthropic.ts), and how requests reach it (ANTHROPIC_MODE): through the
-	 * Batch API, at half price, answered within minutes to 24 hours, in production (`batch`, the
-	 * default); or straight to the Messages API, answered in the same call, in development
-	 * (`direct`), where nobody wants to wait.
+	 * Claude (clients/anthropic.ts): its key, and how the running activity's requests reach it,
+	 * read on every call, as the deployment is the running activity's (readClaudeMode).
 	 */
-	anthropic: once(() =>
-		z
-			.strictObject({
-				apiKey: z.string().min(1),
-				mode: z.enum(REQUEST_MODES).default("batch"),
-			})
-			// Left empty in .env, ANTHROPIC_MODE is unset: the default.
-			.parse({
-				apiKey: process.env.ANTHROPIC_API_KEY,
-				mode: process.env.ANTHROPIC_MODE || undefined,
-			}),
-	),
+	anthropic: () => ({ apiKey: readAnthropicKey(), mode: readClaudeMode() }),
 
 	/**
 	 * Redis, which keeps offloaded payloads close for the replays that read them again
@@ -185,4 +180,22 @@ export const config = {
 function readDatabaseSettings() {
 	if (isProd()) return { kind: "remote" };
 	return { kind: "local", file: process.env.D1_FILE };
+}
+
+/** Claude's API key (ANTHROPIC_API_KEY), parsed the first time it is read. */
+const readAnthropicKey = once(() => z.string().min(1).parse(process.env.ANTHROPIC_API_KEY));
+
+/**
+ * How the running activity's requests reach Claude: straight to the Messages API, answered in the
+ * same call, where someone is watching (the local stack, and the preview deployment's demos); or
+ * through the Batch API, at half price, answered within minutes to 24 hours, for main in
+ * production, where nobody waits on a plan:
+ *   development                          → direct
+ *   production, workflow preview:job-7c9e… → direct
+ *   production, workflow main:job-7c9e…    → batch
+ */
+function readClaudeMode(): RequestMode {
+	if (isDev()) return "direct";
+	if (readCurrentDeployment() === "preview") return "direct";
+	return "batch";
 }

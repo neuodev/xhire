@@ -6,6 +6,7 @@ import { streamedAnswer } from "@test/claude";
 import { mockClef } from "@test/clef";
 import { application, memoryDb } from "@test/db";
 import { bundled, cleanUp, folder, git, repository } from "@test/git";
+import { BATCH_ID } from "@test/ids";
 import { buildPlan, FILES, LIMITER } from "@test/technical";
 import {
 	type ApplicationId,
@@ -127,7 +128,6 @@ function runReadSources(applicant: Applicant): Promise<TechnicalPlanSources | nu
 beforeAll(() => {
 	stubEnv();
 	vi.stubEnv("ANTHROPIC_API_KEY", "anthropic-key");
-	vi.stubEnv("ANTHROPIC_MODE", "direct");
 });
 
 beforeEach(() => {
@@ -242,7 +242,7 @@ describe("collectTechnicalPlan", () => {
 	it("reads and reviews the batched answer against the files", async () => {
 		serveClaude(buildPlan());
 
-		const answer = await collectTechnicalPlan({ batchId: "msgbatch_1", files: FILES });
+		const answer = await collectTechnicalPlan({ batchId: BATCH_ID, files: FILES });
 
 		expect(answer).toEqual({ plan: buildPlan(), failed: [], tokens: TOKENS });
 	});

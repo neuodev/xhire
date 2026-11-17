@@ -1,8 +1,11 @@
-/** Ids for the tests that read what names a call's rows. */
+/** Ids for the tests: those that read what names a call's rows, and a Claude batch's. */
 
-import { asInterviewQuestionId, asSectionId } from "@xhire/common";
+import { asInterviewQuestionId, asSectionId, ClaudeBatchIdSchema } from "@xhire/common";
 
 import type { CallIds } from "@/interview/shared";
+
+/** The Claude batch a test's request went in, as Anthropic names one. */
+export const BATCH_ID = ClaudeBatchIdSchema.parse("msgbatch_1");
 
 /** The id a counter gives at this count, of any kind: 2 → 00000000-0000-4000-8000-000000000002. */
 export function countedId(count: number): string {

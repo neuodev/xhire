@@ -17,7 +17,7 @@ export const PUBLISH_EVERY_MS = 100;
  * what an attempt that failed had written.
  *
  *   const draft = new Draft(sessionId);
- *   const message = await streamed(request, (event) => draft.see(event));
+ *   const message = await streamClaude(request, (event) => draft.see(event));
  *   await draft.end();
  */
 export class Draft {

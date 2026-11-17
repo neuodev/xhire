@@ -73,3 +73,12 @@ export class EngineMain_1_0_1 extends EngineContainer {}
 
 /** Build 1.0.1's engine-media worker, from engine-media:1.0.1, with ffmpeg, polling the media queue. */
 export class EngineMedia_1_0_1 extends EngineContainer {}
+
+/**
+ * Build 1.0.2's main worker, from engine-main:1.0.2: it asks Claude at once for the preview
+ * deployment, never in a batch.
+ */
+export class EngineMain_1_0_2 extends EngineContainer {}
+
+/** Build 1.0.2's engine-media worker, from engine-media:1.0.2, polling the media queue. */
+export class EngineMedia_1_0_2 extends EngineContainer {}

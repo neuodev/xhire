@@ -1,6 +1,12 @@
 import type { Message, MessageParam } from "@anthropic-ai/sdk/resources/messages";
 import { ApplicationFailure, heartbeat } from "@temporalio/activity";
-import type { ApplicationId, InterviewEndReason, InterviewId, InterviewKind } from "@xhire/common";
+import type {
+	ApplicationId,
+	ClaudeBatchId,
+	InterviewEndReason,
+	InterviewId,
+	InterviewKind,
+} from "@xhire/common";
 import { models } from "@xhire/db/node";
 import type { NewInterview } from "@xhire/db/schemas";
 import type { InterviewReminderType } from "@xhire/email";
@@ -8,7 +14,13 @@ import type { InterviewReminderType } from "@xhire/email";
 import type { Applicant } from "@/activities/application";
 import { readPdf } from "@/activities/cv/pdf";
 import { type StagePage, sendStageEmail } from "@/activities/email";
-import { answerOf, type ClaudeRequest, outputFormat, received, send } from "@/clients/anthropic";
+import {
+	buildOutputFormat,
+	type ClaudeRequest,
+	collectBatchAnswer,
+	readAnswer,
+	sendToClaude,
+} from "@/clients/anthropic";
 import { countActiveRecordings, type RoomId } from "@/clients/livekit";
 import { getObject, putObject } from "@/clients/r2";
 import {
@@ -61,7 +73,7 @@ const JSON_INDENT = 2;
  * The format Sonnet answers in, every time: the plan's JSON schema as the SDK sends it, which is
  * also what is kept next to the text it reads (`storePlanPrompt`).
  */
-const PLAN_FORMAT = outputFormat(PlanSchema);
+const PLAN_FORMAT = buildOutputFormat(PlanSchema);
 
 /** Turns what is stored into the bytes the bucket keeps. */
 const encoder = new TextEncoder();
@@ -163,12 +175,15 @@ export async function storePlanPrompt({
 }
 
 /** What asking Sonnet for the plan did: answered at once (`direct`), or put it in a batch. */
-export type Asked = { kind: "answered"; answer: PlanAnswer } | { kind: "batched"; batchId: string };
+export type Asked =
+	| { kind: "answered"; answer: PlanAnswer }
+	| { kind: "batched"; batchId: ClaudeBatchId };
 
 /**
  * Asks Sonnet for the plan, from `message`, as config.anthropic's mode says
- * (clients/anthropic.ts): in development the answer comes back read and reviewed; in production
- * the request goes in a batch, which collectPlan collects. `interviewId` names the request in its
+ * (clients/anthropic.ts): asked directly (development, the preview deployment), the answer comes
+ * back read and reviewed; for main in production, the request goes in a batch, which collectPlan
+ * collects. `interviewId` names the request in its
  * batch. With `feedback`, Sonnet writes the plan again, fixing the rules its last plan broke
  * (`planRequest`).
  *
@@ -200,7 +215,7 @@ export async function askForPlan({
 	 * A batched request has no answer yet: collectPlan collects it. Each event Sonnet streams is a
 	 * heartbeat, so a slow answer runs on and a stalled one stops.
 	 */
-	const sent = await send({ id: interviewId, request, see: () => heartbeat() });
+	const sent = await sendToClaude({ id: interviewId, request, see: () => heartbeat() });
 	if (sent.kind === "batched") return sent;
 	return { kind: "answered", answer: read(sent.message) };
 }
@@ -209,8 +224,8 @@ export async function askForPlan({
  * The batched answer, read and reviewed, once its batch has ended. Throws the retryable
  * BatchPending while the batch runs: the activity's retry policy is the poll.
  */
-export async function collectPlan({ batchId }: { batchId: string }): Promise<PlanAnswer> {
-	return read(await received(batchId));
+export async function collectPlan({ batchId }: { batchId: ClaudeBatchId }): Promise<PlanAnswer> {
+	return read(await collectBatchAnswer(batchId));
 }
 
 /**
@@ -251,7 +266,7 @@ function conversation(message: string, feedback: Feedback): MessageParam[] {
 
 /** The plan in Sonnet's answer, the rules it breaks, and the tokens it took. */
 function read(message: Message): PlanAnswer {
-	const answered = answerOf(message, PlanSchema);
+	const answered = readAnswer(message, PlanSchema);
 	return { plan: answered.answer, failed: review(answered.answer), tokens: answered.tokens };
 }
 

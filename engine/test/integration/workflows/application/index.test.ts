@@ -11,7 +11,7 @@ import {
 import { submission } from "@test/assessment";
 import { document } from "@test/cv";
 import { code, githubProfile, pullRequest, repository, treeSummary } from "@test/github";
-import { buildCallIds } from "@test/ids";
+import { BATCH_ID, buildCallIds } from "@test/ids";
 import { plan } from "@test/interview";
 import { brief, profile } from "@test/linkedin";
 import { buildPlan, buildEvidence as buildTechnicalEvidence, FILES } from "@test/technical";
@@ -2160,7 +2160,7 @@ describe("the screening interview", () => {
 	it("collects a batched plan once its batch has ended, at batch prices", async () => {
 		let polls = 0;
 		const { activities, usage, invited } = stub({
-			askForPlan: async () => ({ kind: "batched", batchId: "msgbatch_1" }),
+			askForPlan: async () => ({ kind: "batched", batchId: BATCH_ID }),
 			collectPlan: async () => {
 				polls += 1;
 				// Still running twice, as a batch that ends after a few minutes.
@@ -2187,7 +2187,7 @@ describe("the screening interview", () => {
 		const { activities, interviews, invited } = stub({
 			askForPlan: async (input) => {
 				asked.push(input);
-				return { kind: "batched", batchId: "msgbatch_1" };
+				return { kind: "batched", batchId: BATCH_ID };
 			},
 			collectPlan: async () => {
 				collected += 1;
@@ -3178,7 +3178,7 @@ describe("the technical interview", () => {
 	it("collects a batched answer, against the files Sonnet read", async () => {
 		const collected: Parameters<Activities["collectTechnicalPlan"]>[0][] = [];
 		const stubbed = stub({
-			askForTechnicalPlan: async () => ({ kind: "batched", batchId: "batch_1" }),
+			askForTechnicalPlan: async () => ({ kind: "batched", batchId: BATCH_ID }),
 			collectTechnicalPlan: async (args) => {
 				collected.push(args);
 				return TECHNICAL_KEPT;
@@ -3189,7 +3189,7 @@ describe("the technical interview", () => {
 			expect(await idle(handle)).toBe(true);
 		});
 
-		expect(collected).toEqual([{ batchId: "batch_1", files: FILES }]);
+		expect(collected).toEqual([{ batchId: BATCH_ID, files: FILES }]);
 		expect(findSavedTechnical(stubbed).kind).toBe("technical");
 	});
 

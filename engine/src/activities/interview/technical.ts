@@ -1,11 +1,17 @@
 import { gunzipSync } from "node:zlib";
 import { ApplicationFailure, heartbeat } from "@temporalio/activity";
-import { type ApplicationId, type InterviewId, readTarball, storage } from "@xhire/common";
+import {
+	type ApplicationId,
+	type ClaudeBatchId,
+	type InterviewId,
+	readTarball,
+	storage,
+} from "@xhire/common";
 import { type InterviewSection, type InterviewSession, models } from "@xhire/db/node";
 
 import { type Applicant, loadApplication } from "@/activities/application";
 import { readArchivedPlanFiles } from "@/activities/assessment";
-import { received, send } from "@/clients/anthropic";
+import { collectBatchAnswer, sendToClaude } from "@/clients/anthropic";
 import { getObject, putObject } from "@/clients/r2";
 import type { FileText } from "@/github/repository";
 import type { Asked } from "@/interview/attempts";
@@ -121,8 +127,9 @@ export async function storeTechnicalPlanPrompt({
 
 /**
  * Asks Sonnet for the plan, from `message`, as config.anthropic's mode says (clients/anthropic.ts):
- * in development the answer comes back read and reviewed against `files`; in production the request
- * goes in a batch, which collectTechnicalPlan collects. `interviewId` names the request in its batch.
+ * asked directly (development, the preview deployment), the answer comes back read and reviewed
+ * against `files`; for main in production, the request goes in a batch, which collectTechnicalPlan
+ * collects. `interviewId` names the request in its batch.
  * The whole request is kept under `requestKey` first, one per attempt, so a request Claude refuses is
  * kept for debugging too.
  */
@@ -148,7 +155,7 @@ export async function askForTechnicalPlan({
 	const kept = JSON.stringify(request, null, JSON_INDENT);
 	await putObject({ key: requestKey, bytes: encoder.encode(kept), contentType: JSON_TYPE });
 	/** Each event Sonnet streams is a heartbeat, so a slow answer runs on and a stalled one stops. */
-	const sent = await send({ id: interviewId, request, see: () => heartbeat() });
+	const sent = await sendToClaude({ id: interviewId, request, see: () => heartbeat() });
 	if (sent.kind === "batched") return sent;
 	return { kind: "answered", answer: readPlanAnswer(sent.message, files) };
 }
@@ -162,11 +169,11 @@ export async function collectTechnicalPlan({
 	files,
 }: {
 	/** The batch the request went in. */
-	batchId: string;
+	batchId: ClaudeBatchId;
 	/** The files Sonnet read, which the answer's anchors are checked against. */
 	files: readonly FileText[];
 }): Promise<PlanAnswer> {
-	return readPlanAnswer(await received(batchId), files);
+	return readPlanAnswer(await collectBatchAnswer(batchId), files);
 }
 
 /** Keeps the plan in the bucket, under the key the workflow names. */
