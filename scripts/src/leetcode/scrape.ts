@@ -51,8 +51,8 @@ async function fetchQuestion(slug: string): Promise<Question | null> {
 	if (existsSync(file)) return read(file, QuestionSchema);
 	const [found, communitySolutions] = await retry(() =>
 		Promise.all([
-			leetcode.question(slug),
-			leetcode.communitySolutions({ slug, limit: COMMUNITY_SOLUTIONS }),
+			leetcode.readQuestion(slug),
+			leetcode.listCommunitySolutions({ slug, limit: COMMUNITY_SOLUTIONS }),
 		]),
 	);
 	if (found === null) return null;
@@ -70,7 +70,7 @@ async function fetchQuestion(slug: string): Promise<Question | null> {
 async function fetchPlaygrounds(slug: string, question: Question): Promise<void> {
 	const file = path.join(FETCHED, slug, PLAYGROUNDS);
 	if (existsSync(file)) return;
-	const codesById = await retry(() => leetcode.playgrounds(playgroundIds(question)));
+	const codesById = await retry(() => leetcode.readPlaygrounds(playgroundIds(question)));
 	const missing = filter(entries(codesById), ([, codes]) => codes === null || codes.length === 0);
 	forEach(missing, ([id]) => console.warn(`${slug}: playground ${id} not found`));
 	await save(file, codesById);
@@ -121,7 +121,7 @@ async function saveTemplates(slug: string, templates: leetcode.Template[] | null
  */
 async function fetchTemplates(slugs: string[]): Promise<void> {
 	const missing = withoutTemplates(slugs);
-	const templatesBySlug = await retry(() => leetcode.templates(missing));
+	const templatesBySlug = await retry(() => leetcode.readTemplates(missing));
 	await Promise.all(
 		map(entries(templatesBySlug), ([slug, templates]) => saveTemplates(slug, templates)),
 	);
@@ -132,7 +132,9 @@ async function fetchTemplates(slugs: string[]): Promise<void> {
  * another, then their templates, then the next page.
  */
 async function scrapePages(skip: number): Promise<void> {
-	const page = await retry(() => leetcode.list({ skip, pageSize: PAGE_SIZE, access: "free" }));
+	const page = await retry(() =>
+		leetcode.listQuestions({ skip, pageSize: PAGE_SIZE, access: "free" }),
+	);
 	await mapInSequence(page.questions, (summary) => scrapeQuestion(summary.slug));
 	await fetchTemplates(map(page.questions, (summary) => summary.slug));
 	if (page.next !== null) await scrapePages(page.next);

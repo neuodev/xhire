@@ -14,7 +14,7 @@ import { cutFile, pack, readable } from "@/assessment/pack";
 import { QUESTIONS } from "@/assessment/questions";
 import { submissionState } from "@/assessment/state";
 import type { Issue, PullRequest, Submission } from "@/assessment/submission";
-import { rest } from "@/clients/github";
+import { callGitHubRestApi } from "@/clients/github";
 import { getObject, putObject } from "@/clients/r2";
 import { MAX_ISSUES, MAX_PULL_REQUESTS } from "@/github/criteria";
 import type { FileText } from "@/github/repository";
@@ -145,9 +145,9 @@ export async function archiveItems({
 }): Promise<void> {
 	/** Every issue or pull request, through all of GitHub's pages. */
 	const list = (items: "issues" | "pulls") =>
-		rest(
-			async (github) => ({
-				data: await github.paginate(`GET /repos/{owner}/{repo}/${items}`, {
+		callGitHubRestApi(
+			async (octokit) => ({
+				data: await octokit.paginate(`GET /repos/{owner}/{repo}/${items}`, {
 					owner,
 					repo: name,
 					state: "all",

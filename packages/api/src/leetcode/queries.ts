@@ -61,12 +61,13 @@ export const RANKING = leetcode
 			),
 	);
 
-/** Posted solutions in full, in one query: [3619262, 127810] asks `s0` and `s1`. */
-export function solutions(ids: readonly number[]) {
-	const aliases = Object.fromEntries(ids.map((id, index) => [`s${index}`, String(id)]));
+/** The query for posted solutions in full, in one query: [3619262, 127810] asks `s0` and `s1`. */
+export function buildSolutionsQuery(ids: readonly number[]) {
+	/** Each id under an alias, as GraphQL answers one field per alias: `{ s0: "3619262" }`. */
+	const idByAlias = Object.fromEntries(ids.map((id, index) => [`s${index}`, String(id)]));
 	return leetcode
 		.query("Solutions")
-		.fields("ugcArticleSolutionArticle", aliases, (article, topicId) =>
+		.fields("ugcArticleSolutionArticle", idByAlias, (article, topicId) =>
 			article
 				.args({ topicId })
 				.select("topicId", "title", "content")
@@ -75,22 +76,22 @@ export function solutions(ids: readonly number[]) {
 		);
 }
 
-/** Questions' starter templates in one query, each under its alias: `{ q0: "two-sum" }`. */
-export function questionTemplates(aliases: Readonly<Record<string, string>>) {
+/** The query for questions' starter templates, each under its alias: `{ q0: "two-sum" }`. */
+export function buildTemplatesQuery(slugByAlias: Readonly<Record<string, string>>) {
 	return leetcode
 		.query("Templates")
-		.fields("question", aliases, (question, titleSlug) =>
+		.fields("question", slugByAlias, (question, titleSlug) =>
 			question
 				.args({ titleSlug })
 				.field("codeSnippets", (snippets) => snippets.select("langSlug", "code")),
 		);
 }
 
-/** Playgrounds' code in one query, each under its alias: `{ p0: "WTVGRyeD" }`. */
-export function playgroundCodes(aliases: Readonly<Record<string, string>>) {
+/** The query for playgrounds' code, each under its alias: `{ p0: "WTVGRyeD" }`. */
+export function buildPlaygroundsQuery(idByAlias: Readonly<Record<string, string>>) {
 	return leetcode
 		.query("Playgrounds")
-		.fields("allPlaygroundCodes", aliases, (codes, uuid) =>
+		.fields("allPlaygroundCodes", idByAlias, (codes, uuid) =>
 			codes.args({ uuid }).select("code", "langSlug"),
 		);
 }

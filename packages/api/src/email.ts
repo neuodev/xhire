@@ -9,10 +9,10 @@ import { send } from "@/http";
  */
 
 /**
- * Cloudflare's endpoint for sending one email from the account, e.g. for account `abc123`:
- * `https://api.cloudflare.com/client/v4/accounts/abc123/email/sending/send`.
+ * Cloudflare's endpoint for sending one email from the account:
+ *   abc123 → https://api.cloudflare.com/client/v4/accounts/abc123/email/sending/send
  */
-function endpoint(accountId: string) {
+function buildSendUrl(accountId: string): string {
 	return `https://api.cloudflare.com/client/v4/accounts/${accountId}/email/sending/send`;
 }
 
@@ -20,7 +20,7 @@ function endpoint(accountId: string) {
 const FROM = { address: "noreply@xhire.net", name: "Xhire" };
 
 /** Cloudflare's answer to a send; z.object, as it carries more than we read. */
-const ResponseSchema = z.object({
+const SendResponseSchema = z.object({
 	result: z.object({ message_id: z.string() }),
 });
 
@@ -52,26 +52,32 @@ export class CloudflareEmail {
 	 * Sends the email and returns its id. Fails as `send` in http.ts does, or when Cloudflare
 	 * accepts but answers without an id (e.g. an HTML page from a proxy).
 	 */
-	async send(
-		{ to, subject, html, text, replyTo }: Email,
-		{ signal }: { signal?: AbortSignal } = {},
-	) {
-		const { status, body } = await send({
+	async send(email: Email, { signal }: { signal?: AbortSignal } = {}): Promise<string> {
+		/** The email, from FROM, with replies to `replyTo` when it has one. */
+		const response = await send({
 			service: "Cloudflare Email",
-			url: endpoint(this.auth.accountId),
+			url: buildSendUrl(this.auth.accountId),
 			init: {
 				method: "POST",
 				headers: {
 					authorization: `Bearer ${this.auth.token}`,
 					"content-type": "application/json",
 				},
-				body: JSON.stringify({ from: FROM, to, subject, html, text, reply_to: replyTo }),
+				body: JSON.stringify({
+					from: FROM,
+					to: email.to,
+					subject: email.subject,
+					html: email.html,
+					text: email.text,
+					reply_to: email.replyTo,
+				}),
 				signal,
 			},
 		});
 
-		return safe(() => ResponseSchema.parse(JSON.parse(body))).unwrap(
-			`Cloudflare Email answered HTTP ${status} with no message id: ${body}`,
+		/** The id Cloudflare gave the message, or a failure naming what it answered instead. */
+		return safe(() => SendResponseSchema.parse(JSON.parse(response.body))).unwrap(
+			`Cloudflare Email answered HTTP ${response.status} with no message id: ${response.body}`,
 		).result.message_id;
 	}
 }

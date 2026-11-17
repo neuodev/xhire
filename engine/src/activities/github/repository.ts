@@ -1,6 +1,6 @@
 import { COMMITS, fileAlias, files } from "@/activities/github/queries";
 import { CommitsDataSchema, FilesDataSchema, TreeDataSchema } from "@/activities/github/schema";
-import { graphql, rest } from "@/clients/github";
+import { callGitHubRestApi, queryGithub } from "@/clients/github";
 import { cutCommitBody } from "@/github/commit";
 import {
 	COMMIT_WINDOW_YEARS,
@@ -51,12 +51,12 @@ export async function readGithubRepository({
 	pushedAt: number;
 }): Promise<RepositoryCode | null> {
 	const [tree, history] = await Promise.all([
-		rest(
-			(github) =>
-				github.rest.git.getTree({ owner, repo: name, tree_sha: "HEAD", recursive: "true" }),
+		callGitHubRestApi(
+			(octokit) =>
+				octokit.rest.git.getTree({ owner, repo: name, tree_sha: "HEAD", recursive: "true" }),
 			TreeDataSchema,
 		),
-		graphql(COMMITS, { owner, name, author, since: since(pushedAt) }, CommitsDataSchema),
+		queryGithub(COMMITS, { owner, name, author, since: since(pushedAt) }, CommitsDataSchema),
 	]);
 	if (tree === null) return null;
 
@@ -106,5 +106,5 @@ async function readFiles({
 	paths: readonly string[];
 }): Promise<Texts | null> {
 	if (paths.length === 0) return {};
-	return graphql(files(paths), { owner, name }, FilesDataSchema);
+	return queryGithub(files(paths), { owner, name }, FilesDataSchema);
 }

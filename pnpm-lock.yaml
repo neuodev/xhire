@@ -499,6 +499,9 @@ importers:
       '@xhire/common':
         specifier: workspace:*
         version: link:../common
+      remeda:
+        specifier: 2.59.0
+        version: 2.59.0
       zod:
         specifier: 4.6.5
         version: 4.6.5

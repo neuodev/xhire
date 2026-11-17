@@ -34,7 +34,7 @@ export async function checkRepository(url: string): Promise<RepositoryProblem | 
 	const [, owner, repo] = GITHUB_REPOSITORY.exec(url) ?? [];
 	if (owner === undefined || repo === undefined) return "invalid";
 	const token = TokenSchema.parse(process.env.GITHUB_TOKEN);
-	const answer = await github.repository({ owner, repo, token });
+	const answer = await github.readRepository({ owner, repo, token });
 	if (answer.kind === "limited") return "limited";
 	if (answer.kind === "missing" || answer.private) return "not-found";
 	if (answer.size > MAX_REPOSITORY_KB) return "too-large";
