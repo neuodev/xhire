@@ -4,7 +4,7 @@
  *
  *   web         https://xhire.net and https://p.xhire.net (main and preview, one Worker) answer 200
  *   containers  https://containers.xhire.net would wake engine-main and engine-media at
- *               engine/build.json's build (`validate`, which starts nothing)
+ *               engine/package.json's version (`validate`, which starts nothing)
  *   temporal    https://temporal.xhire.net gives the `default` namespace to our API key
  *   livekit     wss://livekit.xhire.net lists its rooms to our key pair
  *   redis       redis.xhire.net:6380 answers PING to our password, over TLS
@@ -130,7 +130,7 @@ async function probeWeb(url: string): Promise<void> {
  * The containers Worker would wake the deployment's build, as Temporal's Worker Controller asks it
  * to, with `validate`, which only checks that its container class exists and starts nothing:
  *   POST https://containers.xhire.net
- *   { "namespace": "default", "deployment": "engine-main", "build_id": "v1", "validate": true }
+ *   { "namespace": "default", "deployment": "engine-main", "build_id": "1.0.1", "validate": true }
  *   → 204
  */
 async function probeContainers({

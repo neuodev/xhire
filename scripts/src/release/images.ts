@@ -1,7 +1,7 @@
 /**
  * Our container images, built and pushed to Cloudflare's registry when the containers Worker runs
- * a tag the registry lacks (lib/images.ts): the engine's two, at engine/build.json's `latest`, and
- * the voice agent's, at agents/package.json's version. A tag already there is never pushed again.
+ * a tag the registry lacks (lib/images.ts): the engine's two, at engine/package.json's version, and
+ * the voice agent's, at agents/package.json's. A tag already there is never pushed again.
  *
  * Each image is built and pushed on its own, by its Dockerfile's stage, rather than through
  * `pnpm engine image:push`, which pushes both of the engine's: with only one of them missing, that
@@ -38,18 +38,10 @@ const CONTAINERS = path.join(ROOT, "containers");
 const PLATFORM = "linux/amd64";
 
 /**
- * engine/build.json: the builds of the engine, and the one its image is tagged with now:
- * { "latest": "v1", "builds": [{ "date": "2026-10-02", "desc": "…", "buildId": "v1" }] }.
+ * A workspace's package.json version, its image's tag: the engine's "1.0.1", the voice agent's
+ * "1.1.0". Loose: a package.json holds much more.
  */
-const EngineBuildsSchema = z.strictObject({
-	latest: z.string().min(1),
-	builds: z.array(
-		z.strictObject({ date: z.string(), desc: z.string(), buildId: z.string().min(1) }),
-	),
-});
-
-/** agents/package.json's version, its image's tag: "1.0.0". Loose: a manifest holds much more. */
-const ManifestSchema = z.looseObject({ version: z.string().min(1) });
+const PackageJsonSchema = z.looseObject({ version: z.string().min(1) });
 
 /** The containers in containers/wrangler.jsonc, each with its image. Loose: each says more. */
 const ContainersSchema = z.array(z.looseObject({ image: z.string() }));
@@ -86,12 +78,12 @@ export function pushMissingImages(): void {
 
 /**
  * The images this checkout builds, each at the tag it gives it:
- *   engine/build.json latest v1, agents/package.json 1.0.0
- *   → engine-main:v1 and engine-media:v1 (engine/Dockerfile's stages), agents:1.0.0
+ *   engine/package.json 1.0.1, agents/package.json 1.1.0
+ *   → engine-main:1.0.1 and engine-media:1.0.1 (engine/Dockerfile's stages), agents:1.1.0
  */
 function listBuilds(): Build[] {
 	const engine = readEngineBuild();
-	const agents = ManifestSchema.parse(readJson("agents/package.json")).version;
+	const agents = PackageJsonSchema.parse(readJson("agents/package.json")).version;
 	return [
 		{ name: "engine-main", tag: engine, dockerfile: "engine/Dockerfile", target: "engine-main" },
 		{ name: "engine-media", tag: engine, dockerfile: "engine/Dockerfile", target: "engine-media" },
@@ -99,9 +91,9 @@ function listBuilds(): Build[] {
 	];
 }
 
-/** The engine's build this checkout makes, its images' tag: engine/build.json's `latest`, "v1". */
+/** The engine's build this checkout makes, its images' tag: engine/package.json's version, "1.0.1". */
 export function readEngineBuild(): string {
-	return EngineBuildsSchema.parse(readJson("engine/build.json")).latest;
+	return PackageJsonSchema.parse(readJson("engine/package.json")).version;
 }
 
 /** Our images containers/wrangler.jsonc runs; a public one (Egress's) is not ours to build. */
@@ -178,7 +170,7 @@ function buildAndPushImage(build: Build): void {
 	runRequiredCommand({ command: [WRANGLER, "containers", "push", reference], cwd: CONTAINERS });
 }
 
-/** A JSON file of the repository, parsed: "engine/build.json" → { latest: "v1", builds: […] }. */
+/** A JSON file of the repository, parsed: "engine/package.json" → { name: "@xhire/engine", … }. */
 function readJson(file: string): unknown {
 	return JSON.parse(readFileSync(path.join(ROOT, file), "utf8"));
 }

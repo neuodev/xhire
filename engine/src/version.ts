@@ -1,8 +1,15 @@
 /**
- * Worker Versioning: Temporal pins each workflow to the build that started it. The
- * deployments are fixed; the build is build.json's `latest`, baked into the image, so the
+ * Worker Versioning: Temporal pins each workflow to the build that started it. The deployments are
+ * fixed; the build is the engine's version, package.json's `version`, baked into the image, so the
  * image and the containers Worker's container classes for it (containers/wrangler.jsonc) always
  * agree.
+ *
+ * The version is semver, bumped by what a release changes for the workflows Temporal has pinned to
+ * the build before it:
+ *   major  workflow code changes in a way a run started on the old build could not replay
+ *   minor  something new that leaves the old build's runs replaying as they were
+ *   patch  a fix, as to an activity, that leaves workflow code as it was
+ *   1.0.0 → an activity's fix → 1.0.1;  1.0.1 → a workflow waits on a new signal → 2.0.0
  */
 import { readFileSync } from "node:fs";
 import { z } from "zod";
@@ -13,29 +20,19 @@ export const MAIN_DEPLOYMENT_NAME = "engine-main";
 /** The Worker Deployment of the engine-media worker, which renders video (media.ts). */
 export const MEDIA_DEPLOYMENT_NAME = "engine-media";
 
-/** build.json: the build to run, and the history of releases. */
-const BuildsSchema = z
-	.strictObject({
-		/** The build ID this image runs: v1. */
-		latest: z.string().min(1),
-		/** Newest first: one entry per release, saying what changed for in-flight workflows. */
-		builds: z.array(
-			z.strictObject({
-				/** When it was released. */
-				date: z.iso.date(),
-				/** What it changes. */
-				desc: z.string().min(1),
-				/** Its ID, which names its container classes: v1 → EngineMainV1, EngineMediaV1. */
-				buildId: z.string().min(1),
-			}),
-		),
-	})
-	.refine((manifest) => manifest.builds.some((build) => build.buildId === manifest.latest), {
-		message: "latest must be one of the builds",
-	});
+/**
+ * A semver version, its three numbers alone, as an image tag and a container class can carry it:
+ * "1.0.1", never "v1" or "1.0.1-beta".
+ */
+const SEMVER = /^\d+\.\d+\.\d+$/;
 
-/** One level above both src/ (tsx) and dist/ (node). */
-const BUILD_FILE = new URL("../build.json", import.meta.url);
+/** The slice of package.json read here: the engine's version. Loose: a package.json holds much more. */
+const PackageJsonSchema = z.looseObject({ version: z.string().regex(SEMVER) });
 
-/** The build this process runs. */
-export const BUILD_ID = BuildsSchema.parse(JSON.parse(readFileSync(BUILD_FILE, "utf8"))).latest;
+/** One level above both src/ (tsx) and dist/ (node): the engine's package.json. */
+const PACKAGE_JSON = new URL("../package.json", import.meta.url);
+
+/** The build this process runs: package.json's version, "1.0.1". */
+export const BUILD_ID = PackageJsonSchema.parse(
+	JSON.parse(readFileSync(PACKAGE_JSON, "utf8")),
+).version;

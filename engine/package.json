@@ -1,5 +1,6 @@
 {
 	"name": "@xhire/engine",
+	"version": "1.0.1",
 	"private": true,
 	"type": "module",
 	"scripts": {
@@ -17,8 +18,8 @@
 		"start:media": "node dist/media.js",
 		"typecheck": "tsc --noEmit && tsc --noEmit -p test && tsc --noEmit -p scripts",
 		"test": "vitest run",
-		"image:build": "for image in engine-main engine-media; do docker build --platform linux/amd64 --provenance=false -f Dockerfile --target $image -t registry.cloudflare.com/71ff617ac9880739917258ea4cde751b/$image:$(node -p \"require('./build.json').latest\") .. || exit 1; done",
-		"image:push": "for image in engine-main engine-media; do pnpm --dir ../containers exec wrangler containers push registry.cloudflare.com/71ff617ac9880739917258ea4cde751b/$image:$(node -p \"require('./build.json').latest\") || exit 1; done"
+		"image:build": "for image in engine-main engine-media; do docker build --platform linux/amd64 --provenance=false -f Dockerfile --target $image -t registry.cloudflare.com/71ff617ac9880739917258ea4cde751b/$image:$(node -p \"require('./package.json').version\") .. || exit 1; done",
+		"image:push": "for image in engine-main engine-media; do pnpm --dir ../containers exec wrangler containers push registry.cloudflare.com/71ff617ac9880739917258ea4cde751b/$image:$(node -p \"require('./package.json').version\") || exit 1; done"
 	},
 	"dependencies": {
 		"@anthropic-ai/sdk": "0.135.0",

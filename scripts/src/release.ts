@@ -18,7 +18,7 @@
  *   3. Images: builds and pushes each image containers/wrangler.jsonc runs that Cloudflare's
  *      registry lacks; a tag already there is never pushed again (release/images.ts).
  *   4. Containers: deploys the Worker with its secrets, and deletes those the vault no longer has.
- *   5. Workers: registers the engine's Worker Deployment Versions at engine/build.json's build with
+ *   5. Workers: registers the engine's Worker Deployment Versions at engine/package.json's version with
  *      Temporal, so its Worker Controller starts their containers, waits for each to poll, and
  *      makes each current (release/workers.ts).
  *   6. Unused images: deletes from the registry what `pnpm scripts prune:images` would list to

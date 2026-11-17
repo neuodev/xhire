@@ -32,10 +32,8 @@ const SECRETS = Object.fromEntries(
 
 /** Each binding to a Durable Object class src/index.ts exports, as wrangler.jsonc binds them. */
 const DURABLE_OBJECTS = {
-	ENGINE_MAIN_V3: { className: "EngineMainV3", useSQLite: true },
-	ENGINE_MEDIA_V3: { className: "EngineMediaV3", useSQLite: true },
-	ENGINE_MAIN_V4: { className: "EngineMainV4", useSQLite: true },
-	ENGINE_MEDIA_V4: { className: "EngineMediaV4", useSQLite: true },
+	ENGINE_MAIN_1_0_1: { className: "EngineMain_1_0_1", useSQLite: true },
+	ENGINE_MEDIA_1_0_1: { className: "EngineMedia_1_0_1", useSQLite: true },
 	EGRESS: { className: "EgressContainer", useSQLite: true },
 	VOICE_AGENTS: { className: "VoiceAgentContainer", useSQLite: true },
 	VOICE_AGENT_POOL: { className: "VoiceAgentPool", useSQLite: true },

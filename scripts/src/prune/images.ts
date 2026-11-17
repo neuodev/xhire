@@ -27,8 +27,8 @@
  * A build to remove from the code drops, in containers/: its two containers and bindings in
  * wrangler.jsonc (both the top level's and env.local's), with a migration deleting its classes; its
  * classes in src/container.ts, their exports and containerBindings rows in src/index.ts, its Env
- * bindings in src/types.ts, and its rows in vitest.config.ts and the tests. engine/build.json keeps
- * it, as its history.
+ * bindings in src/types.ts, and its rows in vitest.config.ts and the tests. Git keeps it, as its
+ * history.
  */
 import { listImagesToDelete, type PruneStep } from "@/lib/prune";
 import { printSection } from "@/release/command";

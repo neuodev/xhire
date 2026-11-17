@@ -62,7 +62,7 @@ const RETIRED: readonly VersionStatus[] = ["drained", "inactive", "missing"];
  * Temporal's view of each build; the plan is made from it.
  */
 export type Inventory = {
-	/** engine/build.json's `latest`: the build this checkout releases. */
+	/** engine/package.json's version: the build this checkout releases. */
 	latest: string;
 	/** Our images (a public one, Egress's, is left out), by where each list is read from. */
 	images: ImageSources;

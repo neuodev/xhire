@@ -27,7 +27,7 @@ const CONTAINERS = path.join(ROOT, "containers");
 
 /**
  * The plan for every engine build and voice agent tag, from where each is read now: this
- * checkout's wrangler.jsonc and engine/build.json, production's container applications, the
+ * checkout's wrangler.jsonc and engine/package.json, production's container applications, the
  * registry, and Temporal's status of each engine build, with the containers Worker's Temporal key.
  */
 export async function readPrunePlan(temporalApiKey: string): Promise<PrunePlan> {

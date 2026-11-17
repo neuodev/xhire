@@ -3,7 +3,7 @@
  * Controller start the engine's containers. Without them nothing polls the engine's task queues, and
  * every workflow waits for ever.
  *
- * For each deployment (engine-main, engine-media) at engine/build.json's `latest` (v1):
+ * For each deployment (engine-main, engine-media) at engine/package.json's version (1.0.1):
  *
  *   version missing → the deployment created (unless there), then the version, with its compute config
  *   version there   → its compute config updated, so a new address or pool size takes effect
@@ -99,7 +99,7 @@ const ContainersSchema = z.array(
 type Version = { deploymentName: Deployment; buildId: string };
 
 /**
- * Registers each engine deployment's version at engine/build.json's build, both at once, with the
+ * Registers each engine deployment's version at engine/package.json's version, both at once, with the
  * containers Worker's Temporal key, and stops the release on the first that fails, saying why.
  */
 export async function registerEngineVersions(apiKey: string): Promise<void> {
@@ -241,15 +241,16 @@ function buildScalingGroup(version: Version) {
 
 /**
  * How many containers the version's class may run, which the containers Worker spreads wakes over:
- * its container's max_instances in containers/wrangler.jsonc, named `<deployment>-<build>`.
- *   engine-media v1 → the container "engine-media-v1", max_instances 10 → 10
+ * its container's max_instances in containers/wrangler.jsonc, named `<deployment>-<build>`, the
+ * build's dots dashes.
+ *   engine-media 1.0.1 → the container "engine-media-1-0-1", max_instances 10 → 10
  */
 function readPoolSize(version: Version): number {
 	const config = unstable_readConfig(
 		{ config: path.join(ROOT, "containers/wrangler.jsonc") },
 		{ hideWarnings: true },
 	);
-	const name = `${version.deploymentName}-${version.buildId}`;
+	const name = `${version.deploymentName}-${version.buildId.replaceAll(".", "-")}`;
 	const container = ContainersSchema.parse(config.containers).find((entry) => entry.name === name);
 	if (container === undefined)
 		throw new Error(`containers/wrangler.jsonc has no container ${name}`);
