@@ -2,6 +2,7 @@ import { newOrgId, newQuestion, newUserId, newWord } from "@test/fixtures";
 import { companyCopy, draftAsking, edit, publishedAsking } from "@test/questions";
 import { application, ourQuestion } from "@test/seed";
 import { newApplicationId, newQuestionId, type OrgId } from "@xhire/common";
+import { times } from "remeda";
 import { describe, expect, it } from "vitest";
 
 import { CursorError, encodeCursor } from "@/cursor";
@@ -240,6 +241,16 @@ describe("Questions.list", () => {
 		const listed = await questions.list(orgId, { ...ANY, query: word });
 		expect(listed.questions.map(({ orgId: owner }) => owner)).toEqual([orgId, null]);
 		expect(await titles({ ...ANY, query: word })).toEqual([`${word} ours`]);
+	});
+
+	/** 150 words, one parameter each, would be more than a statement binds on D1 (100). */
+	it("finds by a query of more words than one statement binds", async () => {
+		const word = newWord();
+		await questions.upsert([newQuestion({ title: `${word} two sum` })]);
+
+		const query = times(150, (n) => (n % 2 === 0 ? word : "sum")).join(" ");
+
+		expect(await titles({ ...ANY, query })).toEqual([`${word} two sum`]);
 	});
 
 	it("summarizes each, without its statement or solution", async () => {

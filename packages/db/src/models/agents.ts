@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { jsonColumn } from "@/columns";
 import { cutPage, decodeCursor } from "@/cursor";
-import { batch, db } from "@/db";
+import { batch, chunked, db } from "@/db";
 import {
 	AGENT_BLOCK_KINDS,
 	type AgentBlock,
@@ -163,7 +163,8 @@ export class Agents {
 	/**
 	 * Adds events to their session, in one batch, and moves its latest event on. An event added
 	 * already (by its id) is left as it was, so a retried write adds nothing twice; a different
-	 * event at a place taken fails, keeping none of them.
+	 * event at a place taken fails, keeping none of them. However many there are, each insert binds
+	 * what D1 allows (chunked): a turn's 30 events → inserts of as many as fit, in the same batch.
 	 */
 	async append(events: readonly AgentEvent[]): Promise<void> {
 		const rows = events.map((event) => EventRowSchema.encode(AgentEventSchema.parse(event)));
@@ -172,10 +173,12 @@ export class Agents {
 		const sessions = new Set(rows.map((row) => row.sessionId));
 		if (sessions.size > 1) throw new Error("The events are not all of one session");
 		await batch([
-			db
-				.insertInto("agentEvents")
-				.values(rows)
-				.onConflict((conflict) => conflict.column("id").doNothing()),
+			...chunked(rows, (chunk) =>
+				db
+					.insertInto("agentEvents")
+					.values(chunk)
+					.onConflict((conflict) => conflict.column("id").doNothing()),
+			),
 			db
 				.updateTable("agentSessions")
 				.set({ updatedAt: sql<number>`max(updated_at, ${last.createdAt})` })

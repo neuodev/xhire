@@ -8,6 +8,7 @@ import {
 	newNoteId,
 	newSectionId,
 } from "@xhire/common";
+import { times } from "remeda";
 import { describe, expect, it } from "vitest";
 
 import { db } from "@/db";
@@ -306,6 +307,32 @@ describe("Interviews", () => {
 				interviewId: interview.id,
 				questions: questions.map((asked) => ({ ...asked, sectionId: section.id, ...pending })),
 			})),
+		);
+	});
+
+	/**
+	 * 30 sections × 4 columns = 120 parameters, and 12 questions × 15 columns = 180: each more
+	 * than one statement binds on D1 (100).
+	 */
+	it("writes a plan of more sections and questions than one statement binds", async () => {
+		const applied = await application();
+		const asked = times(12, (position) => question(position, `Question ${position}?`));
+		const interview: NewInterview = {
+			...invitation(applied.applicationId),
+			sections: times(30, (position) => ({
+				id: newSectionId(),
+				name: `section-${position}`,
+				position,
+				questions: position === 0 ? asked : [],
+			})),
+		};
+
+		await interviews.invite(interview);
+
+		const read = await interviews.readSections(interview.id);
+		expect(read).toHaveLength(30);
+		expect(read.at(0)?.questions.map((written) => written.id)).toEqual(
+			asked.map((written) => written.id),
 		);
 	});
 

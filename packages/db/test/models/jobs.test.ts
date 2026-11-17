@@ -2,7 +2,9 @@ import { newCuratedAssessment, newOrgId, newUserId } from "@test/fixtures";
 import { companyCopy, draftAsking } from "@test/questions";
 import { candidate, graded, ourQuestion, job as publishedJob } from "@test/seed";
 import { type ApplicationId, type JobId, newJobId, type OrgId, type SkillId } from "@xhire/common";
+import { times } from "remeda";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
 import { Applications } from "@/models/applications";
 import { Assessments } from "@/models/assessments";
 import { Jobs } from "@/models/jobs";
@@ -15,6 +17,8 @@ import {
 	type Job,
 	type JobPage,
 	type JobPatch,
+	MAX_FILTER_PLACES,
+	MAX_FILTER_SKILLS,
 	NO_FILTERS,
 	type OpeningFilters,
 } from "@/schemas/jobs";
@@ -275,6 +279,20 @@ describe("Jobs.list", () => {
 		]);
 	});
 
+	/** 150 jobs' ids, one parameter each, would be more than a statement binds on D1 (100). */
+	it("reads the skills of a page of more jobs than one statement binds", async () => {
+		const orgId = newOrgId();
+		const drafts = await Promise.all(times(150, () => jobs.create(orgId, newUserId())));
+		const skilled = drafts.at(0);
+		if (skilled === undefined) throw new Error("No draft");
+		await jobs.setSkills(orgId, skilled.id, [go.id]);
+
+		const page = await jobs.list({ orgId, from: null, limit: 150 });
+
+		expect(page.jobs).toHaveLength(150);
+		expect(page.jobs.find((job) => job.id === skilled.id)?.skills).toMatchObject([{ id: go.id }]);
+	});
+
 	it("gives an empty page for an organization with no jobs, or another's job to start at", async () => {
 		const theirs = await jobs.create(newOrgId(), newUserId());
 
@@ -452,6 +470,22 @@ describe("Jobs.listOpen with filters", () => {
 			"onSiteMidReact",
 		]);
 		expect(await kept(() => ({ skillIds: [go.id], workplaces: ["on-site"] }))).toEqual([]);
+	});
+
+	/**
+	 * A candidate's address can repeat a choice: each of 3 sets 150 times, places and skills at
+	 * their most, binds a parameter a set, where one a value would be 3 × 150 + 2 × 10 + 10 = 480.
+	 */
+	it("keeps the same jobs however many times a value is chosen", async () => {
+		expect(
+			await kept(({ cairo }) => ({
+				seniorities: times(150, () => "senior"),
+				employmentTypes: times(150, () => "full-time"),
+				workplaces: times(150, () => "remote"),
+				locationIds: times(MAX_FILTER_PLACES, () => cairo.id),
+				skillIds: times(MAX_FILTER_SKILLS, () => go.id),
+			})),
+		).toEqual(["remoteSeniorGo"]);
 	});
 
 	it("rejects filters that do not parse", async () => {

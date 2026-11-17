@@ -1,6 +1,7 @@
 import { curated, customCopy, draftUsing, publishedUsing } from "@test/assessments";
 import { newCuratedAssessment, newOrgId, newUserId, newWord } from "@test/fixtures";
 import { newAssessmentId } from "@xhire/common";
+import { times } from "remeda";
 import { describe, expect, it } from "vitest";
 
 import { Assessments } from "@/models/assessments";
@@ -284,6 +285,11 @@ describe("Curated.list", () => {
 
 		const words = await ours.list({ ...ANY, query: `${word} rate limit` });
 		expect(words.assessments.map(({ id }) => id)).toEqual([first.id]);
+
+		/** 150 words, one parameter each, would be more than a statement binds on D1 (100). */
+		const query = times(150, (n) => (n % 2 === 0 ? word : "rate")).join(" ");
+		const long = await ours.list({ ...ANY, query });
+		expect(long.assessments.map(({ id }) => id)).toEqual([first.id]);
 	});
 
 	it("counts each status among the rest of the filters, whichever status is picked", async () => {

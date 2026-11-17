@@ -1,6 +1,7 @@
 import { curated, customCopy, draftUsing, publishedUsing } from "@test/assessments";
 import { newCuratedAssessment, newOrgId, newUserId, newWord } from "@test/fixtures";
 import type { OrgId } from "@xhire/common";
+import { times } from "remeda";
 import { describe, expect, it } from "vitest";
 
 import { CursorError } from "@/cursor";
@@ -49,6 +50,17 @@ describe("Assessments.search", () => {
 		expect((await searched(orgId, word, 2)).flat()).toHaveLength(3);
 		expect((await searched(orgId, word, 2)).flat().at(-1)).toBe(`${word} RATE limiter`);
 		expect(await searched(newOrgId(), word, 5)).toEqual([[`${word} RATE limiter`]]);
+	});
+
+	/** 150 words, one parameter each, would be more than a statement binds on D1 (100). */
+	it("finds by a query of more words than one statement binds", async () => {
+		const orgId = newOrgId();
+		const word = newWord();
+		await fromScratch(orgId, `${word} rate limiter`);
+
+		const query = times(150, (n) => (n % 2 === 0 ? word : "rate")).join(" ");
+
+		expect(await searched(orgId, query, 5)).toEqual([[`${word} rate limiter`]]);
 	});
 
 	it("pages on past a curated one", async () => {

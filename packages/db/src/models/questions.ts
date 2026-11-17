@@ -24,7 +24,7 @@ import {
 import { z } from "zod";
 
 import { cutPage, decodeCursor, filterAfter, type OrderKeys, sortBy } from "@/cursor";
-import { batch, db, expr, hasWords, type Tables } from "@/db";
+import { batch, chunked, db, expr, hasWords, type Tables } from "@/db";
 import { editDraft, type JobScope } from "@/models/drafts";
 import { CuratedQuestions } from "@/models/questions/curated";
 import { editBatch, type QuestionEdit } from "@/models/questions/edits";
@@ -50,8 +50,9 @@ import {
 
 /**
  * Writes the question's templates, a row per language, finding the question by its source id as
- * the same batch indexes it. Each row binds 4 values, so 14 languages bind 56, under D1's 100.
- * None for a question without templates; throws for a language we do not offer.
+ * the same batch indexes it. Each row binds 4 values, so 14 languages bind 56, one statement;
+ * more languages than D1's parameters take split into more (chunked). None for a question
+ * without templates; throws for a language we do not offer.
  */
 function upsertTemplates(
 	question: Pick<NewQuestion, "source" | "sourceId">,
@@ -67,17 +68,16 @@ function upsertTemplates(
 		const code = parsed[language];
 		return code === undefined ? [] : [{ questionId, language, code }];
 	});
-	if (rows.length === 0) return [];
-	return [
+	return chunked(rows, (chunk) =>
 		db
 			.insertInto("questionTemplates")
-			.values(rows)
+			.values(chunk)
 			.onConflict((conflict) =>
 				conflict
 					.columns(["questionId", "language"])
 					.doUpdateSet((eb) => ({ code: eb.ref("excluded.code") })),
 			),
-	];
+	);
 }
 
 /** Each difficulty's count, as list() reads it. */
