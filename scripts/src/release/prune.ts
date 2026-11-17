@@ -20,7 +20,7 @@ import {
 	listWranglerImages,
 	readEngineBuild,
 } from "@/release/images";
-import { readVersionStatuses } from "@/release/workers";
+import { readVersionStatuses } from "@/release/temporal";
 
 /** The containers workspace, whose wrangler deletes the registry's images. */
 const CONTAINERS = path.join(ROOT, "containers");

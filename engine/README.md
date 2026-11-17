@@ -38,7 +38,7 @@ The engine uses Worker Versioning, so Temporal dispatches to a worker only once 
 deployment's current version, and the version exists only after the worker has polled.
 `dev:promote` waits for both and promotes them. In production, `pnpm scripts release` creates each
 version with a compute config, so Temporal's Worker Controller starts its containers, waits for
-their first poll and makes it current (`scripts/src/release/workers.ts`).
+their first poll and makes it current (`scripts/src/release/temporal.ts`).
 
 Smoke test:
 
