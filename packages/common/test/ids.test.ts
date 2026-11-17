@@ -39,6 +39,17 @@ describe("a voice agent container's id", () => {
 	});
 });
 
+describe("a Claude batch's id", () => {
+	it("takes msgbatch_ and its base62 body", () => {
+		const id = "msgbatch_01Ds2e2zj9ysUTzCNyvX3T8H";
+		expect(ids.ClaudeBatchIdSchema.parse(id)).toBe(id);
+	});
+
+	it.each(["msgbatch_", "batch_01Ds", "01Ds", "msgbatch_01-Ds"])("refuses %s", (value) => {
+		expect(ids.ClaudeBatchIdSchema.safeParse(value).success).toBe(false);
+	});
+});
+
 describe("a user's id", () => {
 	it("takes a Clerk user id", () => {
 		expect(ids.asUserId(USER)).toBe(USER);

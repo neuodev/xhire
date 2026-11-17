@@ -86,6 +86,16 @@ export const VoiceAgentContainerIdSchema = z
 	.regex(/^voice-agent-\d+$/u)
 	.brand("VoiceAgentContainerId");
 
+/**
+ * A Message Batch of Claude's (engine/src/clients/anthropic.ts), as Anthropic names it: msgbatch_
+ * and a base62 body, its length undocumented, so bounded rather than pinned.
+ *   "msgbatch_01Ds2e2zj9ysUTzCNyvX3T8H" → valid;  "msgbatch_"; "batch_01Ds"; "01Ds" → invalid
+ */
+export const ClaudeBatchIdSchema = z
+	.string()
+	.regex(/^msgbatch_[0-9A-Za-z]{1,60}$/u)
+	.brand("ClaudeBatchId");
+
 export type ApplicationId = z.infer<typeof ApplicationIdSchema>;
 export type JobId = z.infer<typeof JobIdSchema>;
 export type InterviewId = z.infer<typeof InterviewIdSchema>;
@@ -110,6 +120,7 @@ export type UsageId = z.infer<typeof UsageIdSchema>;
 export type LiveKitRoomId = z.infer<typeof LiveKitRoomIdSchema>;
 export type PlaygroundCallId = z.infer<typeof PlaygroundCallIdSchema>;
 export type VoiceAgentContainerId = z.infer<typeof VoiceAgentContainerIdSchema>;
+export type ClaudeBatchId = z.infer<typeof ClaudeBatchIdSchema>;
 
 /**
  * New ids, each random, for anything but a Temporal workflow, which must replay the same and has its

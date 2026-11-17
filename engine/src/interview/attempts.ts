@@ -1,4 +1,4 @@
-import type { FailedCheck, Tokens } from "@xhire/common";
+import type { ClaudeBatchId, FailedCheck, Tokens } from "@xhire/common";
 
 /**
  * Asking Sonnet for an interview's plan, whichever interview's: an attempt, and what follows it. `P`
@@ -46,7 +46,7 @@ export type Asked<P> =
 			/** Put in a batch, to collect later. */
 			kind: "batched";
 			/** The batch it went in. */
-			batchId: string;
+			batchId: ClaudeBatchId;
 	  };
 
 /**

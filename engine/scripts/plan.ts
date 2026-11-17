@@ -19,7 +19,7 @@ import { z } from "zod";
 
 import { git } from "@/assessment/git";
 import { type CloneReader, openClone } from "@/assessment/repository";
-import { ask, type ClaudeRequest } from "@/clients/anthropic";
+import { askClaude, type ClaudeRequest } from "@/clients/anthropic";
 import type { FileText } from "@/github/repository";
 import type { Feedback, PlanAnswer } from "@/interview/technical/plan";
 import { renderPlanMessage } from "@/interview/technical/prompt";
@@ -62,7 +62,7 @@ async function askSonnet({
 	request: ClaudeRequest;
 	files: readonly FileText[];
 }): Promise<PlanAnswer> {
-	return readPlanAnswer(await ask(request), files);
+	return readPlanAnswer(await askClaude(request), files);
 }
 
 /**

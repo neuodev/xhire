@@ -2,7 +2,7 @@ import { buildCallIds, countedId } from "@test/ids";
 import { plan, question } from "@test/interview";
 import { describe, expect, it } from "vitest";
 
-import { outputFormat } from "@/clients/anthropic";
+import { buildOutputFormat } from "@/clients/anthropic";
 import { FIXED_MUST_MINUTES, FIXED_SECTIONS, FIXED_TOPICS } from "@/interview/screening/fixed";
 import {
 	callPlan,
@@ -18,7 +18,7 @@ describe("PlanSchema", () => {
 	it("reads a plan, and asks its fields in ARQ's order: recap, evidence, answer, checks", () => {
 		expect(PlanSchema.parse(plan())).toEqual(plan());
 
-		const { schema } = outputFormat(PlanSchema);
+		const { schema } = buildOutputFormat(PlanSchema);
 		expect(Object.keys(schema.properties ?? {})).toEqual([
 			"jobInMyOwnWords",
 			"candidateInMyOwnWords",
@@ -32,7 +32,7 @@ describe("PlanSchema", () => {
 	});
 
 	it("has Sonnet share the must minutes out before it writes a question, and no longer check them itself", () => {
-		const json = JSON.stringify(outputFormat(PlanSchema).schema);
+		const json = JSON.stringify(buildOutputFormat(PlanSchema).schema);
 
 		expect(json).toContain("will take, together at most 6");
 		// Text, not a number per section, which takes the schema past the grammar Claude compiles.
@@ -51,7 +51,7 @@ describe("PlanSchema", () => {
 	});
 
 	it("makes Sonnet write at least one question a section, and one follow-up and thing to listen for a question", () => {
-		const { schema } = outputFormat(PlanSchema);
+		const { schema } = buildOutputFormat(PlanSchema);
 		const json = JSON.stringify(schema);
 
 		// Constraints on decoding, not words in a description, so Sonnet cannot write an empty
@@ -106,7 +106,7 @@ describe("review", () => {
 				rationale: "The AI question's follow-up asks how they take feedback on their prompts.",
 			},
 		]);
-		const { schema } = outputFormat(PlanSchema);
+		const { schema } = buildOutputFormat(PlanSchema);
 		for (const topic of FIXED_TOPICS) expect(JSON.stringify(schema)).toContain(topic);
 	});
 

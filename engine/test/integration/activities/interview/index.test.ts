@@ -8,6 +8,7 @@ import { MockActivityEnvironment } from "@temporalio/testing";
 import { localBucket } from "@test/bucket";
 import { streamedAnswer } from "@test/claude";
 import { application, memoryDb } from "@test/db";
+import { BATCH_ID } from "@test/ids";
 import { cvReport, githubReport, linkedinReport, plan } from "@test/interview";
 import { pdf } from "@test/pdf";
 import {
@@ -41,7 +42,7 @@ import {
 	storePlan,
 	storePlanPrompt,
 } from "@/activities/interview";
-import { outputFormat } from "@/clients/anthropic";
+import { buildOutputFormat } from "@/clients/anthropic";
 import { callPlan, callSections, PlanSchema, StoredPlanSchema } from "@/interview/screening/plan";
 import { revision } from "@/interview/shared";
 
@@ -228,7 +229,6 @@ async function analyze({ applicationId }: Applicant): Promise<void> {
 beforeAll(() => {
 	stubEnv();
 	vi.stubEnv("ANTHROPIC_API_KEY", "anthropic-key");
-	vi.stubEnv("ANTHROPIC_MODE", "direct");
 	vi.stubEnv("CLERK_SECRET_KEY", "sk_test");
 	vi.stubEnv("CLOUDFLARE_API_TOKEN", "cf_test");
 	vi.stubEnv("LIVEKIT_API_KEY", "devkey");
@@ -353,7 +353,7 @@ describe("storePlanPrompt", () => {
 		expect(text(PLAN.prompt(PLANNED))).toBe("# Job");
 		const schema = text(PLAN.schema(PLANNED));
 		if (schema === null) throw new Error("The schema was not kept");
-		expect(JSON.parse(schema)).toEqual(outputFormat(PlanSchema).schema);
+		expect(JSON.parse(schema)).toEqual(buildOutputFormat(PlanSchema).schema);
 	});
 });
 
@@ -465,7 +465,7 @@ describe("collectPlan", () => {
 	it("reads and reviews the answer of a batch that has ended", async () => {
 		serve(plan());
 
-		expect(await collectPlan({ batchId: "msgbatch_1" })).toEqual({
+		expect(await collectPlan({ batchId: BATCH_ID })).toEqual({
 			plan: plan(),
 			failed: [],
 			tokens: TOKENS,

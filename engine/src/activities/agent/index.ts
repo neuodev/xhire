@@ -16,7 +16,7 @@ import { agentInstructions } from "@/agent/prompt";
 import { AGENT_TOOLS, findTool } from "@/agent/tools";
 import { STALE } from "@/agent/tools/pages";
 import { type Reply, ToolError, toClaude } from "@/agent/tools/tool";
-import { type ClaudeRequest, streamed, tokensOf } from "@/clients/anthropic";
+import { type ClaudeRequest, countTokens, streamClaude } from "@/clients/anthropic";
 import { putObject } from "@/clients/r2";
 import { publish } from "@/clients/stream";
 
@@ -140,12 +140,12 @@ export async function askAgent(args: AgentArgs): Promise<AgentAnswer> {
 		bytes: encoder.encode(JSON.stringify(request, null, JSON_INDENT)),
 		contentType: JSON_TYPE,
 	});
-	const message = await streamed(request, (event) => draft.see(event));
+	const message = await streamClaude(request, (event) => draft.see(event));
 	await draft.end();
 	return {
 		blocks: blocksOf(message.content),
 		stopReason: message.stop_reason,
-		tokens: tokensOf(message),
+		tokens: countTokens(message),
 	};
 }
 

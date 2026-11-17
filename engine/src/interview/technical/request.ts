@@ -1,6 +1,6 @@
 import type { Message, MessageParam } from "@anthropic-ai/sdk/resources/messages";
 
-import { answerOf, type ClaudeRequest, outputFormat } from "@/clients/anthropic";
+import { buildOutputFormat, type ClaudeRequest, readAnswer } from "@/clients/anthropic";
 import type { FileText } from "@/github/repository";
 import { PLAN_MODEL, revision } from "@/interview/shared";
 import {
@@ -30,7 +30,7 @@ const PLAN_MAX_TOKENS = 20_000;
 const PLAN_EFFORT = "medium";
 
 /** The format Sonnet answers in, which is also what is kept next to the text it reads. */
-export const PLAN_FORMAT = outputFormat(PlanSchema);
+export const PLAN_FORMAT = buildOutputFormat(PlanSchema);
 
 /**
  * The conversation so far: the sources, cached as the bulk of the input, and when asked again, the
@@ -66,7 +66,7 @@ export function buildPlanRequest(message: string, feedback: Feedback): ClaudeReq
 
 /** The plan in Sonnet's answer, the rules it breaks against the files it read, and its tokens. */
 export function readPlanAnswer(message: Message, files: readonly FileText[]): PlanAnswer {
-	const answered = answerOf(message, PlanSchema);
+	const answered = readAnswer(message, PlanSchema);
 	return {
 		plan: answered.answer,
 		failed: findBrokenRules(answered.answer, files),

@@ -1,5 +1,6 @@
 import { ActivityFailure, ApplicationFailure, log } from "@temporalio/workflow";
 import {
+	type ClaudeBatchId,
 	type InterviewId,
 	type InterviewKind,
 	type RequestMode,
@@ -66,7 +67,7 @@ export type Drafting<P> = {
 		requestKey: string;
 	}) => Promise<Asked<P>>;
 	/** Collects a batched answer. */
-	collectPlan: (batchId: string) => Promise<PlanAnswer<P>>;
+	collectPlan: (batchId: ClaudeBatchId) => Promise<PlanAnswer<P>>;
 };
 
 /** Sonnet's answer, and how its request was sent, which prices it. */
