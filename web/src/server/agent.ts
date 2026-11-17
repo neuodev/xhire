@@ -2,7 +2,6 @@
 
 import {
 	hosts,
-	isDev,
 	type JobId,
 	type OrgId,
 	type SessionId,
@@ -22,6 +21,7 @@ import { notFound } from "next/navigation";
 import { getLocale } from "next-intl/server";
 import { z } from "zod";
 
+import { requireDevTools } from "@/auth/preview";
 import { type Recruiter, requireRecruiter } from "@/auth/recruiter";
 import { toLocale } from "@/i18n/config";
 import { bucket, listAll } from "@/server/bucket";
@@ -160,9 +160,9 @@ function turnOf(key: string): number | null {
 	return Number(turn);
 }
 
-/** Reads the session as AgentInspection says; refused outside `next dev`. */
+/** Reads the session as AgentInspection says; throws outside the development tools' reach (auth/preview.ts). */
 export async function inspectAgent(sessionId: string): Promise<AgentInspection> {
-	if (!isDev()) throw new Error("Inspecting a session is for development only");
+	await requireDevTools();
 	const recruiter = await requireRecruiter();
 	const id = SessionIdSchema.parse(sessionId);
 	await findSession(recruiter, id);

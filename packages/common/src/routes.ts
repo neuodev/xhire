@@ -29,6 +29,8 @@ export const ROUTES = {
 	rSignUp: "/r/sign-up",
 	/** Where companies join the waitlist: we are invite only until launch. */
 	waitlist: "/join",
+	/** Where the preview deployment sends an account not on its allowlist: it is our team's only. */
+	privatePreview: "/private",
 	/** A new account's first steps: which side they are on, and their organization. */
 	rOnboarding: "/r/onboarding",
 	/** Our blog: every published post, one post, and both as an RSS feed. */

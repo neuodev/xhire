@@ -1882,6 +1882,12 @@
 		"description": "The link is wrong or no longer works.",
 		"home": "Back to home"
 	},
+	"privatePreview": {
+		"title": "This preview is private",
+		"description": "Only the Xhire team can use it. Your account works on xhire.net.",
+		"product": "Go to xhire.net",
+		"signOut": "Sign out"
+	},
 	"join": {
 		"title": "Xhire is invite only",
 		"description": "We open it to companies in batches, and send invites by email.",

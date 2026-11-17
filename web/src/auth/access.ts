@@ -2,6 +2,9 @@ import { clerkClient } from "@clerk/nextjs/server";
 import { isDev, type UserId } from "@xhire/common";
 import { z } from "zod";
 
+import { isAllowedOnPreview } from "@/auth/preview";
+import { readCurrentDeployment } from "@/deployment/current";
+
 /**
  * Until launch, only users with early access can use the platform. Everyone else who signs up
  * sets up their company at onboarding and then waits on the waitlist (/join): every recruiter
@@ -25,13 +28,16 @@ const EarlyAccessMetadataSchema = z.looseObject({ hasEarlyAccess: z.literal(true
 
 /**
  * Whether the user can use the platform before launch:
- *   build                 flag   access
- *   next dev              any    yes   (we build and test it locally; Clerk is not asked)
- *   production, previews  no     no    (the waitlist)
- *   production, previews  yes    yes
+ *   build                  account / flag    access
+ *   next dev               any               yes   (we build and test it locally; Clerk is not asked)
+ *   production, preview    allowlisted       yes   (our team: auth/preview.ts)
+ *   production, xhire.net  flag unset        no    (the waitlist)
+ *   production, xhire.net  flag set          yes
+ * Preview lets no one else past its proxy, so its allowlist is its early access.
  */
 export async function hasEarlyAccess(userId: UserId): Promise<boolean> {
 	if (isDev()) return true;
+	if (readCurrentDeployment() === "preview") return isAllowedOnPreview(userId);
 	return hasEarlyAccessFlag(userId);
 }
 

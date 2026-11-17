@@ -14,6 +14,7 @@ import type { ReactNode } from "react";
 import { Analytics } from "@/analytics/provider";
 import { clerkAppearance } from "@/auth/appearance";
 import { clerkLocalization } from "@/auth/localization";
+import { hasDevTools } from "@/auth/preview";
 import { Toaster } from "@/components/common/toaster";
 import { Commands } from "@/components/dev/commands";
 import { direction, isLocale, type Locale, toLocale } from "@/i18n/config";
@@ -79,7 +80,8 @@ export async function generateMetadata(): Promise<Metadata> {
  * Every page, in the visitor's language and its direction, and in their theme (data-theme;
  * globals.css follows the system's for "system"). Clerk's components speak that language and
  * wear the page's theme; Base UI's menus and popups position and navigate the page's way.
- * In development, every page has the command palette (⌘K). Analytics watches every page, and
+ * Under `next dev`, and on preview for the accounts on its allowlist (auth/preview.ts), every
+ * page has the command palette (⌘K). Analytics watches every page, and
  * every page can show a toast, at its bottom end.
  *
  * Signing up lands a recruiter on onboarding, to set up their company. Signing in lands every
@@ -105,6 +107,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
 	const jar = await cookies();
 	const theme = toTheme(jar.get(THEME_COOKIE)?.value);
 
+	/** Whether the page gets the development tools: `next dev`, or an allowlisted account on preview. */
+	const devTools = await hasDevTools();
+
 	return (
 		<html
 			lang={locale}
@@ -127,7 +132,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
 					<NextIntlClientProvider>
 						<Analytics />
 						<DirectionProvider direction={dir}>
-							<Commands>{children}</Commands>
+							<Commands enabled={devTools}>{children}</Commands>
 						</DirectionProvider>
 						<Toaster dir={dir} />
 					</NextIntlClientProvider>
