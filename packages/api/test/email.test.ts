@@ -3,8 +3,8 @@ import { ZodError } from "zod";
 
 import { CloudflareEmail, type Email } from "@/email";
 
-/** Answers the next request, and returns the mock to inspect it. */
-function respond(status: number, body: unknown) {
+/** Answers the next request with this status and JSON body, and returns the mock to inspect it. */
+function answerFetch(status: number, body: unknown) {
 	return vi
 		.spyOn(globalThis, "fetch")
 		.mockResolvedValue(new Response(JSON.stringify(body), { status }));
@@ -26,13 +26,17 @@ const email: Email = {
 
 describe("send", () => {
 	it("sends the email from our address and returns its id", async () => {
-		const fetch = respond(200, { success: true, errors: [], result: { message_id: "m_1" } });
+		const fetchMock = answerFetch(200, {
+			success: true,
+			errors: [],
+			result: { message_id: "m_1" },
+		});
 		const { signal } = new AbortController();
 
 		const id = await cloudflare.send(email, { signal });
 
 		expect(id).toBe("m_1");
-		const [url, init] = fetch.mock.calls.at(0) ?? [];
+		const [url, init] = fetchMock.mock.calls.at(0) ?? [];
 		expect(url).toBe("https://api.cloudflare.com/client/v4/accounts/account/email/sending/send");
 		expect(init).toMatchObject({
 			method: "POST",
@@ -49,14 +53,14 @@ describe("send", () => {
 		});
 	});
 
-	it("throws Cloudflare's status and body when it refuses the email", async () => {
+	it("throws Cloudflare's status and body when it answers with an error", async () => {
 		const body = { success: false, errors: [{ code: 10001, message: "invalid_request_schema" }] };
-		respond(400, body);
+		answerFetch(400, body);
 
 		const error = await cloudflare.send(email).catch((e) => e);
 
 		expect(error).toMatchObject({
-			name: "RequestRejected",
+			name: "HttpError",
 			service: "Cloudflare Email",
 			status: 400,
 			detail: JSON.stringify(body),
@@ -88,7 +92,7 @@ describe("send", () => {
 
 	it("throws the body, the parse failure as its cause, when Cloudflare's answer has no id", async () => {
 		const body = { success: true, errors: [], result: {} };
-		respond(200, body);
+		answerFetch(200, body);
 
 		const error = await cloudflare.send(email).catch((e) => e);
 

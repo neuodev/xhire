@@ -8,13 +8,13 @@ import { send } from "@/http";
  * Public GitHub repositories, over GitHub's REST API: a branch's file list with no login, which
  * GitHub allows 60 times an hour per IP address, and each file's text from
  * raw.githubusercontent.com, which is not rate limited that way; and a repository's details with
- * our token, which GitHub allows 5,000 times an hour. How a refused request reads (refusal,
+ * our token, which GitHub allows 5,000 times an hour. How an HTTP error reads (readHttpError,
  * isRateLimited) is shared with the engine's client (engine/src/clients/github.ts).
  *
  *   const doocs = { owner: "doocs", repo: "leetcode", branch: "main" };
- *   const paths = await github.files(doocs);
- *   const readme = await github.file({ ...doocs, path: "README_EN.md" });
- *   const answer = await github.repository({ owner: "galal", repo: "rate-limiter", token });
+ *   const paths = await github.listFiles(doocs);
+ *   const readme = await github.readFile({ ...doocs, path: "README_EN.md" });
+ *   const answer = await github.readRepository({ owner: "galal", repo: "rate-limiter", token });
  */
 
 /** A repository, by its owner and name. */
@@ -37,78 +37,99 @@ type File = Branch & {
 	path: string;
 };
 
-/** The path with each segment escaped and its slashes kept: `a b/c#d.md` is `a%20b/c%23d.md`. */
-function escaped(path: string): string {
+/** The path with each segment escaped and its slashes kept: `a b/c#d.md` → `a%20b/c%23d.md`. */
+function escapePath(path: string): string {
 	return path.split("/").map(encodeURIComponent).join("/");
 }
 
-/** Where the file's raw text is served, e.g. to resolve the relative links it holds against. */
-export function rawUrl({ owner, repo, branch, path }: File): string {
-	return `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${escaped(path)}`;
+/**
+ * Where the file's raw text is served, e.g. to resolve the relative links it holds against:
+ *   doocs/leetcode@main, `a b/c.png` → https://raw.githubusercontent.com/doocs/leetcode/main/a%20b/c.png
+ */
+export function buildRawUrl(file: File): string {
+	return `https://raw.githubusercontent.com/${file.owner}/${file.repo}/${file.branch}/${escapePath(file.path)}`;
 }
 
-/** The page github.com shows the file or folder on, e.g. to credit it. */
-export function pageUrl({ owner, repo, branch, path }: File): string {
-	return `https://github.com/${owner}/${repo}/blob/${branch}/${escaped(path)}`;
+/**
+ * The page github.com shows the file or folder on, e.g. to credit it:
+ *   doocs/leetcode@main, `solution` → https://github.com/doocs/leetcode/blob/main/solution
+ */
+export function buildPageUrl(file: File): string {
+	return `https://github.com/${file.owner}/${file.repo}/blob/${file.branch}/${escapePath(file.path)}`;
 }
 
 /**
  * Every file on the branch, by its path from the root; folders (`tree`) and submodules
- * (`commit`) are left out. Throws when GitHub refuses, or cuts the listing short (100,000 entries).
+ * (`commit`) are left out. Throws on an HTTP error, or when GitHub cuts the listing short (100,000 entries).
  */
-export async function files({ owner, repo, branch }: Branch): Promise<string[]> {
-	const { data } = await new Octokit().rest.git.getTree({
-		owner,
-		repo,
-		tree_sha: branch,
+export async function listFiles(branch: Branch): Promise<string[]> {
+	/** The branch's whole tree, in one request: GitHub cuts it short past 100,000 entries. */
+	const tree = await new Octokit().rest.git.getTree({
+		owner: branch.owner,
+		repo: branch.repo,
+		tree_sha: branch.branch,
 		recursive: "true",
 	});
-	if (data.truncated)
-		throw new Error(`${owner}/${repo}@${branch} has too many files for one listing`);
-	return data.tree.filter(({ type }) => type === "blob").map(({ path }) => path);
+	if (tree.data.truncated)
+		throw new Error(
+			`${branch.owner}/${branch.repo}@${branch.branch} has too many files for one listing`,
+		);
+
+	return tree.data.tree.filter((entry) => entry.type === "blob").map((entry) => entry.path);
 }
 
-/** The file's text. */
-export async function file(location: File): Promise<string> {
-	const { body } = await send({ service: "GitHub", url: rawUrl(location), init: {} });
-	return body;
+/** The file's text, from raw.githubusercontent.com: `# Meeting Rooms` for a README holding it. */
+export async function readFile(file: File): Promise<string> {
+	const response = await send({ service: "GitHub", url: buildRawUrl(file), init: {} });
+	return response.body;
 }
 
 /**
- * A request GitHub refused, as Octokit throws it (its RequestError, which @octokit/rest does not
+ * An HTTP error from GitHub, as Octokit throws it (its RequestError, which @octokit/rest does not
  * export, so it is read by its shape): the status, the message, and the response's headers, with
  * lower-case names. A request that got no response (an abort, the network) has none, and 500.
+ * z.object, not strict: the error carries more (the request, its name, its stack).
  */
-const RefusalSchema = z.object({
+const HttpErrorSchema = z.object({
 	status: z.number(),
 	message: z.string(),
 	response: z.object({ headers: z.record(z.string(), z.unknown()) }).optional(),
 });
 
-export type Refusal = z.infer<typeof RefusalSchema>;
+/** An HTTP error from GitHub: its status, its message, and the response's headers when it had one. */
+export type HttpError = z.infer<typeof HttpErrorSchema>;
 
-/** A refusal GitHub answered, whose headers say when it may be asked again. */
-export type Answered = Refusal & { response: NonNullable<Refusal["response"]> };
+/** An HTTP error GitHub sent a response with, whose headers say when it may be asked again. */
+export type HttpErrorWithHeaders = HttpError & { response: NonNullable<HttpError["response"]> };
 
-/** The refusal in an error Octokit threw; null for any other error. */
-export function refusal(error: unknown): Refusal | null {
-	const parsed = RefusalSchema.safeParse(error);
+/**
+ * The HTTP error in an error Octokit threw; null for any other error:
+ *   Octokit's 404 → { status: 404, message: "Not Found", response: { headers: {…} } }
+ *   new Error("not GitHub's") → null
+ */
+export function readHttpError(error: unknown): HttpError | null {
+	const parsed = HttpErrorSchema.safeParse(error);
 	if (!parsed.success) return null;
 	return parsed.data;
 }
 
-/** The statuses GitHub refuses a rate-limited request with. */
-const LIMITED_STATUSES = new Set([403, 429]);
+/** The statuses GitHub answers a rate-limited request with. */
+const LIMITED_STATUSES: ReadonlySet<number> = new Set([403, 429]);
 
 /**
- * Whether GitHub refused the request for its rate limit: a 403 or 429 with Retry-After, or with
- * no request left, or saying so (a secondary limit may come with neither header).
+ * Whether the HTTP error is GitHub's rate limit: a 403 or 429 with Retry-After, or with no
+ * request left, or saying so (a secondary limit may come with neither header):
+ *   403, x-ratelimit-remaining "0"                  → true
+ *   429, retry-after "30"                           → true
+ *   403, "You have exceeded a secondary rate limit" → true
+ *   403, "Resource not accessible"                  → false
+ *   no response (an abort)                          → false
  */
-export function isRateLimited(refused: Refusal): refused is Answered {
-	const headers = refused.response?.headers;
-	if (headers === undefined || !LIMITED_STATUSES.has(refused.status)) return false;
+export function isRateLimited(error: HttpError): error is HttpErrorWithHeaders {
+	const headers = error.response?.headers;
+	if (headers === undefined || !LIMITED_STATUSES.has(error.status)) return false;
 	if (headers["retry-after"] !== undefined || headers["x-ratelimit-remaining"] === "0") return true;
-	return /rate limit/iu.test(refused.message);
+	return /rate limit/iu.test(error.message);
 }
 
 /**
@@ -123,27 +144,30 @@ export type RepositoryAnswer =
 	| { kind: "limited" };
 
 /** The statuses of a repository we cannot read, once a rate limit is ruled out. */
-const UNREADABLE = new Set([403, 404]);
+const UNREADABLE_STATUSES: ReadonlySet<number> = new Set([403, 404]);
 
 /**
  * A repository's details, read with our token (`token`, a GitHub token that reads public
  * repositories):
  *   galal/rate-limiter, public, 1.7 MB → { kind: "found", private: false, size: 1700 }
  *   galal/gone → { kind: "missing" }
- * Any other refusal throws.
+ * Any other HTTP error throws.
  */
-export async function repository({
+export async function readRepository({
 	owner,
 	repo,
 	token,
 }: Repository & { token: string }): Promise<RepositoryAnswer> {
-	const read = await safe(() => new Octokit({ auth: token }).rest.repos.get({ owner, repo }));
-	if (!read.errored()) {
-		const found = read.unwrap().data;
+	/** The repository as GitHub answers it, with our token. */
+	const sent = await safe(() => new Octokit({ auth: token }).rest.repos.get({ owner, repo }));
+	if (!sent.errored()) {
+		const found = sent.unwrap().data;
 		return { kind: "found", private: found.private, size: found.size };
 	}
-	const refused = refusal(read.error());
-	if (refused !== null && isRateLimited(refused)) return { kind: "limited" };
-	if (refused !== null && UNREADABLE.has(refused.status)) return { kind: "missing" };
-	throw read.error();
+
+	/** An HTTP error: the rate limit, or a repository we cannot read; anything else throws. */
+	const httpError = readHttpError(sent.error());
+	if (httpError !== null && isRateLimited(httpError)) return { kind: "limited" };
+	if (httpError !== null && UNREADABLE_STATUSES.has(httpError.status)) return { kind: "missing" };
+	throw sent.error();
 }

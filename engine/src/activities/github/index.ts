@@ -6,7 +6,7 @@ import {
 	ProfileDataSchema,
 	ReadmesDataSchema,
 } from "@/activities/github/schema";
-import { graphql } from "@/clients/github";
+import { queryGithub } from "@/clients/github";
 import { README_OPENING_CHARACTERS } from "@/github/criteria";
 import type { GithubProfile, PullRequest, Repository } from "@/github/profile";
 import { pickQuestions, pullRequestQuestions, repositoryQuestions } from "@/github/questions";
@@ -31,10 +31,10 @@ export { readGithubRepository } from "@/activities/github/repository";
  * of a user that does not exist.
  */
 export async function readGithubProfile(username: string): Promise<GithubProfile | null> {
-	const profile = await graphql(PROFILE, { login: username }, ProfileDataSchema);
+	const profile = await queryGithub(PROFILE, { login: username }, ProfileDataSchema);
 	if (profile === null) return null;
 	const [openSource, repositories] = await Promise.all([
-		graphql(OPEN_SOURCE, searches(profile.username), OpenSourceDataSchema),
+		queryGithub(OPEN_SOURCE, searches(profile.username), OpenSourceDataSchema),
 		withReadmes(profile.repositories),
 	]);
 	return { ...profile, repositories, openSource };
@@ -49,7 +49,7 @@ async function withReadmes(listed: readonly Listed[]): Promise<Repository[]> {
 /** One batch's repositories with their README, in one query, by their ids. */
 async function readmeBatch(listed: readonly Listed[]): Promise<Repository[]> {
 	const ids = listed.map(({ id }) => id);
-	const found = await graphql(READMES, { ids }, ReadmesDataSchema);
+	const found = await queryGithub(READMES, { ids }, ReadmesDataSchema);
 	return listed.map(({ id: _, ...repository }, index) => ({
 		...repository,
 		readme: readReadmeOpening(found.at(index)),

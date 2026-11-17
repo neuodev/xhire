@@ -17,7 +17,7 @@ const RETRY_POLICY: RetryPolicy = {
 
 /**
  * Runs the task until it succeeds, as RETRY_POLICY says; throws its last failure:
- *   await retry(() => leetcode.question("two-sum")) → the question, on its first success
+ *   await retry(() => leetcode.readQuestion("two-sum")) → the question, on its first success
  */
 export function retry<T>(task: () => Promise<T>): Promise<T> {
 	return safe(task, RETRY_POLICY).unwrap();

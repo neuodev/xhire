@@ -147,14 +147,16 @@ type Writeup = {
 
 /** Every premium question, from the page at `skip` on, a page after another. */
 async function listPremium(skip: number): Promise<leetcode.QuestionSummary[]> {
-	const page = await retry(() => leetcode.list({ skip, pageSize: PAGE_SIZE, access: "premium" }));
+	const page = await retry(() =>
+		leetcode.listQuestions({ skip, pageSize: PAGE_SIZE, access: "premium" }),
+	);
 	if (page.next === null) return page.questions;
 	return [...page.questions, ...(await listPremium(page.next))];
 }
 
 /** Every question's templates in DOOCS_DATA, by slug, in LeetCode's names for their languages. */
 async function fetchDoocsTemplates(): Promise<Map<string, leetcode.Template[]>> {
-	const text = await retry(() => github.file({ ...DOOCS, path: DOOCS_DATA }));
+	const text = await retry(() => github.readFile({ ...DOOCS, path: DOOCS_DATA }));
 	const questions = z.array(DoocsQuestionSchema).parse(JSON.parse(text));
 	return new Map(
 		map(questions, (question): [string, leetcode.Template[]] => [
@@ -170,8 +172,8 @@ async function fetchDoocsTemplates(): Promise<Map<string, leetcode.Template[]>> 
 /** Lists both repositories' files. */
 async function listSources(): Promise<Sources> {
 	const [doocs, kamyu] = await Promise.all([
-		retry(() => github.files(DOOCS)),
-		retry(() => github.files(KAMYU)),
+		retry(() => github.listFiles(DOOCS)),
+		retry(() => github.listFiles(KAMYU)),
 	]);
 
 	/** Each write-up under its problem's number, its zeros dropped: `0252.Meeting Rooms` → `252`. */
@@ -217,7 +219,7 @@ function readBetween(text: string, markers: { start: string; end: string }): str
 
 /** The doocs write-up at the path, read into its statement and solution. */
 async function fetchWriteup(file: string): Promise<Writeup> {
-	const markdown = await retry(() => github.file({ ...DOOCS, path: file }));
+	const markdown = await retry(() => github.readFile({ ...DOOCS, path: file }));
 	const description = readBetween(markdown, DESCRIPTION);
 	const [, solutions] = markdown.split(SOLUTIONS);
 	return {
@@ -240,7 +242,7 @@ async function fetchKamyuSolution(slug: string, kamyuFiles: Set<string>): Promis
 	if (isEmpty(found)) return null;
 	const blocks = await Promise.all(
 		map(found, async (language) => {
-			const code = (await retry(() => github.file({ ...KAMYU, path: language.path }))).trim();
+			const code = (await retry(() => github.readFile({ ...KAMYU, path: language.path }))).trim();
 			return `#### ${language.heading}\n\n\`\`\`${language.fence}\n${code}\n\`\`\``;
 		}),
 	);
@@ -263,9 +265,9 @@ function isSolved(question: Question): boolean {
  */
 function resolveLink(link: string, writeup: string | null): URL | null {
 	const cdn = link.match(DOOCS_CDN)?.at(1);
-	if (cdn !== undefined) return new URL(github.rawUrl({ ...DOOCS, path: decodeURI(cdn) }));
+	if (cdn !== undefined) return new URL(github.buildRawUrl({ ...DOOCS, path: decodeURI(cdn) }));
 	if (writeup === null) return URL.parse(link);
-	return URL.parse(link, github.rawUrl({ ...DOOCS, path: writeup }));
+	return URL.parse(link, github.buildRawUrl({ ...DOOCS, path: writeup }));
 }
 
 /** The question as saved before; null when it has not been. */

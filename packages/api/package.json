@@ -17,6 +17,7 @@
 	"dependencies": {
 		"@octokit/rest": "22.0.1",
 		"@xhire/common": "workspace:*",
+		"remeda": "2.59.0",
 		"zod": "4.6.5"
 	},
 	"devDependencies": {
