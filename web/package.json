@@ -11,7 +11,7 @@
 		"clean": "rm -rf .next .open-next coverage .turbo storybook-static tsconfig.tsbuildinfo",
 		"preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
 		"release": "node scripts/deploy.ts",
-		"typecheck": "pnpm cf-typegen && next typegen && tsc --noEmit && tsc --noEmit -p test",
+		"typecheck": "pnpm cf-typegen && next typegen && tsc --noEmit --incremental false && tsc --noEmit -p test",
 		"test": "vitest run --coverage",
 		"cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
 		"migrate:local": "wrangler d1 migrations apply xhire --local </dev/null",
