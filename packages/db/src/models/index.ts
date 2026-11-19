@@ -6,6 +6,7 @@ import { Blog } from "@/models/blog";
 import { Budgets } from "@/models/budgets";
 import { Candidates } from "@/models/candidates";
 import { EmailCodes } from "@/models/codes";
+import { Connections } from "@/models/connections";
 import { Cvs } from "@/models/cvs";
 import { Dev } from "@/models/dev";
 import { Devices } from "@/models/devices";
@@ -49,6 +50,7 @@ export {
 	Blog,
 	Budgets,
 	Candidates,
+	Connections,
 	Cvs,
 	Dev,
 	Devices,
@@ -85,6 +87,7 @@ export const models = {
 	blog: new Blog(),
 	budgets: new Budgets(),
 	candidates: new Candidates(),
+	connections: new Connections(),
 	cvs: new Cvs(),
 	dev: new Dev(),
 	devices: new Devices(),

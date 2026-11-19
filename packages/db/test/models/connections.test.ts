@@ -1,0 +1,202 @@
+import { newUser } from "@test/fixtures";
+import { msOf, OAuthClientIdSchema, type UserId } from "@xhire/common";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { db } from "@/db";
+import { Connections } from "@/models/connections";
+import type { ConnectionTokens, Consent } from "@/schemas/auth";
+
+/**
+ * The apps users connect to our MCP server (src/models/connections.ts): an authorization code
+ * issued on consent, exchanged once for tokens, the access token read, and both refreshed.
+ */
+
+const connections = new Connections();
+
+/** ChatGPT, as its Client ID Metadata Document's address names it. */
+const CHATGPT = OAuthClientIdSchema.parse("https://chatgpt.com/oauth/client.json");
+
+/** Claude, another app. */
+const CLAUDE = OAuthClientIdSchema.parse("https://claude.ai/oauth/claude-code-client-metadata");
+
+/** Where ChatGPT sends the user back. */
+const REDIRECT_URI = "https://chatgpt.com/connector_platform_oauth_redirect";
+
+/** RFC 7636's example code verifier, and the S256 code challenge it makes. */
+const CODE_VERIFIER = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+const CODE_CHALLENGE = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
+
+afterEach(() => {
+	vi.useRealTimers();
+});
+
+/** What a user allows ChatGPT on the consent page. */
+function consentOf(userId: UserId): Consent {
+	return { userId, clientId: CHATGPT, redirectUri: REDIRECT_URI, codeChallenge: CODE_CHALLENGE };
+}
+
+/** ChatGPT's exchange of the code, as the token endpoint passes it. */
+function exchangeOf(code: string) {
+	return { code, clientId: CHATGPT, redirectUri: REDIRECT_URI, codeVerifier: CODE_VERIFIER };
+}
+
+/** ChatGPT connected for the user, through consent and the exchange: its tokens. */
+async function connectChatGpt(userId: UserId): Promise<ConnectionTokens> {
+	const code = await connections.issueCode(consentOf(userId));
+	const tokens = await connections.exchangeCode(exchangeOf(code));
+	if (tokens === null) throw new Error("The exchange should give tokens");
+	return tokens;
+}
+
+describe("Connections.issueCode", () => {
+	it("gives a code once and keeps only its hash", async () => {
+		const userId = await newUser();
+		const code = await connections.issueCode(consentOf(userId));
+
+		/** "xc_" and 43 base64url characters. */
+		expect(code).toMatch(/^xc_[A-Za-z0-9_-]{43}$/);
+		const row = await db
+			.selectFrom("authorizationCodes")
+			.select("hash")
+			.where("userId", "=", userId)
+			.executeTakeFirstOrThrow();
+		expect(row.hash).not.toContain(code.slice(3));
+	});
+
+	it("refuses a code challenge S256 did not make", async () => {
+		const consent = { ...consentOf(await newUser()), codeChallenge: "plain-verifier" };
+		await expect(connections.issueCode(consent)).rejects.toThrow();
+	});
+
+	it("deletes every expired code, whoever's it is", async () => {
+		const [galal, omar] = await Promise.all([newUser(), newUser()]);
+		vi.useFakeTimers({ toFake: ["Date"] });
+		await connections.issueCode(consentOf(galal));
+		vi.setSystemTime(Date.now() + msOf("1m"));
+		await connections.issueCode(consentOf(omar));
+
+		const rows = await db
+			.selectFrom("authorizationCodes")
+			.select("userId")
+			.where("userId", "in", [galal, omar])
+			.execute();
+		expect(rows).toEqual([{ userId: omar }]);
+	});
+});
+
+describe("Connections.exchangeCode", () => {
+	it("exchanges a code once for an access token and a refresh token", async () => {
+		const code = await connections.issueCode(consentOf(await newUser()));
+
+		const tokens = await connections.exchangeCode(exchangeOf(code));
+		expect(tokens).toEqual({
+			access: expect.stringMatching(/^xa_[A-Za-z0-9_-]{43}$/),
+			refresh: expect.stringMatching(/^xr_[A-Za-z0-9_-]{43}$/),
+		});
+		expect(await connections.exchangeCode(exchangeOf(code))).toBeNull();
+	});
+
+	it.each([
+		["another app", { clientId: CLAUDE }],
+		["another redirect URI", { redirectUri: "https://chatgpt.com/connector/oauth/abc" }],
+		["another code verifier", { codeVerifier: "a".repeat(43) }],
+	])("refuses an exchange with %s, and uses the code up", async (_, change) => {
+		const code = await connections.issueCode(consentOf(await newUser()));
+
+		expect(await connections.exchangeCode({ ...exchangeOf(code), ...change })).toBeNull();
+		expect(await connections.exchangeCode(exchangeOf(code))).toBeNull();
+	});
+
+	it("refuses an unknown code, or one a minute old", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		const code = await connections.issueCode(consentOf(await newUser()));
+		expect(await connections.exchangeCode(exchangeOf("xc_unknown"))).toBeNull();
+
+		vi.setSystemTime(Date.now() + msOf("1m"));
+		expect(await connections.exchangeCode(exchangeOf(code))).toBeNull();
+	});
+
+	it("deletes every expired connection, whoever's it is", async () => {
+		const [galal, omar] = await Promise.all([newUser(), newUser()]);
+		vi.useFakeTimers({ toFake: ["Date"] });
+		await connectChatGpt(galal);
+		vi.setSystemTime(Date.now() + msOf("30d"));
+		await connectChatGpt(omar);
+
+		const rows = await db
+			.selectFrom("connections")
+			.select("userId")
+			.where("userId", "in", [galal, omar])
+			.execute();
+		expect(rows).toEqual([{ userId: omar }]);
+	});
+});
+
+describe("Connections.read", () => {
+	it("reads who its access token acts as: the user, and the app holding it", async () => {
+		const userId = await newUser();
+		const tokens = await connectChatGpt(userId);
+
+		expect(await connections.read(tokens.access)).toEqual({ userId, clientId: CHATGPT });
+	});
+
+	it("reads nothing for an unknown token, a refresh token, or an access token an hour old", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		const tokens = await connectChatGpt(await newUser());
+		expect(await connections.read("xa_unknown")).toBeNull();
+		expect(await connections.read(tokens.refresh)).toBeNull();
+
+		vi.setSystemTime(Date.now() + msOf("1h"));
+		expect(await connections.read(tokens.access)).toBeNull();
+	});
+});
+
+describe("Connections.refresh", () => {
+	it("replaces both tokens and keeps the connection 30 more days", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		const start = Date.now();
+		const oldTokens = await connectChatGpt(await newUser());
+
+		/** Two hours on: a fresh pair, and the old one stops working. */
+		vi.setSystemTime(start + msOf("2h"));
+		const newTokens = await connections.refresh({
+			refreshToken: oldTokens.refresh,
+			clientId: CHATGPT,
+		});
+		if (newTokens === null) throw new Error("The refresh should give tokens");
+		expect(await connections.read(newTokens.access)).not.toBeNull();
+		expect(await connections.read(oldTokens.access)).toBeNull();
+		expect(
+			await connections.refresh({ refreshToken: oldTokens.refresh, clientId: CHATGPT }),
+		).toBeNull();
+
+		/** 30 days after connecting, but under 30 days after the refresh: still connected. */
+		vi.setSystemTime(start + msOf("30d"));
+		expect(
+			await connections.refresh({ refreshToken: newTokens.refresh, clientId: CHATGPT }),
+		).not.toBeNull();
+	});
+
+	it("lets only the first of two racing refreshes through", async () => {
+		const tokens = await connectChatGpt(await newUser());
+
+		const results = await Promise.all([
+			connections.refresh({ refreshToken: tokens.refresh, clientId: CHATGPT }),
+			connections.refresh({ refreshToken: tokens.refresh, clientId: CHATGPT }),
+		]);
+		expect(results.filter((result) => result === null)).toHaveLength(1);
+	});
+
+	it("refuses another app's refresh, or one after 30 days unused", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		const tokens = await connectChatGpt(await newUser());
+		expect(
+			await connections.refresh({ refreshToken: tokens.refresh, clientId: CLAUDE }),
+		).toBeNull();
+
+		vi.setSystemTime(Date.now() + msOf("30d"));
+		expect(
+			await connections.refresh({ refreshToken: tokens.refresh, clientId: CHATGPT }),
+		).toBeNull();
+	});
+});

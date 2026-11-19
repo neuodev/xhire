@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
 	checkPassword,
+	codeChallengeOf,
 	hashPassword,
 	hashToken,
 	isSameHash,
@@ -15,7 +16,7 @@ import {
 
 /**
  * Our cryptography (src/cipher.ts): the vault's key, sealing and opening its values, the tokens
- * the vault and the blog are reached with, and passwords.
+ * the vault and the blog are reached with, PKCE code challenges, and passwords.
  */
 
 /** A VAULT_KEY, as `openssl rand -hex 32` makes one. */
@@ -131,6 +132,14 @@ describe("isSameHash", () => {
 		expect(isSameHash(hash, await hashToken("148213"))).toBe(false);
 		expect(isSameHash(hash, `${hash.slice(0, -1)}${hash.endsWith("0") ? "1" : "0"}`)).toBe(false);
 		expect(isSameHash(hash, hash.slice(1))).toBe(false);
+	});
+});
+
+describe("codeChallengeOf", () => {
+	it("gives the S256 code challenge of RFC 7636's example code verifier", async () => {
+		await expect(codeChallengeOf("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")).resolves.toBe(
+			"E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+		);
 	});
 });
 

@@ -1,0 +1,188 @@
+import { msOf, newConnectionId, type OAuthClientId } from "@xhire/common";
+
+import { codeChallengeOf, hashToken, newToken } from "@/cipher";
+import { batch, db, type Tables } from "@/db";
+import {
+	type Connection,
+	ConnectionSchema,
+	type ConnectionTokens,
+	type Consent,
+	ConsentSchema,
+} from "@/schemas/auth";
+
+/** An authorization code's prefix: "xc_Lr7Wq0aP…". */
+const AUTHORIZATION_CODE_PREFIX = "xc_";
+
+/** An access token's prefix: "xa_Lr7Wq0aP…". */
+const ACCESS_TOKEN_PREFIX = "xa_";
+
+/** A refresh token's prefix: "xr_Lr7Wq0aP…". */
+const REFRESH_TOKEN_PREFIX = "xr_";
+
+/** How long an authorization code waits to be exchanged: a minute, as an app exchanges it at once. */
+const AUTHORIZATION_CODE_LIFETIME_MS = msOf("1m");
+
+/** How long an access token works: an hour. The app refreshes it before then, unasked. */
+const ACCESS_TOKEN_LIFETIME_MS = msOf("1h");
+
+/** How long a refresh token, and so a connection, lasts unused: 30 days, as a session does. */
+const REFRESH_TOKEN_LIFETIME_MS = msOf("30d");
+
+/** The columns that keep a pair of tokens: their hashes and when each stops working. */
+type TokenColumns = Pick<
+	Tables["connections"],
+	"accessHash" | "accessExpiresAt" | "refreshHash" | "refreshExpiresAt"
+>;
+
+/**
+ * The apps a user let act as them through our MCP server (connections), and OAuth's one-time
+ * authorization codes that connect them (authorization_codes): the consent page issues the app a
+ * code, the app exchanges it for an access token and a refresh token, sends the access token with
+ * every call to /mcp, and exchanges the refresh token for a fresh pair before the hour is up. Only
+ * the hashes of the code and the tokens are kept.
+ *
+ *   const code = await connections.issueCode({ userId, clientId, redirectUri, codeChallenge })
+ *                                                   → "xc_Lr7W…"
+ *   await connections.exchangeCode({ code, clientId, redirectUri, codeVerifier })
+ *                                                   → { access: "xa_3fA9…", refresh: "xr_Q2h4…" }
+ *   await connections.read("xa_3fA9…")             → { userId: "3f9a…", clientId }
+ *   await connections.refresh({ refreshToken: "xr_Q2h4…", clientId })
+ *                                                   → { access: "xa_Zm9v…", refresh: "xr_9b1e…" }
+ */
+export class Connections {
+	/**
+	 * Keeps what the user allowed and gives the authorization code the app exchanges for its tokens,
+	 * shown only now; every expired code is deleted in the same batch.
+	 */
+	async issueCode(consent: Consent): Promise<string> {
+		const { token: code } = newToken(AUTHORIZATION_CODE_PREFIX);
+		const now = Date.now();
+		await batch([
+			db.deleteFrom("authorizationCodes").where("expiresAt", "<=", now),
+			db.insertInto("authorizationCodes").values({
+				...ConsentSchema.parse(consent),
+				hash: await hashToken(code),
+				expiresAt: now + AUTHORIZATION_CODE_LIFETIME_MS,
+				createdAt: now,
+			}),
+		]);
+		return code;
+	}
+
+	/**
+	 * Exchanges an authorization code for the connection's tokens, shown only now; null for an
+	 * unknown, used or expired code, or an exchange that is not the app's own. The code is used up by
+	 * the first exchange, right or wrong, so it works once even when two exchanges race. Every
+	 * expired connection is deleted in the same batch.
+	 */
+	async exchangeCode({
+		code,
+		clientId,
+		redirectUri,
+		codeVerifier,
+	}: {
+		code: string;
+		clientId: OAuthClientId;
+		redirectUri: string;
+		codeVerifier: string;
+	}): Promise<ConnectionTokens | null> {
+		const now = Date.now();
+		const usedCode = await db
+			.deleteFrom("authorizationCodes")
+			.where("hash", "=", await hashToken(code))
+			.where("expiresAt", ">", now)
+			.returning(["userId", "clientId", "redirectUri", "codeChallenge"])
+			.executeTakeFirst();
+		if (usedCode === undefined) return null;
+
+		/**
+		 * The exchange is the app's own: by the app the code was issued to, naming where it sent the
+		 * user back, with the code verifier its code challenge was made from.
+		 */
+		const verifierChallenge = await codeChallengeOf(codeVerifier);
+		if (
+			usedCode.clientId !== clientId ||
+			usedCode.redirectUri !== redirectUri ||
+			usedCode.codeChallenge !== verifierChallenge
+		)
+			return null;
+
+		const issuedTokens = await issueTokens(now);
+		await batch([
+			db.deleteFrom("connections").where("refreshExpiresAt", "<=", now),
+			db.insertInto("connections").values({
+				id: newConnectionId(),
+				userId: usedCode.userId,
+				clientId: usedCode.clientId,
+				createdAt: now,
+				...issuedTokens.columns,
+			}),
+		]);
+		return issuedTokens.tokens;
+	}
+
+	/** Who a live access token acts as, for a call to /mcp; null for an unknown or expired one. */
+	async read(accessToken: string): Promise<Connection | null> {
+		const row = await db
+			.selectFrom("connections")
+			.select(ConnectionSchema.keyof().options)
+			.where("accessHash", "=", await hashToken(accessToken))
+			.where("accessExpiresAt", ">", Date.now())
+			.executeTakeFirst();
+		if (row === undefined) return null;
+		return ConnectionSchema.parse(row);
+	}
+
+	/**
+	 * Exchanges the app's refresh token for a fresh pair, shown only now, which replaces both old
+	 * tokens and keeps the connection for 30 more days; null for an unknown, replaced or expired
+	 * token, or one another app holds. Two refreshes racing with one token: the first wins, the
+	 * second is null.
+	 */
+	async refresh({
+		refreshToken,
+		clientId,
+	}: {
+		refreshToken: string;
+		clientId: OAuthClientId;
+	}): Promise<ConnectionTokens | null> {
+		const now = Date.now();
+		const issuedTokens = await issueTokens(now);
+		const refreshed = await db
+			.updateTable("connections")
+			.set(issuedTokens.columns)
+			.where("refreshHash", "=", await hashToken(refreshToken))
+			.where("clientId", "=", clientId)
+			.where("refreshExpiresAt", ">", now)
+			.executeTakeFirst();
+		if (refreshed.numUpdatedRows !== 1n) return null;
+		return issuedTokens.tokens;
+	}
+}
+
+/**
+ * A fresh pair of tokens issued at `now`, and the columns that keep them:
+ *   now 1761500000000 → accessExpiresAt 1761503600000 (an hour on),
+ *                       refreshExpiresAt 1764092000000 (30 days on)
+ */
+async function issueTokens(
+	now: number,
+): Promise<{ tokens: ConnectionTokens; columns: TokenColumns }> {
+	const tokens = {
+		access: newToken(ACCESS_TOKEN_PREFIX).token,
+		refresh: newToken(REFRESH_TOKEN_PREFIX).token,
+	};
+	const [accessHash, refreshHash] = await Promise.all([
+		hashToken(tokens.access),
+		hashToken(tokens.refresh),
+	]);
+	return {
+		tokens,
+		columns: {
+			accessHash,
+			accessExpiresAt: now + ACCESS_TOKEN_LIFETIME_MS,
+			refreshHash,
+			refreshExpiresAt: now + REFRESH_TOKEN_LIFETIME_MS,
+		},
+	};
+}

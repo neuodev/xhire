@@ -1,6 +1,7 @@
 import {
 	AuthSessionIdSchema,
 	type EmailCodeId,
+	OAuthClientIdSchema,
 	type OrgId,
 	OrgIdSchema,
 	orNull,
@@ -172,6 +173,37 @@ export const SessionSchema = z.strictObject({
 
 /** A signed-in browser, as read (SessionSchema). */
 export type Session = z.infer<typeof SessionSchema>;
+
+/**
+ * What a user allowed on the consent page, kept with the authorization code the app exchanges for
+ * its tokens (models/connections.ts): the app, where to send the user back, and its PKCE code
+ * challenge. Each field is OAuth's parameter of the same name: client_id, redirect_uri…
+ */
+export const ConsentSchema = z.strictObject({
+	userId: UserIdSchema,
+	clientId: OAuthClientIdSchema,
+	/** "https://claude.ai/api/mcp/auth_callback", "http://localhost:3118/callback". */
+	redirectUri: z.url(),
+	/**
+	 * As S256 makes it: the SHA-256 of the app's code verifier in base64url, 32 bytes → 43
+	 * characters (cipher.ts, codeChallengeOf):
+	 *   "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM" → valid;  "E9Mel"; "plain-verifier" → invalid
+	 */
+	codeChallenge: z.string().regex(/^[A-Za-z0-9_-]{43}$/u),
+});
+
+export type Consent = z.infer<typeof ConsentSchema>;
+
+/** Who an access token acts as, for a call to /mcp: the user, and the app holding it. */
+export const ConnectionSchema = z.strictObject({
+	userId: UserIdSchema,
+	clientId: OAuthClientIdSchema,
+});
+
+export type Connection = z.infer<typeof ConnectionSchema>;
+
+/** The tokens an app gets for a connection, shown only once: "xa_Lr7W…" and "xr_3fA9…". */
+export type ConnectionTokens = { access: string; refresh: string };
 
 /** The signed-in user's place in their session's company. */
 export type SignedInMember = {

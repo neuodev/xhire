@@ -36,6 +36,17 @@ describe("a Claude batch's id", () => {
 	});
 });
 
+describe("an OAuth client's id", () => {
+	it("takes the https address of the app's metadata document", () => {
+		const id = "https://chatgpt.com/oauth/client.json";
+		expect(ids.OAuthClientIdSchema.parse(id)).toBe(id);
+	});
+
+	it.each(["http://chatgpt.com/oauth/client.json", "ChatGPT", ""])("refuses %j", (value) => {
+		expect(ids.OAuthClientIdSchema.safeParse(value).success).toBe(false);
+	});
+});
+
 describe.each([
 	["organization", ids.asOrgId, ids.isOrgId],
 	["user", ids.asUserId, ids.isUserId],
@@ -89,6 +100,11 @@ describe.each([
 		"invitation",
 		ids.newInvitationId,
 		(value: string) => ids.InvitationIdSchema.safeParse(value).success,
+	],
+	[
+		"connection",
+		ids.newConnectionId,
+		(value: string) => ids.ConnectionIdSchema.safeParse(value).success,
 	],
 	["application", ids.newApplicationId, ids.isApplicationId],
 	["job", ids.newJobId, ids.isJobId],
