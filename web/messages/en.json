@@ -178,6 +178,7 @@
 		"product": "Product",
 		"contact": "Contact",
 		"call": "Talk to the team",
+		"message": "Send a message",
 		"copy": "Copy the email",
 		"copied": "Email copied.",
 		"rights": "© {year} Xhire. All rights reserved.",
@@ -2659,6 +2660,32 @@
 		"description": "Only the Xhire team can use it. Your account works on xhire.net.",
 		"product": "Go to xhire.net",
 		"signOut": "Sign out"
+	},
+	"contact": {
+		"title": "Contact us",
+		"description": "We read every message and reply by email.",
+		"fields": {
+			"name": "Name",
+			"message": "Message"
+		},
+		"placeholders": {
+			"name": "Galal Mohamed",
+			"message": "We're hiring 3 Backend engineers this month and want a demo."
+		},
+		"send": "Send",
+		"errors": {
+			"nameRequired": "Enter your name.",
+			"messageRequired": "Write your message.",
+			"tooLong": "{max} characters at most.",
+			"failed": "We couldn't send the message.",
+			"limited": "Too many messages. Try again in a minute."
+		},
+		"retry": "Try again",
+		"sent": {
+			"title": "Message sent",
+			"description": "We'll reply to {email}.",
+			"another": "Send another"
+		}
 	},
 	"join": {
 		"title": "Xhire is invite only",

@@ -30,6 +30,12 @@
 			"note": "Sign up or sign in with {email} within {days, plural, one {# day} other {# days}}."
 		}
 	},
+	"contact": {
+		"message": {
+			"subject": "Message from {name}",
+			"note": "A reply goes to {email}."
+		}
+	},
 	"screening": {
 		"invitation": {
 			"subject": "Your {role} screening interview is ready",

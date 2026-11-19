@@ -30,6 +30,12 @@
 			"note": "أنشئ حسابًا أو سجّل الدخول بإيميل {email} خلال {days, plural, one {يوم واحد} two {يومين} few {# أيام} other {# يومًا}}."
 		}
 	},
+	"contact": {
+		"message": {
+			"subject": "رسالة من {name}",
+			"note": "الرد يصل إلى {email}."
+		}
+	},
 	"screening": {
 		"invitation": {
 			"subject": "المقابلة المبدئية لوظيفة {role} جاهزة",

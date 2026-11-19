@@ -106,7 +106,7 @@ function ItemLink({ item }: { item: Item }) {
 	);
 }
 
-/** A real inbox to write to, copied with a click, and the call to book. */
+/** A real inbox to write to, copied with a click, the contact form, and the call to book. */
 async function Contact() {
 	const t = await getTranslations();
 
@@ -114,6 +114,7 @@ async function Contact() {
 		<div className="flex flex-col gap-3">
 			<span className="text-label-sm text-ink">{t("footer.contact")}</span>
 			<Email address={SUPPORT} />
+			<ItemLink item={{ href: route("contact"), label: t("footer.message"), track: "contact" }} />
 			<Link
 				href={DEMO}
 				data-track="book-demo"
