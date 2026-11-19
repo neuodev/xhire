@@ -2230,6 +2230,18 @@
 			"unverified": "This Google email isn't verified.",
 			"failed": "We couldn't sign you in with Google.",
 			"retry": "Try again"
+		},
+		"connect": {
+			"title": "Connect {app}",
+			"access": "{host} will be able to use Xhire as this account.",
+			"connect": "Connect",
+			"cancel": "Cancel",
+			"failed": "We couldn't connect {app}.",
+			"retry": "Try again",
+			"unknown": {
+				"title": "This connection request isn't valid",
+				"about": "The app that sent it is unknown, or the request is incomplete."
+			}
 		}
 	},
 	"modal": {

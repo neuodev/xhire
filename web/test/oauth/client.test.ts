@@ -1,0 +1,89 @@
+import { CHATGPT, CHATGPT_DOCUMENT, CHATGPT_REDIRECT, serveDocument } from "@test/oauth";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { fetchClient, isListedRedirect, type OAuthClient } from "@/oauth/client";
+
+/** The apps asking to act as a user, read from their documents (src/oauth/client.ts). */
+
+afterEach(() => {
+	vi.unstubAllGlobals();
+});
+
+describe("fetchClient", () => {
+	it("reads the app's name, host and redirects, never following a redirect", async () => {
+		const fetch = serveDocument();
+
+		expect(await fetchClient(CHATGPT)).toEqual({
+			id: CHATGPT,
+			name: "ChatGPT",
+			host: "chatgpt.com",
+			redirectUris: [CHATGPT_REDIRECT],
+		});
+		const [url, init] = fetch.mock.calls.at(0) ?? [];
+		expect(url).toBe(CHATGPT);
+		expect(init).toMatchObject({ redirect: "manual", signal: expect.any(AbortSignal) });
+	});
+
+	it("names an app that gives no name by its host", async () => {
+		serveDocument(JSON.stringify({ ...CHATGPT_DOCUMENT, client_name: undefined }));
+		expect(await fetchClient(CHATGPT)).toMatchObject({ name: "chatgpt.com" });
+	});
+
+	it.each([
+		["an error status", JSON.stringify(CHATGPT_DOCUMENT), 404],
+		["a redirect", "", 302],
+		["over 5 KB", JSON.stringify({ ...CHATGPT_DOCUMENT, client_name: "a".repeat(5_000) }), 200],
+		["no JSON", "<html></html>", 200],
+		["no redirects", JSON.stringify({ ...CHATGPT_DOCUMENT, redirect_uris: undefined }), 200],
+		[
+			"another client_id",
+			JSON.stringify({ ...CHATGPT_DOCUMENT, client_id: "https://evil.com" }),
+			200,
+		],
+	])("reads no app from %s", async (_, text, status) => {
+		serveDocument(text, status);
+		expect(await fetchClient(CHATGPT)).toBeNull();
+	});
+
+	it("reads no app when its server does not answer", async () => {
+		vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("timed out")));
+		expect(await fetchClient(CHATGPT)).toBeNull();
+	});
+});
+
+describe("isListedRedirect", () => {
+	/** An app listing one address of its own, and a loopback one for a native client. */
+	const client: OAuthClient = {
+		id: CHATGPT,
+		name: "ChatGPT",
+		host: "chatgpt.com",
+		redirectUris: [CHATGPT_REDIRECT, "http://localhost/callback", "http://[::1]/callback", "nope"],
+	};
+
+	it.each([
+		CHATGPT_REDIRECT,
+		"http://localhost:3118/callback",
+		"http://localhost/callback",
+		"http://[::1]:51004/callback",
+	])("takes %s", (redirectUri) => {
+		expect(isListedRedirect({ client, redirectUri })).toBe(true);
+	});
+
+	it.each([
+		"https://chatgpt.com/other",
+		"http://localhost:3118/other",
+		"http://127.0.0.1:3118/callback",
+		"https://localhost:3118/callback",
+		"http://localhost:3118/callback?next=evil",
+		"not a url",
+	])("refuses %s", (redirectUri) => {
+		expect(isListedRedirect({ client, redirectUri })).toBe(false);
+	});
+
+	it("takes no port but the listed one for an https address", () => {
+		const listed = { ...client, redirectUris: ["https://localhost/callback"] };
+		expect(
+			isListedRedirect({ client: listed, redirectUri: "https://localhost:3118/callback" }),
+		).toBe(false);
+	});
+});

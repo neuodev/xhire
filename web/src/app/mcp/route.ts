@@ -12,9 +12,8 @@ import { listTools, registerTools } from "@/mcp/server";
  */
 
 /**
- * Who is calling: no one yet. Every request is a 401 until our own OAuth server (#35) issues the
- * tokens a recruiter's MCP client presents, and serves the protected-resource metadata the 401
- * points at (route("mcpMetadata")), which answers 404 until then.
+ * Who is calling: no one yet. Every request is a 401, pointing at the protected-resource metadata
+ * (route("mcpMetadata")), until this reads the access tokens our OAuth server issues (src/oauth/).
  */
 async function verify(): Promise<AuthInfo | undefined> {
 	return undefined;

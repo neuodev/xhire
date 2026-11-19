@@ -1,6 +1,6 @@
 /**
- * Signing in, as every workspace names it: the database (email_codes), web that sends the codes,
- * and the emails that carry them.
+ * Signing in, as every workspace names it: the database (email_codes, connections), web that sends
+ * the codes and issues MCP clients their tokens, and the emails that carry the codes.
  */
 import { msOf } from "@/time";
 
@@ -20,3 +20,9 @@ export type EmailCodePurpose = (typeof EMAIL_CODE_PURPOSES)[number];
 
 /** How long an invitation to a company works: 7 days, which its email states. */
 export const INVITATION_LIFETIME_MS = msOf("7d");
+
+/**
+ * How long an MCP client's access token works: an hour, which the token endpoint states as
+ * `expires_in`. The app refreshes it before then, unasked.
+ */
+export const ACCESS_TOKEN_LIFETIME_MS = msOf("1h");

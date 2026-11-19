@@ -166,6 +166,14 @@ export const ROUTES = {
 	/** Our MCP server, and the metadata that tells a client how to sign in to it. */
 	mcp: "/mcp",
 	mcpMetadata: "/.well-known/oauth-protected-resource/mcp",
+	/**
+	 * Signing an MCP client in with OAuth: the metadata naming the two endpoints below, the consent
+	 * page the user allows the app on, and where the app exchanges its code and refreshes its tokens
+	 * (POST).
+	 */
+	oauthMetadata: "/.well-known/oauth-authorization-server",
+	oauthAuthorize: "/oauth/authorize",
+	oauthToken: "/oauth/token",
 	/** A published job's public page, at its short code: the link recruiters share. */
 	posting: "/:code",
 } as const;

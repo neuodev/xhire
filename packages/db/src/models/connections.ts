@@ -1,4 +1,4 @@
-import { msOf, newConnectionId, type OAuthClientId } from "@xhire/common";
+import { ACCESS_TOKEN_LIFETIME_MS, msOf, newConnectionId, type OAuthClientId } from "@xhire/common";
 
 import { codeChallengeOf, hashToken, newToken } from "@/cipher";
 import { batch, db, type Tables } from "@/db";
@@ -21,9 +21,6 @@ const REFRESH_TOKEN_PREFIX = "xr_";
 
 /** How long an authorization code waits to be exchanged: a minute, as an app exchanges it at once. */
 const AUTHORIZATION_CODE_LIFETIME_MS = msOf("1m");
-
-/** How long an access token works: an hour. The app refreshes it before then, unasked. */
-const ACCESS_TOKEN_LIFETIME_MS = msOf("1h");
 
 /** How long a refresh token, and so a connection, lasts unused: 30 days, as a session does. */
 const REFRESH_TOKEN_LIFETIME_MS = msOf("30d");
