@@ -1,12 +1,18 @@
 "use client";
 
-import { useClerk } from "@clerk/nextjs";
-import { route } from "@xhire/common";
+import { safe } from "@xhire/common";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { toast } from "sonner";
 
+import { signOut } from "@/auth/actions";
 import { Button, ButtonLink } from "@/components/common/button";
 import { Missing } from "@/components/common/missing";
+import { ToastAction } from "@/components/common/toaster";
+import { isNavigation } from "@/navigation";
+
+/** The id of the toast a failed sign-out shows, so there is one at a time, gone once tried again. */
+const FAILED_TOAST_ID = "private-preview-sign-out-failed";
 
 /**
  * What the preview deployment (p.xhire.net) shows an account not on its allowlist
@@ -23,6 +29,7 @@ export function PrivatePreview({
 	productUrl: string;
 	/** Whether signing out is under way, which keeps its button busy. */
 	signingOut: boolean;
+	/** Signs out of this browser's session, back to sign-in. */
 	onSignOut(): void;
 }) {
 	const t = useTranslations("privatePreview");
@@ -49,15 +56,27 @@ export function PrivatePreview({
 	);
 }
 
-/** The page's private preview, signing out through Clerk, back to sign-in. */
+/** The page's private preview, signing out of this browser's session, back to sign-in. */
 export function PrivatePreviewPage({ productUrl }: { productUrl: string }) {
-	const { signOut } = useClerk();
+	const t = useTranslations("account");
 	const [signingOut, setSigningOut] = useState(false);
 
-	/** Signs out, the button busy until Clerk has, then lands on sign-in. */
-	function signOutToSignIn() {
+	/**
+	 * Signs out, which opens sign-in (auth/actions.ts): the button stays busy until the page goes,
+	 * and only a failure of the sign-out itself is told, in a toast that tries again.
+	 */
+	async function signOutToSignIn() {
+		toast.dismiss(FAILED_TOAST_ID);
 		setSigningOut(true);
-		void signOut({ redirectUrl: route("signIn") });
+		const done = await safe(signOut());
+		if (done.succeeded() || isNavigation(done.error())) return;
+		setSigningOut(false);
+		const retryButton = (
+			<ToastAction track="retry-private-preview-sign-out" onClick={signOutToSignIn}>
+				{t("retry")}
+			</ToastAction>
+		);
+		toast.error(t("failed"), { id: FAILED_TOAST_ID, action: retryButton });
 	}
 
 	return (

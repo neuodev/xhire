@@ -20,5 +20,5 @@ type Story = StoryObj<typeof meta>;
 /** As the account lands on it. */
 export const Default: Story = {};
 
-/** Signing out, the button busy until Clerk has. */
+/** Signing out, the button busy until the session has ended. */
 export const SigningOut: Story = { args: { signingOut: true } };

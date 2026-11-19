@@ -1,7 +1,9 @@
 /**
  * Who may use the preview deployment, and who gets the development tools (the command palette,
  * the inspector, account switching): everyone under `next dev`; on preview, the accounts whose
- * verified email is on the allowlist (deployment/allowlist.ts); on the product, nobody.
+ * email is on the allowlist (deployment/allowlist.ts); on the product, nobody. Every email in D1
+ * was proven with a code or Google before its account could sign in, so the session's email is
+ * the account's own.
  *
  *   build      deployment  account          dev tools
  *   next dev   main        anyone           yes
@@ -11,77 +13,47 @@
  */
 import "server-only";
 
-import { auth, clerkClient, type User } from "@clerk/nextjs/server";
-import { asUserId, type Deployment, isDev, type UserId } from "@xhire/common";
+import { isDev, route } from "@xhire/common";
+import { models } from "@xhire/db/worker";
+import type { NextRequest } from "next/server";
 
+import { readViewer, SESSION_COOKIE } from "@/auth/session";
 import { isPreviewEmail } from "@/deployment/allowlist";
 import { readCurrentDeployment } from "@/deployment/current";
 
 /**
- * How long a user's preview access is cached in this Worker's memory, in milliseconds: the proxy
- * checks it on every request to preview, and Clerk takes some 0.5 s to answer, so Clerk is asked
- * once a user every 5 minutes: 5 × 60 × 1000 = 300,000 ms. An email changed in Clerk counts
- * within that.
+ * Whether the proxy sends the request to /private: on preview, from a browser signed in as an
+ * account not on its allowlist, whatever page it asked for but /private itself. Signed out, a
+ * visitor may still sign in; on the product, nobody is sent there.
+ *   p.xhire.net, signed out                   → false (sign-in, the landing)
+ *   p.xhire.net, me@ahmedghait.com            → false
+ *   p.xhire.net, galal@xhire.net, /r/jobs     → true
+ *   p.xhire.net, galal@xhire.net, /private    → false
+ *   xhire.net, anyone                         → false
  */
-const ACCESS_CACHE_MS = 5 * 60 * 1000;
+export async function isKeptOffPreview(request: NextRequest): Promise<boolean> {
+	if (readCurrentDeployment() !== "preview") return false;
+	if (request.nextUrl.pathname === route("privatePreview")) return false;
 
-/** A user's cached preview access, and when it expires (ms since the epoch). */
-type CachedAccess = { allowed: Promise<boolean>; expiresAt: number };
-
-/** Each user's cached preview access, by user id. */
-const cachedAccessByUser = new Map<UserId, CachedAccess>();
-
-/**
- * Whether the account may use preview: one of its verified emails is on the allowlist. Asks Clerk
- * once a user every ACCESS_CACHE_MS; a failed ask is not cached, so the next request asks again.
- *   me@ahmedghait.com, verified   → true
- *   me@ahmedghait.com, unverified → false
- *   galal@example.com             → false
- */
-export async function isAllowedOnPreview(userId: UserId): Promise<boolean> {
-	/** The cached access, while it has not expired. */
-	const now = Date.now();
-	const cachedAccess = cachedAccessByUser.get(userId);
-	if (cachedAccess !== undefined && now < cachedAccess.expiresAt) return cachedAccess.allowed;
-
-	/** Clerk asked again, the access cached, and dropped from the cache if the ask fails. */
-	const allowed = readUser(userId).then(hasPreviewEmail);
-	cachedAccessByUser.set(userId, { allowed, expiresAt: now + ACCESS_CACHE_MS });
-	allowed.catch(() => cachedAccessByUser.delete(userId));
-	return allowed;
-}
-
-/** The account, from Clerk. */
-async function readUser(userId: UserId): Promise<User> {
-	const clerk = await clerkClient();
-	return clerk.users.getUser(userId);
-}
-
-/**
- * Whether one of the account's verified emails is on the allowlist:
- *   [me@ahmedghait.com verified] → true;  [me@ahmedghait.com unverified] → false
- */
-export function hasPreviewEmail(user: User): boolean {
-	return user.emailAddresses.some(
-		(email) => email.verification?.status === "verified" && isPreviewEmail(email.emailAddress),
-	);
+	/** The browser's session, read from its cookie as auth() does, which the proxy cannot call. */
+	const token = request.cookies.get(SESSION_COOKIE)?.value;
+	if (token === undefined) return false;
+	const signedIn = await models.sessions.read(token);
+	if (signedIn === null) return false;
+	return !isPreviewEmail(signedIn.user.email);
 }
 
 /**
  * Whether whoever sends this request gets the development tools: always under `next dev`; on
- * preview, a signed-in allowlisted account; never on the product, where Clerk is not asked.
+ * preview, a signed-in allowlisted account; never on the product, where no session is read. A
+ * session D1 fails to read gets none, so the page still renders.
  */
 export async function hasDevTools(): Promise<boolean> {
 	if (isDev()) return true;
-	return isSignedInOnPreviewAllowlist(readCurrentDeployment());
-}
-
-/** Whether the deployment is preview and whoever is signed in is on its allowlist. */
-async function isSignedInOnPreviewAllowlist(deployment: Deployment): Promise<boolean> {
-	if (deployment !== "preview") return false;
-	const session = await auth();
-	if (session.userId === null) return false;
-	return isAllowedOnPreview(asUserId(session.userId));
+	if (readCurrentDeployment() !== "preview") return false;
+	const viewer = await readViewer();
+	if (viewer === null) return false;
+	return isPreviewEmail(viewer.user.email);
 }
 
 /**

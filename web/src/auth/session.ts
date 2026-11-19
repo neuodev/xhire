@@ -9,10 +9,15 @@ import { cache } from "react";
 
 import { routeBack } from "@/auth/back";
 import { describeDevice } from "@/auth/device";
-import { PATH_HEADER } from "@/proxy";
 
-/** The session cookie: its value is the session's token (models/sessions.ts). */
-const SESSION_COOKIE = "session";
+/** The page asked for, its path and query, as the proxy passes it: "/c/applications/0b6f…?tab=video". */
+export const PATH_HEADER = "x-path";
+
+/**
+ * The session cookie: its value is the session's token (models/sessions.ts). The proxy reads it
+ * too, on preview (auth/preview.ts).
+ */
+export const SESSION_COOKIE = "session";
 
 /**
  * The device cookie: its value is the browser's token (models/devices.ts), which signing out
