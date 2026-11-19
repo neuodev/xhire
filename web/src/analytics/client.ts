@@ -28,6 +28,8 @@ type Events = {
 	"video-completed": { section: "video" };
 	/** An email joined the waitlist at /join; the email itself is never sent. */
 	"waitlist-joined": Record<string, never>;
+	/** A message was sent from /contact; what it says is never sent. */
+	"message-sent": Record<string, never>;
 	/** A new account's emailed code was entered, which creates it. */
 	"signed-up": { type: SignUpType };
 	/** An account signed in with its password; who it is comes with identify(). */

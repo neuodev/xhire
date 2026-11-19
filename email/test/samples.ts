@@ -57,4 +57,11 @@ export const SAMPLES: { [Email in EmailProps as Email["template"]]: Email } = {
 		email: "omar@xhire.net",
 		link: "https://xhire.net/sign-up",
 	},
+	"contact-message": {
+		template: "contact-message",
+		locale: "en",
+		name: "Galal Mohamed",
+		email: "galal@xhire.net",
+		message: "We're hiring 3 Backend engineers this month.\nCan we see a demo?",
+	},
 };

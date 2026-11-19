@@ -45,6 +45,8 @@ export const ROUTES = {
 	waitlist: "/join",
 	/** Where the preview deployment sends an account not on its allowlist: it is our team's only. */
 	privatePreview: "/private",
+	/** The contact form, emailed to support@xhire.net. */
+	contact: "/contact",
 	/** A recruiter's first steps: their name, then their company. */
 	rOnboarding: "/r/onboarding",
 	/** Another company, set up from the sidebar's company switcher. */

@@ -7,9 +7,12 @@ import type { RenderedEmail } from "@xhire/email";
 const FROM = { email: "noreply@xhire.net", name: "Xhire" };
 
 /**
- * Sends a rendered email to `to` through Cloudflare Email Service (the EMAIL binding). Under
- * `next dev` it is only logged to the console, unless SEND_EMAILS=true (next.config.ts).
+ * Sends a rendered email to `to` through Cloudflare Email Service (the EMAIL binding), replies going
+ * to `replyTo` when given (a contact message's sender). Under `next dev` it is only logged to the
+ * console, unless SEND_EMAILS=true (next.config.ts).
  */
-export async function sendEmail(email: RenderedEmail & { to: string }): Promise<void> {
+export async function sendEmail(
+	email: RenderedEmail & { to: string; replyTo?: string },
+): Promise<void> {
 	await getCloudflareContext().env.EMAIL.send({ from: FROM, ...email });
 }
