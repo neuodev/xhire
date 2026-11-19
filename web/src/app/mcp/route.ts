@@ -1,5 +1,6 @@
 import type { AuthInfo } from "@modelcontextprotocol/server";
 import { route } from "@xhire/common";
+import { models } from "@xhire/db/worker";
 import { createMcpHandler, withMcpAuth } from "mcp-handler";
 
 import { PrincipalSchema } from "@/mcp/principal";
@@ -12,22 +13,31 @@ import { listTools, registerTools } from "@/mcp/server";
  */
 
 /**
- * Who is calling: no one yet. Every request is a 401, pointing at the protected-resource metadata
- * (route("mcpMetadata")), until this reads the access tokens our OAuth server issues (src/oauth/).
+ * Who is calling, from the access token our OAuth server issued the client (src/oauth/), sent as
+ * `Authorization: Bearer xa_…`: the user it acts as. No token, or an unknown or expired one, is a
+ * 401 pointing at the protected-resource metadata (route("mcpMetadata")), so the client signs in
+ * or refreshes.
  */
-async function verify(): Promise<AuthInfo | undefined> {
-	return undefined;
+async function verify(_request: Request, bearerToken?: string): Promise<AuthInfo | undefined> {
+	if (bearerToken === undefined) return undefined;
+	const connection = await models.connections.read(bearerToken);
+	if (connection === null) return undefined;
+	return {
+		token: bearerToken,
+		clientId: connection.clientId,
+		scopes: [],
+		extra: { userId: connection.userId },
+	};
 }
 
 /**
  * Every MCP request, verified first (verify), then answered by a server built for its caller: the
- * principal its token carries, and the tools that principal may use.
+ * principal its token carries, and the tools that principal may use, listed before the server is
+ * set up, as listing them can take a read (listTools) and the server is set up synchronously.
  */
 const handler = withMcpAuth(
 	async (request) => {
 		const principal = PrincipalSchema.parse(request.auth?.extra);
-		// Listed first: which tools a caller has can take a read (see listTools), and the server is
-		// set up synchronously.
 		const tools = await listTools(principal);
 		const mcp = createMcpHandler((server) => registerTools(server, tools), {
 			serverInfo: { name: "xhire", version: "0.1.0" },

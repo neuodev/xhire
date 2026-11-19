@@ -7,8 +7,8 @@ import { readCurrentDeployment } from "@/deployment/current";
  * Until launch, only the companies we let in from the waitlist use the platform. Everyone who sets
  * one up waits on the waitlist (/join) until we let it in from its page in /admin, which lets in
  * its whole team (organizations.early_access). The checks are in requireRecruiter
- * (auth/recruiter.ts) and the waitlist's page (app/join/page.tsx); launching is deleting this file
- * and those two checks.
+ * (auth/recruiter.ts), the waitlist's page (app/join/page.tsx) and the MCP tools' companies
+ * (mcp/organizations.ts); launching is deleting this file and those three checks.
  */
 
 /**

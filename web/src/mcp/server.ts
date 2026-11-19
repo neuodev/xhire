@@ -14,8 +14,8 @@ import { recruiterTools } from "@/mcp/tools/recruiter";
 
 /**
  * The whitelist: which tools exist for this caller. The server is built per request from it,
- * so a tool outside the list is not hidden or refused; it does not exist for that caller.
- * Early access, which is each company's, is checked again once our OAuth server (#35) opens /mcp.
+ * so a tool outside the list is not hidden or refused; it does not exist for that caller. Early
+ * access, which is each company's, is checked where a tool picks its company (organizations.ts).
  */
 export async function listTools({ userId }: Principal): Promise<Tool[]> {
 	return [...recruiterTools(userId), ...applicantTools(userId)];
