@@ -1,6 +1,6 @@
 /**
- * Who may use the preview deployment (p.xhire.net): it shares production's Clerk, so anyone can
- * sign up there, but only the accounts with one of these emails get past the proxy (proxy.ts),
+ * Who may use the preview deployment (p.xhire.net): anyone can sign up there, into its own D1,
+ * but only the accounts with one of these emails get past the proxy (proxy.ts),
  * and only they get the command palette and its development tools (auth/preview.ts). The product,
  * xhire.net, is open to everyone as before. Adding someone is adding their email here, in lower
  * case.

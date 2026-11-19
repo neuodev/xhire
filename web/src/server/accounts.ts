@@ -3,7 +3,6 @@
 import {
 	type ApplicationId,
 	ApplicationIdSchema,
-	isDev,
 	JobIdSchema,
 	route,
 	type UserId,
@@ -14,34 +13,45 @@ import { models } from "@xhire/db/worker";
 import { z } from "zod";
 
 import { requireCandidate } from "@/auth/candidate";
+import { requireDevTools } from "@/auth/preview";
 import { requireRecruiter } from "@/auth/recruiter";
 import { auth, endSession, readFirstCompany, startSession } from "@/auth/session";
+import { PREVIEW_EMAILS } from "@/deployment/allowlist";
+import { readCurrentDeployment } from "@/deployment/current";
 
 /**
- * Development only: the command palette's "Sign in as …" commands (components/dev/commands.tsx),
- * which sign in as any user in D1 with no email or code to type; and the
- * two sides of an application switching to each other on it (components/dev/side.tsx). A server
- * action is an endpoint anyone can call, so each one refuses outside `next dev`: a production
- * build never hands out a way into someone else's account.
+ * The development tools' account switching (auth/preview.ts): the command palette's "Sign in as …"
+ * commands (components/dev/commands.tsx), which sign in as another user in D1 with no email or
+ * code to type; and the two sides of an application switching to each other on it
+ * (components/dev/side.tsx).
+ *
+ * A server action is an endpoint anyone can call, so each one throws outside the development
+ * tools' reach (requireDevTools). On preview, only the accounts on its allowlist are switched to
+ * (requireSwitchableAccount), so nobody there gets a way into anyone else's account.
+ *   next dev                      → any user in D1
+ *   preview, an allowlisted user  → the allowlisted accounts only
+ *   xhire.net                     → throws
  */
 
 /** The most accounts the palette lists, the newest first. */
 const MAX_ACCOUNTS = 20;
 
 /**
- * The newest users, without the one signed in now, which there is no switching to:
- *   signed in as galal@xhire.net  → [omar@xhire.net, ahmed@xhire.net]
+ * The accounts to switch to, without the one signed in now, which there is no switching to; on
+ * preview, the allowlisted ones alone:
+ *   next dev, signed in as galal@xhire.net    → [omar@xhire.net, ahmed@xhire.net]
+ *   preview, signed in as me@ahmedghait.com   → [me@ahmedibrahim.dev, galalqassas0@gmail.com]
  */
 export async function listAccounts(): Promise<User[]> {
-	assertDev();
+	await requireDevTools();
 	const signedIn = await auth();
-	const users = await models.users.list(MAX_ACCOUNTS);
+	const users = await readSwitchableAccounts();
 	return users.filter((user) => user.id !== signedIn?.user.id);
 }
 
 /** Signs in as the user, in the company they joined first, as signing in does. */
 export async function signInAs(id: UserId): Promise<void> {
-	assertDev();
+	await requireDevTools();
 	const userId = UserIdSchema.parse(id);
 	await switchTo({ userId, orgId: await readFirstCompany(userId) });
 }
@@ -61,7 +71,7 @@ const ApplicationSchema = z.strictObject({
 export async function viewAsCandidate(
 	application: z.input<typeof ApplicationSchema>,
 ): Promise<string> {
-	assertDev();
+	await requireDevTools();
 	const { jobId, applicationId } = ApplicationSchema.parse(application);
 	const { orgId } = await requireRecruiter();
 	const applicant = await models.applications.viewForOrg({ orgId, jobId, id: applicationId });
@@ -78,7 +88,7 @@ export async function viewAsCandidate(
  *   → /r/jobs/4e2a…/applicants/7b1c…
  */
 export async function viewAsRecruiter(applicationId: ApplicationId): Promise<string> {
-	assertDev();
+	await requireDevTools();
 	const id = ApplicationIdSchema.parse(applicationId);
 	const { userId } = await requireCandidate();
 	const application = await models.applications.view(userId, id);
@@ -90,13 +100,41 @@ export async function viewAsRecruiter(applicationId: ApplicationId): Promise<str
 	return route("rApplicant", { id: job.id, applicationId: id });
 }
 
-/** Signs out of this browser's session, then in as the user. */
-async function switchTo(session: Pick<Session, "userId" | "orgId">): Promise<void> {
-	await endSession();
-	await startSession(session);
+/** The accounts this deployment may switch to: preview's allowlisted ones, or the newest in D1. */
+function readSwitchableAccounts(): Promise<User[]> {
+	if (readCurrentDeployment() === "preview") return readPreviewAccounts();
+	return models.users.list(MAX_ACCOUNTS);
 }
 
-/** Refuses outside `next dev`. */
-function assertDev(): void {
-	if (!isDev()) throw new Error("Switching accounts is for development only");
+/**
+ * The accounts on preview's allowlist, each by its verified email; an email nobody signed up with
+ * on preview yet is left out:
+ *   [me@ahmedghait.com signed up, me@ahmedibrahim.dev not] → [me@ahmedghait.com's account]
+ */
+async function readPreviewAccounts(): Promise<User[]> {
+	const found = await Promise.all(
+		[...PREVIEW_EMAILS].map((email) => models.users.findVerified(email)),
+	);
+	const ids = found.flatMap((user) => (user === null ? [] : [user.id]));
+	return models.users.byIds(ids);
+}
+
+/**
+ * Throws for an account this deployment may not switch to: on preview, one not on its allowlist;
+ * under `next dev`, any account may be switched to.
+ *   preview, me@ahmedibrahim.dev  → passes
+ *   preview, a customer's account → throws
+ */
+async function requireSwitchableAccount(userId: UserId): Promise<void> {
+	if (readCurrentDeployment() !== "preview") return;
+	const accounts = await readPreviewAccounts();
+	const allowed = accounts.some((account) => account.id === userId);
+	if (!allowed) throw new Error("On preview, only accounts on its allowlist can be switched to");
+}
+
+/** Signs out of this browser's session, then in as the user, once they may be switched to. */
+async function switchTo(session: Pick<Session, "userId" | "orgId">): Promise<void> {
+	await requireSwitchableAccount(session.userId);
+	await endSession();
+	await startSession(session);
 }
