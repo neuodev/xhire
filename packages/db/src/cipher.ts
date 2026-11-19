@@ -10,8 +10,9 @@
  *   → "q1w2e3r4t5y6u7i8.Zm9vYmFy…"   (base64 IV, a dot, base64 ciphertext and tag)
  *
  * Tokens are 32 random bytes in base64url after their prefix ("xv_" the vault's, "xb_" the
- * blog's); only their SHA-256 is kept, and compared with a guess in constant time (isSameHash).
- * Passwords are kept as PBKDF2-SHA256 under a random salt.
+ * blog's); only their SHA-256 is kept, and compared with a guess in constant time (isSameHash). An
+ * app's PKCE code verifier is checked against its code challenge, the verifier's SHA-256
+ * (codeChallengeOf). Passwords are kept as PBKDF2-SHA256 under a random salt.
  */
 
 import { sumBy, zip } from "remeda";
@@ -117,18 +118,24 @@ export async function unseal({
  *   newToken("xb_") → { token: "xb_Lr7Wq0aP…" (46 characters), hint: "xb_Lr7Wq0aP" }
  */
 export function newToken(prefix: string = TOKEN_PREFIX): { token: string; hint: string } {
-	/** 256 random bits. */
-	const bytes = crypto.getRandomValues(new Uint8Array(RANDOM_BYTES));
-
-	/**
-	 * In base64url, safe in a header or an env file as it is: 32 bytes → 43 characters, with
-	 * "+" → "-", "/" → "_" and no "=" padding.
-	 */
-	const body = toBase64(bytes).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+	/** 256 random bits, in base64url: safe in a header or an env file as it is, 43 characters. */
+	const body = toBase64Url(crypto.getRandomValues(new Uint8Array(RANDOM_BYTES)));
 
 	/** The whole token, 3 + 43 = 46 characters, and its first 3 + 8 = 11 as the hint. */
 	const token = prefix + body;
 	return { token, hint: token.slice(0, prefix.length + HINT_CHARACTERS) };
+}
+
+/**
+ * The PKCE code challenge an app's code verifier makes under S256 (RFC 7636): its SHA-256, in
+ * base64url. An app sends the challenge when it asks for an authorization code and the verifier
+ * when it exchanges the code, so a code stolen on the way back is useless without the verifier,
+ * which never left the app:
+ *   "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk" → "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+ */
+export async function codeChallengeOf(codeVerifier: string): Promise<string> {
+	const digest = await crypto.subtle.digest("SHA-256", encoder.encode(codeVerifier));
+	return toBase64Url(new Uint8Array(digest));
 }
 
 /**
@@ -247,6 +254,14 @@ function toHex(bytes: Uint8Array): string {
 /** The bytes in base64: [0x66, 0x6f, 0x6f] → "Zm9v". */
 function toBase64(bytes: Uint8Array): string {
 	return btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""));
+}
+
+/**
+ * The bytes in base64url, safe in a URL or a header: base64 with "+" → "-", "/" → "_" and no "="
+ * padding. 32 bytes → 43 characters; [0xfb, 0xff] → "-_8".
+ */
+function toBase64Url(bytes: Uint8Array): string {
+	return toBase64(bytes).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 }
 
 /** Base64 back to its bytes: "Zm9v" → [0x66, 0x6f, 0x6f]; throws on anything but base64. */

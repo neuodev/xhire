@@ -54,6 +54,15 @@ export const AuthSessionIdSchema = z.uuid().brand("AuthSessionId");
 export const EmailCodeIdSchema = z.uuid().brand("EmailCodeId");
 /** An emailed invitation to join a company (invitations). */
 export const InvitationIdSchema = z.uuid().brand("InvitationId");
+/** An app a user let act as them through our MCP server, such as Claude (connections). */
+export const ConnectionIdSchema = z.uuid().brand("ConnectionId");
+/**
+ * An app asking to act as a user through our MCP server, as OAuth names it: the https address of
+ * its Client ID Metadata Document, which gives its name and where to send the user back.
+ *   "https://chatgpt.com/oauth/client.json" → valid;  "http://chatgpt.com/oauth/client.json";
+ *   "ChatGPT" → invalid
+ */
+export const OAuthClientIdSchema = z.url({ protocol: /^https$/ }).brand("OAuthClientId");
 /**
  * A LiveKit room our agent is called into, named by the call it holds: an interview's id, the same
  * each time its candidate joins, or a playground call's (web/src/server/livekit.ts).
@@ -117,6 +126,8 @@ export type AuthSessionId = z.infer<typeof AuthSessionIdSchema>;
 export type EmailCodeId = z.infer<typeof EmailCodeIdSchema>;
 /** An invitation's id (InvitationIdSchema). */
 export type InvitationId = z.infer<typeof InvitationIdSchema>;
+export type ConnectionId = z.infer<typeof ConnectionIdSchema>;
+export type OAuthClientId = z.infer<typeof OAuthClientIdSchema>;
 export type LiveKitRoomId = z.infer<typeof LiveKitRoomIdSchema>;
 export type PlaygroundCallId = z.infer<typeof PlaygroundCallIdSchema>;
 export type VoiceAgentContainerId = z.infer<typeof VoiceAgentContainerIdSchema>;
@@ -149,6 +160,10 @@ export function newEmailCodeId(): EmailCodeId {
 /** A new invitation's id, as inviting an email gives it (models/invitations.ts). */
 export function newInvitationId(): InvitationId {
 	return InvitationIdSchema.parse(crypto.randomUUID());
+}
+
+export function newConnectionId(): ConnectionId {
+	return ConnectionIdSchema.parse(crypto.randomUUID());
 }
 
 export function newApplicationId(): ApplicationId {

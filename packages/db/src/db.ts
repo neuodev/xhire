@@ -1130,6 +1130,42 @@ export type Tables = {
 		/** When it was kept, in milliseconds. */
 		createdAt: number;
 	};
+	/** The apps a user let act as them through our MCP server, one per Allow (0080_connections.sql). */
+	connections: {
+		/** A UUID. */
+		id: string;
+		/** The user it acts as (users). */
+		userId: string;
+		/** The app, its metadata document's address: "https://chatgpt.com/oauth/client.json". */
+		clientId: string;
+		/** The access token's SHA-256, in hex. */
+		accessHash: string;
+		/** When the access token stops working, in milliseconds. */
+		accessExpiresAt: number;
+		/** The refresh token's SHA-256, in hex. */
+		refreshHash: string;
+		/** When the refresh token, and the connection, stop working, in milliseconds. */
+		refreshExpiresAt: number;
+		/** When the user allowed it, in milliseconds. */
+		createdAt: number;
+	};
+	/** The one-time codes an app exchanges for its tokens, until exchanged (0080_connections.sql). */
+	authorizationCodes: {
+		/** The code's SHA-256, in hex. */
+		hash: string;
+		/** The user who allowed the app (users). */
+		userId: string;
+		/** The app, its metadata document's address. */
+		clientId: string;
+		/** Where the user was sent back with the code: "https://claude.ai/api/mcp/auth_callback". */
+		redirectUri: string;
+		/** The app's PKCE code challenge: the SHA-256 of its code verifier, in base64url. */
+		codeChallenge: string;
+		/** When it stops working, in milliseconds. */
+		expiresAt: number;
+		/** When it was given, in milliseconds. */
+		createdAt: number;
+	};
 	/** The companies that hire, each its recruiters' workspace (0073_organizations.sql). */
 	organizations: {
 		/** A UUID. */
