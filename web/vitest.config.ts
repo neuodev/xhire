@@ -71,6 +71,7 @@ export default defineConfig({
 				"src/mcp/organizations.ts",
 				"src/mcp/tool.ts",
 				"src/mcp/tools/applicants.ts",
+				"src/oauth/**/*.ts",
 				"src/editor/code.ts",
 				"src/editor/find.ts",
 				"src/editor/guides.ts",

@@ -36,6 +36,8 @@ type Events = {
 	"signed-in": Record<string, never>;
 	/** A forgotten password was replaced, after its emailed code. */
 	"password-reset": Record<string, never>;
+	/** An account connected an MCP client on the consent page; `app` is its host: "chatgpt.com". */
+	"app-connected": { app: string };
 	/** A recruiter set a company up, at onboarding or from New company; the page says which. */
 	"company-created": Record<string, never>;
 	/** A recruiter moved this browser into another of their companies, from the switcher. */
