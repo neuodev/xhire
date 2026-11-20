@@ -195,7 +195,7 @@ services:
   # TLS for everything above (nginx/nginx.conf), on the host's network. It reloads every 6 hours,
   # so a certificate certbot renewed (30 days before the old one expires) is soon in use.
   nginx:
-    image: nginx:1.30.6-alpine
+    image: nginx:1.30.7-alpine
     restart: unless-stopped
     network_mode: host
     command:
