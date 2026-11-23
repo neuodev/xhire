@@ -1489,6 +1489,14 @@
 			"failed": "We couldn't sign out.",
 			"retry": "Try again"
 		},
+		"apps": {
+			"title": "Connected apps",
+			"used": "Last used {when}",
+			"disconnect": "Disconnect",
+			"none": "No connected apps.",
+			"failed": "We couldn't disconnect {app}.",
+			"retry": "Try again"
+		},
 		"tabs": {
 			"account": "Account",
 			"company": "Company"

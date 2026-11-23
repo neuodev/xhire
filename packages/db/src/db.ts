@@ -1138,6 +1138,8 @@ export type Tables = {
 		userId: string;
 		/** The app, its metadata document's address: "https://chatgpt.com/oauth/client.json". */
 		clientId: string;
+		/** The app's name: "ChatGPT". */
+		clientName: string;
 		/** The access token's SHA-256, in hex. */
 		accessHash: string;
 		/** When the access token stops working, in milliseconds. */
@@ -1157,6 +1159,8 @@ export type Tables = {
 		userId: string;
 		/** The app, its metadata document's address. */
 		clientId: string;
+		/** The app's name, for its connection. */
+		clientName: string;
 		/** Where the user was sent back with the code: "https://claude.ai/api/mcp/auth_callback". */
 		redirectUri: string;
 		/** The app's PKCE code challenge: the SHA-256 of its code verifier, in base64url. */

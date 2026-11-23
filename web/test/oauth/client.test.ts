@@ -24,8 +24,12 @@ describe("fetchClient", () => {
 		expect(init).toMatchObject({ redirect: "manual", signal: expect.any(AbortSignal) });
 	});
 
-	it("names an app that gives no name by its host", async () => {
-		serveDocument(JSON.stringify({ ...CHATGPT_DOCUMENT, client_name: undefined }));
+	it.each([
+		["no name", undefined],
+		["a blank name", "  "],
+		["a name that is no text", 42],
+	])("names an app that gives %s by its host", async (_, name) => {
+		serveDocument(JSON.stringify({ ...CHATGPT_DOCUMENT, client_name: name }));
 		expect(await fetchClient(CHATGPT)).toMatchObject({ name: "chatgpt.com" });
 	});
 

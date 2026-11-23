@@ -32,7 +32,13 @@ afterEach(() => {
 
 /** What a user allows ChatGPT on the consent page. */
 function consentOf(userId: UserId): Consent {
-	return { userId, clientId: CHATGPT, redirectUri: REDIRECT_URI, codeChallenge: CODE_CHALLENGE };
+	return {
+		userId,
+		clientId: CHATGPT,
+		clientName: "ChatGPT",
+		redirectUri: REDIRECT_URI,
+		codeChallenge: CODE_CHALLENGE,
+	};
 }
 
 /** ChatGPT's exchange of the code, as the token endpoint passes it. */
@@ -46,6 +52,16 @@ async function connectChatGpt(userId: UserId): Promise<ConnectionTokens> {
 	const tokens = await connections.exchangeCode(exchangeOf(code));
 	if (tokens === null) throw new Error("The exchange should give tokens");
 	return tokens;
+}
+
+/** Claude connected for the user, as ChatGPT is. */
+async function connectClaude(userId: UserId): Promise<void> {
+	const code = await connections.issueCode({
+		...consentOf(userId),
+		clientId: CLAUDE,
+		clientName: "Claude",
+	});
+	await connections.exchangeCode({ ...exchangeOf(code), clientId: CLAUDE });
 }
 
 describe("Connections.issueCode", () => {
@@ -198,5 +214,54 @@ describe("Connections.refresh", () => {
 		expect(
 			await connections.refresh({ refreshToken: tokens.refresh, clientId: CHATGPT }),
 		).toBeNull();
+	});
+});
+
+describe("Connections.list", () => {
+	it("lists each app once, the last used first, with when it was last used", async () => {
+		const [galal, omar] = await Promise.all([newUser(), newUser()]);
+		vi.useFakeTimers({ toFake: ["Date"] });
+		const start = Date.now();
+		await connectChatGpt(galal);
+		vi.setSystemTime(start + msOf("1h"));
+		await connectClaude(galal);
+
+		/** ChatGPT again, from another machine, and Omar's own. */
+		vi.setSystemTime(start + msOf("2h"));
+		await Promise.all([connectChatGpt(galal), connectChatGpt(omar)]);
+
+		expect(await connections.list(galal)).toEqual([
+			{ clientId: CHATGPT, clientName: "ChatGPT", usedAt: start + msOf("2h") },
+			{ clientId: CLAUDE, clientName: "Claude", usedAt: start + msOf("1h") },
+		]);
+	});
+
+	it("leaves out an app unused for 30 days", async () => {
+		const userId = await newUser();
+		vi.useFakeTimers({ toFake: ["Date"] });
+		await connectChatGpt(userId);
+
+		vi.setSystemTime(Date.now() + msOf("30d"));
+		expect(await connections.list(userId)).toEqual([]);
+	});
+});
+
+describe("Connections.disconnect", () => {
+	it("ends every connection of the app, and only the user's", async () => {
+		const [galal, omar] = await Promise.all([newUser(), newUser()]);
+		const [laptop, desktop, omars] = await Promise.all([
+			connectChatGpt(galal),
+			connectChatGpt(galal),
+			connectChatGpt(omar),
+			connectClaude(galal),
+		]);
+
+		await connections.disconnect({ userId: galal, clientId: CHATGPT });
+		expect(await connections.read(laptop.access)).toBeNull();
+		expect(await connections.read(desktop.access)).toBeNull();
+		expect(await connections.read(omars.access)).not.toBeNull();
+		expect(await connections.list(galal)).toEqual([
+			{ clientId: CLAUDE, clientName: "Claude", usedAt: expect.any(Number) },
+		]);
 	});
 });
