@@ -325,10 +325,14 @@ export type SectionSkeleton = {
 /** How a section's rows look while they load. */
 type SectionShape = "settings" | "table" | "files";
 
-/** The settings' own shape while they load: Interface's two rows (language, theme), then Sessions' one. */
+/**
+ * The settings' own shape while they load: Interface's two rows (language, theme), then Sessions'
+ * one and Connected apps' one.
+ */
 export const SETTINGS_SECTIONS: readonly SectionSkeleton[] = [
 	{ id: "interface", rows: ["one", "two"] },
 	{ id: "sessions", rows: ["one"] },
+	{ id: "apps", rows: ["one"] },
 ];
 
 /**

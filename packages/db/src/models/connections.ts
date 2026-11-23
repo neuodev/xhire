@@ -1,8 +1,17 @@
-import { ACCESS_TOKEN_LIFETIME_MS, msOf, newConnectionId, type OAuthClientId } from "@xhire/common";
+import {
+	ACCESS_TOKEN_LIFETIME_MS,
+	msOf,
+	newConnectionId,
+	type OAuthClientId,
+	type UserId,
+} from "@xhire/common";
+import { uniqueBy } from "remeda";
 
 import { codeChallengeOf, hashToken, newToken } from "@/cipher";
 import { batch, db, type Tables } from "@/db";
 import {
+	type ConnectedApp,
+	ConnectedAppSchema,
 	type Connection,
 	ConnectionSchema,
 	type ConnectionTokens,
@@ -38,13 +47,15 @@ type TokenColumns = Pick<
  * every call to /mcp, and exchanges the refresh token for a fresh pair before the hour is up. Only
  * the hashes of the code and the tokens are kept.
  *
- *   const code = await connections.issueCode({ userId, clientId, redirectUri, codeChallenge })
+ *   const code = await connections.issueCode({ userId, clientId, clientName, … })
  *                                                   → "xc_Lr7W…"
  *   await connections.exchangeCode({ code, clientId, redirectUri, codeVerifier })
  *                                                   → { access: "xa_3fA9…", refresh: "xr_Q2h4…" }
  *   await connections.read("xa_3fA9…")             → { userId: "3f9a…", clientId }
  *   await connections.refresh({ refreshToken: "xr_Q2h4…", clientId })
  *                                                   → { access: "xa_Zm9v…", refresh: "xr_9b1e…" }
+ *   await connections.list(userId)                 → [{ clientId, clientName: "ChatGPT", usedAt }]
+ *   await connections.disconnect({ userId, clientId })
  */
 export class Connections {
 	/**
@@ -88,7 +99,7 @@ export class Connections {
 			.deleteFrom("authorizationCodes")
 			.where("hash", "=", await hashToken(code))
 			.where("expiresAt", ">", now)
-			.returning(["userId", "clientId", "redirectUri", "codeChallenge"])
+			.returning(["userId", "clientId", "clientName", "redirectUri", "codeChallenge"])
 			.executeTakeFirst();
 		if (usedCode === undefined) return null;
 
@@ -111,6 +122,7 @@ export class Connections {
 				id: newConnectionId(),
 				userId: usedCode.userId,
 				clientId: usedCode.clientId,
+				clientName: usedCode.clientName,
 				createdAt: now,
 				...issuedTokens.columns,
 			}),
@@ -154,6 +166,43 @@ export class Connections {
 			.executeTakeFirst();
 		if (refreshed.numUpdatedRows !== 1n) return null;
 		return issuedTokens.tokens;
+	}
+
+	/**
+	 * The apps the user has connected, the last used first, each once however many connections it
+	 * has (one per machine for Claude Code). When one was last used is when its refresh token was
+	 * issued, its expiry less its 30 days: an expiry of Dec 19 → used Nov 19.
+	 */
+	async list(userId: UserId): Promise<ConnectedApp[]> {
+		const rows = await db
+			.selectFrom("connections")
+			.select(["clientId", "clientName", "refreshExpiresAt"])
+			.where("userId", "=", userId)
+			.where("refreshExpiresAt", ">", Date.now())
+			.orderBy("refreshExpiresAt", "desc")
+			.execute();
+		return uniqueBy(rows, (row) => row.clientId).map((row) =>
+			ConnectedAppSchema.parse({
+				clientId: row.clientId,
+				clientName: row.clientName,
+				usedAt: row.refreshExpiresAt - REFRESH_TOKEN_LIFETIME_MS,
+			}),
+		);
+	}
+
+	/** Disconnects an app from the user: every one of its connections, whose tokens stop working. */
+	async disconnect({
+		userId,
+		clientId,
+	}: {
+		userId: UserId;
+		clientId: OAuthClientId;
+	}): Promise<void> {
+		await db
+			.deleteFrom("connections")
+			.where("userId", "=", userId)
+			.where("clientId", "=", clientId)
+			.execute();
 	}
 }
 

@@ -22,7 +22,8 @@ const LOOPBACK_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
 /** The fields we read; a document has many more, which are left out rather than refused. */
 const ClientDocumentSchema = z.object({
 	client_id: z.string(),
-	client_name: z.string().optional(),
+	/** A name we can't show, blank or not text, is no name: "  " → undefined. */
+	client_name: z.string().trim().min(1).optional().catch(undefined),
 	redirect_uris: z.array(z.string()),
 });
 

@@ -1,15 +1,16 @@
 "use server";
 
+import { type OAuthClientId, OAuthClientIdSchema } from "@xhire/common";
 import { models } from "@xhire/db/worker";
 
-import { auth } from "@/auth/session";
+import { auth, protect } from "@/auth/session";
 import { buildCallbackUrl, checkAuthorization } from "@/oauth/authorize";
 import { appOrigin } from "@/server/links";
 
 /**
- * Connecting an MCP client to the account, from the consent page (oauth/authorize.ts). Every export
- * of a "use server" file is a public endpoint, so it checks the request again as the page did, and
- * nothing else is exported.
+ * Connecting an MCP client to the account, from the consent page (oauth/authorize.ts), and
+ * disconnecting it, from the settings. Every export of a "use server" file is a public endpoint, so
+ * each checks who is asking and what they send, and nothing else is exported.
  */
 
 /**
@@ -28,8 +29,18 @@ export async function connectApp(query: unknown): Promise<string> {
 	const code = await models.connections.issueCode({
 		userId: signedIn.user.id,
 		clientId: check.request.client.id,
+		clientName: check.request.client.name,
 		redirectUri: check.request.callback.redirectUri,
 		codeChallenge: check.request.codeChallenge,
 	});
 	return buildCallbackUrl({ callback: check.request.callback, code });
+}
+
+/** Disconnects an app from the signed-in user, from their settings: its tokens stop working. */
+export async function disconnectApp(clientId: OAuthClientId): Promise<void> {
+	const signedIn = await protect();
+	await models.connections.disconnect({
+		userId: signedIn.user.id,
+		clientId: OAuthClientIdSchema.parse(clientId),
+	});
 }

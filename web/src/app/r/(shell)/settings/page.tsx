@@ -18,9 +18,9 @@ import { updateOrganization } from "@/server/organizations";
 
 /**
  * The recruiter's settings, a tab at a time (?tab=): Account (the platform's language and theme,
- * and the browsers signed in) and Company (its details and members). Only the open tab is read, in
- * a boundary keyed by it, so a tab switch shows its skeleton at once, which `loading.tsx` does not
- * do when only the query changes. Nothing is awaited here but the address.
+ * the browsers signed in and the apps connected) and Company (its details and members). Only the
+ * open tab is read, in a boundary keyed by it, so a tab switch shows its skeleton at once, which
+ * `loading.tsx` does not do when only the query changes. Nothing is awaited here but the address.
  */
 export default async function SettingsPage({
 	searchParams,

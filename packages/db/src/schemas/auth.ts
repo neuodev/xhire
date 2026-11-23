@@ -176,12 +176,14 @@ export type Session = z.infer<typeof SessionSchema>;
 
 /**
  * What a user allowed on the consent page, kept with the authorization code the app exchanges for
- * its tokens (models/connections.ts): the app, where to send the user back, and its PKCE code
- * challenge. Each field is OAuth's parameter of the same name: client_id, redirect_uri…
+ * its tokens (models/connections.ts): the app and its name, where to send the user back, and its
+ * PKCE code challenge. Each field is OAuth's parameter of the same name: client_id, client_name…
  */
 export const ConsentSchema = z.strictObject({
 	userId: UserIdSchema,
 	clientId: OAuthClientIdSchema,
+	/** "ChatGPT", or its metadata document's host when the document names none. */
+	clientName: z.string().min(1),
 	/** "https://claude.ai/api/mcp/auth_callback", "http://localhost:3118/callback". */
 	redirectUri: z.url(),
 	/**
@@ -201,6 +203,19 @@ export const ConnectionSchema = z.strictObject({
 });
 
 export type Connection = z.infer<typeof ConnectionSchema>;
+
+/**
+ * An app the user connected, as their settings list it: one per app, however many times they
+ * allowed it, with when it was last used.
+ */
+export const ConnectedAppSchema = z.strictObject({
+	clientId: OAuthClientIdSchema,
+	clientName: z.string(),
+	/** When it last connected or refreshed its tokens, in milliseconds. */
+	usedAt: z.number(),
+});
+
+export type ConnectedApp = z.infer<typeof ConnectedAppSchema>;
 
 /** The tokens an app gets for a connection, shown only once: "xa_Lr7W…" and "xr_3fA9…". */
 export type ConnectionTokens = { access: string; refresh: string };

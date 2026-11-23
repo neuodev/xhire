@@ -1,12 +1,9 @@
 "use client";
 
-import { type AuthSessionId, msOf, safe } from "@xhire/common";
+import type { AuthSessionId } from "@xhire/common";
 import type { Page, Session } from "@xhire/db/schemas";
 import { LogOut } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useLocale, useNow, useTranslations } from "next-intl";
-import { useId, useState } from "react";
-import { toast } from "sonner";
+import { useTranslations } from "next-intl";
 
 import {
 	BROWSER_NAME_BY_BROWSER,
@@ -14,19 +11,14 @@ import {
 	SYSTEM_NAME_BY_SYSTEM,
 	type System,
 } from "@/auth/device";
-import { Button } from "@/components/common/button";
+import { RowAction } from "@/components/common/action";
 import { MoreRows } from "@/components/common/more";
 import { Skeleton } from "@/components/common/skeleton";
-import { ToastAction } from "@/components/common/toaster";
-import { Tooltip } from "@/components/common/tooltip";
 import { SettingRow, SettingsSection } from "@/components/settings";
+import { useDaysAgo } from "@/hooks/ago";
 import { usePages } from "@/hooks/pages";
-import { isNavigation } from "@/navigation";
 
 /** The settings' list of browsers the user is signed in on (BrowserList), each signed out here. */
-
-/** A day: when a browser was last used is told to the day, as it is noted at most once a day. */
-const DAY_MS = msOf("1d");
 
 /** BrowserList's props. */
 type Props = {
@@ -167,10 +159,9 @@ function Others({
 }
 
 /**
- * A row's sign-out, an icon with what it does in a tooltip. It waits while signing out, then shows
- * the list as it is now; signing this browser out opens sign-in instead (auth/actions.ts), the
- * button staying disabled until the page goes. A failure is told in a toast whose Try again signs out
- * again, and the browser stays in the list.
+ * A row's sign-out (RowAction): signing this browser out opens sign-in instead (auth/actions.ts),
+ * the button staying disabled until the page goes. A failure is told in a toast whose Try again
+ * signs out again, and the browser stays in the list.
  */
 function SignOut({
 	label,
@@ -185,62 +176,16 @@ function SignOut({
 	signOut(): Promise<void>;
 }) {
 	const t = useTranslations("settings.sessions");
-	const router = useRouter();
-	/** Whether signing out is on its way, which disables the button. */
-	const [busy, setBusy] = useState(false);
-	/** The id of the row's failure toast, so it shows once however often signing out fails. */
-	const toastId = useId();
-
-	async function run() {
-		toast.dismiss(toastId);
-		setBusy(true);
-		const done = await safe(signOut());
-		/** This browser signed out: on the way to sign-in (Next's redirect throws), so it stays busy. */
-		if (done.errored() && isNavigation(done.error())) return;
-		setBusy(false);
-		/** Another signed out: the list as it is now. */
-		if (done.succeeded()) return router.refresh();
-		/** A failure: the toast's Try again signs out again. */
-		const retryButton = (
-			<ToastAction track="retry-sign-out-session" onClick={run}>
-				{t("retry")}
-			</ToastAction>
-		);
-		toast.error(t("failed"), { id: toastId, action: retryButton });
-	}
-
 	return (
-		<Tooltip content={label}>
-			<Button
-				variant="ghost"
-				size="icon"
-				track={track}
-				aria-label={label}
-				disabled={busy}
-				onClick={run}
-			>
-				<LogOut className="size-4 rtl:-scale-x-100" aria-hidden />
-			</Button>
-		</Tooltip>
+		<RowAction
+			label={label}
+			icon={<LogOut className="size-4 rtl:-scale-x-100" aria-hidden />}
+			track={track}
+			failed={t("failed")}
+			retry={t("retry")}
+			run={signOut}
+		/>
 	);
-}
-
-/**
- * How long ago a time was, to the day, in the page's language with Western digits (-u-nu-latn).
- * A time just after this computer's clock, which runs a little behind the server's, is today.
- *   3 hours ago → "today";  30 hours ago → "yesterday";  3 days ago → "3 days ago"
- */
-function useDaysAgo(at: number): string {
-	const now = useNow();
-	const locale = useLocale();
-	/**
-	 * Whole days ago, never below 0: 30 hours → floor(30 / 24) = 1; a time 2 s ahead of this
-	 * clock → max(0, floor(−0.00002)) = max(0, −1) = 0.
-	 */
-	const days = Math.max(0, Math.floor((now.getTime() - at) / DAY_MS));
-	/** In the page's language with Western digits, "yesterday" for −1 day (numeric: auto). */
-	const format = new Intl.RelativeTimeFormat(`${locale}-u-nu-latn`, { numeric: "auto" });
-	return format.format(-days, "day");
 }
 
 /**
