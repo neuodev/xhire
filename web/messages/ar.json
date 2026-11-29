@@ -2691,12 +2691,13 @@
 		"create": "إنشاء شركة جديدة",
 		"back": "العودة إلى الدعوات",
 		"line": "دعوة من {name} للانضمام إلى <b>{company}</b>",
+		"invitedTo": "دعوة للانضمام إلى <b>{company}</b>",
 		"joined": "انضممت إلى {company}.",
 		"failed": "لم نتمكن من إتمام الانضمام إلى {company}.",
 		"gone": "لم تعد دعوة {company} صالحة.",
 		"decline": "رفض الدعوة",
 		"declineFailed": "لم نتمكن من رفض الدعوة.",
-		"retry": "حاول مرة أخرى"
+		"retry": "جرّب مرة ثانية"
 	},
 	"onboarding": {
 		"name": {

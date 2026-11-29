@@ -39,6 +39,11 @@ type Story = StoryObj<typeof meta>;
 /** Who invited them where, then Join. */
 export const Invited: Story = {};
 
+/** Its sender's account is deleted: only where they are invited, then Join. */
+export const UnknownSender: Story = {
+	args: { invitation: { ...XHIRE, invitedBy: null, inviter: null } },
+};
+
 /** Joining: its Join spins. */
 export const Joining: Story = { args: { joining: XHIRE.id } };
 

@@ -103,3 +103,8 @@ export const Invited: Story = { args: { invitations: [INVITATION] } };
  * New company.
  */
 export const OpenInvited: Story = { args: { invitations: [INVITATION], defaultOpen: true } };
+
+/** Open, an invitation from a deleted account waiting: its company alone, no sender under it. */
+export const OpenInvitedByUnknown: Story = {
+	args: { invitations: [{ ...INVITATION, invitedBy: null, inviter: null }], defaultOpen: true },
+};
