@@ -2,6 +2,7 @@ import { batch as inGroups, newUserId, type UserId } from "@xhire/common";
 
 import { checkPassword } from "@/cipher";
 import { batch, db } from "@/db";
+import { MAX_ATTEMPTS, SPENT_HASH } from "@/models/codes";
 import {
 	EmailSchema,
 	type OAuthProvider,
@@ -29,8 +30,12 @@ export class Users {
 	 * can be finished; a verified email is taken, and gives null:
 	 *   register({ email: " Galal@Xhire.net", password: "pbkdf2$…", type: "recruiter" })
 	 *     → { id: "3f9a…", email: "galal@xhire.net" }
-	 * In the same batch, signing up again deletes the code pending from before, which was sent for
-	 * the old password: entered, it would verify the account with someone else's.
+	 * In the same batch, signing up again spends the code pending from before, which was sent for
+	 * the old password: entered, it would verify the account with someone else's. It is spent, not
+	 * deleted, so it still holds the minute's wait before the next code (EmailCodes.start): signing
+	 * up again is no way round the wait. Its hash no longer matches any guess, even one counted
+	 * before it was spent, and it takes no more guesses:
+	 *   code sent 20 s ago, signed up again → the code spent; a new one only 40 s from now
 	 */
 	async register({
 		email,
@@ -51,7 +56,8 @@ export class Users {
 
 		const [, registered] = await batch([
 			db
-				.deleteFrom("emailCodes")
+				.updateTable("emailCodes")
+				.set({ hash: SPENT_HASH, attempts: MAX_ATTEMPTS })
 				.where("purpose", "=", "verify-email")
 				.where("userId", "in", unverified),
 			db
@@ -177,8 +183,9 @@ export class Users {
 	/**
 	 * Signs up with a provider, which verified the email: a user of `type`, verified, named and
 	 * linked to its account, and their id. An unverified sign-up of the email is taken over, its
-	 * password cleared, as it was never proven theirs, and its pending code deleted, as `register`
-	 * does; a verified email is taken, and gives null:
+	 * password cleared, as it was never proven theirs, and its pending code deleted: the email is
+	 * verified now, so no code is asked for again, and no wait is left to keep (unlike `register`,
+	 * which spends it). A verified email is taken, and gives null:
 	 *   registerWithProvider({ provider: "google", id: "1047…", email: "galal@xhire.net",
 	 *     type: "recruiter", firstName: "Galal", lastName: null }) → "3f9a…"
 	 */

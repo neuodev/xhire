@@ -14,8 +14,14 @@ import { hashToken, isSameHash } from "@/cipher";
 import { batch, db } from "@/db";
 import type { CodeCheck } from "@/schemas/auth";
 
-/** The wrong guesses a code takes before it stops working. */
-const MAX_ATTEMPTS = 5;
+/** The guesses a code takes before it stops working. */
+export const MAX_ATTEMPTS = 5;
+
+/**
+ * What a spent code's hash is replaced with, as signing up again spends the pending one
+ * (models/users.ts): no SHA-256 in hex is five characters, so no guess ever matches it.
+ */
+export const SPENT_HASH = "spent";
 
 /**
  * The one-time codes we email (email_codes), each kept as a SHA-256 until used. A user has one

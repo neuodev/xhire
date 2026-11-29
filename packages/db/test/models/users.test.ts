@@ -1,5 +1,5 @@
 import { msOf, newUserId, type UserId } from "@xhire/common";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { hashPassword } from "@/cipher";
 import { db } from "@/db";
@@ -14,8 +14,12 @@ import type { UserType } from "@/schemas/auth";
 
 const users = new Users();
 
-/** The codes a sign-up sends, to see which it deletes. */
+/** The codes a sign-up sends, to see which it spends. */
 const codes = new EmailCodes();
+
+afterEach(() => {
+	vi.useRealTimers();
+});
 
 /** A user of `type` (a candidate by default) with `email` and no name, made `at`: their id. */
 async function newUser({
@@ -76,7 +80,7 @@ describe("Users.register", () => {
 		expect(await readSignUp(again.id)).toMatchObject({ password: "pbkdf2$1$c$d" });
 	});
 
-	it("deletes the code sent for the old password, and no other", async () => {
+	it("spends the code sent for the old password, and no other", async () => {
 		const email = "mahmoud.signup@xhire.net";
 		const user = await users.register({ email, password: "pbkdf2$1$a$b", type: "candidate" });
 		if (user === null) throw new Error("The sign-up was refused");
@@ -91,6 +95,38 @@ describe("Users.register", () => {
 		await expect(
 			codes.check({ id: reset.id, purpose: "reset-password", code: reset.code }),
 		).resolves.toEqual({ status: "accepted", userId: user.id });
+	});
+
+	it("keeps the minute's wait for a new code across signing up again", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		const email = "ibrahim.signup@xhire.net";
+		const user = await users.register({ email, password: "pbkdf2$1$a$b", type: "candidate" });
+		if (user === null) throw new Error("The sign-up was refused");
+		await codes.start({ userId: user.id, purpose: "verify-email" });
+
+		vi.setSystemTime(Date.now() + msOf("20s"));
+		await users.register({ email, password: "pbkdf2$1$c$d", type: "candidate" });
+		expect(await codes.start({ userId: user.id, purpose: "verify-email" })).toBeNull();
+		vi.setSystemTime(Date.now() + msOf("40s"));
+		expect(await codes.start({ userId: user.id, purpose: "verify-email" })).not.toBeNull();
+	});
+
+	it("refuses a right guess counted before signing up again spent its code", async () => {
+		const email = "yassin.signup@xhire.net";
+		const user = await users.register({ email, password: "pbkdf2$1$a$b", type: "candidate" });
+		if (user === null) throw new Error("The sign-up was refused");
+		const verify = await codes.start({ userId: user.id, purpose: "verify-email" });
+		if (verify === null) throw new Error("The code did not start");
+
+		/**
+		 * The guess is counted as the sign-up's batch goes out, and compared once it has spent the
+		 * code; counted after it instead, it finds no guesses left. Either way, refused.
+		 */
+		const [checked] = await Promise.all([
+			codes.check({ id: verify.id, purpose: "verify-email", code: verify.code }),
+			users.register({ email, password: "pbkdf2$1$c$d", type: "candidate" }),
+		]);
+		expect(checked).toEqual({ status: "expired" });
 	});
 
 	it("refuses anything but an email", async () => {
