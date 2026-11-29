@@ -224,6 +224,9 @@ function Account({
 		toast.error(t("signUp.errors.taken"), { action });
 	}
 
+	/** What confirming the type does: off to Google when Google asked it, else the account made. */
+	const onCreate = confirming === "google" ? goToGoogle : create;
+
 	return (
 		<SignUpCard
 			form={form}
@@ -234,7 +237,7 @@ function Account({
 			leaving={leaving}
 			confirming={confirming !== null}
 			onGoogle={() => setConfirming("google")}
-			onCreate={confirming === "google" ? goToGoogle : create}
+			onCreate={onCreate}
 			onCancel={() => setConfirming(null)}
 		/>
 	);

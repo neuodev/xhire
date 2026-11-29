@@ -25,6 +25,12 @@ export type NameFormState = Pick<
 /** A name part's field, by the form's key. */
 type NamePart = "firstName" | "lastName";
 
+/** What the browser fills each part with, by the part: firstName → "given-name". */
+const AUTOCOMPLETE_BY_PART: Record<NamePart, string> = {
+	firstName: "given-name",
+	lastName: "family-name",
+};
+
 /** The form's id, which the failure toast's Try again sends it by. */
 const FORM_ID = "name-form";
 
@@ -131,7 +137,7 @@ function NamePartField({
 		<Field id={part} label={t(`fields.${part}`)} error={message(form.errors[part])}>
 			<Input
 				id={part}
-				autoComplete={part === "firstName" ? "given-name" : "family-name"}
+				autoComplete={AUTOCOMPLETE_BY_PART[part]}
 				value={form.state[part]}
 				onChange={(event) => form.set(part, event.target.value)}
 				placeholder={t(`placeholders.${part}`)}

@@ -76,9 +76,11 @@ export function ToastAction({
 	/** Its words: "Try again". */
 	children: string;
 }) {
+	/** A plain button, or, with a form, the button that sends it. */
+	const type = form === undefined ? "button" : "submit";
 	return (
 		<button
-			type={form === undefined ? "button" : "submit"}
+			type={type}
 			form={form}
 			onClick={onClick}
 			data-track={track}
