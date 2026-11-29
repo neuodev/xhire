@@ -13,8 +13,8 @@ import { z } from "zod";
 /** How long the app's server has to send its document. */
 const FETCH_TIMEOUT_MS = msOf("5s");
 
-/** The longest document we read, in characters: the 5 KB the spec suggests as a bound. */
-const MAX_DOCUMENT_CHARACTERS = 5_000;
+/** The largest document we read, in bytes: the 5 KB the spec suggests as a bound. */
+const MAX_DOCUMENT_BYTES = 5_000;
 
 /**
  * The hosts a native app's redirect may use over http, on a port of its own each time (RFC 8252
@@ -93,7 +93,7 @@ export async function fetchClient(id: OAuthClientId): Promise<OAuthClient | null
 
 /**
  * The document as JSON; throws when it takes over 5 seconds, answers a status outside 2xx or a
- * redirect, which is never followed, or is over 5 KB or not JSON.
+ * redirect, which is never followed, or is empty, over 5 KB or not JSON.
  */
 async function readDocument(id: OAuthClientId): Promise<unknown> {
 	const response = await fetch(id, {
@@ -101,9 +101,36 @@ async function readDocument(id: OAuthClientId): Promise<unknown> {
 		signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
 	});
 	if (!response.ok) throw new Error(`${id} answered HTTP ${response.status}`);
-	const text = await response.text();
-	if (text.length > MAX_DOCUMENT_CHARACTERS) throw new Error(`${id} is over 5 KB`);
-	return JSON.parse(text);
+	if (response.body === null) throw new Error(`${id} sent no document`);
+
+	/** A size the server owns up to is refused before a byte is read: "Content-Length: 6000". */
+	const declared = response.headers.get("content-length");
+	if (declared !== null && Number(declared) > MAX_DOCUMENT_BYTES)
+		throw new Error(`${id} is over 5 KB`);
+
+	/** Any other is cut off as it arrives, past 5 KB, so a server can't send us more than it said. */
+	const capped = response.body.pipeThrough(capBytes(MAX_DOCUMENT_BYTES));
+	return JSON.parse(await new Response(capped).text());
+}
+
+/**
+ * A stream that passes bytes on until more than `max` have come, then fails, which fails the read
+ * and cancels the rest: its count is of bytes, not characters, so "é" counts 2.
+ *   max 5,000, chunks of 4,096 and 1,000 bytes → fails on the second (4,096 + 1,000 = 5,096)
+ *   max 5,000, one chunk of 5,000 bytes        → passed on whole
+ */
+function capBytes(max: number): TransformStream<Uint8Array, Uint8Array> {
+	let total = 0;
+	return new TransformStream({
+		transform(chunk, controller) {
+			total += chunk.byteLength;
+			if (total > max) {
+				controller.error(new Error(`Over ${max} bytes`));
+				return;
+			}
+			controller.enqueue(chunk);
+		},
+	});
 }
 
 /**

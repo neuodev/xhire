@@ -58,6 +58,47 @@ describe("fetchClient", () => {
 		expect(await fetchClient(CHATGPT)).toBeNull();
 	});
 
+	it("reads a document of 5 KB to the byte", async () => {
+		const short = JSON.stringify({ ...CHATGPT_DOCUMENT, client_name: "" });
+		const name = "a".repeat(5_000 - short.length);
+		serveDocument({ body: JSON.stringify({ ...CHATGPT_DOCUMENT, client_name: name }) });
+
+		expect(await fetchClient(CHATGPT)).toMatchObject({ name });
+	});
+
+	it("reads no app from a document over 5 KB in bytes, though under it in characters", async () => {
+		/** 2,600 characters of 2 bytes each: over 5,200 bytes. */
+		serveDocument({
+			body: JSON.stringify({ ...CHATGPT_DOCUMENT, client_name: "é".repeat(2_600) }),
+		});
+		expect(await fetchClient(CHATGPT)).toBeNull();
+	});
+
+	it("reads no app whose server says it sends over 5 KB", async () => {
+		serveDocument({ headers: { "content-length": "6000" } });
+		expect(await fetchClient(CHATGPT)).toBeNull();
+	});
+
+	it("cuts off a document past 5 KB as it streams in, whatever size it gave", async () => {
+		/** Two chunks of 3,000 bytes, the second past the 5 KB, with no size given. */
+		const chunk = new TextEncoder().encode(" ".repeat(3_000));
+		const body = new ReadableStream<Uint8Array>({
+			start(controller) {
+				controller.enqueue(chunk);
+				controller.enqueue(chunk);
+				controller.close();
+			},
+		});
+		vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body)));
+
+		expect(await fetchClient(CHATGPT)).toBeNull();
+	});
+
+	it("reads no app from an answer with no body", async () => {
+		vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null)));
+		expect(await fetchClient(CHATGPT)).toBeNull();
+	});
+
 	it("reads no app when its server does not answer", async () => {
 		vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("timed out")));
 		expect(await fetchClient(CHATGPT)).toBeNull();
