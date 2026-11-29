@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { OrgIdSchema } from "@xhire/common";
+import { userEvent } from "storybook/test";
 
 import { EarlyAccess } from "@/components/admin/access";
 
@@ -31,3 +32,18 @@ export const On: Story = {};
 
 /** On the waitlist. */
 export const Off: Story = { args: { on: false } };
+
+/** A change that fails, as one does when the network is down. */
+async function failToSave(): Promise<void> {
+	throw new Error("The network is down");
+}
+
+/** Flipping it fails: the switch falls back, and a toast says so with Try again. */
+export const Failed: Story = {
+	args: { on: false, setEarlyAccess: failToSave },
+	play: async ({ canvasElement }) => {
+		const toggle = canvasElement.querySelector<HTMLElement>('[data-track="early-access"]');
+		if (toggle === null) throw new Error("The switch is not drawn");
+		await userEvent.click(toggle);
+	},
+};

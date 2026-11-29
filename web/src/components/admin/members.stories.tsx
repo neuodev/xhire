@@ -44,5 +44,30 @@ export const NoName: Story = {
 	args: { members: [GALAL, { ...OMAR, firstName: null, lastName: null }] },
 };
 
+/**
+ * A long name and email on a narrow page (480px), cut at their ends, the role keeping its place at
+ * the row's end.
+ */
+export const LongNames: Story = {
+	decorators: [
+		(Story) => (
+			<div className="w-120">
+				<Story />
+			</div>
+		),
+	],
+	args: {
+		members: [
+			GALAL,
+			{
+				...OMAR,
+				firstName: "Abdelrahman Mostafa",
+				lastName: "Abdelaziz Elsayed Elgendy",
+				email: "abdelrahman.mostafa.abdelaziz.elsayed@engineering.xhire-technologies.net",
+			},
+		],
+	},
+};
+
 /** No members left. */
 export const Empty: Story = { args: { members: [] } };
