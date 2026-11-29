@@ -1,16 +1,15 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { asApplicationId, asCvId, asInterviewId, asJobId, asUserId } from "@xhire/common";
 import type { Interview, ListedApplication } from "@xhire/db/schemas";
-import { userEvent } from "storybook/test";
 
 import { type ApplicationFilters, NO_APPLICATION_FILTERS } from "@/components/applications/query";
 import { ApplicationViews } from "@/components/applications/views";
 
 /**
  * A candidate's applications under the navbar, the filter button and the view switch at its end:
- * as a list grouped by stage, or as a board, whose display menu shows or hides the stages holding
- * none; filtered, the filters as chips; and no application matching the filters. Switching the
- * view or filtering applies at once, as on the page. Languages and themes come from the toolbar.
+ * as a list grouped by stage, or as a board, every stage shown; filtered, the filters as chips and
+ * only the stages holding a match; and no application matching the filters. Switching the view or
+ * filtering applies at once, as on the page. Languages and themes come from the toolbar.
  */
 const meta = {
 	title: "Applications/Views",
@@ -149,45 +148,24 @@ const APPLICATIONS: ListedApplication[] = [
 	}),
 ];
 
-/** The page in `initial`'s view, the empty stages from `empty`, filtered by `filters`. */
+/** The page in `initial`'s view, filtered by `filters`. */
 function Views({
 	initial,
-	empty = false,
 	filters = NO_APPLICATION_FILTERS,
 }: {
 	initial: "list" | "columns";
-	empty?: boolean;
 	filters?: ApplicationFilters;
 }) {
 	return (
-		<ApplicationViews
-			applications={APPLICATIONS}
-			now={NOW}
-			initial={initial}
-			empty={empty}
-			filters={filters}
-		/>
+		<ApplicationViews applications={APPLICATIONS} now={NOW} initial={initial} filters={filters} />
 	);
 }
 
-/** As a list grouped by stage; no display menu, as the list only groups stages holding any. */
+/** As a list grouped by stage, every stage shown, the technical interview's empty. */
 export const List: Story = { render: () => <Views initial="list" /> };
 
-/** As a board, the technical interview, holding none, hidden. */
+/** As a board, every stage a lane, the technical interview's empty. */
 export const Board: Story = { render: () => <Views initial="columns" /> };
-
-/** As a board, the technical interview listed under the hidden columns. */
-export const BoardEmptyShown: Story = { render: () => <Views initial="columns" empty /> };
-
-/** The board's display menu open, to show or hide the stages holding none. */
-export const BoardDisplayOpen: Story = {
-	render: () => <Views initial="columns" />,
-	play: async ({ canvasElement }) => {
-		const button = canvasElement.querySelector<HTMLElement>('[data-track="display-applications"]');
-		if (button === null) throw new Error("The display button is not drawn");
-		await userEvent.click(button);
-	},
-};
 
 /** Those to do, the filter as a chip under the navbar. */
 export const Filtered: Story = {
