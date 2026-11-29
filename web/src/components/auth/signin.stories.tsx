@@ -128,6 +128,18 @@ export const Invalid: Story = {
 	},
 };
 
+/** An email and a password longer than their fields, each scrolled within its own. */
+export const LongValues: Story = {
+	args: {
+		form: buildForm({
+			state: {
+				email: "mohamed.abdelrahman.elsayed.hassanein.elmasry@xhire.net",
+				password: "correct horse battery staple and a few more words",
+			},
+		}),
+	},
+};
+
 /** Signing in: busy until the next page shows. */
 export const SigningIn: Story = { args: { form: buildForm({ state: TYPED, submitting: true }) } };
 

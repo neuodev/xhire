@@ -1,8 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { InvitationIdSchema, OrgIdSchema, UserIdSchema } from "@xhire/common";
 import type { ReceivedInvitation } from "@xhire/db/schemas";
+import { userEvent } from "storybook/test";
 
-import { InvitationLine } from "@/components/invitations/line";
+import { InvitationLine, InvitationLines } from "@/components/invitations/line";
+import type { AcceptInvitation } from "@/components/invitations/received";
+import type { AcceptResult } from "@/components/invitations/schema";
 
 /** Galal's invitation to Xhire, sent to Ahmed. */
 const XHIRE: ReceivedInvitation = {
@@ -17,16 +20,52 @@ const XHIRE: ReceivedInvitation = {
 	inviter: "Galal Mohamed",
 };
 
-/** An invitation as the waitlist shows it, under "You're on the waitlist", as stills. */
+/** An accept that answers `result`, as the server does. */
+function answer(result: AcceptResult): () => Promise<AcceptResult> {
+	return async () => result;
+}
+
+/** An accept that fails, as one does when the network is down. */
+async function fail(): Promise<never> {
+	throw new Error("The network is down");
+}
+
+/** Presses Join on the story's line. */
+async function join({ canvasElement }: { canvasElement: HTMLElement }): Promise<void> {
+	const button = canvasElement.querySelector<HTMLElement>('[data-track="accept-invitation"]');
+	if (button === null) throw new Error("Join is not drawn");
+	await userEvent.click(button);
+}
+
+/** The waitlist's invitations, Galal's to Xhire, accepted with `acceptInvitation`. */
+function Lines({ acceptInvitation }: { acceptInvitation: AcceptInvitation }) {
+	return <InvitationLines invitations={[XHIRE]} acceptInvitation={acceptInvitation} />;
+}
+
+/** A story of the waitlist's invitations, Join pressed as it loads. */
+type LinesStory = StoryObj<typeof Lines>;
+
+/**
+ * An invitation as the waitlist shows it, under "You're on the waitlist", as stills; then the
+ * waitlist's list of them, Join pressed as the story loads, with each answer that keeps the
+ * recruiter on the page shown as its toast.
+ */
 const meta = {
 	title: "Invitations/Line",
 	component: InvitationLine,
+	/** The App Router, which accepting refreshes the page with. */
+	parameters: { nextjs: { appDirectory: true } },
 	args: { invitation: XHIRE, joining: null, onAccept: () => {} },
+	render: (args) => (
+		<ul>
+			<InvitationLine {...args} />
+		</ul>
+	),
 	decorators: [
 		(Story) => (
-			<ul className="flex min-h-dvh items-center justify-center bg-panel px-4">
+			<div className="flex min-h-dvh items-center justify-center bg-panel px-4">
 				<Story />
-			</ul>
+			</div>
 		),
 	],
 } satisfies Meta<typeof InvitationLine>;
@@ -52,4 +91,16 @@ export const LongName: Story = {
 	args: {
 		invitation: { ...XHIRE, orgName: "Xhire Engineering Talent Partners International Holdings" },
 	},
+};
+
+/** Joining fails: Join ready again, and the toast, which tries again. */
+export const AcceptFailed: LinesStory = {
+	render: () => <Lines acceptInvitation={fail} />,
+	play: join,
+};
+
+/** The invitation expired or was cancelled meanwhile: the toast, and the page read afresh. */
+export const Gone: LinesStory = {
+	render: () => <Lines acceptInvitation={answer("gone")} />,
+	play: join,
 };

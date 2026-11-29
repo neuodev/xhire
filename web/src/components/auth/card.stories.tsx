@@ -70,3 +70,29 @@ export const WithFoot: Story = { args: { foot: true } };
 
 /** With a line under the title. */
 export const WithDescription: Story = { args: { description: true } };
+
+/** An email longer than the card, as one a code is sent to may be. */
+const LONG_EMAIL = "abdelrahman.mostafa.abdelaziz.elsayed@engineering.xhire-technologies.net";
+
+/**
+ * The card as the code's screen fills it: the line under the title names a long email, broken
+ * where it must to stay in the card's width, and the field holds it, scrolled.
+ */
+function LongCard() {
+	const t = useTranslations("auth");
+	const [email, setEmail] = useState(LONG_EMAIL);
+	return (
+		<AuthCard
+			title={t("code.reset-password.title")}
+			description={`${t("code.reset-password.sent")} ${LONG_EMAIL}`}
+			foot={<Foot show />}
+		>
+			<Field id="email" label={t("email")}>
+				<Input id="email" value={email} onChange={(event) => setEmail(event.target.value)} />
+			</Field>
+		</AuthCard>
+	);
+}
+
+/** A long email in the line under the title and in the field, the foot under them. */
+export const LongContent: StoryObj<typeof LongCard> = { render: () => <LongCard /> };

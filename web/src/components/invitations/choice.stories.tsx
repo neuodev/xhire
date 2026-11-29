@@ -2,9 +2,11 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { InvitationIdSchema, OrgIdSchema, UserIdSchema } from "@xhire/common";
 import type { ReceivedInvitation } from "@xhire/db/schemas";
 import { useTranslations } from "next-intl";
+import { userEvent } from "storybook/test";
 
 import { Button } from "@/components/common/button";
-import { ChoiceCard } from "@/components/invitations/choice";
+import { ChoiceCard, ChooseCompany } from "@/components/invitations/choice";
+import type { AcceptInvitation } from "@/components/invitations/received";
 import { OrganizationCard } from "@/components/organizations/form";
 
 /** Galal's invitation to Xhire, sent to Ahmed. */
@@ -29,10 +31,15 @@ const XSOCIAL: ReceivedInvitation = {
 	inviter: "Youssef Adel",
 };
 
-/** Onboarding's choice for someone invited, as stills. */
+/**
+ * Onboarding's choice for someone invited, as stills; then Join pressed as the story loads, with
+ * each answer that keeps them on the page shown as its toast.
+ */
 const meta = {
 	title: "Invitations/Choice",
 	component: ChoiceCard,
+	/** The App Router, which accepting refreshes the page with. */
+	parameters: { nextjs: { appDirectory: true } },
 	args: { invitations: [XHIRE], joining: null, onAccept: () => {}, onCreate: () => {} },
 	decorators: [
 		(Story) => (
@@ -66,6 +73,42 @@ export const Joining: Story = { args: { invitations: [XSOCIAL, XHIRE], joining: 
 export const LongName: Story = {
 	args: { invitations: [{ ...XHIRE, orgName: "Xhire Engineering Talent Partners International" }] },
 };
+
+/** Joining Xhire fails: its Join ready again, and the toast, which tries again. */
+export const AcceptFailed: StoryObj<typeof Choosing> = {
+	render: () => <Choosing acceptInvitation={fail} />,
+	play: join,
+};
+
+/** The invitation to Xhire expired or was cancelled meanwhile: the toast, the page read afresh. */
+export const Gone: StoryObj<typeof Choosing> = {
+	render: () => <Choosing acceptInvitation={async () => "gone"} />,
+	play: join,
+};
+
+/** An accept that fails, as one does when the network is down. */
+async function fail(): Promise<never> {
+	throw new Error("The network is down");
+}
+
+/** Presses Join on the first invitation. */
+async function join({ canvasElement }: { canvasElement: HTMLElement }): Promise<void> {
+	const button = canvasElement.querySelector<HTMLElement>('[data-track="accept-invitation"]');
+	if (button === null) throw new Error("Join is not drawn");
+	await userEvent.click(button);
+}
+
+/** Onboarding's company step for Ahmed, invited to Xhire, accepting with `acceptInvitation`. */
+function Choosing({ acceptInvitation }: { acceptInvitation: AcceptInvitation }) {
+	return (
+		<ChooseCompany
+			invitations={[XHIRE]}
+			next="/r/jobs"
+			acceptInvitation={acceptInvitation}
+			createOrganization={async () => {}}
+		/>
+	);
+}
 
 /** Create a new company: onboarding's company form, the way back to the invitations under it. */
 export const CreateCompany: StoryObj<typeof CompanyForm> = { render: () => <CompanyForm /> };
