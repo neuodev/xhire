@@ -36,8 +36,8 @@ export const SignUpSchema = z.strictObject({
 export type SignUpForm = z.input<typeof SignUpSchema>;
 
 /**
- * What asking for the code came to: sent, the email taken, or limited. Never waiting (CodeSend):
- * signing up again deletes the pending code (models/users.ts), so a new one is sent at once.
+ * What asking for the code came to: sent; waiting, as signing up again within a minute of the
+ * last code spends it but keeps its wait (models/users.ts); the email taken; or limited.
  */
 export type SignUpResult = CodeSend | "taken" | "limited";
 
