@@ -1,5 +1,6 @@
 import {
 	AuthSessionIdSchema,
+	type EmailCodeId,
 	type OrgId,
 	OrgIdSchema,
 	orNull,
@@ -60,6 +61,17 @@ export const OAuthSignupSchema = z.strictObject({
 });
 
 export type OAuthSignup = z.infer<typeof OAuthSignupSchema>;
+
+/**
+ * What asking for an emailed code came to: started, its code shown only now; waiting, as the
+ * user's last code for the purpose is under a minute old, with that code's id, so the browser that
+ * asked can take the code already in the inbox; or capped, as the user was sent the hour's codes
+ * for the purpose.
+ */
+export type CodeStart =
+	| { status: "started"; id: EmailCodeId; code: string }
+	| { status: "waiting"; id: EmailCodeId }
+	| { status: "capped" };
 
 /**
  * What checking an emailed code came to: accepted, for the user it was sent to; wrong, with

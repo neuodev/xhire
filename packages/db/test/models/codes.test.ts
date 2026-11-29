@@ -1,11 +1,18 @@
-import { type EmailCodeId, msOf, newEmailCodeId, newUserId, type UserId } from "@xhire/common";
+import {
+	type EmailCodeId,
+	type EmailCodePurpose,
+	msOf,
+	newEmailCodeId,
+	newUserId,
+	type UserId,
+} from "@xhire/common";
 import { countBy, times } from "remeda";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { db } from "@/db";
 import { EmailCodes } from "@/models/codes";
 
-/** The emailed codes (src/models/codes.ts): started, checked, discarded. */
+/** The emailed codes (src/models/codes.ts): started, waited for, capped, checked, discarded. */
 
 const codes = new EmailCodes();
 
@@ -23,12 +30,23 @@ async function newUser(): Promise<UserId> {
 	return id;
 }
 
+/** A new code for the user and purpose, which must start: its id and code. */
+async function startFor({ userId, purpose }: { userId: UserId; purpose: EmailCodePurpose }) {
+	const started = await codes.start({ userId, purpose });
+	if (started.status !== "started") throw new Error(`The code came to ${started.status}`);
+	return { id: started.id, code: started.code };
+}
+
 /** A started code for a new user, to verify their email. */
 async function startCode() {
 	const userId = await newUser();
-	const started = await codes.start({ userId, purpose: "verify-email" });
-	if (started === null) throw new Error("The code did not start");
-	return { userId, ...started };
+	return { userId, ...(await startFor({ userId, purpose: "verify-email" })) };
+}
+
+/** A login code for the user at `at` (milliseconds), the clock moved there first. */
+async function advanceAndStart({ userId, at }: { userId: UserId; at: number }) {
+	vi.setSystemTime(at);
+	return startFor({ userId, purpose: "login" });
 }
 
 /** A guess that is not `code`: its first digit moved on by one. */
@@ -50,22 +68,51 @@ describe("EmailCodes.start", () => {
 		expect(row.hash).not.toContain(code);
 	});
 
-	it("waits a minute before another, which replaces the first", async () => {
+	it("waits a minute before another, giving the pending one's id, then replaces it", async () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 		const { userId, id } = await startCode();
 
 		vi.setSystemTime(Date.now() + msOf("30s"));
-		expect(await codes.start({ userId, purpose: "verify-email" })).toBeNull();
+		expect(await codes.start({ userId, purpose: "verify-email" })).toEqual({
+			status: "waiting",
+			id,
+		});
 
 		vi.setSystemTime(Date.now() + msOf("30s"));
-		const next = await codes.start({ userId, purpose: "verify-email" });
+		const next = await startFor({ userId, purpose: "verify-email" });
 		const ids = await db
 			.selectFrom("emailCodes")
 			.select("id")
 			.where("userId", "=", userId)
 			.execute();
-		expect(ids).toEqual([{ id: next?.id }]);
-		expect(next?.id).not.toBe(id);
+		expect(ids).toEqual([{ id: next.id }]);
+		expect(next.id).not.toBe(id);
+	});
+
+	it("sends five codes an hour for a purpose, then none until the first is an hour old", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		const userId = await newUser();
+		const first = Date.now();
+		for (const minute of times(5, (index) => index))
+			await advanceAndStart({ userId, at: first + msOf("1m") * minute });
+
+		vi.setSystemTime(first + msOf("5m"));
+		expect(await codes.start({ userId, purpose: "login" })).toEqual({ status: "capped" });
+		await startFor({ userId, purpose: "verify-email" });
+		vi.setSystemTime(first + msOf("1h"));
+		await startFor({ userId, purpose: "login" });
+	});
+
+	it("does not count a code whose email failed, so discarded", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		const userId = await newUser();
+		const first = Date.now();
+		for (const minute of times(4, (index) => index))
+			await advanceAndStart({ userId, at: first + msOf("1m") * minute });
+
+		vi.setSystemTime(first + msOf("4m"));
+		await codes.discard((await startFor({ userId, purpose: "login" })).id);
+		await startFor({ userId, purpose: "login" });
 	});
 
 	it("keeps the user's code for another purpose, and deletes every expired code", async () => {
@@ -132,8 +179,7 @@ describe("EmailCodes.check", () => {
 
 	it("verifies the email as a verify-email code is used, and not for another purpose", async () => {
 		const { userId, id, code } = await startCode();
-		const login = await codes.start({ userId, purpose: "login" });
-		if (login === null) throw new Error("The code did not start");
+		const login = await startFor({ userId, purpose: "login" });
 		const readVerified = async () =>
 			(
 				await db
@@ -175,12 +221,12 @@ describe("EmailCodes.check", () => {
 });
 
 describe("EmailCodes.check, over a day", () => {
-	/** A new login code for the user, a minute after the last, so it is not refused for its wait. */
+	/**
+	 * A new login code for the user, a minute after the last, so it is not refused for its wait;
+	 * the test sends five, the hour's most.
+	 */
 	async function nextCode(userId: UserId) {
-		vi.setSystemTime(Date.now() + msOf("1m"));
-		const started = await codes.start({ userId, purpose: "login" });
-		if (started === null) throw new Error("The code did not start");
-		return started;
+		return advanceAndStart({ userId, at: Date.now() + msOf("1m") });
 	}
 
 	/** The user's wrong guesses kept, for any purpose. */
@@ -202,8 +248,7 @@ describe("EmailCodes.check, over a day", () => {
 	it("locks the user's codes for a purpose after 20 wrong guesses a day, then lets them in", async () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 		const userId = await newUser();
-		const verify = await codes.start({ userId, purpose: "verify-email" });
-		if (verify === null) throw new Error("The code did not start");
+		const verify = await startFor({ userId, purpose: "verify-email" });
 		for (const _ of times(4, () => null)) await failFive(await nextCode(userId));
 		expect(await countFailures(userId)).toBe(20);
 
@@ -241,6 +286,8 @@ describe("EmailCodes.discard", () => {
 		expect(await codes.check({ id, purpose: "verify-email", code })).toEqual({
 			status: "expired",
 		});
-		expect(await codes.start({ userId, purpose: "verify-email" })).not.toBeNull();
+		expect(await codes.start({ userId, purpose: "verify-email" })).toMatchObject({
+			status: "started",
+		});
 	});
 });

@@ -37,7 +37,8 @@ export type SignUpForm = z.input<typeof SignUpSchema>;
 
 /**
  * What asking for the code came to: sent; waiting, as signing up again within a minute of the
- * last code spends it but keeps its wait (models/users.ts); the email taken; or limited.
+ * last code spends it but keeps its wait (models/users.ts); capped, the hour's codes sent; the
+ * email taken; or limited.
  */
 export type SignUpResult = CodeSend | "taken" | "limited";
 
@@ -54,14 +55,14 @@ export const SignInSchema = z.strictObject({
 export type SignInForm = z.input<typeof SignInSchema>;
 
 /**
- * What signing in came to: signed in, with the page to go on to; a code sent, to verify an email
- * never verified or to confirm a new browser; or wrong or limited. A wrong email and a wrong
- * password are the same answer.
+ * What signing in came to: signed in, with the page to go on to; a code sent, or one sent under a
+ * minute ago (waiting), to verify an email never verified or to confirm a new browser; or wrong,
+ * limited, or capped, the hour's codes sent. A wrong email and a wrong password are the same answer.
  */
 export type SignInResult =
 	| { status: "signed-in"; next: string }
-	| { status: "code"; purpose: SignInCodePurpose; sent: CodeSend }
-	| { status: "wrong" | "limited" };
+	| { status: "code"; purpose: SignInCodePurpose; sent: Exclude<CodeSend, "capped"> }
+	| { status: "wrong" | "limited" | "capped" };
 
 /** What a code signing in sends is for. */
 export type SignInCodePurpose = Exclude<EmailCodePurpose, "reset-password">;
@@ -114,8 +115,11 @@ export const ResetEmailSchema = SignInSchema.pick({ email: true });
 
 export type ResetEmailForm = z.input<typeof ResetEmailSchema>;
 
-/** What asking for a reset code came to: sent, whether or not the email has an account, or limited. */
-export type ResetResult = "sent" | "limited";
+/**
+ * What asking for a reset code came to: sent, whether or not the email has an account; waiting or
+ * capped, for an account (CodeSend); or limited.
+ */
+export type ResetResult = CodeSend | "limited";
 
 /** The new password, as signing up's. */
 export const NewPasswordSchema = SignUpSchema.pick({ password: true });

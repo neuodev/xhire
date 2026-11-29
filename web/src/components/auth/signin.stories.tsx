@@ -14,7 +14,7 @@ const KEPT = { duration: Number.POSITIVE_INFINITY };
 const TYPED: SignInForm = { email: "galal@xhire.net", password: "correct horse" };
 
 /** The server's answers that show as a toast, as the keys of their copy (auth.*). */
-type AnswerKey = "signIn.errors.wrong" | "signIn.errors.failed" | "limited";
+type AnswerKey = "signIn.errors.wrong" | "signIn.errors.failed" | "limited" | "code.capped";
 
 /**
  * A form drawn as it is in one state: its values, each field's error, and whether it is busy.
@@ -141,6 +141,12 @@ export const Wrong: Story = {
 export const Limited: Story = {
 	args: { form: buildForm({ state: TYPED }) },
 	decorators: withAnswer("limited"),
+};
+
+/** The hour's codes for a new browser all sent: the toast, the fields kept. */
+export const Capped: Story = {
+	args: { form: buildForm({ state: TYPED }) },
+	decorators: withAnswer("code.capped"),
 };
 
 /** The server failing: the toast; Sign in again retries. */

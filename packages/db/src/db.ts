@@ -1093,6 +1093,17 @@ export type Tables = {
 		/** When it was guessed, in milliseconds. */
 		createdAt: number;
 	};
+	/** The codes emailed in the last hour (0078_code_sends.sql). */
+	emailCodeSends: {
+		/** The code sent (emailCodes), which may be replaced since. */
+		codeId: string;
+		/** The user it was sent to (users). */
+		userId: string;
+		/** The code's: "verify-email", "login" or "reset-password". */
+		purpose: EmailCodePurpose;
+		/** When it was sent, in milliseconds. */
+		createdAt: number;
+	};
 	/** Who a provider signed in with no account yet, while they pick its type (0074_oauth_signups.sql). */
 	oauthSignups: {
 		/** The cookie's SHA-256, in hex: all that is kept of it. */

@@ -2163,6 +2163,7 @@
 			},
 			"submit": "Create account",
 			"haveAccount": "Have an account?",
+			"waiting": "We sent a code less than a minute ago. Ask for a new one when the countdown ends.",
 			"signIn": "Sign in",
 			"confirm": {
 				"recruiter": "Create a company account?",
@@ -2196,6 +2197,8 @@
 			"wrong": "Wrong code. Try again.",
 			"expired": "This code has expired.",
 			"locked": "Too many wrong codes today. Try again tomorrow.",
+			"waiting": "We emailed a code to this address moments ago. Type it here, or ask for a new one in a minute.",
+			"capped": "We've sent too many codes to this email. Try again in an hour.",
 			"resent": "New code sent.",
 			"failed": "We couldn't check the code. Try again."
 		},

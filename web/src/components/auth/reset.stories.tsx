@@ -17,7 +17,9 @@ type AnswerKey =
 	| "signUp.errors.failed"
 	| "reset.failed"
 	| "reset.saved"
-	| "code.expired";
+	| "code.expired"
+	| "code.waiting"
+	| "code.capped";
 
 /**
  * A form drawn as it is in one state: its values, each field's error, and whether it is busy.
@@ -46,11 +48,15 @@ function Email({ form }: { form: ResetEmailFormState }) {
 	return <ResetEmailCard form={form} onSignIn={() => {}} />;
 }
 
-/** The server's answer, as the page shows it: a toast, kept on screen; saved is good news. */
+/**
+ * The server's answer, as the page shows it: a toast, kept on screen; saved is good news, and a
+ * code sent moments ago only news, with no icon.
+ */
 function Answer({ message }: { message: AnswerKey }) {
 	const t = useTranslations("auth");
 	useEffect(() => {
 		if (message === "reset.saved") toast.success(t(message), KEPT);
+		else if (message === "code.waiting") toast(t(message), KEPT);
 		else toast.error(t(message), KEPT);
 	}, [t, message]);
 	return null;
@@ -104,6 +110,29 @@ export const EmailLimited: Story = {
 		<>
 			<Email form={buildForm({ state: { email: EMAIL } })} />
 			<Answer message="limited" />
+		</>
+	),
+};
+
+/**
+ * A code sent to the email under a minute ago, as by someone else asking: the toast, as the code's
+ * screen opens on it (the code already in the inbox works there).
+ */
+export const EmailWaiting: Story = {
+	render: () => (
+		<>
+			<Email form={buildForm({ state: { email: EMAIL }, submitting: true })} />
+			<Answer message="code.waiting" />
+		</>
+	),
+};
+
+/** The hour's codes for the email all sent: the toast, the email kept. */
+export const EmailCapped: Story = {
+	render: () => (
+		<>
+			<Email form={buildForm({ state: { email: EMAIL } })} />
+			<Answer message="code.capped" />
 		</>
 	),
 };
