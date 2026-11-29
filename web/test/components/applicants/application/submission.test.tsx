@@ -3,7 +3,7 @@ import { gzippedTar } from "@test/tarball";
 import { NextIntlClientProvider } from "next-intl";
 import { Activity } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SubmissionCode } from "@/components/applicants/application/submission";
 import messages from "../../../../messages/en.json";
@@ -16,8 +16,16 @@ vi.mock("@codemirror/legacy-modes/mode/go", () => {
 	throw new Error("offline");
 });
 
-/** How long the viewer may take to appear, in ms: its chunk loads on first use. */
+/** How long the viewer may take to appear, in ms, its chunk already loaded (beforeAll). */
 const WAIT_MS = 4000;
+
+/**
+ * Loads the editors' chunk once, before any test: the page loads it on first use, and on a busy
+ * machine that first load alone can outlast WAIT_MS, so a test's wait covers drawing the view only.
+ */
+beforeAll(async () => {
+	await import("@/components/call/editors");
+});
 
 /** What the code view says when something failed. */
 const FAILED = "We couldn't load the code.";
