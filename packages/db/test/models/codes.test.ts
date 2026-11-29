@@ -1,4 +1,5 @@
 import { msOf, newEmailCodeId, newUserId, type UserId } from "@xhire/common";
+import { countBy, times } from "remeda";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { db } from "@/db";
@@ -108,6 +109,35 @@ describe("EmailCodes.check", () => {
 		expect(await codes.check({ id, purpose: "verify-email", code })).toEqual({
 			status: "expired",
 		});
+	});
+
+	it("counts only five of ten wrong guesses sent at once, then refuses the right one", async () => {
+		const { id, code } = await startCode();
+		const guess = wrongGuess(code);
+
+		const checks = await Promise.all(
+			times(10, () => codes.check({ id, purpose: "verify-email", code: guess })),
+		);
+		expect(countBy(checks, (check) => check.status)).toEqual({ wrong: 4, expired: 6 });
+		const row = await db
+			.selectFrom("emailCodes")
+			.select("attempts")
+			.where("id", "=", id)
+			.executeTakeFirstOrThrow();
+		expect(row.attempts).toBe(5);
+		expect(await codes.check({ id, purpose: "verify-email", code })).toEqual({
+			status: "expired",
+		});
+	});
+
+	it("accepts only one of two right guesses sent at once", async () => {
+		const { userId, id, code } = await startCode();
+
+		const checks = await Promise.all(
+			times(2, () => codes.check({ id, purpose: "verify-email", code })),
+		);
+		expect(checks).toContainEqual({ status: "accepted", userId });
+		expect(checks).toContainEqual({ status: "expired" });
 	});
 
 	it("refuses it for another purpose, an unknown id, or after 10 minutes", async () => {

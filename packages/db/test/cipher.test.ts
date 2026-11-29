@@ -4,6 +4,7 @@ import {
 	checkPassword,
 	hashPassword,
 	hashToken,
+	isSameHash,
 	newToken,
 	type Slot,
 	seal,
@@ -119,6 +120,17 @@ describe("hashToken", () => {
 			"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
 		);
 		await expect(hashToken("abc")).resolves.toBe(await hashToken("abc"));
+	});
+});
+
+describe("isSameHash", () => {
+	it("tells the same hash from one a character off, or of another length", async () => {
+		const hash = await hashToken("048213");
+
+		expect(isSameHash(hash, await hashToken("048213"))).toBe(true);
+		expect(isSameHash(hash, await hashToken("148213"))).toBe(false);
+		expect(isSameHash(hash, `${hash.slice(0, -1)}${hash.endsWith("0") ? "1" : "0"}`)).toBe(false);
+		expect(isSameHash(hash, hash.slice(1))).toBe(false);
 	});
 });
 

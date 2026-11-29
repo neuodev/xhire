@@ -1,5 +1,4 @@
 import {
-	asUserId,
 	CODE_DIGITS,
 	CODE_LIFETIME_MS,
 	CODE_RESEND_AFTER_MS,
@@ -7,9 +6,11 @@ import {
 	type EmailCodePurpose,
 	newEmailCodeId,
 	type UserId,
+	UserIdSchema,
 } from "@xhire/common";
+import { z } from "zod";
 
-import { hashToken } from "@/cipher";
+import { hashToken, isSameHash } from "@/cipher";
 import { batch, db } from "@/db";
 import type { CodeCheck } from "@/schemas/auth";
 
@@ -72,8 +73,13 @@ export class EmailCodes {
 	}
 
 	/**
-	 * Checks a guess at the code: a right one is used up as it is accepted, so it works once even
-	 * when two guesses race; a wrong one counts against the code's five, and the fifth expires it.
+	 * Checks a guess at the code. Every guess, right or wrong, is first counted against the code's
+	 * five in one statement, which takes it only while the code is live and under five, so guesses
+	 * sent at once cannot all slip in under the limit: ten at once → five counted, five refused. The
+	 * guess is then compared in constant time, and a right one is used up as it is accepted, so it
+	 * works once even when two right guesses race. The fifth wrong guess expires the code.
+	 *   1st to 4th wrong → { status: "wrong" };  5th wrong → { status: "expired" }
+	 *   right, under five → { status: "accepted", userId };  any guess after → { status: "expired" }
 	 */
 	async check({
 		id,
@@ -84,32 +90,12 @@ export class EmailCodes {
 		purpose: EmailCodePurpose;
 		code: string;
 	}): Promise<CodeCheck> {
-		/** The code itself, while it still works: live, and under five wrong guesses. */
-		const live = db
-			.selectFrom("emailCodes")
-			.select("id")
-			.where("id", "=", id)
-			.where("purpose", "=", purpose)
-			.where("expiresAt", ">", Date.now())
-			.where("attempts", "<", MAX_ATTEMPTS);
+		const counted = await countGuess({ id, purpose });
+		if (counted === null) return { status: "expired" };
 
-		/** A right guess deletes the code and gives its user. */
-		const used = await db
-			.deleteFrom("emailCodes")
-			.where("id", "in", live)
-			.where("hash", "=", await hashToken(code))
-			.returning("userId")
-			.executeTakeFirst();
-		if (used !== undefined) return { status: "accepted", userId: asUserId(used.userId) };
-
-		/** A wrong one counts; with no live code to count against, or none left after it, it expired. */
-		const counted = await db
-			.updateTable("emailCodes")
-			.set((eb) => ({ attempts: eb("attempts", "+", 1) }))
-			.where("id", "in", live)
-			.returning("attempts")
-			.executeTakeFirst();
-		if (counted === undefined || counted.attempts >= MAX_ATTEMPTS) return { status: "expired" };
+		const right = isSameHash(counted.hash, await hashToken(code));
+		if (right) return acceptCode({ id, hash: counted.hash });
+		if (counted.attempts >= MAX_ATTEMPTS) return { status: "expired" };
 		return { status: "wrong" };
 	}
 
@@ -117,6 +103,57 @@ export class EmailCodes {
 	async discard(id: EmailCodeId): Promise<void> {
 		await db.deleteFrom("emailCodes").where("id", "=", id).execute();
 	}
+}
+
+/** A guess counted against its code: the code's hash, its user, and its guesses with this one. */
+const CountedSchema = z.strictObject({
+	hash: z.string(),
+	userId: UserIdSchema,
+	attempts: z.number().int(),
+});
+
+type Counted = z.infer<typeof CountedSchema>;
+
+/**
+ * Counts a guess against the code, in one statement that reads and writes it at once, while it is
+ * live (for `purpose`, unexpired, under five guesses), and gives what the guess is checked against;
+ * null when the code takes no more guesses, or is gone, used or replaced:
+ *   attempts 2 → 3, { hash: "9b1e…", userId: "3f9a…", attempts: 3 };  attempts 5 → null
+ */
+async function countGuess({
+	id,
+	purpose,
+}: {
+	id: EmailCodeId;
+	purpose: EmailCodePurpose;
+}): Promise<Counted | null> {
+	const row = await db
+		.updateTable("emailCodes")
+		.set((eb) => ({ attempts: eb("attempts", "+", 1) }))
+		.where("id", "=", id)
+		.where("purpose", "=", purpose)
+		.where("expiresAt", ">", Date.now())
+		.where("attempts", "<", MAX_ATTEMPTS)
+		.returning(["hash", "userId", "attempts"])
+		.executeTakeFirst();
+	if (row === undefined) return null;
+	return CountedSchema.parse(row);
+}
+
+/**
+ * Accepts the code a right guess named for its user, using it up: it is deleted while it is still
+ * the code the guess was compared against (its `hash`); expired when another right guess used it
+ * first.
+ */
+async function acceptCode({ id, hash }: { id: EmailCodeId; hash: string }): Promise<CodeCheck> {
+	const used = await db
+		.deleteFrom("emailCodes")
+		.where("id", "=", id)
+		.where("hash", "=", hash)
+		.returning("userId")
+		.executeTakeFirst();
+	if (used === undefined) return { status: "expired" };
+	return { status: "accepted", userId: UserIdSchema.parse(used.userId) };
 }
 
 /**
