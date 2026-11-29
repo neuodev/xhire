@@ -8,10 +8,9 @@
 import { type JobId, route } from "@xhire/common";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import type { MouseEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { useAmount } from "@/components/applications/salary";
-import { opensElsewhere } from "@/components/common/links";
 import { Skeleton } from "@/components/common/skeleton";
 import { PUBLISHED_TABS, type PublishedTab } from "@/components/jobs/schema";
 
@@ -22,8 +21,7 @@ export type JobTab = PublishedTab | "applicants";
  * A published job's tabs, as Linear's view tabs in the toolbar under the navbar (DESIGN.md §6):
  * its overview, its assessment, its technical question, and its applicants with their count; then,
  * at the bar's end, the page's own controls (`children`: the applicants' search, menus and view
- * switch). On the job's own page, which holds every tab but the applicants' (`inPlace`), those show
- * in place (Tab).
+ * switch). Each links to its page: the job's, with the tab in ?tab=, which reads only that tab.
  *
  *   (Overview) (Assessment) (Technical question) (Applicants 12)  [⌕ Ahmed   ]  (≡) (⇄) │ (☰) (▥)
  *   ──────────────────────────────────────────────────────────────────────────────────────
@@ -32,13 +30,15 @@ export function JobTabs({
 	jobId,
 	count,
 	current,
-	inPlace,
 	children,
 }: {
+	/** The job whose tabs these are. */
 	jobId: JobId;
+	/** How many applied, beside the applicants' tab. */
 	count: number;
+	/** The tab shown. */
 	current: JobTab;
-	inPlace?: boolean;
+	/** The page's own controls, at the bar's end. */
 	children?: ReactNode;
 }) {
 	const t = useTranslations("applicants.tabs");
@@ -47,7 +47,7 @@ export function JobTabs({
 		<div className={BAR}>
 			<nav aria-label={t("label")} className={TABS}>
 				{PUBLISHED_TABS.map((tab) => (
-					<Tab key={tab} href={tabHref(jobId, tab)} current={current === tab} inPlace={inPlace}>
+					<Tab key={tab} href={tabHref(jobId, tab)} current={current === tab}>
 						{t(tab)}
 					</Tab>
 				))}
@@ -129,38 +129,17 @@ function tabHref(jobId: JobId, tab: PublishedTab): string {
 	return route("rJob", { id: jobId }, { query: { tab } });
 }
 
-/**
- * A tab linking to its page, marked while it is the one shown. One already on the page (`inPlace`)
- * shows in place: its address replaces this one, which the page reads its tab from, so nothing is
- * fetched and a reload opens it. A click opening a new tab is left to the browser.
- */
-function Tab({
-	href,
-	current,
-	inPlace = false,
-	children,
-}: {
-	href: string;
-	current: boolean;
-	inPlace?: boolean;
-	children: ReactNode;
-}) {
-	/** Shows the tab in place, when it is on the page and the click is not for a new tab. */
-	function show(event: MouseEvent<HTMLAnchorElement>) {
-		if (!inPlace || opensElsewhere(event)) return;
-		event.preventDefault();
-		window.history.replaceState(null, "", href);
-	}
-
+/** A tab linking to its page, marked while it is the one shown. */
+function Tab({ href, current, children }: { href: string; current: boolean; children: ReactNode }) {
 	return (
-		<Link
-			href={href}
-			aria-current={current ? "page" : undefined}
-			data-track="job-tab"
-			onClick={show}
-			className={TAB}
-		>
+		<Link href={href} aria-current={ariaCurrent(current)} data-track="job-tab" className={TAB}>
 			{children}
 		</Link>
 	);
+}
+
+/** How a tab tells assistive technology it is the page shown: "page" for the current one. */
+function ariaCurrent(current: boolean): "page" | undefined {
+	if (current) return "page";
+	return undefined;
 }

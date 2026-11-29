@@ -4,7 +4,15 @@ import type { ReactNode } from "react";
 import { RubricSkeleton } from "@/components/assessments/rubric";
 import { DocumentSkeleton, type LoadingProperty } from "@/components/common/document";
 import { LinkedHeader } from "@/components/jobs/linked";
+import type { PublishedTab } from "@/components/jobs/schema";
 import { QuestionSolutionSkeleton } from "@/components/questions/solution";
+
+/** A published job's open tab while it loads: its job, its assessment or its question. */
+export function PublishedTabSkeleton({ tab }: { tab: PublishedTab }) {
+	if (tab === "assessment") return <JobAssessmentSkeleton />;
+	if (tab === "question") return <JobQuestionSkeleton />;
+	return <JobSkeleton kind="published" />;
+}
 
 /**
  * The "Properties" card's labels beside a job's text, by their names in job.form, as each kind's

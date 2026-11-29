@@ -1,15 +1,10 @@
 import { type Locale, route } from "@xhire/common";
-import {
-	type Assessment,
-	type ChosenSkill,
-	type JobDetails,
-	locationLabel,
-	skillLabel,
-} from "@xhire/db/schemas";
+import { type ChosenSkill, type JobDetails, locationLabel, skillLabel } from "@xhire/db/schemas";
 import { getLocale, getTranslations } from "next-intl/server";
+import type { ReactNode } from "react";
 
 import { DockedJob } from "@/components/agent/dock";
-import { AssessmentDocument } from "@/components/assessments/document";
+import { JobTabs } from "@/components/applicants/tabs";
 import {
 	Document,
 	DocumentBody,
@@ -20,34 +15,30 @@ import {
 } from "@/components/common/document";
 import { SkillIcon } from "@/components/common/skills";
 import { CloseJob } from "@/components/jobs/close";
-import { PublishedTabs } from "@/components/jobs/tabs";
+import type { PublishedTab } from "@/components/jobs/schema";
 import { Navbar } from "@/components/navbar";
-import { QuestionDocument } from "@/components/questions/document";
-import type { Solution } from "@/components/questions/languages";
 import { toLocale } from "@/i18n/config";
-import type { QuestionView } from "@/server/questions/view";
 
 /**
  * A published job (open or closed) in the dashboard, read-only: its fields are frozen once
- * candidates can see it, and so are its assessment and technical question, on tabs of their own,
- * all on the page so they switch in place. The question's solution shows in `language`, the one
- * last picked. Its tabs lead to its applicants, and an open one can be closed, by hand or by the
- * agent, which it names the job to.
+ * candidates can see it, and so are its assessment and technical question, on tabs of their own.
+ * The page reads only the open `tab`, whose panel comes as `children`. Its tabs lead to its
+ * applicants, and an open one can be closed, by hand or by the agent, which it names the job to.
  */
 export async function Overview({
 	job,
 	applicants,
-	assessment,
-	question,
-	language,
-	solution,
+	tab,
+	children,
 }: {
+	/** The job. */
 	job: JobDetails;
+	/** How many applied to it. */
 	applicants: number;
-	assessment: Assessment;
-	question: QuestionView;
-	language: string;
-	solution: Solution | null;
+	/** The tab shown. */
+	tab: PublishedTab;
+	/** The open tab's panel. */
+	children: ReactNode;
 }) {
 	const t = await getTranslations();
 	const title = jobTitle(job.role, t("dashboard.untitled"));
@@ -57,17 +48,8 @@ export async function Overview({
 			<Navbar crumbs={[{ label: t("sidebar.jobs"), href: route("rJobs") }, { label: title }]}>
 				<Close job={job} />
 			</Navbar>
-			<PublishedTabs
-				jobId={job.id}
-				count={applicants}
-				panels={{
-					overview: <JobView job={job} />,
-					assessment: <AssessmentDocument assessment={assessment} />,
-					question: (
-						<QuestionDocument question={question} language={language} solution={solution} />
-					),
-				}}
-			/>
+			<JobTabs jobId={job.id} count={applicants} current={tab} />
+			{children}
 			<DockedJob jobId={job.id} />
 		</>
 	);

@@ -2,12 +2,21 @@ import { JobIdSchema, type OrgId } from "@xhire/common";
 import { type JobDetails, models } from "@xhire/db/worker";
 import { notFound } from "next/navigation";
 import { getLocale } from "next-intl/server";
+import { Suspense } from "react";
 import { z } from "zod";
 
 import { requireRecruiter } from "@/auth/recruiter";
+import { AssessmentDocument } from "@/components/assessments/document";
 import { JobDraft } from "@/components/jobs/draft";
-import { Overview } from "@/components/jobs/overview";
-import { DRAFT_TABS, toJobForm } from "@/components/jobs/schema";
+import { JobView, Overview } from "@/components/jobs/overview";
+import {
+	DRAFT_TABS,
+	type PublishedTab,
+	PublishedTabSchema,
+	toJobForm,
+} from "@/components/jobs/schema";
+import { PublishedTabSkeleton } from "@/components/jobs/skeleton";
+import { QuestionDocument } from "@/components/questions/document";
 import { solutionOf } from "@/components/questions/languages";
 import { toLocale } from "@/i18n/config";
 import { getAssessment } from "@/server/assessments";
@@ -34,23 +43,58 @@ export default async function JobPage({
 	const job = await models.jobs.readOrgJobDetails(orgId, id.data);
 	if (job === null) notFound();
 	if (job.status === "draft") return <Draft orgId={orgId} job={job} tab={tab} />;
-	return <Published orgId={orgId} job={job} />;
+	return <Published orgId={orgId} job={job} tab={PublishedTabSchema.parse(tab)} />;
 }
 
-/** A published job, with the assessment and question publishing required of it. */
-async function Published({ orgId, job }: { orgId: OrgId; job: JobDetails }) {
-	const [applicants, assessment, question, language] = await Promise.all([
-		models.applications.countForJob(orgId, job.id),
-		models.assessments.readOrgAssessment(orgId, required(job.assessmentId)),
+/**
+ * A published job on the tab ?tab= asks for. Only the open tab's data is read, in a boundary keyed
+ * by the tab, so each tab is a new boundary that shows its skeleton at once, which `loading.tsx`
+ * does not do when only the query changes.
+ */
+async function Published({
+	orgId,
+	job,
+	tab,
+}: {
+	orgId: OrgId;
+	job: JobDetails;
+	tab: PublishedTab;
+}) {
+	const applicants = await models.applications.countForJob(orgId, job.id);
+	return (
+		<Overview job={job} applicants={applicants} tab={tab}>
+			<Suspense key={tab} fallback={<PublishedTabSkeleton tab={tab} />}>
+				<OpenTab orgId={orgId} job={job} tab={tab} />
+			</Suspense>
+		</Overview>
+	);
+}
+
+/** The published job's tab asked for. */
+function OpenTab({ orgId, job, tab }: { orgId: OrgId; job: JobDetails; tab: PublishedTab }) {
+	if (tab === "assessment") return <AssessmentTab orgId={orgId} job={job} />;
+	if (tab === "question") return <QuestionTab orgId={orgId} job={job} />;
+	return <JobView job={job} />;
+}
+
+/** The assessment publishing required of the job. */
+async function AssessmentTab({ orgId, job }: { orgId: OrgId; job: JobDetails }) {
+	const assessment = await models.assessments.readOrgAssessment(orgId, required(job.assessmentId));
+	return <AssessmentDocument assessment={required(assessment)} />;
+}
+
+/**
+ * The technical question publishing required of the job, its solution in the language last
+ * picked.
+ */
+async function QuestionTab({ orgId, job }: { orgId: OrgId; job: JobDetails }) {
+	const [question, language] = await Promise.all([
 		models.questions.get(orgId, required(job.questionId)),
 		solutionLanguage(),
 	]);
 	const asked = required(question);
 	return (
-		<Overview
-			job={job}
-			applicants={applicants}
-			assessment={required(assessment)}
+		<QuestionDocument
 			question={viewOf(asked)}
 			language={language}
 			solution={solutionOf(asked, language)}
