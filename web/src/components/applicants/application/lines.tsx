@@ -33,7 +33,7 @@ export function AskedLines({ code, url }: { code: QuestionCode; url: string }) {
 /** The lines once they are here; only where they are when the file cannot give them. */
 function Excerpt({ code, download }: { code: QuestionCode; download: RepositoryDownload }) {
 	if (download.kind === "downloading") return <Skeleton className="m-4 h-16 rounded-md" />;
-	if (download.kind === "failed" || download.files === null) return null;
+	if (download.kind !== "ready" || download.files === null) return null;
 	const file = download.files.find((candidate) => candidate.path === code.path);
 	if (file === undefined) return null;
 	const preview = readPreview(file);
