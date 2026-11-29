@@ -1,6 +1,7 @@
 -- The apps a user let act as them through our MCP server (/mcp): Claude, ChatGPT, any MCP client.
 -- Each Allow on the consent page is one row, keeping only the SHA-256 of its access token (good
--- for an hour) and of its refresh token (good for 30 days unused, replaced at each refresh).
+-- for an hour) and of its refresh token (good for 30 days unused, replaced at each refresh), and of
+-- the refresh token it replaced, so that one coming back, stolen, ends the row (RFC 9700 §4.14.2).
 -- Deleting the row disconnects the app: both tokens stop working at once.
 --
 --   id     user_id  client_id                              client_name  refresh_expires_at
@@ -15,6 +16,8 @@ CREATE TABLE connections (
 	access_hash TEXT NOT NULL UNIQUE,
 	access_expires_at INTEGER NOT NULL,
 	refresh_hash TEXT NOT NULL UNIQUE,
+	-- The refresh token the last refresh replaced; null until the first.
+	previous_refresh_hash TEXT UNIQUE,
 	-- When the refresh token stops working, and the connection with it: 30 days after it was issued,
 	-- so when the app last connected or refreshed.
 	refresh_expires_at INTEGER NOT NULL,

@@ -123,6 +123,7 @@ export class Connections {
 				userId: usedCode.userId,
 				clientId: usedCode.clientId,
 				clientName: usedCode.clientName,
+				previousRefreshHash: null,
 				createdAt: now,
 				...issuedTokens.columns,
 			}),
@@ -144,9 +145,11 @@ export class Connections {
 
 	/**
 	 * Exchanges the app's refresh token for a fresh pair, shown only now, which replaces both old
-	 * tokens and keeps the connection for 30 more days; null for an unknown, replaced or expired
-	 * token, or one another app holds. Two refreshes racing with one token: the first wins, the
-	 * second is null.
+	 * tokens and keeps the connection for 30 more days; null for an unknown or expired token, or one
+	 * another app holds. The token a refresh replaced coming back means it was stolen, and the thief
+	 * or the app has refreshed with it since: no one can tell which holds the live pair, so the
+	 * connection ends, and the app must be allowed again (RFC 9700 §4.14.2). Two refreshes racing
+	 * with one token look the same: the first gets a pair, the second ends the connection.
 	 */
 	async refresh({
 		refreshToken,
@@ -156,16 +159,24 @@ export class Connections {
 		clientId: OAuthClientId;
 	}): Promise<ConnectionTokens | null> {
 		const now = Date.now();
-		const issuedTokens = await issueTokens(now);
+		const [refreshHash, issuedTokens] = await Promise.all([
+			hashToken(refreshToken),
+			issueTokens(now),
+		]);
+
+		/** The live token of this app swapped for the fresh pair, and kept as the one replaced. */
 		const refreshed = await db
 			.updateTable("connections")
-			.set(issuedTokens.columns)
-			.where("refreshHash", "=", await hashToken(refreshToken))
+			.set({ ...issuedTokens.columns, previousRefreshHash: refreshHash })
+			.where("refreshHash", "=", refreshHash)
 			.where("clientId", "=", clientId)
 			.where("refreshExpiresAt", ">", now)
 			.executeTakeFirst();
-		if (refreshed.numUpdatedRows !== 1n) return null;
-		return issuedTokens.tokens;
+		if (refreshed.numUpdatedRows === 1n) return issuedTokens.tokens;
+
+		/** Otherwise, a token already replaced ends the connection it was replaced in. */
+		await db.deleteFrom("connections").where("previousRefreshHash", "=", refreshHash).execute();
+		return null;
 	}
 
 	/**

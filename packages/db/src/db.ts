@@ -1146,6 +1146,8 @@ export type Tables = {
 		accessExpiresAt: number;
 		/** The refresh token's SHA-256, in hex. */
 		refreshHash: string;
+		/** The SHA-256 of the refresh token the last refresh replaced; null until the first. */
+		previousRefreshHash: string | null;
 		/** When the refresh token, and the connection, stop working, in milliseconds. */
 		refreshExpiresAt: number;
 		/** When the user allowed it, in milliseconds. */
