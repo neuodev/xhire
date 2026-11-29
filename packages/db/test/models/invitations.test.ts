@@ -160,6 +160,14 @@ describe("Invitations.listForUser", () => {
 		expect(await invitations.listForUser(team.galal)).toEqual([]);
 	});
 
+	it("names a sender with no last name by their first name alone", async () => {
+		const [galal, omar] = await Promise.all([newUser({ firstName: "Galal" }), newUser()]);
+		const orgId = await newOrganization(galal);
+		await invite({ orgId, galal, omar });
+
+		expect(await invitations.listForUser(omar)).toMatchObject([{ orgId, inviter: "Galal" }]);
+	});
+
 	it("keeps an invitation whose sender's account is deleted, with no sender", async () => {
 		const team = await newTeam();
 		await invite(team);
