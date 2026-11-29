@@ -182,9 +182,6 @@ describe("Connections.refresh", () => {
 		if (newTokens === null) throw new Error("The refresh should give tokens");
 		expect(await connections.read(newTokens.access)).not.toBeNull();
 		expect(await connections.read(oldTokens.access)).toBeNull();
-		expect(
-			await connections.refresh({ refreshToken: oldTokens.refresh, clientId: CHATGPT }),
-		).toBeNull();
 
 		/** 30 days after connecting, but under 30 days after the refresh: still connected. */
 		vi.setSystemTime(start + msOf("30d"));
@@ -193,22 +190,40 @@ describe("Connections.refresh", () => {
 		).not.toBeNull();
 	});
 
-	it("lets only the first of two racing refreshes through", async () => {
+	it("ends the connection when a refresh token it replaced comes back", async () => {
+		const userId = await newUser();
+		const stolen = await connectChatGpt(userId);
+		const live = await connections.refresh({ refreshToken: stolen.refresh, clientId: CHATGPT });
+		if (live === null) throw new Error("The refresh should give tokens");
+
+		expect(
+			await connections.refresh({ refreshToken: stolen.refresh, clientId: CHATGPT }),
+		).toBeNull();
+		expect(await connections.read(live.access)).toBeNull();
+		expect(await connections.refresh({ refreshToken: live.refresh, clientId: CHATGPT })).toBeNull();
+		expect(await connections.list(userId)).toEqual([]);
+	});
+
+	it("lets the first of two racing refreshes through, then ends the connection", async () => {
 		const tokens = await connectChatGpt(await newUser());
 
 		const results = await Promise.all([
 			connections.refresh({ refreshToken: tokens.refresh, clientId: CHATGPT }),
 			connections.refresh({ refreshToken: tokens.refresh, clientId: CHATGPT }),
 		]);
+		const granted = results.find((result) => result !== null);
+		if (granted === undefined) throw new Error("One refresh should give tokens");
 		expect(results.filter((result) => result === null)).toHaveLength(1);
+		expect(await connections.read(granted.access)).toBeNull();
 	});
 
-	it("refuses another app's refresh, or one after 30 days unused", async () => {
+	it("refuses another app's refresh, leaving the connection, or one after 30 days unused", async () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 		const tokens = await connectChatGpt(await newUser());
 		expect(
 			await connections.refresh({ refreshToken: tokens.refresh, clientId: CLAUDE }),
 		).toBeNull();
+		expect(await connections.read(tokens.access)).not.toBeNull();
 
 		vi.setSystemTime(Date.now() + msOf("30d"));
 		expect(
