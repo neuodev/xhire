@@ -21,11 +21,22 @@ import { headers } from "next/headers";
  *   withinLimits("galal@xhire.net"), its 6th this minute → false
  *   withinLimits("0b6f…"), a code's 3rd guess this minute, the IP's 4th request → true
  */
-export async function withinLimits(key: string): Promise<boolean> {
+export function withinLimits(key: string): Promise<boolean> {
 	const env = getCloudflareContext().env;
-	const byKey = await env.AUTH_KEY_LIMIT.limit({ key });
-	if (!byKey.success) return false;
-	return withinIpLimit(env.AUTH_IP_LIMIT);
+	return withinKeyAndIpLimits({ key, byKey: env.AUTH_KEY_LIMIT, byIp: env.AUTH_IP_LIMIT });
+}
+
+/**
+ * Whether a message from /contact (server/contact.ts) is within its limits, which are its own, so
+ * messages never use up sign-in's: 2 a minute from one email, and 5 from one IP.
+ */
+export function withinContactLimits(email: string): Promise<boolean> {
+	const env = getCloudflareContext().env;
+	return withinKeyAndIpLimits({
+		key: email,
+		byKey: env.CONTACT_EMAIL_LIMIT,
+		byIp: env.CONTACT_IP_LIMIT,
+	});
 }
 
 /**
@@ -36,12 +47,30 @@ export function withinDocumentLimit(): Promise<boolean> {
 	return withinIpLimit(getCloudflareContext().env.CLIENT_DOCUMENT_LIMIT);
 }
 
+/** Whether a request about `key` is within the key's limit, then its IP's. */
+async function withinKeyAndIpLimits({
+	key,
+	byKey,
+	byIp,
+}: {
+	/** What the request is about: an email, or a pending code's id. */
+	key: string;
+	/** The limit counted by it. */
+	byKey: RateLimit;
+	/** The limit counted by the request's IP. */
+	byIp: RateLimit;
+}): Promise<boolean> {
+	const keyCount = await byKey.limit({ key });
+	if (!keyCount.success) return false;
+	return withinIpLimit(byIp);
+}
+
 /** Whether the request's IP is within `limit`; always, with no IP to count, under `next dev`. */
 async function withinIpLimit(limit: RateLimit): Promise<boolean> {
 	const ip = (await headers()).get("cf-connecting-ip");
 	if (ip === null) return true;
-	const byIp = await limit.limit({ key: ip });
-	return byIp.success;
+	const ipCount = await limit.limit({ key: ip });
+	return ipCount.success;
 }
 
 /**

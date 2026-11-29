@@ -203,10 +203,14 @@ function Count({ length }: { length: number }) {
 	);
 }
 
-/** A field people never see or reach, which only bots fill (ContactSchema). */
+/**
+ * A field people never see or reach, which only bots fill (ContactSchema), named as a real one
+ * would be, as a bot fills the fields it finds by their names.
+ */
 function Website({ form }: { form: ContactFormState }) {
 	return (
 		<input
+			name="website"
 			aria-hidden
 			tabIndex={-1}
 			autoComplete="off"

@@ -151,6 +151,14 @@
 			"name": "CLIENT_DOCUMENT_LIMIT",
 			"namespace_id": "1004",
 			"simple": { "limit": 20, "period": 60 }
+		},
+		// /contact's own (src/server/contact.ts), apart from sign-in's: 5 messages a minute from one
+		// IP, and 2 from one email.
+		{ "name": "CONTACT_IP_LIMIT", "namespace_id": "1005", "simple": { "limit": 5, "period": 60 } },
+		{
+			"name": "CONTACT_EMAIL_LIMIT",
+			"namespace_id": "1006",
+			"simple": { "limit": 2, "period": 60 }
 		}
 	],
 	// Cloudflare Email Service, which sends our emails from xhire.net (src/server/email.ts) with no
