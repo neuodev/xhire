@@ -3,7 +3,7 @@ import { OAuthClientIdSchema, route } from "@xhire/common";
 import { ConsentSchema } from "@xhire/db/schemas";
 import { z } from "zod";
 
-import { fetchClient, isListedRedirect, type OAuthClient } from "@/oauth/client";
+import { fetchClient, isListedRedirect, type OAuthClient, RedirectUriSchema } from "@/oauth/client";
 
 /**
  * The consent page's request (/oauth/authorize), as an app sends it: OAuth 2.1's code flow, with
@@ -18,10 +18,14 @@ import { fetchClient, isListedRedirect, type OAuthClient } from "@/oauth/client"
  * after, a problem goes back to the app. Parameters we don't use, such as scope, are left out.
  */
 
-/** Who asks, where to send the user back, and the state to send back with them. */
+/**
+ * Who asks, where to send the user back, and the state to send back with them. The redirect is
+ * checked as safe here as well as listed, so a request is never sent anywhere its app's document
+ * could not list (isSafeRedirect).
+ */
 const AppQuerySchema = z.object({
 	client_id: OAuthClientIdSchema,
-	redirect_uri: z.url(),
+	redirect_uri: RedirectUriSchema,
 	state: z.string().nullable().default(null),
 });
 
@@ -72,12 +76,17 @@ export async function checkAuthorization({
 	query: unknown;
 	origin: string;
 }): Promise<AuthorizationCheck> {
+	/**
+	 * The app, and the address to send the user back to, which its document must list; until both
+	 * check out, nothing is sent back to it.
+	 */
 	const app = AppQuerySchema.safeParse(query);
 	if (!app.success) return { status: "unknown-app" };
 	const client = await fetchClient(app.data.client_id);
 	if (client === null || !isListedRedirect({ client, redirectUri: app.data.redirect_uri }))
 		return { status: "unknown-app" };
 
+	/** What it asks for, any problem with it going back to the app: a plain challenge → refused. */
 	const callback = { redirectUri: app.data.redirect_uri, state: app.data.state, issuer: origin };
 	const grant = GrantQuerySchema.safeParse(query);
 	if (!grant.success) return refuse(callback, "invalid_request");
