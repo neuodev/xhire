@@ -29,7 +29,7 @@ describe("fetchClient", () => {
 		["a blank name", "  "],
 		["a name that is no text", 42],
 	])("names an app that gives %s by its host", async (_, name) => {
-		serveDocument(JSON.stringify({ ...CHATGPT_DOCUMENT, client_name: name }));
+		serveDocument({ body: JSON.stringify({ ...CHATGPT_DOCUMENT, client_name: name }) });
 		expect(await fetchClient(CHATGPT)).toMatchObject({ name: "chatgpt.com" });
 	});
 
@@ -45,7 +45,7 @@ describe("fetchClient", () => {
 			200,
 		],
 	])("reads no app from %s", async (_, text, status) => {
-		serveDocument(text, status);
+		serveDocument({ body: text, status });
 		expect(await fetchClient(CHATGPT)).toBeNull();
 	});
 
