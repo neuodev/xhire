@@ -66,7 +66,7 @@ describe("checkAuthorization", () => {
 	});
 
 	it("shows an unknown app when its document can't be read", async () => {
-		serveDocument("", 404);
+		serveDocument({ body: "", status: 404 });
 		expect(await checkAuthorization({ query: QUERY, origin: ORIGIN })).toEqual({
 			status: "unknown-app",
 		});
