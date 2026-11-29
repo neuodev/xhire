@@ -7,14 +7,10 @@ import { session } from "@test/agent";
 import { applicant, application, memoryDb } from "@test/db";
 import {
 	type ApplicationId,
-	egp,
 	type LocationId,
 	LocationIdSchema,
 	newJobId,
-	newTransactionId,
-	type OrgId,
 	type UserId,
-	UserIdSchema,
 } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { times } from "remeda";
@@ -59,32 +55,12 @@ async function cairo(): Promise<LocationId> {
 	return LocationIdSchema.parse(maadi.parent.id);
 }
 
-/** The admin who grants the organisation its credit. */
-const ADMIN = UserIdSchema.parse("user_2Zadmin");
-
-/** Credit enough for every stage, for the application's organisation. */
-const CREDIT = egp(10_000).units;
-
 /**
- * Moves the application on to its screening, its invitation on its way: the organisation given
- * credit, its CV's analysis charged and settled, and its screening's charge held, with no
- * interview yet, as the workflow leaves it while it writes the interview's plan.
+ * Moves the application on to its screening, its invitation on its way, as the workflow saves it
+ * while it writes the interview's plan: screening, inviting, since now.
  */
-async function inviting(orgId: OrgId, applicationId: ApplicationId): Promise<void> {
-	await models.transactions.grant({ orgId, actorId: ADMIN, amount: CREDIT, note: "Pilot" });
-	const analysis = await models.transactions.hold({
-		id: newTransactionId(),
-		applicationId,
-		stage: "analysis",
-	});
-	if (analysis === null) throw new Error("the analysis should be held");
-	await models.transactions.settle(analysis.id);
-	const screening = await models.transactions.hold({
-		id: newTransactionId(),
-		applicationId,
-		stage: "screening",
-	});
-	if (screening === null) throw new Error("the screening should be held");
+async function inviting(applicationId: ApplicationId): Promise<void> {
+	await models.applications.saveProgress(applicationId, { stage: "screening", state: "inviting" });
 }
 
 /** A Clerk user as its API sends them: Galal Ahmed, by this id. */
@@ -154,9 +130,10 @@ describe("list-applicants", () => {
 		expect(init).toMatchObject({ headers: { authorization: "Bearer sk_test" } });
 	});
 
-	it("tells no time for an applicant waiting on their screening's invitation", async () => {
+	it("tells when an applicant reached their stage, as an ISO time", async () => {
 		const { context, jobId, applicationId } = await applied();
-		await inviting(context.session.orgId, applicationId);
+		const before = Date.now();
+		await inviting(applicationId);
 		clerkKnows([]);
 
 		const { output: listed } = await listApplicants.run(
@@ -168,8 +145,9 @@ describe("list-applicants", () => {
 			applicationId,
 			stage: "screening",
 			state: "inviting",
-			since: null,
 		});
+		const since = Date.parse(String(listed.applicants.at(0)?.since));
+		expect(since).toBeGreaterThanOrEqual(before);
 		expect(listed.counts).toEqual({ ...NO_COUNTS, screening: 1 });
 	});
 

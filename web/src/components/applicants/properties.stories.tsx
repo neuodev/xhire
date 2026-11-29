@@ -99,7 +99,7 @@ function rowOf(changes: Partial<ApplicantRow>): ApplicantRow {
 			parent: { name: { ar: null, en: "Cairo" } },
 		},
 		experienceYears: 6,
-		progress: { stage: "analysis", state: "analyzed", since: null },
+		progress: { stage: "analysis", state: "analyzed", since: 1_793_014_680_000 },
 		person: { name: "Galal Ahmed", email: "galal@example.com", imageUrl: NO_IMAGE },
 		...changes,
 	};

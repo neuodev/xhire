@@ -105,6 +105,9 @@ function applicationOf(
 		salaryMin: 20_000,
 		salaryMax: 30_000,
 		createdAt: NOW - 10 * DAY_MS,
+		stage: "analysis",
+		state: "reading",
+		since: NOW - 10 * DAY_MS,
 		job: {
 			id: asJobId(`6b1f0c4e-2d3a-4f5b-9c8d-7e6f5a4b${id}`),
 			code: `aB3d${id.slice(1)}`,

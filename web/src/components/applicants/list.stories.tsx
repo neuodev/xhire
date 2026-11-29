@@ -173,7 +173,7 @@ const SCREENING: ApplicantRow[] = [
 			name: { ar: null, en: "Sidi Gaber" },
 			parent: { name: { ar: null, en: "Alexandria" } },
 		},
-		progress: { stage: "screening", state: "inviting", since: null },
+		progress: progressAt("screening", "inviting", 2 * MINUTE_MS),
 	}),
 	applicantOf(5, {
 		person: {
