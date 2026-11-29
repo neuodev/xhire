@@ -313,3 +313,21 @@ describe("Connections.disconnect", () => {
 		expect(await connections.exchangeCode(exchangeOf(omars))).not.toBeNull();
 	});
 });
+
+describe("Connections.disconnectAll", () => {
+	it("ends every connection and code of the user's, and only theirs", async () => {
+		const [galal, omar] = await Promise.all([newUser(), newUser()]);
+		const [chatGpt, omars] = await Promise.all([
+			connectChatGpt(galal),
+			connectChatGpt(omar),
+			connectClaude(galal),
+		]);
+		const code = await connections.issueCode(consentOf(galal));
+
+		await connections.disconnectAll(galal);
+		expect(await connections.list(galal)).toEqual([]);
+		expect(await connections.read(chatGpt.access)).toBeNull();
+		expect(await connections.exchangeCode(exchangeOf(code))).toBeNull();
+		expect(await connections.read(omars.access)).not.toBeNull();
+	});
+});

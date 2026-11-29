@@ -65,7 +65,8 @@ const SaveSchema = NewPasswordSchema.extend({ back: z.string().nullable() });
 /**
  * Sets the signed-in user's new password and signs out every other browser, with the reset grant
  * the code gave this session (canReset), used up in the same batch, so it sets one password, once
- * (Sessions.resetPassword); either way, gives the page to go on to (findLanding):
+ * (Sessions.resetPassword); then disconnects every app connected to our MCP server. Either way,
+ * gives the page to go on to (findLanding):
  *   recruiter, 3 minutes after the code  → { status: "saved", next: "/r/jobs" }
  *   recruiter, 12 minutes after the code → { status: "expired", next: "/r/jobs" }, nothing changed
  *   saved already, or a password's session → { status: "expired", next: "/r/jobs" }, nothing changed
@@ -76,11 +77,15 @@ export async function savePassword(input: unknown): Promise<NewPasswordResult> {
 	const next = findLanding({ type: signedIn.user.type, back: readBack(values.back) });
 	if (!canReset(signedIn.session)) return { status: "expired", next };
 
+	/** The new password, the other browsers signed out, and the grant used up, in one batch. */
 	const saved = await models.sessions.resetPassword({
 		id: signedIn.session.id,
 		userId: signedIn.user.id,
 		password: await hashPassword(values.password),
 	});
 	if (!saved) return { status: "expired", next };
+
+	/** Nothing left of whoever had the old password: the apps they connected, whose tokens outlive it. */
+	await models.connections.disconnectAll(signedIn.user.id);
 	return { status: "saved", next };
 }

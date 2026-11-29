@@ -57,6 +57,7 @@ type TokenColumns = Pick<
  *                                                   → { access: "xa_Zm9v…", refresh: "xr_9b1e…" }
  *   await connections.list(userId)                 → [{ clientId, clientName: "ChatGPT", usedAt }]
  *   await connections.disconnect({ userId, clientId })
+ *   await connections.disconnectAll(userId)
  */
 export class Connections {
 	/**
@@ -236,6 +237,17 @@ export class Connections {
 				.deleteFrom("authorizationCodes")
 				.where("userId", "=", userId)
 				.where("clientId", "=", clientId),
+		]);
+	}
+
+	/**
+	 * Disconnects every app from the user, as resetting their password does, so an app connected by
+	 * whoever had it loses it too: every connection and every code, in one batch.
+	 */
+	async disconnectAll(userId: UserId): Promise<void> {
+		await batch([
+			db.deleteFrom("connections").where("userId", "=", userId),
+			db.deleteFrom("authorizationCodes").where("userId", "=", userId),
 		]);
 	}
 }
