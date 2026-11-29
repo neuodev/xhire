@@ -29,11 +29,17 @@ import technical from "@/components/applicants/drawings/technical.svg";
 import { Picture } from "@/components/common/picture";
 
 /** Each stage's picture while no one has reached it. */
-const STAGES: Record<Stage, StaticImageData> = { analysis, screening, assessment, technical };
+const PICTURE_BY_STAGE: Record<Stage, StaticImageData> = {
+	analysis,
+	screening,
+	assessment,
+	technical,
+};
 
 /** The picture while no one has applied: the job's link, or a padlock once it closed. */
 export function EmptyApplicants({ closed: isClosed }: { closed: boolean }) {
-	return <Picture src={isClosed ? closed : open} />;
+	if (isClosed) return <Picture src={closed} />;
+	return <Picture src={open} />;
 }
 
 /**
@@ -44,7 +50,7 @@ export function EmptyStage({ stage }: { stage: Stage }) {
 	const t = useTranslations("applicants");
 	return (
 		<div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
-			<Picture src={STAGES[stage]} />
+			<Picture src={PICTURE_BY_STAGE[stage]} />
 			<p className="text-ui-label text-mute">{t("emptyStage")}</p>
 		</div>
 	);
