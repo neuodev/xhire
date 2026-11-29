@@ -80,6 +80,20 @@ const RecommendationSchema = z.strictObject({
 	quality: AnswerSchema.nullable(),
 });
 
+/**
+ * The ids of what Clef is asked about a LinkedIn profile as a whole, as its report's `answers` key
+ * them: the engine asks them (linkedin/questions.ts), the recruiter's page and tools read them, in
+ * the order declared here. Its recommendations' questions (relationship-n, quality-n) are kept
+ * beside each recommendation instead.
+ *   answers["timeline-match"] → { consistent: 0.9, "minor-differences": 0.1 }
+ */
+export const LINKEDIN_QUESTIONS = {
+	timeline: "timeline-match",
+	titles: "titles-match",
+	activity: "activity",
+	photo: "photo",
+} as const;
+
 /** What analysing a LinkedIn found. */
 export const LinkedinReportSchema = z.strictObject({
 	/** Why it was skipped; null when the LinkedIn was read. */
@@ -100,6 +114,20 @@ export type LinkedinReport = z.infer<typeof LinkedinReportSchema>;
  * from before uploads refused them), or it is empty of text, as a scan is.
  */
 export const CV_SKIP_REASONS = ["unreadable", "empty"] as const;
+
+/**
+ * The ids of what Clef is asked about a CV, as its report's `answers` key them: the engine asks
+ * them (cv/questions.ts), the recruiter's page and tools read them, in the order declared here.
+ *   answers["experience-relevance"] → { "same-role": 0.6, adjacent: 0.4 }
+ */
+export const CV_QUESTIONS = {
+	experience: "experience",
+	relevance: "experience-relevance",
+	accomplishments: "accomplishments",
+	growth: "growth",
+	gap: "gap",
+	seniority: "seniority",
+} as const;
 
 /** What analysing a CV found. */
 export const CvReportSchema = z.strictObject({
@@ -183,6 +211,23 @@ export const TreeSummarySchema = z.strictObject({
 	/** Whether GitHub cut the tree, past 100,000 entries: then the counts are a floor. */
 	truncated: z.boolean(),
 });
+
+/**
+ * The ids of what Clef is asked about how a repository it read closely is built, as the
+ * repository's `answers` key them: the engine asks them (github/questions.ts), the recruiter's page
+ * and tools read them, in the order declared here. Picking the repositories (pick-n) and the kind
+ * of their pull requests (kind-n) are asked apart.
+ *   answers["error-handling"] → { deliberate: 0.7, basic: 0.3 }
+ */
+export const REPOSITORY_QUESTIONS = {
+	complexity: "complexity",
+	structure: "structure",
+	testing: "testing",
+	docs: "docs",
+	errorHandling: "error-handling",
+	security: "security",
+	commits: "commits",
+} as const;
 
 /** A repository Clef picked and read closely, and what it answered about how it is built. */
 const GithubRepositorySchema = z.strictObject({

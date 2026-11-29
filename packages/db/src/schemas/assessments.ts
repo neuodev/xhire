@@ -521,6 +521,25 @@ const SubmissionSummarySchema = z.strictObject({
 });
 
 /**
+ * The ids of what Clef is asked about how a submission is built, as its report's `answers` key
+ * them: the engine asks and scores them (assessment/questions.ts, scoring/assessment.ts), the
+ * recruiter's page and tools read them, in the order declared here. Each rubric check is asked
+ * about apart (rubric-n).
+ *   answers["pull-requests"] → { focused: 0.6, mixed: 0.4 }
+ */
+export const SUBMISSION_QUESTIONS = {
+	structure: "structure",
+	architecture: "architecture",
+	testing: "testing",
+	errorHandling: "error-handling",
+	security: "security",
+	docs: "docs",
+	commits: "commits",
+	pullRequests: "pull-requests",
+	issues: "issues",
+} as const;
+
+/**
  * Everything evaluating a submission found, with no score. Empty, with summary and prompt null,
  * when it was not read (skipped).
  *

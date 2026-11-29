@@ -3,31 +3,11 @@ import type { Analysis, StageScore, Summary } from "@xhire/db/schemas";
 
 import { analysisFlags, type Flag } from "@/applications/overview";
 
-/** What the recruiter's Analysis tab reads of each source, from what the stage left in D1. */
-
-/** The CV's questions, in the order the grid shows them. */
-export const CV_QUESTIONS = [
-	"experience",
-	"experience-relevance",
-	"accomplishments",
-	"growth",
-	"gap",
-	"seniority",
-];
-
-/** LinkedIn's questions about the profile, in the order the grid shows them. */
-export const LINKEDIN_QUESTIONS = ["timeline-match", "titles-match", "activity", "photo"];
-
-/** The questions about a repository read closely, in the order the grid shows them. */
-export const REPOSITORY_QUESTIONS = [
-	"complexity",
-	"structure",
-	"testing",
-	"docs",
-	"error-handling",
-	"security",
-	"commits",
-];
+/**
+ * What the recruiter's Analysis tab reads of each source, from what the stage left in D1. The
+ * questions Clef answered of each are @xhire/db's CV_QUESTIONS, LINKEDIN_QUESTIONS and
+ * REPOSITORY_QUESTIONS, which the engine asks them by.
+ */
 
 /** A summary as the page reads it: what it summarises, and its text in each language written. */
 export type WrittenSummary = Pick<Summary, "subject" | "textByLocale">;

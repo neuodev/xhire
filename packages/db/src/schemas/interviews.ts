@@ -420,6 +420,23 @@ export type TechnicalSummary = z.infer<typeof TechnicalSummarySchema>;
 const AnswersSchema = z.record(z.string(), z.record(z.string(), z.number()));
 
 /**
+ * The ids of what Clef is asked about a screening interview as a whole, as its report's `answers`
+ * key them: the engine asks and scores them (interview/screening/questions.ts, scoring/screening.ts),
+ * the recruiter's page and tools read them, in the order declared here. Each question asked in the
+ * call is asked about apart (question-n).
+ *   answers["stands-behind-cv"] → { "stands-behind": 0.8, wavered: 0.2 }
+ */
+export const SCREENING_QUESTIONS = {
+	experience: "experience",
+	ownership: "ownership",
+	technicalDepth: "technical-depth",
+	aiJudgement: "ai-judgement",
+	collaboration: "collaboration",
+	problemSolving: "problem-solving",
+	standsBehindCv: "stands-behind-cv",
+} as const;
+
+/**
  * What evaluating a screening interview found: why it was skipped, or Clef's answers, a probability per
  * option of each question, and the key of what it read; and how the interview went either way.
  */

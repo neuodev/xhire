@@ -10,19 +10,13 @@ import type {
 	InterviewSolution,
 	QuestionCode,
 } from "@xhire/db/schemas";
+import { sum } from "remeda";
 
-/** What the recruiter's Screening and Technical tabs read of an interview, from what it left in D1. */
-
-/** What Clef was asked about a screening interview as a whole, in the order the list shows them. */
-export const SCREENING_QUESTIONS = [
-	"experience",
-	"ownership",
-	"technical-depth",
-	"ai-judgement",
-	"collaboration",
-	"problem-solving",
-	"stands-behind-cv",
-];
+/**
+ * What the recruiter's Screening and Technical tabs read of an interview, from what it left in D1.
+ * What Clef was asked about a screening interview as a whole is @xhire/db's SCREENING_QUESTIONS,
+ * which the engine asks it by.
+ */
 
 /** What an interview left of an application. */
 export type CallRecord = {
@@ -74,7 +68,7 @@ export function momentOf({
 	const talked = call.sessions.map((session) =>
 		Math.max(Math.min(at, session.seenAt) - Math.max(session.openedAt, start), 0),
 	);
-	return clock(talked.reduce((sum, part) => sum + part, 0) / msOf("1s"));
+	return clock(sum(talked) / msOf("1s"));
 }
 
 /**

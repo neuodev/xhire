@@ -1,4 +1,5 @@
 import { choice, each, questions, render, when } from "@xhire/common";
+import { REPOSITORY_QUESTIONS } from "@xhire/db/schemas";
 
 import type { Answers } from "@/clients/clef";
 import {
@@ -27,16 +28,14 @@ import { pickPrompt, pullRequestsPrompt, repositoryPrompt } from "@/github/state
  * to others' repositories makes, in one request.
  */
 
-/** The ids the answers come back under: pick-1, pick-2, …; then a repository's. */
+/**
+ * The ids the answers come back under: pick-1, pick-2, …; then a repository's, which the
+ * recruiter's page and tools read it by (@xhire/db's REPOSITORY_QUESTIONS); then kind-1, kind-2, …
+ *   QUESTION.pick(2) → "pick-2";  QUESTION.errorHandling → "error-handling"
+ */
 export const QUESTION = {
 	pick: (n: number) => `pick-${n}`,
-	complexity: "complexity",
-	commits: "commits",
-	docs: "docs",
-	structure: "structure",
-	testing: "testing",
-	errorHandling: "error-handling",
-	security: "security",
+	...REPOSITORY_QUESTIONS,
 	kind: (n: number) => `kind-${n}`,
 } as const;
 
