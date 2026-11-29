@@ -5,7 +5,7 @@ import { fireEvent, userEvent, waitFor } from "storybook/test";
 
 import { ListRows } from "@/components/common/list";
 import { AddWorkspace, WorkspaceRow } from "@/components/vault/workspace";
-import type { People } from "@/vault/read";
+import type { PersonByUser } from "@/vault/read";
 
 /** When the workspaces were declared, in ms since the epoch: 12 Nov 2026, 18:00 Cairo time. */
 const DECLARED_AT = 1_794_499_200_000;
@@ -13,11 +13,11 @@ const DECLARED_AT = 1_794_499_200_000;
 /** Galal, who declared most of them, with no photo. */
 const GALAL = asUserId("9e3b5d71-2a4c-4e6f-b8d0-1c3e5f7a9b2d");
 
-/** Someone whose account was deleted since, and so is in no one's People. */
+/** Someone whose account was deleted since, and so is in no map of people. */
 const DELETED = asUserId("7f6e5d4c-3b2a-4190-8f7e-6d5c4b3a2918");
 
 /** The people the vault names, by user id. */
-const PEOPLE: People = {
+const PERSON_BY_USER: PersonByUser = {
 	[GALAL]: { name: "Galal Adel", email: "galal@xhire.net", imageUrl: null },
 };
 
@@ -73,7 +73,7 @@ async function typeName(text: string) {
 const meta = {
 	title: "Admin/Vault/Workspaces",
 	component: WorkspaceRow,
-	args: { workspace: WORKSPACES.at(0) ?? LONG, people: PEOPLE },
+	args: { workspace: WORKSPACES.at(0) ?? LONG, people: PERSON_BY_USER },
 	parameters: { nextjs: { appDirectory: true } },
 	decorators: [
 		(Story) => (

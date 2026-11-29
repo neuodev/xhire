@@ -6,7 +6,7 @@ import { userEvent } from "storybook/test";
 import {
 	CompanyDetails,
 	DetailFields,
-	type DetailStates,
+	type StateByField,
 } from "@/components/organizations/details";
 import type { FieldState } from "@/hooks/autosave";
 
@@ -26,7 +26,7 @@ function still<T>(value: T, state: Partial<FieldState<T>> = {}): FieldState<T> {
 }
 
 /** Xhire's details as an admin's fields, quiet. */
-const FIELDS: DetailStates = {
+const STATE_BY_FIELD: StateByField = {
 	name: still(XHIRE.name),
 	website: still("https://xhire.net"),
 	size: still<Organization["size"] | null>(XHIRE.size),
@@ -36,7 +36,7 @@ const FIELDS: DetailStates = {
 const meta = {
 	title: "Settings/Company details",
 	component: DetailFields,
-	args: { fields: FIELDS },
+	args: { fields: STATE_BY_FIELD },
 	decorators: [
 		(Story) => (
 			<div className="mx-auto max-w-160 px-8 py-16">
@@ -56,26 +56,26 @@ export const Admin: Story = {};
 
 /** The name saving: the spinner in its field. */
 export const Saving: Story = {
-	args: { fields: { ...FIELDS, name: still("Xhire Labs", { saving: true }) } },
+	args: { fields: { ...STATE_BY_FIELD, name: still("Xhire Labs", { saving: true }) } },
 };
 
 /** The website just saved: the check in its field. */
 export const Saved: Story = {
-	args: { fields: { ...FIELDS, website: still("https://xhire.net", { saved: true }) } },
+	args: { fields: { ...STATE_BY_FIELD, website: still("https://xhire.net", { saved: true }) } },
 };
 
 /** The name left empty: its error under it, nothing sent. */
 export const NameMissing: Story = {
-	args: { fields: { ...FIELDS, name: still("", { error: "nameRequired" }) } },
+	args: { fields: { ...STATE_BY_FIELD, name: still("", { error: "nameRequired" }) } },
 };
 
 /** A website that isn't one: its error under it. */
 export const WebsiteInvalid: Story = {
-	args: { fields: { ...FIELDS, website: still("xhire", { error: "url" }) } },
+	args: { fields: { ...STATE_BY_FIELD, website: still("xhire", { error: "url" }) } },
 };
 
 /** No website: its sample in grey. */
-export const NoWebsite: Story = { args: { fields: { ...FIELDS, website: still("") } } };
+export const NoWebsite: Story = { args: { fields: { ...STATE_BY_FIELD, website: still("") } } };
 
 /** A long name and address, cut at their fields' end, and the longest size, all one width. */
 export const LongValues: Story = {
