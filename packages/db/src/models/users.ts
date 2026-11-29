@@ -270,7 +270,11 @@ export class Users {
 		return row?.type === "staff";
 	}
 
-	/** The newest `limit` users, newest first. */
+	/**
+	 * The newest `limit` users, newest first, for the development tools' account switcher alone
+	 * (web/src/server/accounts.ts, refused on xhire.net): a palette of the latest accounts to
+	 * become, not a list of everyone, so it pages through nothing.
+	 */
 	async list(limit: number): Promise<User[]> {
 		const rows = await db
 			.selectFrom("users")

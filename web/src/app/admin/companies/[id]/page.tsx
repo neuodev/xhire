@@ -6,14 +6,14 @@ import { Suspense } from "react";
 import { requireManagement } from "@/auth/management";
 import { EarlyAccess } from "@/components/admin/access";
 import { CreditProperties } from "@/components/admin/company";
-import { MemberList } from "@/components/admin/members";
+import { PagedMemberList } from "@/components/admin/members";
 import { CompanyTabSkeleton } from "@/components/admin/skeletons";
 import { type CompanyTab, CompanyTabSchema } from "@/components/admin/tab";
 import { TransactionList } from "@/components/admin/transactions";
 import { UsageList } from "@/components/admin/usage";
 import { setEarlyAccess } from "@/server/admin";
 import { readRecentUsage } from "@/server/billing";
-import { listTransactions, readCredit } from "@/server/companies";
+import { listMembers, listTransactions, readCredit } from "@/server/companies";
 import { requireParams } from "@/server/params";
 
 /**
@@ -67,16 +67,19 @@ async function Members({
 	companyId: OrgId;
 }) {
 	await requireManagement();
-	/** Its members and whether it has early access, side by side, as neither needs the other. */
-	const [members, company] = await Promise.all([
-		models.members.listForOrg(companyId),
+	/**
+	 * The first page of its members and whether it has early access, side by side, as neither
+	 * needs the other.
+	 */
+	const [first, company] = await Promise.all([
+		listMembers({ orgId: companyId, after: null }),
 		models.organizations.read(companyId),
 	]);
 	if (company === null) notFound();
 	return (
 		<div className="grid flex-1 lg:grid-cols-[minmax(0,1fr)_22rem]">
 			<div>
-				<MemberList members={members} />
+				<PagedMemberList companyId={companyId} first={first} />
 			</div>
 			<EarlyAccess companyId={companyId} on={company.earlyAccess} setEarlyAccess={setEarlyAccess} />
 		</div>

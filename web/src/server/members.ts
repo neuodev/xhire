@@ -1,7 +1,7 @@
 "use server";
 
 import { type UserId, UserIdSchema } from "@xhire/common";
-import { MEMBER_ROLES } from "@xhire/db/schemas";
+import { CursorSchema, MEMBER_ROLES, type Member, type Page } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { z } from "zod";
 
@@ -54,6 +54,22 @@ export async function leaveOrganization(): Promise<Outcome> {
 	const recruiter = await requireRecruiter();
 	const left = await models.members.remove({ orgId: recruiter.orgId, userId: recruiter.userId });
 	return left ? "done" : "needs-admin";
+}
+
+/** How many members a page of the settings' team list holds: about two screens of its rows. */
+const MEMBERS_PER_PAGE = 50;
+
+/**
+ * A page of the recruiter's company's members, the earliest to join first: the first with `after`
+ * null, then each after the cursor the page before gave (Page, scrolled on with usePages).
+ */
+export async function loadMembers(after: string | null): Promise<Page<Member>> {
+	const recruiter = await requireRecruiter();
+	return models.members.listForOrg({
+		orgId: recruiter.orgId,
+		limit: MEMBERS_PER_PAGE,
+		after: CursorSchema.nullable().parse(after),
+	});
 }
 
 /**

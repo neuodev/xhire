@@ -22,9 +22,17 @@ const organizations = new Organizations();
 /** The browsers that work in a company, which a removal moves on. */
 const sessions = new Sessions();
 
+/** A page larger than any company these tests make, so one page holds all its members. */
+const WHOLE_PAGE = 50;
+
 afterEach(() => {
 	vi.useRealTimers();
 });
+
+/** Every member of the company, as one page of listForOrg. */
+async function membersOf(orgId: OrgId) {
+	return (await members.listForOrg({ orgId, limit: WHOLE_PAGE, after: null })).items;
+}
 
 describe("Members.listForUser", () => {
 	it("lists the user's companies, the first joined first, with their early access", async () => {
@@ -54,7 +62,7 @@ describe("Members.listForOrg", () => {
 		vi.setSystemTime(Date.now() + 1);
 		await addMember({ orgId, userId: omar, role: "member" });
 
-		expect(await members.listForOrg(orgId)).toMatchObject([
+		expect(await membersOf(orgId)).toMatchObject([
 			{
 				userId: galal,
 				email: `${galal}@xhire.net`,
@@ -64,6 +72,41 @@ describe("Members.listForOrg", () => {
 			},
 			{ userId: omar, firstName: "Omar", lastName: null, role: "member" },
 		]);
+	});
+
+	it("pages through the members, each page after the cursor the last gave", async () => {
+		const [galal, omar, karim] = await Promise.all([newUser(), newUser(), newUser()]);
+		vi.useFakeTimers({ toFake: ["Date"] });
+		const orgId = await newOrganization(galal);
+		vi.setSystemTime(Date.now() + 1);
+		await addMember({ orgId, userId: omar, role: "member" });
+		vi.setSystemTime(Date.now() + 1);
+		await addMember({ orgId, userId: karim, role: "member" });
+
+		const first = await members.listForOrg({ orgId, limit: 2, after: null });
+		expect(first.items.map((member) => member.userId)).toEqual([galal, omar]);
+		if (first.next === null) throw new Error("The first page gave no cursor");
+		const second = await members.listForOrg({ orgId, limit: 2, after: first.next });
+		expect(second).toMatchObject({ items: [{ userId: karim }], next: null });
+	});
+
+	it("refuses a cursor that is not one of its own", async () => {
+		const orgId = await newOrganization(await newUser());
+		await expect(members.listForOrg({ orgId, limit: 2, after: btoa("{}") })).rejects.toThrow(
+			"Not a cursor of this list",
+		);
+	});
+});
+
+describe("Members.countAdmins", () => {
+	it("counts the company's admins, across every page of its members", async () => {
+		const [galal, omar, karim] = await Promise.all([newUser(), newUser(), newUser()]);
+		const orgId = await newOrganization(galal);
+		await addMember({ orgId, userId: omar, role: "member" });
+		expect(await members.countAdmins(orgId)).toBe(1);
+
+		await addMember({ orgId, userId: karim, role: "admin" });
+		expect(await members.countAdmins(orgId)).toBe(2);
 	});
 });
 
@@ -79,7 +122,7 @@ describe("Members.setRole", () => {
 		expect(await members.setRole({ orgId, userId: stranger, role: "admin" })).toBe(false);
 		expect(await members.setRole({ orgId, userId: omar, role: "admin" })).toBe(true);
 		expect(await members.setRole({ orgId, userId: galal, role: "member" })).toBe(true);
-		expect(await members.listForOrg(orgId)).toMatchObject([
+		expect(await membersOf(orgId)).toMatchObject([
 			{ userId: galal, role: "member" },
 			{ userId: omar, role: "admin" },
 		]);
@@ -103,7 +146,7 @@ describe("Members.remove", () => {
 
 		await addMember({ orgId, userId: youssef, role: "admin" });
 		expect(await members.remove({ orgId, userId: galal })).toBe(true);
-		expect(await members.listForOrg(orgId)).toMatchObject([{ userId: youssef, role: "admin" }]);
+		expect(await membersOf(orgId)).toMatchObject([{ userId: youssef, role: "admin" }]);
 	});
 
 	it("moves the member's sessions there to the company they joined first of those left, or none", async () => {

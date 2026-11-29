@@ -33,7 +33,10 @@ import { readCurrentDeployment } from "@/deployment/current";
  *   xhire.net                     → throws
  */
 
-/** The most accounts the palette lists, the newest first. */
+/**
+ * The most accounts the palette lists, the newest first: a shortcut to the latest few to become,
+ * not a list of everyone, so it is cut here rather than paged.
+ */
 const MAX_ACCOUNTS = 20;
 
 /**

@@ -2,7 +2,7 @@
 
 import { Menu } from "@base-ui/react/menu";
 import { type InvitationId, safe, type UserId } from "@xhire/common";
-import type { Invitation, Member, MemberRole } from "@xhire/db/schemas";
+import type { Invitation, Member, MemberRole, Page } from "@xhire/db/schemas";
 import { UserMinus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -11,7 +11,9 @@ import { toast } from "sonner";
 
 import { track } from "@/analytics/client";
 import { ConfirmDialog } from "@/components/common/confirm";
+import { MoreRows } from "@/components/common/more";
 import { menuItem } from "@/components/common/select";
+import { Skeleton } from "@/components/common/skeleton";
 import { ToastAction } from "@/components/common/toaster";
 import { InviteMember } from "@/components/invitations/dialog";
 import { InvitationRow } from "@/components/invitations/row";
@@ -19,6 +21,7 @@ import type { InviteForm, InviteResult } from "@/components/invitations/schema";
 import { useMemberName } from "@/components/members/name";
 import { RolePicker } from "@/components/members/role";
 import { SettingRow, SettingsSection } from "@/components/settings";
+import { usePages } from "@/hooks/pages";
 
 /** MemberList's props. */
 type Props = {
@@ -114,6 +117,39 @@ export function MemberList({
 				removeMember={removeMember}
 				onClose={() => setOpen(false)}
 			/>
+		</>
+	);
+}
+
+/** PagedMemberList's props: MemberList's, its members read a page at a time. */
+type PagedProps = Omit<Props, "members"> & {
+	/** The first page of the company's members, read on the server (server/members.ts). */
+	first: Page<Member>;
+	/** Reads the page after a cursor, null for the first (server/members.ts, loadMembers). */
+	loadMembers(after: string | null): Promise<Page<Member>>;
+};
+
+/**
+ * MemberList, its members read a page at a time, as a team can grow without bound: the first page
+ * from the server, each next one as the list's end scrolls into view (usePages, MoreRows). A role
+ * changed or a member removed reads the page afresh, which hands a new first page: the list starts
+ * again from it, keyed by its members and their roles, as the pages after it moved.
+ *   [Galal admin, Omar member] → key "3f9a…:admin,9c0d…:member"; Omar made an admin → a new list
+ */
+export function PagedMemberList({ first, ...props }: PagedProps) {
+	const version = first.items.map((member) => `${member.userId}:${member.role}`).join(",");
+	return <MemberPages key={version} first={first} {...props} />;
+}
+
+/** The pages of members read so far, as one MemberList, then the next page on its way. */
+function MemberPages({ first, loadMembers, ...props }: PagedProps) {
+	const pages = usePages({ load: loadMembers, first });
+	return (
+		<>
+			<MemberList members={pages.items} {...props} />
+			<MoreRows pages={pages}>
+				<Skeleton className="h-15 w-full rounded-[10px]" />
+			</MoreRows>
 		</>
 	);
 }
