@@ -58,6 +58,12 @@ describe("checkAuthorization", () => {
 		["an http client_id", { client_id: "http://chatgpt.com/oauth/client.json" }],
 		["client_id twice", { client_id: [CHATGPT, CHATGPT] }],
 		["a redirect the app does not list", { redirect_uri: "https://evil.com/callback" }],
+		["a script as the redirect", { redirect_uri: "javascript:alert(1)//" }],
+		[
+			"a data address as the redirect",
+			{ redirect_uri: "data:text/html,<script>alert(1)</script>" },
+		],
+		["an http redirect off the machine", { redirect_uri: "http://evil.com/callback" }],
 	])("shows an unknown app for %s", async (_, change) => {
 		serveDocument();
 		expect(await checkAuthorization({ query: { ...QUERY, ...change }, origin: ORIGIN })).toEqual({
