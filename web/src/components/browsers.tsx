@@ -112,7 +112,7 @@ function Others({
 /**
  * A row's sign-out, an icon with what it does in a tooltip. It waits while signing out, then shows
  * the list as it is now; signing this browser out opens sign-in instead (auth/actions.ts), the
- * spinner staying until the page goes. A failure is told in a toast whose Try again signs out
+ * button staying disabled until the page goes. A failure is told in a toast whose Try again signs out
  * again, and the browser stays in the list.
  */
 function SignOut({
