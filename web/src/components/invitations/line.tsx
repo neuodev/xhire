@@ -44,6 +44,7 @@ export function InvitationLines({
  * joins, its Join spins and the rest wait.
  *
  *   ( ▦ Galal Mohamed invited you to Xhire  (Join) )
+ *   ( ▦ You're invited to Xhire  (Join) )             its sender's account is deleted
  */
 export function InvitationLine({
 	invitation,
@@ -60,7 +61,7 @@ export function InvitationLine({
 		<li className="flex max-w-full items-center gap-2 rounded-pill bg-card py-1 ps-3 pe-1 shadow-card">
 			<Building2 className="size-3.5 shrink-0 text-tertiary" aria-hidden />
 			<span className="truncate text-menu text-body">
-				{t.rich("line", { name: invitation.inviter, company: invitation.orgName, b: inInk })}
+				<LineText invitation={invitation} />
 			</span>
 			<Button
 				size="sm"
@@ -73,6 +74,17 @@ export function InvitationLine({
 			</Button>
 		</li>
 	);
+}
+
+/**
+ * The line's words: who invited them where, "Galal Mohamed invited you to Xhire"; only where,
+ * "You're invited to Xhire", for a sender we can't name, whose account is deleted.
+ */
+function LineText({ invitation }: { invitation: ReceivedInvitation }) {
+	const t = useTranslations("invitation");
+	const company = invitation.orgName;
+	if (invitation.inviter === null) return t.rich("invitedTo", { company, b: inInk });
+	return t.rich("line", { name: invitation.inviter, company, b: inInk });
 }
 
 /** The company's name in the line, in ink: "Galal Mohamed invited you to Xhire". */

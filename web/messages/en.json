@@ -2691,6 +2691,7 @@
 		"create": "Create a new company",
 		"back": "Back to invitations",
 		"line": "{name} invited you to <b>{company}</b>",
+		"invitedTo": "You're invited to <b>{company}</b>",
 		"joined": "You joined {company}.",
 		"failed": "We couldn't add you to {company}.",
 		"gone": "The invitation to {company} is no longer valid.",

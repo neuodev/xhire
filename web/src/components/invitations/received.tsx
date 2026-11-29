@@ -68,9 +68,13 @@ export function useAcceptInvitation({
 	return { joining, accept };
 }
 
-/** Who sent it, in grey. */
-export function InvitedBy({ inviter }: { inviter: string }) {
+/**
+ * Who sent it, in grey: "Invited by Galal Mohamed". Nothing for a sender we can't name, whose
+ * account is deleted: the company's name says enough on its own.
+ */
+export function InvitedBy({ inviter }: { inviter: ReceivedInvitation["inviter"] }) {
 	const t = useTranslations("invitation");
+	if (inviter === null) return null;
 	return (
 		<span className="truncate text-body-sm text-mute">{t("invitedBy", { name: inviter })}</span>
 	);

@@ -1,7 +1,7 @@
 import { InvitationIdSchema, OrgIdSchema, UserIdSchema } from "@xhire/common";
 import { z } from "zod";
 
-import { EmailSchema, MEMBER_ROLES, UserSchema } from "@/schemas/auth";
+import { EmailSchema, fullName, MEMBER_ROLES, UserSchema } from "@/schemas/auth";
 import { buildHttpsUrlSchema } from "@/schemas/candidates";
 
 /**
@@ -89,18 +89,21 @@ export const InvitationSchema = z.strictObject({
 export type Invitation = z.infer<typeof InvitationSchema>;
 
 /**
- * An invitation as its invitee sees it, with its company's name and its sender's, from one flat row.
- * The sender is an admin, who gave both names before setting up a company:
+ * An invitation as its invitee sees it, with its company's name and its sender's full name, from
+ * one flat row. A sender gave a first name before setting up a company, but may have no last name
+ * (Google sends none for some), and a deleted sender has neither, as their invitation stays:
  *   { …, orgName: "Xhire", inviterFirstName: "Galal", inviterLastName: "Mohamed" }
  *     → { …, orgName: "Xhire", inviter: "Galal Mohamed" }
+ *   { …, inviterFirstName: "Galal", inviterLastName: null } → { …, inviter: "Galal" }
+ *   { …, inviterFirstName: null, inviterLastName: null }    → { …, inviter: null }
  */
 export const ReceivedInvitationSchema = InvitationSchema.extend({
 	orgName: OrganizationDetailsSchema.shape.name,
-	inviterFirstName: z.string(),
-	inviterLastName: z.string(),
+	inviterFirstName: UserSchema.shape.firstName,
+	inviterLastName: UserSchema.shape.lastName,
 }).transform(({ inviterFirstName, inviterLastName, ...invitation }) => ({
 	...invitation,
-	inviter: `${inviterFirstName} ${inviterLastName}`,
+	inviter: fullName({ firstName: inviterFirstName, lastName: inviterLastName }),
 }));
 
 export type ReceivedInvitation = z.output<typeof ReceivedInvitationSchema>;

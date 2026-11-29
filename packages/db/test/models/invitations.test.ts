@@ -1,6 +1,7 @@
 import { addMember, newOrganization, newUser } from "@test/fixtures";
 import { msOf, type OrgId, type UserId } from "@xhire/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { db } from "@/db";
 import { Invitations } from "@/models/invitations";
 import { Members } from "@/models/members";
 import { type Invitation, MAX_PENDING_INVITATIONS } from "@/schemas/organizations";
@@ -157,6 +158,16 @@ describe("Invitations.listForUser", () => {
 			{ orgId: team.orgId, orgName: "Xhire", inviter: "Galal Mohamed" },
 		]);
 		expect(await invitations.listForUser(team.galal)).toEqual([]);
+	});
+
+	it("keeps an invitation whose sender's account is deleted, with no sender", async () => {
+		const team = await newTeam();
+		await invite(team);
+		await db.deleteFrom("users").where("id", "=", team.galal).execute();
+
+		expect(await invitations.listForUser(team.omar)).toMatchObject([
+			{ orgId: team.orgId, orgName: "Xhire", invitedBy: null, inviter: null },
+		]);
 	});
 
 	it("lists none for a candidate, though the email is theirs", async () => {

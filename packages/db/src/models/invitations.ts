@@ -98,13 +98,14 @@ export class Invitations {
 
 	/**
 	 * The invitations still waiting for the user's email, the newest first, each with its company's
-	 * name and its sender's; none for a candidate, who never joins a company.
+	 * name and its sender's, null once their account is deleted, as the invitation stays; none for a
+	 * candidate, who never joins a company.
 	 */
 	async listForUser(userId: UserId): Promise<ReceivedInvitation[]> {
 		const rows = await db
 			.selectFrom("invitations")
 			.innerJoin("organizations", "organizations.id", "invitations.orgId")
-			.innerJoin("users", "users.id", "invitations.invitedBy")
+			.leftJoin("users", "users.id", "invitations.invitedBy")
 			.select([
 				"invitations.id",
 				"invitations.orgId",

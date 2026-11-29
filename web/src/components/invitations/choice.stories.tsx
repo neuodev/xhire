@@ -54,6 +54,11 @@ export const OneInvitation: Story = {};
 /** Two invitations, the newest first. */
 export const TwoInvitations: Story = { args: { invitations: [XSOCIAL, XHIRE] } };
 
+/** Xsocial's sender's account is deleted: its company alone, no sender under it. */
+export const UnknownSender: Story = {
+	args: { invitations: [{ ...XSOCIAL, invitedBy: null, inviter: null }, XHIRE] },
+};
+
 /** Joining Xsocial: its Join spins, the rest wait. */
 export const Joining: Story = { args: { invitations: [XSOCIAL, XHIRE], joining: XSOCIAL.id } };
 
