@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { track } from "@/analytics/client";
 import { AuthCard, AuthLink } from "@/components/auth/card";
 import { Button } from "@/components/common/button";
+import { Skeleton } from "@/components/common/skeleton";
 import { ToastAction } from "@/components/common/toaster";
 
 /** The failure toast's id, so Try again replaces it rather than stacking another. */
@@ -106,6 +107,29 @@ export function ConnectAppCard({
 				</Button>
 			</div>
 		</AuthCard>
+	);
+}
+
+/**
+ * The consent card while the app's document is read, in its shape: the title and the account, the
+ * card with its line and its button, and Cancel under it. `label` says it to screen readers.
+ */
+export function ConnectAppSkeleton({ label }: { label: string }) {
+	return (
+		<div className="flex w-full max-w-[360px] flex-col items-center gap-4">
+			<span className="sr-only" role="status">
+				{label}
+			</span>
+			<div className="flex flex-col items-center gap-1">
+				<Skeleton className="h-8 w-44" />
+				<Skeleton className="h-4 w-32" />
+			</div>
+			<div className="flex w-full flex-col gap-3 rounded-[10px] bg-card p-4 shadow-card">
+				<Skeleton className="h-4 w-full" />
+				<Skeleton className="h-7 w-full rounded-pill" />
+			</div>
+			<Skeleton className="h-4 w-12" />
+		</div>
 	);
 }
 
