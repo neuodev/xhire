@@ -68,13 +68,18 @@ export type AuthorizationCheck =
 	| { status: "refused"; redirect: string }
 	| { status: "valid"; request: AuthorizationRequest };
 
-/** Checks the page's query, as Next hands it, for us at `origin`. */
+/**
+ * Checks the page's query, as Next hands it, for us at `origin`, reading the app's document when
+ * `allowFetch` lets it (fetchClient).
+ */
 export async function checkAuthorization({
 	query,
 	origin,
+	allowFetch,
 }: {
 	query: unknown;
 	origin: string;
+	allowFetch(): Promise<boolean>;
 }): Promise<AuthorizationCheck> {
 	/**
 	 * The app, and the address to send the user back to, which its document must list; until both
@@ -82,7 +87,7 @@ export async function checkAuthorization({
 	 */
 	const app = AppQuerySchema.safeParse(query);
 	if (!app.success) return { status: "unknown-app" };
-	const client = await fetchClient(app.data.client_id);
+	const client = await fetchClient({ id: app.data.client_id, origin, allowFetch });
 	if (client === null || !isListedRedirect({ client, redirectUri: app.data.redirect_uri }))
 		return { status: "unknown-app" };
 

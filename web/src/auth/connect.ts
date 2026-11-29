@@ -3,6 +3,7 @@
 import { type OAuthClientId, OAuthClientIdSchema } from "@xhire/common";
 import { models } from "@xhire/db/worker";
 
+import { withinDocumentLimit } from "@/auth/limit";
 import { auth, protect } from "@/auth/session";
 import { buildCallbackUrl, checkAuthorization } from "@/oauth/authorize";
 import { appOrigin } from "@/server/links";
@@ -20,7 +21,7 @@ import { appOrigin } from "@/server/links";
 export async function connectApp(query: unknown): Promise<string> {
 	const [signedIn, check] = await Promise.all([
 		auth(),
-		checkAuthorization({ query, origin: appOrigin() }),
+		checkAuthorization({ query, origin: appOrigin(), allowFetch: withinDocumentLimit }),
 	]);
 	if (signedIn === null) throw new Error("Signed out before connecting the app");
 	if (check.status !== "valid")
