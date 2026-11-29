@@ -4,8 +4,8 @@
  * A list's filters, as Linear's: the filter button beside the list's other controls lists each
  * filter by its icon and name, its values a submenu away, each with its mark and a checkbox shown
  * while it is highlighted or chosen, under a search only for a long list of them (governorates);
- * each filter set shows as a chip in its
- * own row under the toolbar, opening its values, removed by its ×, with + to add another. A change
+ * each filter set shows as a chip in its own row under the toolbar, opening its values, removed by
+ * its ×, with + to add another. A change
  * applies at once. What can be filtered comes from the list using them (FilterProps): a job's
  * applicants (applicants/filters.tsx), a candidate's applications (applications/filters.tsx).
  *
@@ -141,6 +141,16 @@ function toggled(filter: Filter, value: string): string[] {
 	return filter.choices
 		.map((choice) => choice.value)
 		.filter((each) => (each === value) !== filter.chosen.includes(each));
+}
+
+/**
+ * The values `chosen` in a search, kept in the filter's order, as a toggle keeps them, so one
+ * choice gives one address whichever was clicked first:
+ *   choices [Cairo, Giza, Aswan], Giza clicked then Cairo → [Cairo, Giza]
+ */
+function inFilterOrder(filter: Filter, chosen: readonly FilterChoice[]): string[] {
+	const values = chosen.map((choice) => choice.value);
+	return filter.choices.map((choice) => choice.value).filter((value) => values.includes(value));
 }
 
 /** The filter button in the toolbar. */
@@ -327,14 +337,10 @@ function SearchedChoices({ filter, onChange, track }: FieldProps) {
 			inline
 			open
 			multiple
+			autoHighlight
 			items={filter.choices}
 			value={chosenIn(filter)}
-			onValueChange={(chosen: FilterChoice[]) =>
-				onChange(
-					filter.id,
-					chosen.map((choice) => choice.value),
-				)
-			}
+			onValueChange={(chosen: FilterChoice[]) => onChange(filter.id, inFilterOrder(filter, chosen))}
 			itemToStringLabel={(choice: FilterChoice) => choice.label}
 			isItemEqualToValue={(item: FilterChoice, chosen: FilterChoice) => item.value === chosen.value}
 		>
