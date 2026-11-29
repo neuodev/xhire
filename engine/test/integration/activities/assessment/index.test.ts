@@ -192,7 +192,7 @@ function inActivity(applicationId: ApplicationId): Promise<void> {
 }
 
 describe("archiveRepository", () => {
-	it("keeps the submitted repository's bundle, and its HEAD beside it for recruiters", async () => {
+	it("keeps the submitted repository's bundle, leaving its HEAD to archiveHead", async () => {
 		const applicationId = await submittedApplication();
 		vi.mocked(bundle).mockResolvedValueOnce(
 			await bundled([{ message: "feat: limit", files: { "README.md": "# Limiter" } }]),
@@ -202,7 +202,7 @@ describe("archiveRepository", () => {
 
 		expect(bundle).toHaveBeenCalledWith(REPOSITORY_URL, expect.any(AbortSignal));
 		expect(bytes(storage.applications.assessment.bundle(applicationId))).not.toBeNull();
-		expect(bytes(storage.applications.assessment.head(applicationId))).not.toBeNull();
+		expect(bytes(storage.applications.assessment.head(applicationId))).toBeNull();
 	});
 
 	it("keeps nothing of an empty repository", async () => {

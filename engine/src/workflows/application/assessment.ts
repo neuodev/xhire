@@ -16,6 +16,7 @@ import type { Submission } from "@/assessment/submission";
 import { conventionalCommits } from "@/github/measures";
 import { VERSION as SCORE_VERSION, scoreAssessment } from "@/scoring/assessment";
 import {
+	archiveHead,
 	archiveIssuesAndPulls,
 	archiveRepository,
 	assignAssessment,
@@ -76,21 +77,34 @@ export async function holdAssessmentCharge(state: ApplicationState): Promise<voi
 }
 
 /**
- * The pulling phase: emails the candidate their receipt, then pulls the submitted repository into our archive, and its issues and pull requests, side by side, waiting out GitHub's rate limit (github.ts,
- * `withinLimits`). An archive that fails for good, such as of a repository gone private, is logged and
- * the run goes on.
+ * The pulling phase: emails the candidate their receipt, then pulls the submitted repository into our
+ * archive with its HEAD packed for recruiters (archiveCode), and its issues and pull requests, side by
+ * side, waiting out GitHub's rate limit (github.ts, `withinLimits`). An archive that fails for good,
+ * such as of a repository gone private, is logged and the run goes on.
  */
 export async function pullAssessment(state: ApplicationState): Promise<void> {
 	const { applicationId } = state;
 	await emailCandidate(state, { template: "assessment-submission" });
 	const archived = await Promise.allSettled([
-		archiveRepository(applicationId),
+		archiveCode(applicationId),
 		withinLimits(() => archiveIssuesAndPulls(applicationId)),
 	]);
 	for (const result of archived)
 		if (result.status === "rejected")
 			log.warn("Could not archive the repository", { applicationId, error: result.reason });
 	state.record("assessment-pulled", {});
+}
+
+/**
+ * Archives the submitted repository as a bundle, then packs its HEAD out of that bundle, each its own
+ * activity, so a retry of one never repeats the other's write. An archive holding no repository (an
+ * empty one) has no HEAD to pack, which is logged: recruiters then see it missing, and the technical
+ * interview, which packs it again, invites no one to it.
+ */
+async function archiveCode(applicationId: ApplicationId): Promise<void> {
+	await archiveRepository(applicationId);
+	const packed = await archiveHead(applicationId);
+	if (!packed) log.warn("The archive holds no repository to pack the HEAD of", { applicationId });
 }
 
 /**

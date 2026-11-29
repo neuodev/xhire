@@ -3369,11 +3369,14 @@ describe("the assessment", () => {
 			await nextReminder(handle);
 		});
 
-		// The receipt goes first, then the archive, and the charge is held only once the job releases it.
+		// The receipt goes first, then the archive, its HEAD packed once the bundle is kept, and the
+		// charge is held only once the job releases it.
 		const receipt = calls.lastIndexOf("sendAssessmentEmail");
 		const archiving = calls.slice(receipt + 1, receipt + 3);
 		expect(archiving.toSorted()).toEqual(["archiveIssuesAndPulls", "archiveRepository"]);
-		expect(calls.lastIndexOf("archiveRepository")).toBeLessThan(calls.lastIndexOf("holdCharge"));
+		expect(calls.indexOf("archiveRepository")).toBeLessThan(calls.indexOf("archiveHead"));
+		expect(calls.filter((name) => name === "archiveHead")).toHaveLength(1);
+		expect(calls.lastIndexOf("archiveHead")).toBeLessThan(calls.lastIndexOf("holdCharge"));
 
 		expect(assessment.emails).toEqual([
 			{ template: "assessment-invitation" },
@@ -3387,6 +3390,19 @@ describe("the assessment", () => {
 				status: "pending",
 			}),
 		]);
+	});
+
+	it("goes on to hold the stage when the archive holds no repository to pack the HEAD of", async () => {
+		const stubbed = stub({ archiveHead: async () => false });
+		const { activities, calls, charges } = stubbed;
+
+		await run(activities, APPLIED, async (handle) => {
+			await submit(handle, stubbed);
+			expect((await handle.describe()).status.name).toBe("RUNNING");
+		});
+
+		expect(calls.filter((name) => name === "archiveHead")).toHaveLength(1);
+		expect(heldFor(charges, "assessment")).toHaveLength(1);
 	});
 
 	it("goes on when an email cannot be sent, reminding all the same", async () => {
@@ -3536,6 +3552,8 @@ describe("the assessment", () => {
 		});
 
 		expect(calls).not.toContain("judgeSubmission");
+		// No bundle kept, so no HEAD to pack out of it.
+		expect(calls).not.toContain("archiveHead");
 		expect(assessment.evaluations.map(({ report }) => report)).toEqual([
 			{ skipped: "unreadable", rubric: [], summary: null, answers: {}, prompt: null },
 		]);
@@ -3652,7 +3670,8 @@ describe("the technical interview", () => {
 			expect(await idle(handle)).toBe(true);
 		});
 
-		expect(calls.filter((name) => name === "archiveHead")).toHaveLength(1);
+		// Packed once with the submission's archive, then once as the technical interview is prepared.
+		expect(calls.filter((name) => name === "archiveHead")).toHaveLength(2);
 		expect(findSavedTechnical(stubbed).kind).toBe("technical");
 	});
 
