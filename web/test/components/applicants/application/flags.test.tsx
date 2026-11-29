@@ -1,7 +1,7 @@
 import { renderInEnglish } from "@test/intl";
+import type { Flag } from "@xhire/db/schemas";
 import { describe, expect, it } from "vitest";
 
-import type { Flag } from "@/applications/overview";
 import {
 	FlagGroup,
 	FlagText,

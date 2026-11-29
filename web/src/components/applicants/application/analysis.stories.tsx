@@ -1,10 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { asApplicationId } from "@xhire/common";
-import type { CvReport, GithubReport, LinkedinReport } from "@xhire/db/schemas";
+import type { CvReport, Findings, Flag, GithubReport, LinkedinReport } from "@xhire/db/schemas";
 import { times } from "remeda";
 
-import type { Findings } from "@/applications/analysis";
-import type { Flag } from "@/applications/overview";
 import type { AnalysisView } from "@/components/applicants/application/address";
 import {
 	ApplicationAnalysis,

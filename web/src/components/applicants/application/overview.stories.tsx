@@ -1,13 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { asApplicationId, asJobId } from "@xhire/common";
-import type { StageStates } from "@xhire/db/schemas";
+import type { Flag, Overview, StageStates, StageSummaries, Step } from "@xhire/db/schemas";
 
-import type { Flag, Overview, Step } from "@/applications/overview";
 import type { ApplicationIds } from "@/components/applicants/application/address";
 import {
 	ApplicationOverview,
 	ApplicationOverviewSkeleton,
-	type StageSummaries,
 } from "@/components/applicants/application/overview";
 import { Document } from "@/components/common/document";
 
