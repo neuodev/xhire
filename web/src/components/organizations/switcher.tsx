@@ -232,7 +232,7 @@ function InvitationDot({
 	if (!show) return null;
 	return (
 		<span
-			className="absolute start-4.5 top-1 size-[7px] rounded-full bg-ink ring-2 ring-app"
+			className="absolute start-4.5 top-1 size-1.75 rounded-full bg-ink ring-2 ring-app"
 			aria-hidden
 		/>
 	);
