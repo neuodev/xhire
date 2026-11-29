@@ -1,113 +1,128 @@
-import { ApplicationIdSchema, type InterviewKind, JobIdSchema, route } from "@xhire/common";
-import { models } from "@xhire/db/worker";
-import { cookies } from "next/headers";
-import { notFound } from "next/navigation";
+import { type InterviewKind, type OrgId, route } from "@xhire/common";
+import type { Job, StageStates, ViewedApplicant } from "@xhire/db/schemas";
 import { getTranslations } from "next-intl/server";
-import { z } from "zod";
+import { Suspense } from "react";
 
-import { requireRecruiter } from "@/auth/recruiter";
-import { ADDRESSES, type Address, addressKey } from "@/components/applicants/application/address";
+import {
+	type Address,
+	type AnalysisView,
+	type ApplicationIds,
+	type AssessmentView,
+	addressKey,
+	readAddress,
+} from "@/components/applicants/application/address";
 import { ApplicationAnalysis } from "@/components/applicants/application/analysis";
 import { ApplicationAssessment } from "@/components/applicants/application/assessment";
-import { OpenPanel } from "@/components/applicants/application/open";
+import { OpenPart } from "@/components/applicants/application/open";
 import { ApplicationOverview } from "@/components/applicants/application/overview";
-import { ApplicationPager } from "@/components/applicants/application/pager";
 import { ApplicationPanel } from "@/components/applicants/application/panel";
 import { ApplicationScreening } from "@/components/applicants/application/screening";
-import { ApplicationTabs } from "@/components/applicants/application/tabs";
+import { ApplicationPartSkeleton } from "@/components/applicants/application/skeleton";
 import { ApplicationTechnical } from "@/components/applicants/application/technical";
-import { DISPLAY_COOKIE, readDisplay, stageOrderOf } from "@/components/applicants/display";
 import { displayName } from "@/components/applicants/person";
 import { ApplicantProperties, ApplicantTitle } from "@/components/applicants/profile";
-import { parseListFilters } from "@/components/applicants/query";
 import { Document } from "@/components/common/document";
 import type { SearchParams } from "@/components/common/query";
-import { AdvanceCommand } from "@/components/dev/advance";
-import { AssessmentCommand, RewindAssessmentCommand } from "@/components/dev/assessment";
-import { Inspector } from "@/components/dev/inspector";
-import { SideCommand } from "@/components/dev/side";
-import {
-	MoveToTechnicalInterviewCommand,
-	RewindPreTechnicalPlanCommand,
-} from "@/components/dev/technical";
-import { jobTitle } from "@/components/jobs/overview";
-import { Navbar } from "@/components/navbar";
 import { loadFindings } from "@/server/analysis";
+import { readApplicant, readPerson } from "@/server/applicant";
 import { loadAssessmentRecord } from "@/server/assessments/report";
 import { loadCall, loadTechnical } from "@/server/interview";
 import { loadOverview } from "@/server/overview";
-import { readPeople } from "@/server/people";
-
-/** The page's address: the job's id, then the application's. */
-const ParamsSchema = z.strictObject({ id: JobIdSchema, applicationId: ApplicationIdSchema });
+import { requireParams } from "@/server/params";
 
 /**
- * One application to one of the organization's jobs: its tabs and under them every part of it, all
- * read before the page is sent (its loading.tsx shows meanwhile), so the browser moves between them
- * without asking the server for anything (application/open.tsx). The overview is laid out as
- * Linear lays out an issue: the applicant's photo and name, each stage on a timeline with its
- * summary, and every flag as the document, and beside it a rail of what they told us, the CV they sent among their links
- * (under the document on a narrow screen). The breadcrumb leads back to each level above, and the
- * pager on to the applicants around them, in the list's order and filters (the display's cookie and
- * the query's filters, never its tab). An application to another job is not found. In development,
- * the command palette (⌘K) inspects the application, moves it on to the assessment and
- * rewinds it there (dev/assessment.tsx), and switches to the candidate's account on it.
+ * One application to one of the organization's jobs, on the tab ?tab= asks for and its view
+ * ?view= (address.ts), under the navbar and tabs of its layout. Only the open part's data is read,
+ * in a boundary keyed by its address, so each part is a new boundary that shows its skeleton at
+ * once, which loading.tsx does not do when only the query changes. Nothing is awaited here but the
+ * address, for that skeleton to arrive before any of the data. The overview is laid out as Linear
+ * lays out an issue: the applicant's photo and name, each stage on a timeline with its summary, and
+ * every flag as the document, and beside it a rail of what they told us, the CV they sent among
+ * their links (under the document on a narrow screen).
  */
-export default async function ApplicantPage({
+export default async function ApplicationPage({
 	params,
 	searchParams,
 }: {
 	params: Promise<{ id: string; applicationId: string }>;
 	searchParams: Promise<SearchParams>;
 }) {
-	const { orgId } = await requireRecruiter();
-	const ids = ParamsSchema.safeParse(await params);
-	if (!ids.success) notFound();
-	const { id, applicationId } = ids.data;
+	const ids = await requireParams("rApplicant", params);
+	const address = readAddress(await searchParams);
+	const key = addressKey(address);
+	return (
+		<OpenPart key={key}>
+			<Suspense key={key} fallback={<ApplicationPartSkeleton address={address} />}>
+				<Part ids={ids} address={address} />
+			</Suspense>
+		</OpenPart>
+	);
+}
 
-	const [job, applicant, places] = await Promise.all([
-		models.jobs.readOrgJob(orgId, id),
-		models.applications.viewForOrg({ orgId, jobId: id, id: applicationId }),
-		models.applications.placesForJob(orgId, id),
+/** What every part reads the application by: the organization, its job, and the applicant. */
+type Scope = { orgId: OrgId; job: Job; applicant: ViewedApplicant; ids: ApplicationIds };
+
+/**
+ * The part the address asks for (ApplicationPanel): only its own data is read, each part reading
+ * it itself once it is the one shown.
+ */
+async function Part({ ids, address }: { ids: ApplicationIds; address: Address }) {
+	const { orgId, job, applicant } = await readApplicant(ids.id, ids.applicationId);
+	const scope: Scope = { orgId, job, applicant, ids };
+	return (
+		<ApplicationPanel
+			address={address}
+			states={applicant.states}
+			overview={<OverviewPart scope={scope} />}
+			analysis={(view) => <AnalysisPart scope={scope} view={view} />}
+			screening={(state) => <ScreeningPart scope={scope} state={state} />}
+			assessment={(view, state) => <AssessmentPart scope={scope} view={view} state={state} />}
+			technical={(state) => <TechnicalPart scope={scope} state={state} />}
+		/>
+	);
+}
+
+/** The CV they sent, opened in place. */
+function cvOf(scope: Scope) {
+	return { src: route("rApplicantCv", scope.ids), name: scope.applicant.cvName };
+}
+
+/** Where the viewers download the submitted repository. */
+function headOf(scope: Scope): string {
+	return route("rApplicantHead", scope.ids);
+}
+
+/** Where the player reads an interview's final video. */
+function videoOf(scope: Scope, kind: InterviewKind): string {
+	return route("rApplicantVideo", { ...scope.ids, kind });
+}
+
+/** What the assessment's record reads it by: the organization, the application and its job's. */
+function recordScope(scope: Scope) {
+	return {
+		orgId: scope.orgId,
+		applicationId: scope.ids.applicationId,
+		assessmentId: scope.job.assessmentId,
+	};
+}
+
+/**
+ * The overview: who applied, as the rail tells it, and each stage on a timeline with its summary,
+ * as each stage's tab shows it, so every stage's record is read.
+ */
+async function OverviewPart({ scope }: { scope: Scope }) {
+	const applicationId = scope.ids.applicationId;
+	const [person, overview, findings, screening, record, technical, t] = await Promise.all([
+		readPerson(scope.applicant.userId),
+		loadOverview(recordScope(scope)),
+		loadFindings(applicationId),
+		loadCall(applicationId, "screening"),
+		loadAssessmentRecord(recordScope(scope)),
+		loadTechnical(applicationId),
+		getTranslations(),
 	]);
-	if (job === null || applicant === null) notFound();
 
-	/** The list it was opened from: its filters, in the URL, as it reads them, and its display. */
-	const filters = parseListFilters(await searchParams, places);
-	const display = readDisplay((await cookies()).get(DISPLAY_COOKIE)?.value);
-
-	/** Everything the tabs show, and the list's order for the pager, read together. */
-	const scope = { orgId, applicationId, assessmentId: job.assessmentId };
-	const [people, overview, findings, screening, record, technical, neighbours, t] =
-		await Promise.all([
-			readPeople([applicant.userId]),
-			loadOverview(scope),
-			loadFindings(applicationId),
-			loadCall(applicationId, "screening"),
-			loadAssessmentRecord(scope),
-			loadTechnical(applicationId),
-			models.applications.neighboursForJob({
-				orgId,
-				jobId: id,
-				id: applicationId,
-				filters,
-				sort: display.sort,
-				stages: stageOrderOf(display),
-			}),
-			getTranslations(),
-		]);
-
-	/** Who applied, from Clerk; null for a deleted account. */
-	const person = people.get(applicant.userId) ?? null;
-	const name = displayName(person, t("applicants.unnamed"));
-
-	/** The CV they sent, opened in place. */
-	const cv = { src: route("rApplicantCv", { id: job.id, applicationId }), name: applicant.cvName };
-
-	/** Where the viewers download the submitted repository. */
-	const head = route("rApplicantHead", { id: job.id, applicationId });
-
-	/** Each stage's summary, as its tab shows it, for the overview. */
+	/** Each stage's summary, as its tab shows it; null for a stage with none yet. */
 	const summaries = {
 		analysis: {
 			cv: findings.cv.summary,
@@ -119,87 +134,87 @@ export default async function ApplicantPage({
 		technical: technical === null ? null : technical.summary,
 	};
 
-	/** Where the player reads an interview's final video. */
-	const videoOf = (kind: InterviewKind) =>
-		route("rApplicantVideo", { id: job.id, applicationId, kind });
-
-	/** A part of the application. */
-	const panelOf = (address: Address) => (
-		<ApplicationPanel
-			address={address}
-			states={applicant.states}
-			overview={
-				<Document
-					properties={<ApplicantProperties applicant={applicant} person={person} cv={cv} />}
-				>
-					<ApplicantTitle person={person} name={name} />
-					<ApplicationOverview
-						ids={{ id: job.id, applicationId }}
-						overview={overview}
-						states={applicant.states}
-						summaries={summaries}
-					/>
-				</Document>
+	return (
+		<Document
+			properties={
+				<ApplicantProperties applicant={scope.applicant} person={person} cv={cvOf(scope)} />
 			}
-			analysis={(view) => (
-				<ApplicationAnalysis
-					view={view}
-					findings={findings}
-					reading={applicant.states.analysis === "reading"}
-					links={applicant}
-					cv={cv}
-					asks={job.seniority}
-				/>
-			)}
-			screening={(state) => (
-				<ApplicationScreening state={state} record={screening} video={videoOf("screening")} />
-			)}
-			assessment={(view, state) => (
-				<ApplicationAssessment view={view} state={state} record={record} head={head} />
-			)}
-			technical={(state) => (
-				<ApplicationTechnical
-					state={state}
-					record={technical}
-					video={videoOf("technical")}
-					ids={{ id: job.id, applicationId }}
-					head={head}
-					submitted={record !== null && record.submission.submittedAt !== null}
-				/>
-			)}
+		>
+			<ApplicantTitle person={person} name={displayName(person, t("applicants.unnamed"))} />
+			<ApplicationOverview
+				ids={scope.ids}
+				overview={overview}
+				states={scope.applicant.states}
+				summaries={summaries}
+			/>
+		</Document>
+	);
+}
+
+/** What candidate analysis found, at one of its views. */
+async function AnalysisPart({ scope, view }: { scope: Scope; view: AnalysisView }) {
+	const findings = await loadFindings(scope.ids.applicationId);
+	return (
+		<ApplicationAnalysis
+			view={view}
+			findings={findings}
+			reading={scope.applicant.states.analysis === "reading"}
+			links={scope.applicant}
+			cv={cvOf(scope)}
+			asks={scope.job.seniority}
 		/>
 	);
+}
 
+/** The screening interview, once the applicant is in it. */
+async function ScreeningPart({
+	scope,
+	state,
+}: {
+	scope: Scope;
+	state: NonNullable<StageStates["screening"]>;
+}) {
+	const record = await loadCall(scope.ids.applicationId, "screening");
+	return <ApplicationScreening state={state} record={record} video={videoOf(scope, "screening")} />;
+}
+
+/** The assessment, at one of its views, once the applicant is in it. */
+async function AssessmentPart({
+	scope,
+	view,
+	state,
+}: {
+	scope: Scope;
+	view: AssessmentView;
+	state: NonNullable<StageStates["assessment"]>;
+}) {
+	const record = await loadAssessmentRecord(recordScope(scope));
+	return <ApplicationAssessment view={view} state={state} record={record} head={headOf(scope)} />;
+}
+
+/**
+ * The technical interview, once the applicant is in it, and whether they submitted the
+ * assessment, whose repository it reads.
+ */
+async function TechnicalPart({
+	scope,
+	state,
+}: {
+	scope: Scope;
+	state: NonNullable<StageStates["technical"]>;
+}) {
+	const [technical, record] = await Promise.all([
+		loadTechnical(scope.ids.applicationId),
+		loadAssessmentRecord(recordScope(scope)),
+	]);
 	return (
-		<>
-			<Navbar
-				crumbs={[
-					{ label: t("sidebar.jobs"), href: route("rJobs") },
-					{
-						label: jobTitle(job.role, t("dashboard.untitled")),
-						href: route("rJob", { id: job.id }),
-					},
-					{ label: t("applicants.tabs.applicants"), href: route("rApplicants", { id: job.id }) },
-					{ label: name },
-				]}
-			>
-				<ApplicationPager jobId={job.id} neighbours={neighbours} />
-			</Navbar>
-			<ApplicationTabs jobId={job.id} applicationId={applicationId} states={applicant.states} />
-			<OpenPanel
-				panels={Object.fromEntries(
-					ADDRESSES.map((address) => [addressKey(address), panelOf(address)]),
-				)}
-			/>
-			<Inspector target={{ side: "recruiter", jobId: job.id, applicationId }} />
-			<SideCommand target={{ side: "recruiter", jobId: job.id, applicationId }} />
-			<AdvanceCommand target={{ side: "recruiter", jobId: job.id, applicationId }} />
-			<AssessmentCommand target={{ side: "recruiter", jobId: job.id, applicationId }} />
-			<RewindAssessmentCommand target={{ side: "recruiter", jobId: job.id, applicationId }} />
-			<MoveToTechnicalInterviewCommand
-				target={{ side: "recruiter", jobId: job.id, applicationId }}
-			/>
-			<RewindPreTechnicalPlanCommand target={{ side: "recruiter", jobId: job.id, applicationId }} />
-		</>
+		<ApplicationTechnical
+			state={state}
+			record={technical}
+			video={videoOf(scope, "technical")}
+			ids={scope.ids}
+			head={headOf(scope)}
+			submitted={record !== null && record.submission.submittedAt !== null}
+		/>
 	);
 }

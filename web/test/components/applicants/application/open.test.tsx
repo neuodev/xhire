@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
 import { renderInEnglish } from "@test/intl";
-import type { ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AddressLink, OpenPanel } from "@/components/applicants/application/open";
+import { AddressLink, OpenPart, useAddress } from "@/components/applicants/application/open";
 
 /** The address's query in each test. */
 const search = vi.hoisted(() => ({ query: "" }));
@@ -13,80 +12,59 @@ vi.mock("next/navigation", () => ({
 	useSearchParams: () => new URLSearchParams(search.query),
 }));
 
-/** Next's link, which needs its router to call `onNavigate`, called on any click here. */
-vi.mock("next/link", () => ({
-	default: ({
-		href,
-		onNavigate,
-		prefetch: _prefetch,
-		...link
-	}: ComponentProps<"a"> & { prefetch: boolean; onNavigate(event: Event): void }) => (
-		<a
-			{...link}
-			href={href}
-			onClick={(event) => {
-				event.preventDefault();
-				onNavigate(new Event("navigate"));
-			}}
-		/>
-	),
-}));
-
-/** A panel per part, named so a test can tell which shows. */
-const PANELS = {
-	"overview/null": "overview panel",
-	"assessment/code": "code panel",
-	"assessment/instructions": "instructions panel",
-};
-
 beforeEach(() => {
 	search.query = "";
 });
 
-describe("OpenPanel", () => {
-	it("shows the overview with nothing in the address", () => {
-		expect(renderInEnglish(<OpenPanel panels={PANELS} />)).toContain("overview panel");
-	});
+/** The address's part, as text, so a test reads what useAddress gives. */
+function Shown() {
+	const address = useAddress();
+	return `${address.tab}/${address.view}`;
+}
 
-	it("shows only the part the address names", () => {
+describe("useAddress", () => {
+	it("reads the part the query names", () => {
 		search.query = "tab=assessment&view=instructions";
-		const html = renderInEnglish(<OpenPanel panels={PANELS} />);
-		expect(html).toContain("instructions panel");
-		expect(html).not.toContain("code panel");
+		expect(renderInEnglish(<Shown />)).toBe("assessment/instructions");
 	});
 
-	it("returns the page's scroller to the top when another part opens", async () => {
+	it("opens on the overview with nothing in the query", () => {
+		expect(renderInEnglish(<Shown />)).toBe("overview/null");
+	});
+});
+
+describe("AddressLink", () => {
+	it("is a plain link to the part, so the server reads it, and a new tab can open it", () => {
+		const html = renderInEnglish(<AddressLink href="/r/a?tab=analysis">Analysis</AddressLink>);
+		expect(html).toContain('href="/r/a?tab=analysis"');
+	});
+
+	it("keeps the filters of the list it was opened from, not the part open", () => {
+		search.query = "tab=screening&state=todo";
+		const html = renderInEnglish(<AddressLink href="/r/a?tab=analysis">Analysis</AddressLink>);
+		expect(html).toContain('href="/r/a?tab=analysis&amp;state=todo"');
+	});
+});
+
+describe("OpenPart", () => {
+	it("shows its part, in no box of its own", () => {
+		const html = renderInEnglish(<OpenPart>code panel</OpenPart>);
+		expect(html).toContain('class="contents"');
+		expect(html).toContain("code panel");
+	});
+
+	it("returns the page's scroller to the top each time another part opens", async () => {
 		const scroller = document.createElement("main");
 		const scrollTo = vi.fn();
 		scroller.scrollTo = scrollTo;
 		const root = createRoot(scroller);
 
-		root.render(<OpenPanel panels={PANELS} />);
+		root.render(<OpenPart key="overview/null">overview panel</OpenPart>);
 		await vi.waitFor(() => expect(scrollTo).toHaveBeenCalledTimes(1));
+		expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
 
-		search.query = "tab=assessment&view=code";
-		root.render(<OpenPanel panels={{ ...PANELS }} />);
+		root.render(<OpenPart key="assessment/code">code panel</OpenPart>);
 		await vi.waitFor(() => expect(scrollTo).toHaveBeenCalledTimes(2));
-		root.unmount();
-	});
-});
-
-describe("AddressLink", () => {
-	it("is a real link, so a new tab can open it", () => {
-		expect(renderInEnglish(<AddressLink href="/r/a?tab=analysis">Analysis</AddressLink>)).toContain(
-			'href="/r/a?tab=analysis"',
-		);
-	});
-
-	it("changes the address in place", async () => {
-		const host = document.createElement("div");
-		const root = createRoot(host);
-		root.render(<AddressLink href="/r/a?tab=analysis">Analysis</AddressLink>);
-		await vi.waitFor(() => expect(host.querySelector("a")).not.toBeNull());
-
-		host.querySelector("a")?.click();
-
-		expect(window.location.pathname + window.location.search).toBe("/r/a?tab=analysis");
 		root.unmount();
 	});
 });

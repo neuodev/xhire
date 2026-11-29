@@ -104,6 +104,7 @@ export default defineConfig({
 				"src/components/applicants/application/panel.tsx",
 				"src/components/applicants/application/player.tsx",
 				"src/components/applicants/application/screening.tsx",
+				"src/components/applicants/application/skeleton.tsx",
 				"src/components/applicants/application/solutions.tsx",
 				"src/components/applicants/application/submission.tsx",
 				"src/components/applicants/application/technical.tsx",
