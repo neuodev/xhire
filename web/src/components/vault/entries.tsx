@@ -33,7 +33,7 @@ import { KIND_ICONS } from "@/components/vault/kinds";
 import { nameOf } from "@/components/vault/people";
 import { RemoveEntry } from "@/components/vault/remove";
 import { type Reveal, RevealButton, useReveal } from "@/components/vault/reveal";
-import type { People } from "@/vault/read";
+import type { PersonByUser } from "@/vault/read";
 
 /**
  * An environment's settings in /admin/vault, as a Linear list across the page: chips for the
@@ -57,7 +57,7 @@ export function EntryList({
 	entries: VaultEntry[];
 	/** Every declared workspace, to pick from when editing one. */
 	workspaces: VaultWorkspace[];
-	people: People;
+	people: PersonByUser;
 }) {
 	const t = useTranslations("admin.vault");
 	const router = useRouter();
@@ -178,7 +178,7 @@ function Rows({
 	entries: VaultEntry[];
 	shown: VaultEntry[];
 	workspaces: VaultWorkspace[];
-	people: People;
+	people: PersonByUser;
 }) {
 	const t = useTranslations("admin.vault");
 	if (entries.length === 0) return <ListNone text={t("empty")} />;
@@ -211,7 +211,7 @@ function EntryRow({
 }: {
 	entry: VaultEntry;
 	workspaces: VaultWorkspace[];
-	people: People;
+	people: PersonByUser;
 }) {
 	const reveal = useReveal(entry);
 	return (
@@ -347,7 +347,7 @@ function Mono({ text }: { text: string }) {
 }
 
 /** Who changed it last, as their avatar; who and how long ago on hover. */
-function Changed({ entry, people }: { entry: VaultEntry; people: People }) {
+function Changed({ entry, people }: { entry: VaultEntry; people: PersonByUser }) {
 	const t = useTranslations("admin.vault");
 	const format = useFormatter();
 	const now = useNow();

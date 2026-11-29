@@ -3,7 +3,7 @@ import { KeyRound } from "lucide-react";
 
 import { Avatar } from "@/components/applicants/avatar";
 import { Tooltip } from "@/components/common/tooltip";
-import type { People } from "@/vault/read";
+import type { PersonByUser } from "@/vault/read";
 
 /** How wide a row's avatar is, in pixels: 24, as xsocial's owners are. */
 const AVATAR_PX = 24;
@@ -20,7 +20,7 @@ export function By({
 	label,
 }: {
 	/** Everyone the list's rows name, by their user id. */
-	people: People;
+	people: PersonByUser;
 	/** Who acted. */
 	userId: UserId;
 	/** Who did what, and when: "Changed by Ahmed Ghait 4 days ago". */

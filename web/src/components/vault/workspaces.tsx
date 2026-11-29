@@ -3,7 +3,7 @@ import { useTranslations } from "next-intl";
 
 import { ListNone, ListRows, ListSummary } from "@/components/common/list";
 import { WorkspaceRow } from "@/components/vault/workspace";
-import type { People } from "@/vault/read";
+import type { PersonByUser } from "@/vault/read";
 
 /**
  * The workspaces our admins declared, the same in every environment, in /admin/vault/workspaces,
@@ -20,7 +20,7 @@ export function WorkspaceList({
 	people,
 }: {
 	workspaces: VaultWorkspace[];
-	people: People;
+	people: PersonByUser;
 }) {
 	return (
 		<section className="flex flex-col">
@@ -41,7 +41,7 @@ export function WorkspacesSummary({ workspaces }: { workspaces: VaultWorkspace[]
 }
 
 /** One row per workspace; that there are none yet. */
-function Rows({ workspaces, people }: { workspaces: VaultWorkspace[]; people: People }) {
+function Rows({ workspaces, people }: { workspaces: VaultWorkspace[]; people: PersonByUser }) {
 	const t = useTranslations("admin.vault");
 	if (workspaces.length === 0) return <ListNone text={t("workspaces.empty")} />;
 	return (
