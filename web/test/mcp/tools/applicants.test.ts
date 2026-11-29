@@ -199,7 +199,7 @@ describe("list-applicants", () => {
 
 		expect(idsOf(found)).toEqual([first.id]);
 		expect(found.total).toBe(1);
-		expect(clerk.users.getUserList).toHaveBeenCalledWith({ query: "Galal", limit: 500 });
+		expect(clerk.users.getUserList).toHaveBeenCalledWith({ query: "Galal", limit: 500, offset: 0 });
 
 		clerkKnows([]);
 		const nobody = await list(call, { jobId, query: "Omar" });

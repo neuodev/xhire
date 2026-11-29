@@ -13,8 +13,8 @@ import { config } from "@/config";
 /** Ids per request: they go in the URL, so 100 keeps it short, as web's readPeople. */
 const CLERK_LIMIT = 100;
 
-/** The most accounts a name search finds: Clerk's limit for one request, as web's searchPeople. */
-const SEARCH_LIMIT = 500;
+/** The accounts a name search reads per request: Clerk's limit for one, as web's searchPeople. */
+const SEARCH_PAGE = 500;
 
 /** How long Clerk may take to answer, in ms. */
 const TIMEOUT_MS = 10_000;
@@ -57,16 +57,32 @@ export async function readPeople(userIds: readonly UserId[]): Promise<Map<UserId
 }
 
 /**
- * The accounts whose name or email holds `query`, as Clerk searches them, the first SEARCH_LIMIT
- * only: names live in Clerk, so a search of applicants by name starts here, as web's
- * searchPeople does.
+ * Every account whose name or email holds `query`, as Clerk searches them: names live in Clerk, so
+ * a search of applicants by name starts here, as web's searchPeople does. Clerk answers a page at
+ * a time, so it is read to the end, or a common name's applicants past the first page would go
+ * unfound:
  *
  *   searchPeople("galal") → ["user_1", "user_7"];  no account matches → []
+ *   "Mohamed", 1,200 accounts → 3 requests, of 500, 500 and 200 → 1,200 ids
  */
 export async function searchPeople(query: string): Promise<UserId[]> {
-	const search = new URLSearchParams({ query, limit: String(SEARCH_LIMIT) });
+	return await searchFrom(query, 0);
+}
+
+/**
+ * The accounts matching `query` from the `offset`-th on (0, 500, 1,000…), a page of SEARCH_PAGE
+ * at a time; a page short of full is the last: 200 of 500 → no more to read.
+ */
+async function searchFrom(query: string, offset: number): Promise<UserId[]> {
+	const search = new URLSearchParams({
+		query,
+		limit: String(SEARCH_PAGE),
+		offset: String(offset),
+	});
 	const found = z.array(FoundSchema).parse(await get(`users?${search}`));
-	return found.map((user) => user.id);
+	const ids = found.map((user) => user.id);
+	if (found.length < SEARCH_PAGE) return ids;
+	return [...ids, ...(await searchFrom(query, offset + SEARCH_PAGE))];
 }
 
 /**

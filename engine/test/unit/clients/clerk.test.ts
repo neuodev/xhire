@@ -74,15 +74,36 @@ describe("readPeople", () => {
 });
 
 describe("searchPeople", () => {
-	it("finds the accounts whose name or email holds the text, the first 500", async () => {
+	it("finds the accounts whose name or email holds the text, in one request when they fit", async () => {
 		const fetch = vi
 			.spyOn(globalThis, "fetch")
 			.mockResolvedValue(Response.json([{ id: GALAL, first_name: "Galal" }, { id: OMAR }]));
 
 		expect(await searchPeople("Galal Ahmed")).toEqual([GALAL, OMAR]);
+		expect(fetch).toHaveBeenCalledOnce();
 		const [url, init] = fetch.mock.calls.at(0) ?? [];
-		expect(String(url)).toBe("https://api.clerk.com/v1/users?query=Galal+Ahmed&limit=500");
+		expect(String(url)).toBe("https://api.clerk.com/v1/users?query=Galal+Ahmed&limit=500&offset=0");
 		expect(init).toMatchObject({ headers: { authorization: "Bearer sk_test" } });
+	});
+
+	it("reads page after page until one is short of full, so no match past the first 500 is lost", async () => {
+		/** `count` accounts from the `from`-th on, each its own id. */
+		const accounts = (count: number, from: number) =>
+			Array.from({ length: count }, (_, index) => ({
+				id: UserIdSchema.parse(`user_${from + index}`),
+			}));
+		const fetch = vi
+			.spyOn(globalThis, "fetch")
+			.mockResolvedValueOnce(Response.json(accounts(500, 0)))
+			.mockResolvedValueOnce(Response.json(accounts(200, 500)));
+
+		const found = await searchPeople("Mohamed");
+
+		expect(found).toHaveLength(700);
+		expect(found.at(-1)).toBe(UserIdSchema.parse("user_699"));
+		expect(
+			fetch.mock.calls.map(([url]) => new URL(String(url)).searchParams.get("offset")),
+		).toEqual(["0", "500"]);
 	});
 
 	it("finds no one when no account matches", async () => {
