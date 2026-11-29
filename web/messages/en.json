@@ -1478,6 +1478,8 @@
 		},
 		"sessions": {
 			"title": "Sessions",
+			"device": "{browser} on {system}",
+			"unknown": "Unknown device",
 			"current": "This browser",
 			"used": "Last used {when}",
 			"signOut": "Sign out",

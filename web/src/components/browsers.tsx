@@ -8,6 +8,12 @@ import { useLocale, useNow, useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 
+import {
+	BROWSER_NAME_BY_BROWSER,
+	describeDevice,
+	SYSTEM_NAME_BY_SYSTEM,
+	type System,
+} from "@/auth/device";
 import { Button } from "@/components/common/button";
 import { ToastAction } from "@/components/common/toaster";
 import { Tooltip } from "@/components/common/tooltip";
@@ -83,8 +89,9 @@ function Browser({
 	const when = useDaysAgo(session.lastSeenAt);
 	/** Under it, "This browser" on this one, when it was last used on another. */
 	const hint = current ? t("current") : t("used", { when });
+	const label = useDeviceName(session.device);
 	return (
-		<SettingRow label={session.device} hint={hint}>
+		<SettingRow label={label} hint={hint}>
 			<SignOut label={t("signOut")} track="sign-out-session" signOut={signOut} />
 		</SettingRow>
 	);
@@ -184,4 +191,26 @@ function useDaysAgo(at: number): string {
 	/** In the page's language with Western digits, "yesterday" for −1 day (numeric: auto). */
 	const format = new Intl.RelativeTimeFormat(`${locale}-u-nu-latn`, { numeric: "auto" });
 	return format.format(-days, "day");
+}
+
+/**
+ * The browser and system the session's user agent names (auth/device.ts), in the page's
+ * language; either alone when only it is known, and an unknown device when neither is:
+ *   Chrome's agent on a Mac → "Chrome on macOS";  only Linux known → "Linux";  curl → "Unknown device"
+ */
+function useDeviceName(agent: string | null): string {
+	const t = useTranslations("settings.sessions");
+	const device = describeDevice(agent);
+	if (device.browser === null) return nameSystem(device.system, t("unknown"));
+	if (device.system === null) return BROWSER_NAME_BY_BROWSER[device.browser];
+	return t("device", {
+		browser: BROWSER_NAME_BY_BROWSER[device.browser],
+		system: SYSTEM_NAME_BY_SYSTEM[device.system],
+	});
+}
+
+/** The system's name, or `unknown` when the agent names none: "macos" → "macOS". */
+function nameSystem(system: System | null, unknown: string): string {
+	if (system === null) return unknown;
+	return SYSTEM_NAME_BY_SYSTEM[system];
 }

@@ -30,7 +30,7 @@ const RESET_LIFETIME_MS = CODE_LIFETIME_MS;
  * The signed-in browsers (sessions), each opened by its token, the session cookie's value. Only
  * the token's hash is kept, so a session is found from its cookie and never read back as one.
  *
- *   const token = await sessions.start({ userId, orgId: null, device: "Chrome on macOS" })
+ *   const token = await sessions.start({ userId, orgId: null, device: "Mozilla/5.0 (…) Chrome/131.0" })
  *                                    → "xs_Lr7Wq0aP…"
  *   await sessions.read(token)      → { session: { id: "9b1e…", orgId: null, … }, user: { id, type } }
  *   await sessions.read("xs_nope")  → null

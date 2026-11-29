@@ -1478,6 +1478,8 @@
 		},
 		"sessions": {
 			"title": "الجلسات",
+			"device": "{browser} على {system}",
+			"unknown": "جهاز غير معروف",
 			"current": "هذا المتصفح",
 			"used": "آخر استخدام {when}",
 			"signOut": "تسجيل الخروج",

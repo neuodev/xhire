@@ -60,6 +60,15 @@ describe("Sessions.start", () => {
 });
 
 describe("Sessions.read", () => {
+	it("keeps the user agent as the browser sent it, and none when it sent none", async () => {
+		const agent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/131.0.0.0";
+		const sent = await sessions.start({ userId: await newUser(), orgId: null, device: agent });
+		const unsent = await sessions.start({ userId: await newUser(), orgId: null, device: null });
+
+		expect((await sessions.read(sent))?.session.device).toBe(agent);
+		expect((await sessions.read(unsent))?.session.device).toBeNull();
+	});
+
 	it("reads the session its token opens, with its user and their place in its company, without the hash", async () => {
 		const userId = await newUser({ firstName: "Galal" });
 		const orgId = await newOrganization(userId);

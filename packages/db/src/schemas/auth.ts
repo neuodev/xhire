@@ -151,8 +151,12 @@ export const SessionSchema = z.strictObject({
 	userId: UserIdSchema,
 	/** The organization they work in; null for a candidate, or a recruiter with none yet. */
 	orgId: OrgIdSchema.nullable(),
-	/** The browser and system: "Chrome on macOS". */
-	device: z.string(),
+	/**
+	 * The user agent the browser signed in with, as it sent it, which the page reads its browser
+	 * and system from (web's auth/device.ts): "Mozilla/5.0 (Macintosh; …) Chrome/131.0 …"; null when
+	 * it sent none, or for a session from before 0079_session_agents.sql.
+	 */
+	device: z.string().nullable(),
 	/** When it signed in, in ms since the epoch. */
 	createdAt: z.number().int(),
 	/** When it was last used, to the day: it is noted at most once a day. */
