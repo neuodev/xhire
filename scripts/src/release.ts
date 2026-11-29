@@ -32,8 +32,8 @@
  *      answer (release/health.ts).
  *
  * It stops at the first step that fails, saying why; what earlier steps deployed stays deployed.
- * Wrangler deploys as this machine's login (`wrangler login`), and Docker must be running when an
- * image is to be built.
+ * Wrangler deploys as this machine's login (`wrangler login`), but for web, whose release signs in
+ * with the vault's CLOUDFLARE_API_TOKEN; Docker must be running when an image is to be built.
  */
 
 import { ROOT } from "@/lib/root";

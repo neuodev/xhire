@@ -131,17 +131,19 @@ the engine alone: [engine/README.md](engine/README.md).
 
 ## Releasing web
 
-A push to `main` releases nothing. The whole release, web with the engine, the agents and the
-containers Worker, is `pnpm scripts release`, from this machine; `pnpm web release` releases web
-alone, with production's settings from the vault and no env file's. The deploy workflow
-(`.github/workflows/deploy.yml`) does the same as `pnpm web release`, with the GitHub production
-environment's `VAULT_TOKEN` secret, a token pulling Production alone, only when run by hand. The root `.env`'s `VAULT_TOKEN` must pull Production: make one with Local and Production
-picked, and put it there in place of a Local-only one.
+Every push to `main` releases web alone (`.github/workflows/deploy.yml`, also run by hand), as
+`pnpm web release` does: production's settings and wrangler's `CLOUDFLARE_API_TOKEN` from the
+vault and no env file's, with the GitHub production environment's only secret, `VAULT_TOKEN` (a
+token pulling Production alone). The engine, the agents and the containers Worker go out
+only with the whole release, `pnpm scripts release`, from this machine: release there first a
+change web needs from them. The root `.env`'s `VAULT_TOKEN` must pull Production: make one with
+Local and Production picked, and put it there in place of a Local-only one.
 
-The settings it takes, and whether each is a secret or a variable, are `SETTINGS` in
-[web/scripts/deploy.ts](web/scripts/deploy.ts): each must be in the vault's Production settings,
-for web or for every workspace, of that kind, or the release stops before sending anything. The
-Worker ends up with exactly those; `VAULT_KEY` is the only secret it keeps of its own.
+The settings it takes, and whether each is a secret or a variable, are `KIND_BY_SETTING` in
+[web/scripts/deploy.ts](web/scripts/deploy.ts), and `CLOUDFLARE_API_TOKEN` a secret: each must be
+in the vault's Production settings, for web or for every workspace, of that kind, or the release
+stops before sending anything. The Worker ends up with exactly `KIND_BY_SETTING`'s, never the
+token; `VAULT_KEY` is the only secret it keeps of its own.
 
 ## Troubleshooting
 

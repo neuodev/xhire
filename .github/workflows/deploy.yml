@@ -1,9 +1,11 @@
 name: Deploy
 
-# By hand only (Actions → Deploy → Run workflow): a push to main deploys nothing. It releases web
-# alone, so web would run ahead of the engine, the agents and the containers Worker, which only
-# `pnpm scripts release` deploys; that is the release, from this machine.
+# Every push to main, or by hand (Actions → Deploy → Run workflow). It releases web alone: the
+# engine, the agents and the containers Worker go out only with `pnpm scripts release`, from this
+# machine, so a change web needs from them is released there first.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 # One deploy at a time, and never cancel one halfway through its migrations.
@@ -15,17 +17,15 @@ jobs:
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # vars.* and secrets.* resolve from this GitHub environment. It holds only what reaches
-    # Cloudflare and our vault: web's own settings are production's in the vault (/admin/vault),
-    # which the release pulls.
+    # secrets.* resolve from this GitHub environment, which holds only VAULT_TOKEN: everything else,
+    # web's settings and wrangler's CLOUDFLARE_API_TOKEN, is production's in the vault
+    # (/admin/vault), which the release pulls. The account is web/wrangler.jsonc's.
     environment:
       name: production
       url: https://xhire.net
     permissions:
       contents: read
     env:
-      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       # A vault token pulling Production alone, made in /admin/vault/tokens for this workflow.
       VAULT_TOKEN: ${{ secrets.VAULT_TOKEN }}
     steps:
