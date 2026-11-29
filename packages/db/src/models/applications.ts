@@ -44,13 +44,13 @@ import {
 	ApplicationSchema,
 	type ApplicationView,
 	ApplicationViewSchema,
+	BOUNDS_BY_EXPERIENCE,
+	BOUNDS_BY_SALARY,
 	type Bounds,
-	EXPERIENCE_BOUNDS,
 	type ListedApplication,
 	ListedApplicationSchema,
 	type ReservedAdvance,
 	ReservedAdvanceSchema,
-	SALARY_BOUNDS,
 	type Salary,
 	SalarySchema,
 } from "@/schemas/applications";
@@ -64,7 +64,7 @@ import {
 	type ApplicantState,
 	type ApplicantStatus,
 	type ListedApplicant,
-	STATE_STATUSES,
+	STATUS_BY_STATE,
 } from "@/schemas/progress";
 
 /**
@@ -303,11 +303,13 @@ function matching(filters: ApplicantFilters, now: number) {
 			}),
 			ifChosen(filters.experience, (ranges) =>
 				eb.or(
-					ranges.map((range) => within(eb, "candidates.experienceYears", EXPERIENCE_BOUNDS[range])),
+					ranges.map((range) =>
+						within(eb, "candidates.experienceYears", BOUNDS_BY_EXPERIENCE[range]),
+					),
 				),
 			),
 			ifChosen(filters.salary, (ranges) =>
-				eb.or(ranges.map((range) => within(eb, "applications.salaryMin", SALARY_BOUNDS[range]))),
+				eb.or(ranges.map((range) => within(eb, "applications.salaryMin", BOUNDS_BY_SALARY[range]))),
 			),
 		];
 		return eb.and(conditions.filter((condition) => condition !== null));
@@ -316,7 +318,7 @@ function matching(filters: ApplicantFilters, now: number) {
 
 /** The states these statuses hold: ["todo"] → ["invited", "assigned"]. */
 function statesIn(statuses: readonly ApplicantStatus[]): ApplicantState[] {
-	return APPLICANT_STATES.filter((state) => statuses.includes(STATE_STATUSES[state]));
+	return APPLICANT_STATES.filter((state) => statuses.includes(STATUS_BY_STATE[state]));
 }
 
 /** `condition` on the values chosen in a filter; null, no condition, while none is. */

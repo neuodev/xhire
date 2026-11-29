@@ -28,7 +28,7 @@ export type ApplicationFilters = z.infer<typeof ApplicationFiltersSchema>;
 export const NO_APPLICATION_FILTERS: ApplicationFilters = { stages: [], statuses: [] };
 
 /** The query parameter of each filter. */
-const PARAMS = {
+const PARAM_BY_FILTER = {
 	stages: "stage",
 	statuses: "state",
 } as const satisfies Record<keyof ApplicationFilters, string>;
@@ -39,16 +39,16 @@ const PARAMS = {
  */
 export function parseFilters(params: SearchParams): ApplicationFilters {
 	return {
-		stages: known(params[PARAMS.stages], STAGES),
-		statuses: known(params[PARAMS.statuses], APPLICATION_STATUSES),
+		stages: known(params[PARAM_BY_FILTER.stages], STAGES),
+		statuses: known(params[PARAM_BY_FILTER.statuses], APPLICATION_STATUSES),
 	};
 }
 
 /** The query holding these filters, for route()'s `query`: none give {} and the bare path. */
 export function toQuery(filters: ApplicationFilters): Record<string, string> {
 	return queryOf({
-		[PARAMS.stages]: filters.stages,
-		[PARAMS.statuses]: filters.statuses,
+		[PARAM_BY_FILTER.stages]: filters.stages,
+		[PARAM_BY_FILTER.statuses]: filters.statuses,
 	});
 }
 

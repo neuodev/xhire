@@ -15,7 +15,7 @@ import { idsOf, known, queryOf, type SearchParams } from "@/components/common/qu
  */
 
 /** The query parameter of each filter. */
-const PARAMS = {
+const PARAM_BY_FILTER = {
 	stages: "stage",
 	statuses: "state",
 	places: "place",
@@ -30,21 +30,21 @@ const PARAMS = {
  */
 export function parseFilters(params: SearchParams): ApplicantFilters {
 	return {
-		stages: known(params[PARAMS.stages], STAGES),
-		statuses: known(params[PARAMS.statuses], APPLICANT_STATUSES),
-		places: idsOf(params[PARAMS.places], isLocationId),
-		experience: known(params[PARAMS.experience], EXPERIENCE_RANGES),
-		salary: known(params[PARAMS.salary], SALARY_RANGES),
+		stages: known(params[PARAM_BY_FILTER.stages], STAGES),
+		statuses: known(params[PARAM_BY_FILTER.statuses], APPLICANT_STATUSES),
+		places: idsOf(params[PARAM_BY_FILTER.places], isLocationId),
+		experience: known(params[PARAM_BY_FILTER.experience], EXPERIENCE_RANGES),
+		salary: known(params[PARAM_BY_FILTER.salary], SALARY_RANGES),
 	};
 }
 
 /** The query holding these filters, for route()'s `query`: none give {} and the bare path. */
 export function toQuery(filters: ApplicantFilters): Record<string, string> {
 	return queryOf({
-		[PARAMS.stages]: filters.stages,
-		[PARAMS.statuses]: filters.statuses,
-		[PARAMS.places]: filters.places,
-		[PARAMS.experience]: filters.experience,
-		[PARAMS.salary]: filters.salary,
+		[PARAM_BY_FILTER.stages]: filters.stages,
+		[PARAM_BY_FILTER.statuses]: filters.statuses,
+		[PARAM_BY_FILTER.places]: filters.places,
+		[PARAM_BY_FILTER.experience]: filters.experience,
+		[PARAM_BY_FILTER.salary]: filters.salary,
 	});
 }

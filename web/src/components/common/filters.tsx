@@ -169,7 +169,7 @@ type Edge = "start" | "end";
  * Where a menu's filters open their values, away from its button's edge, where there is room: from
  * (≡) toward the start, from + toward the end.
  */
-const AWAY = { end: "inline-start", start: "inline-end" } as const;
+const SIDE_BY_EDGE = { end: "inline-start", start: "inline-end" } as const;
 
 /**
  * A round icon button, named `label` in its tooltip, opening every filter, lined up with the
@@ -221,7 +221,7 @@ function FieldMenu({ edge, ...props }: FieldProps & { edge: Edge }) {
 				{props.filter.name}
 			</Menu.SubmenuTrigger>
 			<Menu.Portal>
-				<Menu.Positioner side={AWAY[edge]} sideOffset={4} className="z-50">
+				<Menu.Positioner side={SIDE_BY_EDGE[edge]} sideOffset={4} className="z-50">
 					<Choices {...props} />
 				</Menu.Positioner>
 			</Menu.Portal>
