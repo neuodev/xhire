@@ -65,5 +65,5 @@ A migration is never edited once applied anywhere; change the schema with a new 
   which only `asUserId()` and its siblings produce from a string. That keeps validation in one
   place and stops a user ID from being passed where an organization ID belongs. The SQL columns
   are plain `TEXT`.
-- **Users** live in `users` (`0070_auth.sql`); companies in `organizations`, with their
-  `members` and `invitations` (`0071_organizations.sql`).
+- **Users** live in `users` (`0072_auth.sql`); companies in `organizations`, with their
+  `members` and `invitations` (`0073_organizations.sql`).

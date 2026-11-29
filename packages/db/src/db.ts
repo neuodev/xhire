@@ -1005,7 +1005,7 @@ export type Tables = {
 		/** When they joined, in milliseconds. */
 		createdAt: number;
 	};
-	/** Everyone who signs in: candidates, recruiters and our staff (0070_auth.sql). */
+	/** Everyone who signs in: candidates, recruiters and our staff (0072_auth.sql). */
 	users: {
 		/** A UUID. */
 		id: string;
@@ -1030,7 +1030,7 @@ export type Tables = {
 		/** When they signed up, in milliseconds. */
 		createdAt: number;
 	};
-	/** One row per signed-in browser (0070_auth.sql). */
+	/** One row per signed-in browser (0072_auth.sql). */
 	sessions: {
 		/** A UUID. */
 		id: string;
@@ -1049,7 +1049,7 @@ export type Tables = {
 		/** When it stops working, in milliseconds. */
 		expiresAt: number;
 	};
-	/** The browsers a login code confirmed, per user (0070_auth.sql). */
+	/** The browsers a login code confirmed, per user (0072_auth.sql). */
 	devices: {
 		/** The user (users). */
 		userId: string;
@@ -1058,7 +1058,7 @@ export type Tables = {
 		/** When it was confirmed, in milliseconds. */
 		createdAt: number;
 	};
-	/** The one-time codes we email, until used (0070_auth.sql). */
+	/** The one-time codes we email, until used (0072_auth.sql). */
 	emailCodes: {
 		/** A UUID. */
 		id: string;
@@ -1075,7 +1075,7 @@ export type Tables = {
 		/** When it was sent, in milliseconds. */
 		createdAt: number;
 	};
-	/** Who a provider signed in with no account yet, while they pick its type (0072_oauth_signups.sql). */
+	/** Who a provider signed in with no account yet, while they pick its type (0074_oauth_signups.sql). */
 	oauthSignups: {
 		/** The cookie's SHA-256, in hex: all that is kept of it. */
 		tokenHash: string;
@@ -1096,7 +1096,7 @@ export type Tables = {
 		/** When it was kept, in milliseconds. */
 		createdAt: number;
 	};
-	/** The companies that hire, each its recruiters' workspace (0071_organizations.sql). */
+	/** The companies that hire, each its recruiters' workspace (0073_organizations.sql). */
 	organizations: {
 		/** A UUID. */
 		id: string;
@@ -1111,7 +1111,7 @@ export type Tables = {
 		/** When it was set up, in milliseconds. */
 		createdAt: number;
 	};
-	/** Who works in each company (0071_organizations.sql). */
+	/** Who works in each company (0073_organizations.sql). */
 	members: {
 		/** The company (organizations). */
 		orgId: string;
@@ -1122,7 +1122,7 @@ export type Tables = {
 		/** When they joined, in milliseconds. */
 		createdAt: number;
 	};
-	/** The emailed invitations to join a company, until answered or cancelled (0071_organizations.sql). */
+	/** The emailed invitations to join a company, until answered or cancelled (0073_organizations.sql). */
 	invitations: {
 		/** A UUID. */
 		id: string;
