@@ -2,7 +2,7 @@ import { SAMPLES } from "@test/samples";
 import { LOCALES } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
-import { fill, MESSAGES } from "@/messages";
+import { fill, format, MESSAGES } from "@/messages";
 import { renderEmail } from "@/render";
 
 describe("company-invitation", () => {
@@ -18,7 +18,7 @@ describe("company-invitation", () => {
 			expect(rendered.text).toContain(fill(copy.subject, email));
 			expect(rendered.html).toContain(`href="${email.link}"`);
 			expect(rendered.text).toContain(fill(copy.action, email));
-			expect(rendered.text).toContain(fill(copy.note, { days: "7", email: email.email }));
+			expect(rendered.text).toContain(format(locale, copy.note, { days: 7, email: email.email }));
 		},
 	);
 });

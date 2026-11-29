@@ -7,11 +7,11 @@ import { Button } from "@/components/button";
 import { Heading } from "@/components/heading";
 import { Layout } from "@/components/layout";
 import { Paragraph } from "@/components/paragraph";
-import { fill, MESSAGES } from "@/messages";
+import { fill, format, MESSAGES } from "@/messages";
 import type { Template } from "@/templates";
 
-/** How long the invitation works, as the email states it: "7" days. */
-const DAYS = String(INVITATION_LIFETIME_MS / msOf("1d"));
+/** How long the invitation works, in days, as the email states it: 604,800,000 ms / 86,400,000 = 7. */
+const DAYS = INVITATION_LIFETIME_MS / msOf("1d");
 
 /** Props of {@link CompanyInvitation}. */
 export type CompanyInvitationProps = {
@@ -40,7 +40,7 @@ export default function CompanyInvitation({
 	return (
 		<Layout locale={locale} preview={subject}>
 			<Heading locale={locale}>{subject}</Heading>
-			<Paragraph>{fill(copy.note, { days: DAYS, email })}</Paragraph>
+			<Paragraph>{format(locale, copy.note, { days: DAYS, email })}</Paragraph>
 			<Button href={link}>{fill(copy.action, { company })}</Button>
 		</Layout>
 	);

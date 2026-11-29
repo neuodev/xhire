@@ -1517,7 +1517,7 @@
 				"title": "Invite member",
 				"send": "Send invite",
 				"already": "Already a member of {company}.",
-				"full": "{max} invitations are pending. Cancel one first.",
+				"full": "{count, plural, one {One invitation is} other {{shown} invitations are}} pending. Cancel one first.",
 				"sendFailed": "We couldn't send the invitation.",
 				"sent": "Invitation sent to {email}.",
 				"invited": "Invited",
@@ -2408,7 +2408,7 @@
 			"retry": "Try again",
 			"hint": "A JPG or PNG image, up to 10 MB. It saves right away.",
 			"errors": {
-				"type": "Your photo must be a JPG or PNG image.",
+				"type": "Your photo isn't a JPG or PNG. Choose one that is.",
 				"size": "Your photo is larger than 10 MB. Choose a smaller one.",
 				"failed": "We couldn't save your photo.",
 				"removeFailed": "We couldn't remove your photo."
@@ -2763,7 +2763,7 @@
 		"retry": "Try again"
 	},
 	"switcher": {
-		"label": "Switch company{count, plural, =0 {} one {, 1 invitation} other {, # invitations}}",
+		"label": "Switch company{count, plural, =0 {} one {, 1 invitation} other {, {shown} invitations}}",
 		"companies": "Companies",
 		"invitations": "Invitations",
 		"newCompany": "New company",
@@ -2773,6 +2773,7 @@
 	"account": {
 		"label": "Account",
 		"signOut": "Sign out",
+		"signingOut": "Signing out…",
 		"failed": "We couldn't sign you out.",
 		"retry": "Try again"
 	}
