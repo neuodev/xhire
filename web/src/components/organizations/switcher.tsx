@@ -36,15 +36,21 @@ export type SwitcherProps = {
 	switchOrganization(id: string): Promise<void>;
 	acceptInvitation: AcceptInvitation;
 	declineInvitation(id: string): Promise<void>;
+	/**
+	 * Whether the menu ends with New company: on the platform, unless told; not on the waitlist
+	 * (join/header.tsx), where a company of their own would wait too, and its page leads back there.
+	 */
+	newCompany?: boolean;
 	/** Whether the menu is open as it first draws, for a story's still; closed in the app. */
 	defaultOpen?: boolean;
 };
 
 /**
- * The sidebar's head, as Linear's workspace button: the company icon and the current company's
- * name, as wide as they are, and a chevron opening its menu. Its icon lines up with the links'
- * under it (8px in). The menu lists the recruiter's companies, the current one checked, then the
- * invitations waiting, then New company under a divider. Picking another shows its name at once,
+ * The sidebar's head, as Linear's workspace button, and the waitlist's (join/header.tsx), the way
+ * back to a company let in: the company icon and the current company's name, as wide as they
+ * are, and a chevron opening its menu. Its icon lines up with the links' under it (8px in). The
+ * menu lists the recruiter's companies, the current one checked, then the invitations waiting,
+ * then New company under a divider, but on the waitlist. Picking another shows its name at once,
  * moves this browser into it and opens its jobs; a failure puts the name back and says so in a
  * toast that tries again. While invitations wait, a dot marks the icon. A name reads in its own
  * direction, so a Latin one is cut at its end on an Arabic page too, and sits beside its icon
@@ -70,6 +76,7 @@ export function OrganizationSwitcher({
 	switchOrganization,
 	acceptInvitation,
 	declineInvitation,
+	newCompany = true,
 	defaultOpen = false,
 }: SwitcherProps) {
 	const t = useTranslations("switcher");
@@ -146,10 +153,7 @@ export function OrganizationSwitcher({
 							onAccept={accepting.accept}
 							onDecline={declining.decline}
 						/>
-						<Menu.Separator className="border-hairline border-t" />
-						<div className={menuList}>
-							<NewCompany label={t("newCompany")} />
-						</div>
+						<NewCompany show={newCompany} label={t("newCompany")} />
 					</Menu.Popup>
 				</Menu.Positioner>
 			</Menu.Portal>
@@ -311,15 +315,24 @@ function Company({ company }: { company: Membership }) {
 	);
 }
 
-/** New company, last: a plus where the companies' icons sit, opening its page. */
-function NewCompany({ label }: { label: string }) {
+/**
+ * New company, last, under a divider: a plus where the companies' icons sit, opening its page;
+ * nothing where the menu offers none (`newCompany`).
+ */
+function NewCompany({ show, label }: { show: boolean; label: string }) {
+	if (!show) return null;
 	return (
-		<Menu.LinkItem
-			render={<Link href={route("rNewCompany")} data-track="new-company" />}
-			className={menuItem({ columns: "icon" })}
-		>
-			<Plus className="size-3.5 text-tertiary" aria-hidden />
-			<span>{label}</span>
-		</Menu.LinkItem>
+		<>
+			<Menu.Separator className="border-hairline border-t" />
+			<div className={menuList}>
+				<Menu.LinkItem
+					render={<Link href={route("rNewCompany")} data-track="new-company" />}
+					className={menuItem({ columns: "icon" })}
+				>
+					<Plus className="size-3.5 text-tertiary" aria-hidden />
+					<span>{label}</span>
+				</Menu.LinkItem>
+			</div>
+		</>
 	);
 }

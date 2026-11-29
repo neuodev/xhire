@@ -20,21 +20,33 @@ const FAILED_TOAST_ID = "sign-out-failed";
 /** The photo's size, in px: a 20px avatar in a 28px sidebar row. */
 const PHOTO_PX = 20;
 
+/**
+ * Where the menu opens by where the account sits: above it at the sidebar's foot, its start lined
+ * up with the account's; below it at a page's head (the waitlist's, join/header.tsx), where the
+ * account sits at the end, so the menu's end lines up with it and stays on the screen.
+ */
+const POSITION_BY_PLACE = {
+	foot: { side: "top", align: "start" },
+	head: { side: "bottom", align: "end" },
+} as const;
+
 /** AccountMenu's props, which the layout passes, so stories can stand in for the action. */
 export type AccountProps = {
 	/** Who is signed in: their name (or email while they have none), email and photo. */
 	person: Person;
 	/** Ends this browser's session (auth/actions.ts). */
 	signOut(): Promise<void>;
+	/** Where it sits: the sidebar's foot, unless told (POSITION_BY_PLACE). */
+	place?: keyof typeof POSITION_BY_PLACE;
 	/** Whether the menu is open as it first draws, for a story's still; closed in the app. */
 	defaultOpen?: boolean;
 };
 
 /**
  * The account at the sidebar's foot, as Linear's is: a sidebar link's size and
- * states, the user's photo then their name. It opens a menu above it: who is signed in, then Sign
- * out, which waits with a spinner and then opens sign-in. A failure keeps the session and says so
- * in a toast that tries again.
+ * states, the user's photo then their name. It opens a menu above it (below it at a page's head):
+ * who is signed in, then Sign out, which waits with a spinner and then opens sign-in. A failure
+ * keeps the session and says so in a toast that tries again.
  *
  *   ┌──────────────────────────┐
  *   │ galal@xhire.net          │
@@ -43,7 +55,12 @@ export type AccountProps = {
  *   └──────────────────────────┘
  *   ◉ Galal Qassas
  */
-export function AccountMenu({ person, signOut, defaultOpen = false }: AccountProps) {
+export function AccountMenu({
+	person,
+	signOut,
+	place = "foot",
+	defaultOpen = false,
+}: AccountProps) {
 	const t = useTranslations("account");
 	const [busy, setBusy] = useState(false);
 
@@ -77,7 +94,7 @@ export function AccountMenu({ person, signOut, defaultOpen = false }: AccountPro
 				</span>
 			</Menu.Trigger>
 			<Menu.Portal>
-				<Menu.Positioner side="top" align="start" sideOffset={4} className="z-50">
+				<Menu.Positioner {...POSITION_BY_PLACE[place]} sideOffset={4} className="z-50">
 					<Menu.Popup className={fittedPopup}>
 						<Email email={person.email} />
 						<div className={menuList}>

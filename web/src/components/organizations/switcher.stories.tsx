@@ -104,6 +104,16 @@ export const Invited: Story = { args: { invitations: [INVITATION] } };
  */
 export const OpenInvited: Story = { args: { invitations: [INVITATION], defaultOpen: true } };
 
+/** Open on the waitlist, in two companies: no New company, as its company would wait too. */
+export const OpenOnWaitlist: Story = {
+	args: {
+		companies: [XHIRE, { ...XSOCIAL, earlyAccess: false }],
+		current: { ...XSOCIAL, earlyAccess: false },
+		newCompany: false,
+		defaultOpen: true,
+	},
+};
+
 /** Open, an invitation from a deleted account waiting: its company alone, no sender under it. */
 export const OpenInvitedByUnknown: Story = {
 	args: { invitations: [{ ...INVITATION, invitedBy: null, inviter: null }], defaultOpen: true },
