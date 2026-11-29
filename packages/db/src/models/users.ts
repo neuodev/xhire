@@ -11,7 +11,6 @@ import {
 	type User,
 	type UserName,
 	UserSchema,
-	type UserType,
 } from "@/schemas/auth";
 
 /** The most ids one query of byIds binds: D1 takes at most 100 parameters a query. */
@@ -83,17 +82,6 @@ export class Users {
 		const row = registered?.rows.at(0);
 		if (row === undefined) return null;
 		return UserSchema.pick({ id: true, email: true }).parse(row);
-	}
-
-	/** Marks the user's email verified, as its code was entered, and gives their type. */
-	async verifyEmail(id: UserId): Promise<UserType> {
-		const row = await db
-			.updateTable("users")
-			.set({ emailVerifiedAt: Date.now() })
-			.where("id", "=", id)
-			.returning("type")
-			.executeTakeFirstOrThrow();
-		return UserSchema.shape.type.parse(row.type);
 	}
 
 	/**
