@@ -128,7 +128,7 @@ const GALAL: UserName = { firstName: "Galal", lastName: null };
 
 /**
  * A candidate's account, as sign-up makes one, with an email of its own and this name: its id.
- *   newCandidate({ firstName: "Sara", lastName: "Ahmed" }) → "3f9a…", Sara Ahmed, 3f9a…@xhire.net
+ *   newCandidate({ firstName: "Omar", lastName: "Ahmed" }) → "3f9a…", Omar Ahmed, 3f9a…@xhire.net
  */
 async function newCandidate(name: UserName): Promise<UserId> {
 	const registered = await models.users.register({
