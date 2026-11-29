@@ -30,12 +30,7 @@ import {
 	ApplicationRunStateSchema,
 	ApplicationState,
 } from "@/workflows/application/state";
-import {
-	summarizeAnalysis,
-	summarizeAssessment,
-	summarizeScreening,
-	summarizeTechnical,
-} from "@/workflows/application/summary";
+import { startAnalysisSummaries } from "@/workflows/application/summary";
 import { evaluateTechnical, inviteToTechnical } from "@/workflows/application/technical";
 import { renderInterviewVideo } from "@/workflows/application/video";
 
@@ -50,15 +45,18 @@ import { renderInterviewVideo } from "@/workflows/application/video";
  * - The main loop works out the phase from the state (phase.ts) and runs that phase's work,
  *   or sleeps until an accepted event moves it to another phase. Candidate
  *   analysis comes first; its results go to D1, and it is paid for from the
- *   organisation's credit, waiting until there is enough (billing.ts), then each source's summary is
- *   written for the recruiter (summary.ts). The candidate then waits for
+ *   organisation's credit, waiting until there is enough (billing.ts). The candidate then waits for
  *   the job to advance them, when they are invited to the screening interview while the budget
  *   allows: its plan written, its charge held until the probe finds it over (interview.ts, probe.ts),
- *   when it is evaluated and the charge resolved, its summary written (summary.ts), then its final
- *   video built from its recordings (video.ts). Moved on, an assigned assessment invites the candidate and reminds them until they submit,
- *   when its charge is held and their repository archived, then evaluated and its summary written, or
- *   go dormant (assessment.ts, summary.ts). Once it is evaluated, moving them on holds the technical interview's charge,
+ *   when it is evaluated and the charge resolved, then its final video built from its recordings
+ *   (video.ts). Moved on, an assigned assessment invites the candidate and reminds them until they
+ *   submit, when its charge is held and their repository archived, then evaluated, or go dormant
+ *   (assessment.ts). Once it is evaluated, moving them on holds the technical interview's charge,
  *   packs their repository's HEAD, writes its plan and invites them (technical.ts).
+ * - The moment a stage's results are recorded (analysis paid for, an interview or the assessment
+ *   evaluated), its summaries for the recruiter are started, each in a workflow of its own that the run
+ *   goes on without (summary.ts): a summary answered in a batch takes up to a day, which the candidate
+ *   never waits on.
  * - Each change of where it stands is saved to D1 (`saveStanding`), which its job's applicants list reads.
  * - Each idle phase it comes to rest in, it tells its job (job.ts) before it sleeps, once D1 says so.
  *   Most work passes in seconds, so resting is where a candidate stands: evaluated, abandoned, or
@@ -191,12 +189,11 @@ const WORK: {
 		Work
 	>;
 } = {
-	analysis: { reading: analyzeAndCharge, summarizing: summarizeAnalysis },
+	analysis: { reading: analyzeAndCharge },
 	screening: {
 		inviting: inviteToScreening,
 		probing: probeInterview,
 		evaluating: evaluateScreening,
-		summarizing: summarizeScreening,
 		rendering: renderInterviewVideo,
 		cancelling: cancelInterviewCharge,
 	},
@@ -207,13 +204,11 @@ const WORK: {
 		holding: holdAssessmentCharge,
 		pulling: pullAssessment,
 		evaluating: evaluateAssessment,
-		summarizing: summarizeAssessment,
 	},
 	technical: {
 		inviting: inviteToTechnical,
 		probing: probeInterview,
 		evaluating: evaluateTechnical,
-		summarizing: summarizeTechnical,
 		rendering: renderInterviewVideo,
 		cancelling: cancelInterviewCharge,
 	},
@@ -238,9 +233,10 @@ async function reportPhase(state: ApplicationState, phase: ApplicationIdlePhase)
 }
 
 /**
- * The analysis phase: analyzes the candidate, paid for as candidate analysis, and records it, flagged
- * when their score raised a flag, which leaves them at a phase with no gate (job/selection.ts). The
- * job's reads filling up since it was released leaves them unread, to be released again.
+ * The analysis phase: analyzes the candidate, paid for as candidate analysis, starts each source's
+ * summary (summary.ts), and records it, flagged when their score raised a flag, which leaves them at a
+ * phase with no gate (job/selection.ts). The job's reads filling up since it was released leaves them
+ * unread, to be released again, with nothing read to summarise.
  */
 async function analyzeAndCharge(state: ApplicationState): Promise<void> {
 	const flagged = await runCharged({
@@ -249,5 +245,6 @@ async function analyzeAndCharge(state: ApplicationState): Promise<void> {
 		work: () => analyze(state.applicationId),
 	});
 	if (flagged === null) return state.record("analysis-refused", {});
+	await startAnalysisSummaries(state.applicationId);
 	state.record(flagged ? "flagged" : "analyzed", {});
 }

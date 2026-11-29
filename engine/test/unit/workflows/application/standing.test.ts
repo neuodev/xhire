@@ -31,20 +31,12 @@ describe("readStanding", () => {
 		expect(readStanding({ name: "analysis", status })).toEqual({ stage: "analysis", state });
 	});
 
-	it("shows analysis writing its summaries as still reading, whatever its rest", () => {
-		expect(readStanding({ name: "analysis", status: "summarizing", rest: "flagged" })).toEqual({
-			stage: "analysis",
-			state: "reading",
-		});
-	});
-
 	it.each<[InterviewRunState, ApplicantState]>([
 		[{ status: "inviting" }, "inviting"],
 		[{ status: "uninvited" }, "uninvited"],
 		[{ status: "invited", ...LIVE }, "invited"],
 		[{ status: "started", ...LIVE }, "started"],
 		[{ status: "evaluating", id, reason: "covered", since: 1 }, "completed"],
-		[{ status: "summarizing", id, reason: "covered", rest: "evaluated" }, "completed"],
 		[{ status: "rendering", id, reason: "covered", rest: "evaluated" }, "completed"],
 		[{ status: "evaluated", id, reason: "covered" }, "completed"],
 		[{ status: "abandoned", id, reason: "candidate-left" }, "completed"],
@@ -65,7 +57,6 @@ describe("readStanding", () => {
 		[{ status: "submitted" }, "submitted"],
 		[{ status: "holding" }, "submitted"],
 		[{ status: "evaluating", chargeId: asTransactionId(id) }, "submitted"],
-		[{ status: "summarizing" }, "submitted"],
 		[{ status: "evaluated" }, "evaluated"],
 	])("shows an assessment %o as %s", (assessment, state) => {
 		expect(readStanding({ name: "assessment", assessment })).toEqual({

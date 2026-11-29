@@ -31,7 +31,6 @@ const InterviewWorkSchema = z.enum([
 	"inviting",
 	"probing",
 	"evaluating",
-	"summarizing",
 	"rendering",
 	"cancelling",
 ]);
@@ -55,7 +54,6 @@ const AssessmentWorkSchema = z.enum([
 	"holding",
 	"pulling",
 	"evaluating",
-	"summarizing",
 ]);
 
 /** What the assessment's run waits in. */
@@ -63,7 +61,7 @@ const AssessmentIdleSchema = z.enum(["invited", "dormant", "submitted", "evaluat
 
 /** The phases with work to run. */
 const ApplicationWorkPhaseSchema = z.discriminatedUnion("name", [
-	z.strictObject({ name: z.literal("analysis"), sub: z.enum(["reading", "summarizing"]) }),
+	z.strictObject({ name: z.literal("analysis"), sub: z.literal("reading") }),
 	z.strictObject({ name: z.literal("screening"), sub: InterviewWorkSchema }),
 	z.strictObject({ name: z.literal("assessment"), sub: AssessmentWorkSchema }),
 	z.strictObject({ name: z.literal("technical"), sub: InterviewWorkSchema }),
@@ -92,8 +90,7 @@ export type ApplicationIdlePhase = z.infer<typeof ApplicationIdlePhaseSchema>;
  * Some sub-phases have work to run, and the rest wait for an event or the clock:
  *
  *   analysis    reading     work  reading their CV, LinkedIn and GitHub
- *               summarizing work  read and paid for; writing each source's summary for the recruiter
- *               unread      idle  the job's reads filled up as it was released; waiting, unpaid, to be released again
+ *               unread     idle  the job's reads filled up as it was released; waiting, unpaid, to be released again
  *               analyzed    idle  read and paid for; waiting for the job to advance them
  *               flagged     idle  read and paid for, with an empty GitHub or LinkedIn; never advanced
  *
@@ -103,8 +100,7 @@ export type ApplicationIdlePhase = z.infer<typeof ApplicationIdlePhaseSchema>;
  *               started     idle  the first question began, and it is not over
  *               probing     work  reading D1 and LiveKit, and deciding what comes next
  *               evaluating  work  it ended; asking Clef, saving the report, and settling the charge
- *               summarizing work  over, its charge resolved; writing its summary for the recruiter
- *               rendering   work  summarized; building its final video
+ *               rendering   work  over, its charge resolved; building its final video
  *               cancelling  work  they never reached a question in time; cancelling the charge
  *               evaluated   idle  over, with a report; the job moves them on from screening
  *               abandoned   idle  cut short, with a report; only a person moves them on
@@ -120,8 +116,7 @@ export type ApplicationIdlePhase = z.infer<typeof ApplicationIdlePhaseSchema>;
  *               submitted   idle  archived; waiting, free, for the job to release it
  *               holding     work  released; holding the charge
  *               evaluating  work  asking Clef about it, saving its report, and settling the charge
- *               summarizing work  evaluated; writing its summary for the recruiter
- *               evaluated   idle  the report is saved
+ *               evaluated  idle  the report is saved
  */
 export const ApplicationPhaseSchema = z.union([
 	ApplicationWorkPhaseSchema,

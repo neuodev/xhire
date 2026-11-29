@@ -1,5 +1,5 @@
 /**
- * The GitHub summary's activities, each one step of writing it (workflows/application/summary.ts), and
+ * The GitHub summary's activities, each one step of writing it (workflows/summary), and
  * each safe to retry:
  *
  *   readGithubSummarySources → (the workflow renders the message) → storeSummaryPrompt

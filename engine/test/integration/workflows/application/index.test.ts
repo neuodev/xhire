@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { ApplicationFailure, Context } from "@temporalio/activity";
+import type { WorkflowHandle } from "@temporalio/client";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import {
 	bundleWorkflowCode,
@@ -49,13 +50,19 @@ import type {
 	StoredCharge,
 	Transaction,
 } from "@xhire/db/node";
-import type { InterviewQuestion, InterviewSection, ScreeningSkipReason } from "@xhire/db/schemas";
+import {
+	ANALYSIS_SOURCES,
+	type InterviewQuestion,
+	type InterviewSection,
+	type ScreeningSkipReason,
+} from "@xhire/db/schemas";
 import type { ReminderType } from "@xhire/email";
 import {
 	APPLICATION_WORKFLOW,
 	type ApplicationIdlePhase,
 	type ApplicationSignal,
 	applicationWorkflowId,
+	buildDeploymentWorkflowId,
 	MEDIA_TASK_QUEUE,
 } from "@xhire/workflows";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -85,15 +92,14 @@ import {
 	type AssessmentSummarySources,
 	renderAssessmentSummaryMessage,
 } from "@/summary/assessment";
-import { renderCvSummaryMessage } from "@/summary/cv";
-import { type GithubSummarySources, renderGithubSummaryMessage } from "@/summary/github";
-import { type LinkedinSummarySources, renderLinkedinSummaryMessage } from "@/summary/linkedin";
 import { renderScreeningSummaryMessage, type ScreeningSummarySources } from "@/summary/screening";
 import type { SummaryAnswer } from "@/summary/shared";
 import { renderTechnicalSummaryMessage, type TechnicalSummarySources } from "@/summary/technical";
 import { GIVE_UP_EVALUATING_MS } from "@/workflows/application/interview";
 import { isSamePhase } from "@/workflows/application/phase";
 import { MAX_REMINDERS, REMINDER_INTERVAL_MS } from "@/workflows/application/state";
+import { summaryWorkflowId } from "@/workflows/application/summary";
+import { SUMMARY_WORKFLOW } from "@/workflows/summary";
 
 /** Where the workflows are, for the bundle every test runs. */
 const WORKFLOWS = fileURLToPath(new URL("../../../../src/workflows/index.ts", import.meta.url));
@@ -577,7 +583,8 @@ async function answerAboutTechnical({
 
 /**
  * Every activity stubbed, none reaching a real service, with `overrides` for the test; the
- * calls each got, the analyses saved, the usage recorded, the charges held, settled and
+ * calls each got, the application's run's in `calls` and its summaries' runs' in `summaryCalls`, as the
+ * two run side by side, the analyses saved, the usage recorded, the charges held, settled and
  * cancelled, and the interviews' prompts and plans stored, and the interviews saved, ended and
  * expired and their evaluations, and the scores saved, and the assessment's assignments, emails, dormant
  * marks and evaluations are kept. `allSaved` settles once analysis is done, every report saved and what it
@@ -587,6 +594,7 @@ async function answerAboutTechnical({
  */
 function stub(overrides: Partial<Activities> = {}) {
 	const calls: string[] = [];
+	const summaryCalls: string[] = [];
 	const standings: Parameters<Activities["saveProgress"]>[1][] = [];
 	const reports: Parameters<Activities["signalPhaseReached"]>[0][] = [];
 	const kept: Parameters<Activities["parseAndSaveLinkedin"]>[0][] = [];
@@ -649,7 +657,7 @@ function stub(overrides: Partial<Activities> = {}) {
 			// As the job does: everyone analyzed moves on, and every submission is released (job/selection.ts).
 			const released = report.phase.name === "assessment" && report.phase.sub === "submitted";
 			if (report.phase.name !== "analysis" && !released) return;
-			const run = env.client.workflow.getHandle(applicationWorkflowId(report.applicationId));
+			const run = env.client.workflow.getHandle(runIdOf(report.applicationId));
 			await run.signal("advance", { from: report.phase });
 		},
 		holdCharge: async (args) => {
@@ -854,8 +862,11 @@ function stub(overrides: Partial<Activities> = {}) {
 		Object.entries(activities).map(([name, activity]) => [
 			name,
 			(...args: unknown[]) => {
+				/** Listed under the run that made it, as a summary's run goes on beside the application's. */
+				const summarizing = Context.current().info.workflowType === SUMMARY_WORKFLOW;
+				const listed = summarizing ? summaryCalls : calls;
 				// Neither is the stage's own work, so `calls` lists only what the run does for the candidate.
-				if (!UNRECORDED.has(name)) calls.push(name);
+				if (!UNRECORDED.has(name)) listed.push(name);
 				return Reflect.apply(activity, undefined, args);
 			},
 		]),
@@ -863,6 +874,7 @@ function stub(overrides: Partial<Activities> = {}) {
 	return {
 		activities: recorded,
 		calls,
+		summaryCalls,
 		standings,
 		reports,
 		kept,
@@ -975,7 +987,7 @@ function heldFor(charges: { held: readonly Transaction[] }, stage: Stage): Trans
 /**
  * Runs the application workflow on a worker with these activities, reached as web reaches it:
  * signalWithStart with `first`, a signal and its payload. `check` runs once it is started; the
- * run is then ended, unless it ended itself.
+ * run is then ended (`endRun`).
  */
 async function run(
 	activities: object,
@@ -985,13 +997,58 @@ async function run(
 	await runWorkers(activities, async () => {
 		const handle = await start(first);
 		await check(handle);
+		await endRun(handle);
+	});
+}
+
+/**
+ * Ends a run a test is done with, unless it ended itself, once every summary it started has ended. A
+ * run, or a summary's, left with an activity in flight keeps the test server from skipping time for
+ * every later test, so its last activity is let finish first, and each summary's run, which outlives
+ * it, too.
+ */
+async function endRun(
+	handle: Pick<WorkflowHandle, "describe" | "fetchHistory" | "terminate">,
+): Promise<void> {
+	const { status } = await handle.describe();
+	const running = status.name === "RUNNING";
+	if (running) await idle(handle);
+	await awaitSummaries(handle);
+	if (running) await handle.terminate("the test is done");
+}
+
+/**
+ * Waits until every summary the run started has ended, and gives their workflows' ids, sorted, as the
+ * server records them started in whatever order they start. Read from the run's history, not asked of
+ * the run (AGENTS.md, "Temporal"):
+ *   analysis paid for → [main:summary-0b6f…-cv, main:summary-0b6f…-github, main:summary-0b6f…-linkedin]
+ *   nothing evaluated → []
+ */
+async function awaitSummaries(
+	handle: Pick<Awaited<ReturnType<typeof start>>, "fetchHistory">,
+): Promise<string[]> {
+	const history = await handle.fetchHistory();
+	const summaryIds = (history.events ?? []).flatMap((event) => {
+		const started = event.childWorkflowExecutionStartedEventAttributes?.workflowExecution;
+		if (typeof started?.workflowId !== "string") return [];
+		return [started.workflowId];
+	});
+	await Promise.all(summaryIds.map(awaitEnded));
+	return summaryIds.toSorted();
+}
+
+/**
+ * Waits until the workflow under this id has ended, reading its status in real time: awaiting its
+ * result would let the test server skip time, and the run that started it move on meanwhile.
+ */
+async function awaitEnded(workflowId: string): Promise<void> {
+	const handle = env.client.workflow.getHandle(workflowId);
+	for (let poll = 0; poll < POLLS; poll++) {
 		const { status } = await handle.describe();
 		if (status.name !== "RUNNING") return;
-		// A run ended with an activity still in flight keeps the test server from skipping time
-		// for every later test, so its last activity is let finish first.
-		await idle(handle);
-		await handle.terminate("the test is done");
-	});
+		await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+	}
+	throw new Error(`${workflowId} never ended`);
 }
 
 /** Runs `check` with a worker on the workflows' queue and one on the media queue. */
@@ -1032,11 +1089,34 @@ const FROM_SCREENED = { from: { name: "screening", sub: "evaluated" } };
 /** The advance the job sends for a candidate it saw evaluated on the assessment. */
 const FROM_EVALUATED = { from: { name: "assessment", sub: "evaluated" } };
 
+/**
+ * The application's run, on main's deployment, as @xhire/workflows/client names it:
+ *   0b6f2c9e-… → main:application-0b6f2c9e-…
+ */
+function runIdOf(applicationId: ApplicationId): string {
+	return buildDeploymentWorkflowId("main", applicationWorkflowId(applicationId));
+}
+
+/** The application a run is of, from its workflow's id: main:application-0b6f2c9e-… → 0b6f2c9e-…. */
+function applicationOf(handle: { workflowId: string }): ApplicationId {
+	const prefix = buildDeploymentWorkflowId("main", `${APPLICATION_WORKFLOW}-`);
+	return ApplicationIdSchema.parse(handle.workflowId.replace(prefix, ""));
+}
+
 /** signalWithStart, as @xhire/workflows/client sends it over the HTTP API. */
 function start([signal, payload]: Signalled, applicationId: ApplicationId = newApplicationId()) {
+	return startAs(runIdOf(applicationId), [signal, payload], applicationId);
+}
+
+/** signalWithStart under this workflow id: a run's own, or one no deployment of ours names. */
+function startAs(
+	workflowId: string,
+	[signal, payload]: Signalled,
+	applicationId: ApplicationId = newApplicationId(),
+) {
 	return env.client.workflow.signalWithStart(APPLICATION_WORKFLOW, {
 		taskQueue: TASK_QUEUE,
-		workflowId: applicationWorkflowId(applicationId),
+		workflowId,
 		args: [{ applicationId }],
 		signal,
 		signalArgs: [payload],
@@ -1072,10 +1152,10 @@ const SECOND_MS = 1000;
 /** How much shorter than the limit the workflow's timer may be, in seconds: the read's own time. */
 const CLOCK_SLACK_S = 60;
 
-/** How often `idle` reads the run's history, in ms. */
+/** How often `idle` reads the run's history, and `awaitEnded` a workflow's status, in ms. */
 const POLL_MS = 50;
 
-/** How many times at most `idle` reads it. */
+/** How many times at most each reads it: 100 × 50 ms = 5 s of real time. */
 const POLLS = 100;
 
 /** A run's history, as Temporal's client gives it. */
@@ -1573,28 +1653,6 @@ const CV_SUMMARY_KEYS = storage.applications.analysis.prompts.summary.cv;
 /** What the stubbed readCvSummarySources reads: what Clef answered. */
 const CV_SUMMARY_SOURCES = { clefAnswers: cvAnswers };
 
-/** The application a run is of, from its workflow's id. */
-function applicationOf(handle: { workflowId: string }): ApplicationId {
-	return ApplicationIdSchema.parse(handle.workflowId.replace(`${APPLICATION_WORKFLOW}-`, ""));
-}
-
-/** What the stubbed readLinkedinSummarySources reads, for the message it renders. */
-const LINKEDIN_SUMMARY_SOURCES: LinkedinSummarySources = {
-	clefQuestions: {},
-	clefAnswers: {},
-	recommendationAnswers: [],
-	flags: [],
-};
-
-/** What the stubbed readGithubSummarySources reads, for the message it renders. */
-const GITHUB_SUMMARY_SOURCES: GithubSummarySources = {
-	activity: null,
-	openSource: { level: "none", mergedCount: 0, pullRequestCount: 0, issueCount: 0 },
-	pullRequestQuestions: null,
-	pullRequestAnswers: {},
-	repositories: [],
-};
-
 /** What the stubbed readAssessmentSummarySources reads, for the message it renders. */
 const ASSESSMENT_SUMMARY_SOURCES: AssessmentSummarySources = {
 	clefQuestions: {},
@@ -1636,35 +1694,57 @@ const TECHNICAL_SUMMARY_SOURCES: TechnicalSummarySources = {
 	},
 };
 
-/** The readers of the sources the CV's tests give nothing to summarise. */
-const UNREAD_SOURCES = new Set(["readLinkedinSummarySources", "readGithubSummarySources"]);
+/** The summaries' ids of one application's sources, sorted, as `awaitSummaries` gives them. */
+function analysisSummaryIds(applicationId: ApplicationId): string[] {
+	return ANALYSIS_SOURCES.map((subject) =>
+		summaryWorkflowId({ deployment: "main", applicationId, subject }),
+	).toSorted();
+}
 
 /**
- * The calls the run makes for the CV's summary, in order: from settling analysis's charge to saving it,
- * the other sources' readers left out.
+ * A summary's answer, held back until the test releases it: a batch not yet ended, which the candidate's
+ * run must not wait for. `ask` stands in for any stage's ask; `asked` settles once it is asked.
  */
-function summaryCalls(calls: readonly string[]): string[] {
-	return calls
-		.slice(calls.indexOf("settleCharge") + 1, calls.indexOf("saveSummary") + 1)
-		.filter((name) => !UNREAD_SOURCES.has(name));
+function holdSummary() {
+	const { promise: asked, resolve: tell } = signal();
+	const { promise: released, resolve: release } = signal();
+	const ask: Activities["askForCvSummary"] = async () => {
+		tell();
+		await released;
+		return { kind: "answered", checked: SUMMARY_KEPT };
+	};
+	return { ask, asked, release };
+}
+
+/** The workflow ids a run's history says it could not start a child under, as one was running. */
+async function refusedStarts(handle: Awaited<ReturnType<typeof start>>): Promise<string[]> {
+	const history = await handle.fetchHistory();
+	return (history.events ?? []).flatMap((event) => {
+		const failed = event.startChildWorkflowExecutionFailedEventAttributes;
+		if (typeof failed?.workflowId !== "string") return [];
+		return [failed.workflowId];
+	});
 }
 
 describe("the analysis's summaries", () => {
-	it("writes the CV's summary once analysis is paid for, before the job hears of the candidate", async () => {
-		const { activities, calls, summaries, usage, reports, invited } = stub({
+	it("starts each source's summary once analysis is paid for, and tells the job without waiting for them", async () => {
+		const held = holdSummary();
+		const { activities, calls, summaryCalls, summaries, usage, reports, invited } = stub({
 			readCvSummarySources: async () => CV_SUMMARY_SOURCES,
+			askForCvSummary: held.ask,
 		});
 
 		await run(activities, APPLIED, async (handle) => {
-			await invited;
 			const applicationId = applicationOf(handle);
+			await held.asked;
+			await invited;
 
-			expect(summaries.prompts).toEqual([
-				{
-					promptKey: CV_SUMMARY_KEYS.prompt(applicationId),
-					message: renderCvSummaryMessage(brief, CV_SUMMARY_SOURCES),
-				},
-			]);
+			// The job heard, and moved them on, with the CV's summary still unanswered.
+			expect(reports.at(0)?.phase).toEqual({ name: "analysis", sub: "analyzed" });
+			expect(summaries.saved).toEqual([]);
+
+			held.release();
+			expect(await awaitSummaries(handle)).toEqual(analysisSummaryIds(applicationId));
 			expect(summaries.saved).toEqual([
 				{
 					applicationId,
@@ -1676,115 +1756,145 @@ describe("the analysis's summaries", () => {
 			]);
 		});
 
-		expect(summaryCalls(calls)).toEqual([
-			"readCvSummarySources",
-			"loadApplication",
-			"storeSummaryPrompt",
-			"askForCvSummary",
-			"recordUsage",
-			"saveSummary",
-		]);
-		expect(usage).toContainEqual(
-			expect.objectContaining({
-				phase: "analysis",
-				task: "cv-summary",
-				model: "claude-haiku-5-5",
-				mode: "direct",
-				inputTokens: SUMMARY_TOKENS.inputTokens,
-			}),
+		expect(calls.filter((name) => name.includes("Summary"))).toEqual([]);
+		expect(summaryCalls.toSorted()).toEqual(
+			[
+				"readLinkedinSummarySources",
+				"readCvSummarySources",
+				"readGithubSummarySources",
+				"loadApplication",
+				"storeSummaryPrompt",
+				"askForCvSummary",
+				"recordUsage",
+				"saveSummary",
+			].toSorted(),
 		);
-		expect(reports.at(0)?.phase).toEqual({ name: "analysis", sub: "analyzed" });
+		expect(usage).toContainEqual(
+			expect.objectContaining({ phase: "analysis", task: "cv-summary", mode: "direct" }),
+		);
 	});
 
-	it("writes the LinkedIn's and GitHub's summaries beside the CV's, each under its own task", async () => {
-		const { activities, summaries, usage, invited } = stub({
+	it("starts each summary once, as replaying its history starts none", async () => {
+		const { activities, invited } = stub({
 			readCvSummarySources: async () => CV_SUMMARY_SOURCES,
-			readLinkedinSummarySources: async () => LINKEDIN_SUMMARY_SOURCES,
-			readGithubSummarySources: async () => GITHUB_SUMMARY_SOURCES,
 		});
 
 		await run(activities, APPLIED, async (handle) => {
 			await invited;
-			const applicationId = applicationOf(handle);
-			const linkedinFiles = storage.applications.analysis.prompts.summary.linkedin;
-			const githubFiles = storage.applications.analysis.prompts.summary.github;
+			expect(await idle(handle)).toBe(true);
+			const history = await handle.fetchHistory();
 
-			expect(summaries.prompts).toEqual(
-				expect.arrayContaining([
-					{
-						promptKey: linkedinFiles.prompt(applicationId),
-						message: renderLinkedinSummaryMessage(brief, LINKEDIN_SUMMARY_SOURCES),
-					},
-					{
-						promptKey: githubFiles.prompt(applicationId),
-						message: renderGithubSummaryMessage(brief, GITHUB_SUMMARY_SOURCES),
-					},
-				]),
+			// Replay fails on any command the history does not hold, such as a summary started again. It
+			// runs under the run's own id, which names the deployment the summaries start on.
+			await Worker.runReplayHistory(
+				{ workflowBundle: { code: bundle } },
+				history,
+				handle.workflowId,
 			);
-			expect(summaries.saved.map(({ subject }) => subject).toSorted()).toEqual([
-				"cv",
-				"github",
-				"linkedin",
-			]);
-			expect(summaries.saved).toContainEqual(
-				expect.objectContaining({
-					subject: "github",
-					answerKey: githubFiles.answer(applicationId),
-				}),
-			);
+			expect(await awaitSummaries(handle)).toEqual(analysisSummaryIds(applicationOf(handle)));
 		});
-
-		const tasks = usage.filter(({ phase }) => phase === "analysis").map(({ task }) => task);
-		expect(tasks).toEqual(expect.arrayContaining(["linkedin-summary", "github-summary"]));
 	});
 
-	it("collects a batched summary once its batch has ended, recorded at the batch's price", async () => {
-		const { activities, calls, summaries, usage, invited } = stub({
+	it("leaves a summary already being written to finish, writing it once, and moves the candidate on", async () => {
+		const held = holdSummary();
+		const { activities, summaryCalls, summaries, reports, invited } = stub({
 			readCvSummarySources: async () => CV_SUMMARY_SOURCES,
-			askForCvSummary: async () => ({ kind: "batched", batchId: BATCH_ID }),
+			askForCvSummary: held.ask,
+		});
+		const applicationId = newApplicationId();
+		const cvSummaryId = summaryWorkflowId({ deployment: "main", applicationId, subject: "cv" });
+
+		await runWorkers(activities, async () => {
+			/** The CV's summary, already being written as the run comes to start it: a rewound stage's. */
+			await env.client.workflow.start(SUMMARY_WORKFLOW, {
+				taskQueue: TASK_QUEUE,
+				workflowId: cvSummaryId,
+				args: [{ applicationId, subject: "cv" }],
+			});
+			await held.asked;
+			const handle = await start(APPLIED, applicationId);
+			await invited;
+
+			expect(reports.at(0)?.phase).toEqual({ name: "analysis", sub: "analyzed" });
+			expect(await refusedStarts(handle)).toEqual([cvSummaryId]);
+
+			held.release();
+			await awaitEnded(cvSummaryId);
+			await endRun(handle);
 		});
 
-		await run(activities, APPLIED, () => invited);
-
-		expect(calls).toContain("collectCvSummary");
-		expect(summaries.saved).toHaveLength(1);
-		expect(usage).toContainEqual(expect.objectContaining({ task: "cv-summary", mode: "batch" }));
+		expect(summaryCalls.filter((name) => name === "askForCvSummary")).toHaveLength(1);
+		expect(summaries.saved.map(({ subject }) => subject)).toEqual(["cv"]);
 	});
 
-	it("asks again with what the last summary broke, under the second attempt's key", async () => {
-		const failed = [{ key: "agrees", rationale: "It calls them mid." }];
-		const asked: Parameters<Activities["askForCvSummary"]>[0][] = [];
-		const { activities, summaries, invited } = stub({
+	/**
+	 * On a local Temporal server of its own, with a real clock: terminating a run while its summary has an
+	 * activity in flight stops the time-skipping server's clock for every later test.
+	 */
+	it("goes on writing a summary when the run that started it is terminated", async () => {
+		const held = holdSummary();
+		const { activities, summaries } = stub({
 			readCvSummarySources: async () => CV_SUMMARY_SOURCES,
-			askForCvSummary: async (asking) => {
-				asked.push(asking);
-				if (asked.length === 1) return { kind: "answered", checked: { ...SUMMARY_KEPT, failed } };
-				return { kind: "answered", checked: SUMMARY_KEPT };
+			askForCvSummary: held.ask,
+			// No job to tell here: the run rests where analysis leaves it.
+			signalPhaseReached: async () => {},
+		});
+		const applicationId = newApplicationId();
+		const local = await TestWorkflowEnvironment.createLocal();
+		const worker = await Worker.create({
+			connection: local.nativeConnection,
+			taskQueue: TASK_QUEUE,
+			workflowBundle: { code: bundle },
+			activities,
+		});
+
+		const ran = await safe(
+			worker.runUntil(async () => {
+				const handle = await local.client.workflow.signalWithStart(APPLICATION_WORKFLOW, {
+					taskQueue: TASK_QUEUE,
+					workflowId: runIdOf(applicationId),
+					args: [{ applicationId }],
+					signal: "applied",
+					signalArgs: [{}],
+				});
+				await held.asked;
+				await handle.terminate("development rewinds it");
+
+				held.release();
+				const cvSummaryId = summaryWorkflowId({ deployment: "main", applicationId, subject: "cv" });
+				await local.client.workflow.getHandle(cvSummaryId).result();
+			}),
+		);
+		await local.teardown();
+
+		ran.unwrap();
+		expect(summaries.saved.map(({ subject }) => subject)).toEqual(["cv"]);
+	});
+
+	it("logs each summary it cannot start, such as for a run no deployment names, and moves the candidate on", async () => {
+		const reports: ApplicationIdlePhase[] = [];
+		const { activities, summaryCalls, invited } = stub({
+			signalPhaseReached: async (report) => {
+				reports.push(report.phase);
+				const workflow = env.client.workflow.getHandle(applicationWorkflowId(report.applicationId));
+				if (report.phase.name === "analysis")
+					await workflow.signal("advance", { from: report.phase });
 			},
 		});
+		const applicationId = newApplicationId();
 
-		await run(activities, APPLIED, () => invited);
-
-		const [first, second] = asked;
-		if (first === undefined || second === undefined)
-			throw new Error("Sonnet should be asked twice");
-		expect(first.feedback).toBeNull();
-		expect(second.feedback).toMatchObject({ answer: SUMMARY_KEPT.answer, failed });
-		expect(second.requestKey).toBe(CV_SUMMARY_KEYS.attempt(second.applicationId, 2));
-		expect(summaries.saved).toHaveLength(1);
-	});
-
-	it("saves no summary once both attempts break a rule, and moves the candidate on", async () => {
-		const failed = [{ key: "agrees", rationale: "It calls them mid." }];
-		const { activities, summaries, reports, invited } = stub({
-			readCvSummarySources: async () => CV_SUMMARY_SOURCES,
-			askForCvSummary: async () => ({ kind: "answered", checked: { ...SUMMARY_KEPT, failed } }),
+		await runWorkers(activities, async () => {
+			const handle = await startAs(applicationWorkflowId(applicationId), APPLIED, applicationId);
+			await invited;
+			expect(await awaitSummaries(handle)).toEqual([]);
+			await endRun(handle);
 		});
 
-		await run(activities, APPLIED, () => invited);
-
-		expect(summaries.saved).toEqual([]);
-		expect(reports.at(0)?.phase).toEqual({ name: "analysis", sub: "analyzed" });
+		expect(reports.at(0)).toEqual({ name: "analysis", sub: "analyzed" });
+		expect(summaryCalls).toEqual([]);
+		expect(logged).toContainEqual(
+			expect.objectContaining({ level: "ERROR", message: "Could not start a summary" }),
+		);
 	});
 
 	it("logs a summary that fails, and moves the candidate on without it", async () => {
@@ -1803,18 +1913,17 @@ describe("the analysis's summaries", () => {
 		);
 	});
 
-	it("has a fresh run rest where the score said, writing no summary again", async () => {
-		const { activities, calls, reports } = stub({
+	it("has a fresh run rest where the score said, starting no summary again", async () => {
+		const { activities, summaryCalls, reports } = stub({
 			readCvSummarySources: async () => CV_SUMMARY_SOURCES,
 		});
 
 		await runFrom({ ...ANALYZED, flagged: true }, activities, RESUME, async (handle) => {
 			expect(await idle(handle)).toBe(true);
+			expect(await awaitSummaries(handle)).toEqual([]);
 		});
 
-		expect(calls).not.toContain("readCvSummarySources");
-		expect(calls).not.toContain("readLinkedinSummarySources");
-		expect(calls).not.toContain("readGithubSummarySources");
+		expect(summaryCalls).toEqual([]);
 		expect(reports.at(0)?.phase).toEqual({ name: "analysis", sub: "flagged" });
 	});
 });
@@ -1914,18 +2023,9 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 /** What the stubbed plan costs at Sonnet's list prices, in USD: (9,000 × 2 + 3,000 × 10 + 1,500 × 2.5) / 1,000,000. */
 const PLAN_COST_USD = 0.05175;
 
-/**
- * The calls the run made after analysis: the interview's. Analysis ends looking for each source's summary
- * to write, which the stubs find nothing for.
- */
+/** The calls the run made after analysis: the interview's. */
 function interviewCalls(calls: readonly string[]): string[] {
-	const summaryReaders = [
-		"readCvSummarySources",
-		"readLinkedinSummarySources",
-		"readGithubSummarySources",
-	];
-	const lastReader = Math.max(...summaryReaders.map((name) => calls.indexOf(name)));
-	return calls.slice(lastReader + 1);
+	return calls.slice(calls.indexOf("settleCharge") + 1);
 }
 
 describe("the screening interview", () => {
@@ -2634,7 +2734,7 @@ describe("a run handed a state at continue-as-new", () => {
 		const applicationId = newApplicationId();
 		return env.client.workflow.start(APPLICATION_WORKFLOW, {
 			taskQueue: TASK_QUEUE,
-			workflowId: applicationWorkflowId(applicationId),
+			workflowId: runIdOf(applicationId),
 			args: [{ applicationId, state }],
 		});
 	}
@@ -2645,7 +2745,7 @@ describe("a run handed a state at continue-as-new", () => {
 			const handle = await startHanded(state);
 			expect(await idle(handle)).toBe(true);
 			await check();
-			await handle.terminate("the test is done");
+			await endRun(handle);
 		});
 	}
 
@@ -3026,11 +3126,11 @@ describe("a run terminated, then started again", () => {
 					leftAt: null,
 				},
 			};
+			await awaitSummaries(handle);
 			await handle.terminate("the test restarts it");
 			const before = calls.length;
 
-			const applicationId = handle.workflowId.replace(`${APPLICATION_WORKFLOW}-`, "");
-			await start(APPLIED, ApplicationIdSchema.parse(applicationId));
+			await start(APPLIED, applicationOf(handle));
 			expect(await idle(handle)).toBe(true);
 			// Nothing of the invitation again: only the look a fresh run takes.
 			expect(calls.slice(before)).toEqual(["readInterview", "readInterviewRoom"]);
@@ -3049,11 +3149,7 @@ describe("a run terminated, then started again", () => {
 			expect(await idle(handle)).toBe(true);
 		});
 
-		expect(sortSideBySide(calls)).toEqual([
-			...EVALUATION_CALLS,
-			"readScreeningSummarySources",
-			...VIDEO_CALLS,
-		]);
+		expect(sortSideBySide(calls)).toEqual([...EVALUATION_CALLS, ...VIDEO_CALLS]);
 		expect(interviews.ended).toMatchObject([{ id: INTERVIEW_ID, reason: "out-of-time" }]);
 		expect(charges.settled).toEqual([CHARGE_ID]);
 	});
@@ -3112,11 +3208,7 @@ describe("a run terminated, then started again", () => {
 		});
 
 		expect(stubbed.calls.at(0)).toBe("readInterview");
-		expect(sortSideBySide(stubbed.calls.slice(1))).toEqual([
-			...EVALUATION_CALLS,
-			"readScreeningSummarySources",
-			...VIDEO_CALLS,
-		]);
+		expect(sortSideBySide(stubbed.calls.slice(1))).toEqual([...EVALUATION_CALLS, ...VIDEO_CALLS]);
 		expect(stubbed.interviews.ended).toMatchObject([{ id: INTERVIEW_ID, reason: "covered" }]);
 		expect(stubbed.charges.settled).toEqual([CHARGE_ID]);
 		expect(stubbed.charges.cancelled).toEqual([]);
@@ -3358,34 +3450,50 @@ describe("the assessment", () => {
 		expect(charges.settled).toContain(heldFor(charges, "assessment").at(0)?.id);
 	});
 
-	it("writes the submission's summary once it is evaluated, before the job hears of it", async () => {
-		const stubbed = stub({ readAssessmentSummarySources: async () => ASSESSMENT_SUMMARY_SOURCES });
-		const { activities, calls, summaries, usage, reports } = stubbed;
+	it("starts the submission's summary once it is evaluated, and tells the job without waiting for it", async () => {
+		const held = holdSummary();
+		/** How many evaluations were saved when the summary read its sources. */
+		const evaluatedBefore: number[] = [];
+		const stubbed = stub({
+			readAssessmentSummarySources: async () => {
+				evaluatedBefore.push(stubbed.assessment.evaluations.length);
+				return ASSESSMENT_SUMMARY_SOURCES;
+			},
+			askForAssessmentSummary: held.ask,
+		});
+		const { activities, summaries, usage, reports } = stubbed;
 		const assessmentSummaryFiles = storage.applications.assessment.prompts.summary;
 
 		await run(activities, APPLIED, async (handle) => {
 			await submit(handle, stubbed);
+			await held.asked;
+			await idle(handle);
 			const applicationId = applicationOf(handle);
 
+			// The job heard it evaluated, with its summary still unanswered.
+			expect(reports.at(-1)?.phase).toEqual({ name: "assessment", sub: "evaluated" });
+			expect(summaries.saved).toEqual([]);
+
+			held.release();
+			expect(await awaitSummaries(handle)).toContainEqual(
+				summaryWorkflowId({ deployment: "main", applicationId, subject: "assessment" }),
+			);
 			expect(summaries.prompts).toContainEqual({
 				promptKey: assessmentSummaryFiles.prompt(applicationId),
 				message: renderAssessmentSummaryMessage(brief, ASSESSMENT_SUMMARY_SOURCES),
 			});
-			expect(summaries.saved).toContainEqual(
+			expect(summaries.saved).toEqual([
 				expect.objectContaining({
 					subject: "assessment",
 					answerKey: assessmentSummaryFiles.answer(applicationId),
 				}),
-			);
+			]);
 		});
 
-		expect(calls.indexOf("saveEvaluation")).toBeLessThan(
-			calls.indexOf("readAssessmentSummarySources"),
-		);
+		expect(evaluatedBefore).toEqual([1]);
 		expect(usage).toContainEqual(
 			expect.objectContaining({ phase: "assessment", task: "assessment-summary" }),
 		);
-		expect(reports.at(-1)?.phase).toEqual({ name: "assessment", sub: "evaluated" });
 	});
 
 	it("scores the submission it evaluated, from Clef's answers", async () => {
@@ -3815,7 +3923,6 @@ describe("the technical interview", () => {
 			"recordUsage",
 			"saveScore",
 			"settleCharge",
-			"readTechnicalSummarySources",
 			...VIDEO_CALLS,
 		]);
 		expect(stubbed.charges.settled).toEqual([CHARGE_ID]);
@@ -3824,14 +3931,35 @@ describe("the technical interview", () => {
 		]);
 	});
 
-	it("writes the interview's summary once it is evaluated, before its video", async () => {
-		const stubbed = stub({ readTechnicalSummarySources: async () => TECHNICAL_SUMMARY_SOURCES });
+	it("starts the interview's summary once it is evaluated, and builds its video without waiting for it", async () => {
+		const held = holdSummary();
+		/** Whether the charge was settled when the summary read its sources. */
+		const settledBefore: boolean[] = [];
+		const stubbed = stub({
+			readTechnicalSummarySources: async () => {
+				settledBefore.push(stubbed.charges.settled.includes(CHARGE_ID));
+				return TECHNICAL_SUMMARY_SOURCES;
+			},
+			askForTechnicalSummary: held.ask,
+		});
 		const technicalSummaryFiles = storage.applications.interviews.technical.prompts.summary;
 
 		await runFrom(TECHNICAL_ENDED_PENDING, stubbed.activities, RESUME, async (handle) => {
+			await held.asked;
 			expect(await idle(handle)).toBe(true);
 			const applicationId = applicationOf(handle);
 
+			// Its video built and the job told, with its summary still unanswered.
+			expect(stubbed.interviews.videos).toHaveLength(1);
+			expect(stubbed.reports.map(({ phase }) => phase)).toEqual([
+				{ name: "technical", sub: "abandoned" },
+			]);
+			expect(stubbed.summaries.saved).toEqual([]);
+
+			held.release();
+			expect(await awaitSummaries(handle)).toEqual([
+				summaryWorkflowId({ deployment: "main", applicationId, subject: "technical" }),
+			]);
 			expect(stubbed.summaries.prompts).toEqual([
 				{
 					promptKey: technicalSummaryFiles.prompt(applicationId),
@@ -3846,10 +3974,7 @@ describe("the technical interview", () => {
 			]);
 		});
 
-		expect(stubbed.calls.indexOf("settleCharge")).toBeLessThan(
-			stubbed.calls.indexOf("readTechnicalSummarySources"),
-		);
-		expect(stubbed.calls.indexOf("saveSummary")).toBeLessThan(stubbed.calls.indexOf("renderAudio"));
+		expect(settledBefore).toEqual([true]);
 		expect(stubbed.usage).toContainEqual(
 			expect.objectContaining({ phase: "interview", task: "technical-summary" }),
 		);
@@ -3911,7 +4036,7 @@ function askTheJob(rested: ApplicationIdlePhase[]): Activities["signalPhaseReach
 	return async (report) => {
 		rested.push(report.phase);
 		if (!AT_A_GATE.some((phase) => isSamePhase(phase, report.phase))) return;
-		const workflow = env.client.workflow.getHandle(applicationWorkflowId(report.applicationId));
+		const workflow = env.client.workflow.getHandle(runIdOf(report.applicationId));
 		await workflow.signal("advance", { from: report.phase });
 	};
 }
@@ -3944,15 +4069,23 @@ function failForGood(): never {
 }
 
 describe("an evaluation that keeps failing", () => {
-	it("cancels the charge a day after the interview ended, and rests at completed", async () => {
+	it("cancels the charge a day after the interview ended, and rests at completed, its summary started all the same", async () => {
 		const stubbed = stub({ judgeScreening: async () => failForGood() });
 
 		await runFrom(buildEndedPending("covered"), stubbed.activities, RESUME, async (handle) => {
 			await env.sleep(GIVE_UP_EVALUATING_MS + EVALUATE_AGAIN_MS);
 			expect(await idle(handle)).toBe(true);
 			expect((await handle.describe()).status.name).toBe("RUNNING");
+			expect(await awaitSummaries(handle)).toEqual([
+				summaryWorkflowId({
+					deployment: "main",
+					applicationId: applicationOf(handle),
+					subject: "screening",
+				}),
+			]);
 		});
 
+		expect(stubbed.summaryCalls).toEqual(["readScreeningSummarySources"]);
 		expect(stubbed.charges.cancelled).toEqual([CHARGE_ID]);
 		expect(stubbed.interviews.evaluations).toEqual([]);
 		expect(stubbed.reports.map((report) => report.phase)).toEqual([
@@ -4342,21 +4475,38 @@ describe("the screening interview's evaluation", () => {
 			expect(await idle(handle)).toBe(true);
 		});
 
-		expect(sortSideBySide(stubbed.calls)).toEqual([
-			...EVALUATION_CALLS,
-			"readScreeningSummarySources",
-			...VIDEO_CALLS,
-		]);
+		expect(sortSideBySide(stubbed.calls)).toEqual([...EVALUATION_CALLS, ...VIDEO_CALLS]);
 	});
 
-	it("writes the interview's summary once it is evaluated, before its video", async () => {
-		const stubbed = stub({ readScreeningSummarySources: async () => SCREENING_SUMMARY_SOURCES });
+	it("starts the interview's summary once it is evaluated, and builds its video without waiting for it", async () => {
+		const held = holdSummary();
+		/** Whether the charge was settled when the summary read its sources. */
+		const settledBefore: boolean[] = [];
+		const stubbed = stub({
+			readScreeningSummarySources: async () => {
+				settledBefore.push(stubbed.charges.settled.includes(CHARGE_ID));
+				return SCREENING_SUMMARY_SOURCES;
+			},
+			askForScreeningSummary: held.ask,
+		});
 		const screeningSummaryFiles = storage.applications.interviews.screening.prompts.summary;
 
 		await runFrom(buildEndedPending("covered"), stubbed.activities, RESUME, async (handle) => {
+			await held.asked;
 			expect(await idle(handle)).toBe(true);
 			const applicationId = applicationOf(handle);
 
+			// Its video built and the job told, with its summary still unanswered.
+			expect(stubbed.interviews.videos).toHaveLength(1);
+			expect(stubbed.reports.map((report) => report.phase)).toEqual([
+				{ name: "screening", sub: "evaluated" },
+			]);
+			expect(stubbed.summaries.saved).toEqual([]);
+
+			held.release();
+			expect(await awaitSummaries(handle)).toEqual([
+				summaryWorkflowId({ deployment: "main", applicationId, subject: "screening" }),
+			]);
 			expect(stubbed.summaries.prompts).toEqual([
 				{
 					promptKey: screeningSummaryFiles.prompt(applicationId),
@@ -4371,16 +4521,10 @@ describe("the screening interview's evaluation", () => {
 			]);
 		});
 
-		expect(stubbed.calls.indexOf("settleCharge")).toBeLessThan(
-			stubbed.calls.indexOf("readScreeningSummarySources"),
-		);
-		expect(stubbed.calls.indexOf("saveSummary")).toBeLessThan(stubbed.calls.indexOf("renderAudio"));
+		expect(settledBefore).toEqual([true]);
 		expect(stubbed.usage).toContainEqual(
 			expect.objectContaining({ phase: "interview", task: "screening-summary" }),
 		);
-		expect(stubbed.reports.map((report) => report.phase)).toEqual([
-			{ name: "screening", sub: "evaluated" },
-		]);
 	});
 
 	it("logs a summary that fails, and builds the video all the same", async () => {
@@ -4421,7 +4565,6 @@ describe("the screening interview's evaluation", () => {
 			"readScreeningEvidence",
 			"saveInterviewEvaluation",
 			"cancelCharge",
-			"readScreeningSummarySources",
 			...VIDEO_CALLS,
 		]);
 	});

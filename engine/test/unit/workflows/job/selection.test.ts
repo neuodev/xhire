@@ -27,7 +27,6 @@ const SUBMITTED: ApplicationPhase = { name: "assessment", sub: "submitted" };
 const EVALUATED: ApplicationPhase = { name: "assessment", sub: "evaluated" };
 
 const READING: ApplicationPhase = { name: "analysis", sub: "reading" };
-const SUMMARIZING: ApplicationPhase = { name: "analysis", sub: "summarizing" };
 
 /** Analysis seats enough that the next stage's demand, not its own share, limits it. */
 const ROOMY_ANALYSIS = { ...CAPS, analysis: 300 };
@@ -98,11 +97,10 @@ describe("decideRound", () => {
 		expect(decideRound(facts({ unreleasedCount: 40, capByStage })).releaseCount).toBe(0);
 	});
 
-	it("counts reads in progress as open, summaries included, so it does not read past what it offers", () => {
-		const phaseByReleasedApplication = { ...manyAt(17, READING), ...manyAt(17, SUMMARIZING) };
-
+	it("counts reads in progress as open, so it does not read past what it offers", () => {
 		expect(
-			decideRound(facts({ unreleasedCount: 40, phaseByReleasedApplication })).releaseCount,
+			decideRound(facts({ unreleasedCount: 40, phaseByReleasedApplication: manyAt(34, READING) }))
+				.releaseCount,
 		).toBe(0);
 	});
 

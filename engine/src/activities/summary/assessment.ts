@@ -1,5 +1,5 @@
 /**
- * The assessment summary's activities, each one step of writing it (workflows/application/summary.ts),
+ * The assessment summary's activities, each one step of writing it (workflows/summary),
  * and each safe to retry:
  *
  *   readAssessmentSummarySources → (the workflow renders the message) → storeSummaryPrompt
