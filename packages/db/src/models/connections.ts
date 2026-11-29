@@ -45,7 +45,8 @@ type TokenColumns = Pick<
  * authorization codes that connect them (authorization_codes): the consent page issues the app a
  * code, the app exchanges it for an access token and a refresh token, sends the access token with
  * every call to /mcp, and exchanges the refresh token for a fresh pair before the hour is up. Only
- * the hashes of the code and the tokens are kept.
+ * the hashes of the code and the tokens are kept. A code or a refresh token used a second time was
+ * stolen, and ends the connection it made.
  *
  *   const code = await connections.issueCode({ userId, clientId, clientName, … })
  *                                                   → "xc_Lr7W…"
@@ -70,6 +71,8 @@ export class Connections {
 			db.insertInto("authorizationCodes").values({
 				...ConsentSchema.parse(consent),
 				hash: await hashToken(code),
+				usedAt: null,
+				connectionId: null,
 				expiresAt: now + AUTHORIZATION_CODE_LIFETIME_MS,
 				createdAt: now,
 			}),
@@ -80,8 +83,10 @@ export class Connections {
 	/**
 	 * Exchanges an authorization code for the connection's tokens, shown only now; null for an
 	 * unknown, used or expired code, or an exchange that is not the app's own. The code is used up by
-	 * the first exchange, right or wrong, so it works once even when two exchanges race. Every
-	 * expired connection is deleted in the same batch.
+	 * the first exchange, right or wrong, so it works once even when two exchanges race. A used code
+	 * exchanged again was stolen, by whoever is second: the connection its first exchange made ends,
+	 * as RFC 6749 §4.1.2 asks. Every expired connection is deleted in the same batch as the new one
+	 * is made.
 	 */
 	async exchangeCode({
 		code,
@@ -95,13 +100,25 @@ export class Connections {
 		codeVerifier: string;
 	}): Promise<ConnectionTokens | null> {
 		const now = Date.now();
+		const hash = await hashToken(code);
+		const connectionId = newConnectionId();
+
+		/**
+		 * The code, if live and unused, marked used by this exchange and the connection it is to make,
+		 * so a second exchange finds which to end.
+		 */
 		const usedCode = await db
-			.deleteFrom("authorizationCodes")
-			.where("hash", "=", await hashToken(code))
+			.updateTable("authorizationCodes")
+			.set({ usedAt: now, connectionId })
+			.where("hash", "=", hash)
+			.where("usedAt", "is", null)
 			.where("expiresAt", ">", now)
 			.returning(["userId", "clientId", "clientName", "redirectUri", "codeChallenge"])
 			.executeTakeFirst();
-		if (usedCode === undefined) return null;
+		if (usedCode === undefined) {
+			await endReplayed(hash);
+			return null;
+		}
 
 		/**
 		 * The exchange is the app's own: by the app the code was issued to, naming where it sent the
@@ -115,11 +132,12 @@ export class Connections {
 		)
 			return null;
 
+		/** The connection made, under the id the code now names. */
 		const issuedTokens = await issueTokens(now);
 		await batch([
 			db.deleteFrom("connections").where("refreshExpiresAt", "<=", now),
 			db.insertInto("connections").values({
-				id: newConnectionId(),
+				id: connectionId,
 				userId: usedCode.userId,
 				clientId: usedCode.clientId,
 				clientName: usedCode.clientName,
@@ -201,7 +219,10 @@ export class Connections {
 		);
 	}
 
-	/** Disconnects an app from the user: every one of its connections, whose tokens stop working. */
+	/**
+	 * Disconnects an app from the user: every one of its connections, whose tokens stop working, and
+	 * its codes, so one the user allowed a moment ago connects nothing; in one batch.
+	 */
 	async disconnect({
 		userId,
 		clientId,
@@ -209,12 +230,27 @@ export class Connections {
 		userId: UserId;
 		clientId: OAuthClientId;
 	}): Promise<void> {
-		await db
-			.deleteFrom("connections")
-			.where("userId", "=", userId)
-			.where("clientId", "=", clientId)
-			.execute();
+		await batch([
+			db.deleteFrom("connections").where("userId", "=", userId).where("clientId", "=", clientId),
+			db
+				.deleteFrom("authorizationCodes")
+				.where("userId", "=", userId)
+				.where("clientId", "=", clientId),
+		]);
 	}
+}
+
+/**
+ * Ends the connection a used code's first exchange made, as it is exchanged again; nothing for a
+ * code unknown, or deleted once expired, or one whose first exchange was refused and made none.
+ */
+async function endReplayed(hash: string): Promise<void> {
+	await db
+		.deleteFrom("connections")
+		.where("id", "=", (eb) =>
+			eb.selectFrom("authorizationCodes").select("connectionId").where("hash", "=", hash),
+		)
+		.execute();
 }
 
 /**

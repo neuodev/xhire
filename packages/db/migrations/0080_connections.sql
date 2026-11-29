@@ -31,9 +31,10 @@ CREATE INDEX connections_expiry ON connections (refresh_expires_at);
 CREATE INDEX connections_user ON connections (user_id);
 
 -- OAuth's authorization codes: the one-time code the consent page gives an app once the user
--- allows it, kept as a SHA-256 until the app exchanges it for tokens, or for a minute. Each holds
--- what that exchange is checked against (the app, where it sent the user back, and its PKCE
--- challenge) and the app's name, which the connection it makes keeps.
+-- allows it, kept as a SHA-256 for a minute, used or not, so a code exchanged twice is caught and
+-- the connection its first exchange made ends (RFC 6749 §4.1.2). Each holds what that exchange is
+-- checked against (the app, where it sent the user back, and its PKCE challenge) and the app's
+-- name, which the connection it makes keeps.
 --
 --   user_id  client_id                              client_name  redirect_uri                            code_challenge
 --   3f9a…    https://chatgpt.com/oauth/client.json  ChatGPT      https://chatgpt.com/connector_platform…  E9Mel…
@@ -46,6 +47,11 @@ CREATE TABLE authorization_codes (
 	redirect_uri TEXT NOT NULL,
 	-- The SHA-256 of the app's PKCE code verifier, in base64url (S256).
 	code_challenge TEXT NOT NULL,
+	-- When an exchange used it, right or wrong; null until one does.
+	used_at INTEGER,
+	-- The connection (connections) that exchange made, or would have, had it been right; null until
+	-- it is used. No foreign key: a wrong exchange names one never made, and one made may end first.
+	connection_id TEXT,
 	expires_at INTEGER NOT NULL,
 	created_at INTEGER NOT NULL
 ) STRICT;
