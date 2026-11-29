@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import type { Flag, Found } from "@xhire/db/schemas";
 import { FolderCode } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-import type { Flag, Found } from "@/applications/overview";
 import { FoundFlags, RowGroup } from "@/components/applicants/application/flags";
 import { RowColumns, rowVariants } from "@/components/common/list";
 
