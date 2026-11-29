@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { userEvent, waitFor } from "storybook/test";
 
 import type { ReactNode } from "react";
 
@@ -53,6 +54,41 @@ export const Named: Story = {};
 
 /** The menu open: who is signed in, then Sign out. */
 export const Open: Story = { args: { defaultOpen: true } };
+
+/**
+ * Presses Sign out in the open menu, which is drawn in a portal outside the story, once it is
+ * there.
+ */
+async function pressSignOut(): Promise<void> {
+	const item = await waitFor(() => {
+		const found = document.querySelector<HTMLElement>('[data-track="sign-out"]');
+		if (found === null) throw new Error("Sign out is not drawn");
+		return found;
+	});
+	await userEvent.click(item);
+}
+
+/** A sign-out that never answers, as one still on its way. */
+function signOutForever(): Promise<void> {
+	return new Promise(() => {});
+}
+
+/** A sign-out that fails, as one does when the network is down. */
+async function failToSignOut(): Promise<void> {
+	throw new Error("The network is down");
+}
+
+/** Signing out: a spinner where the door was, the item off until the page goes. */
+export const SigningOut: Story = {
+	args: { defaultOpen: true, signOut: signOutForever },
+	play: pressSignOut,
+};
+
+/** Signing out failed: the session stays, and a toast says so with Try again. */
+export const SignOutFailed: Story = {
+	args: { defaultOpen: true, signOut: failToSignOut },
+	play: pressSignOut,
+};
 
 /** With a photo. */
 export const WithPhoto: Story = { args: { person: { ...GALAL, imageUrl: PHOTO } } };

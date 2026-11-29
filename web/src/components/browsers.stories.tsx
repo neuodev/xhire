@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { AuthSessionIdSchema, msOf, newUserId } from "@xhire/common";
+import { AuthSessionIdSchema, msOf, newAuthSessionId, newUserId } from "@xhire/common";
 import type { Session } from "@xhire/db/schemas";
+import { userEvent } from "storybook/test";
 
 import { BrowserList } from "@/components/browsers";
 
@@ -91,7 +92,46 @@ export const Several: Story = {};
 /** Signed in on this browser alone: no row for the others. */
 export const ThisOneOnly: Story = { args: { sessions: [THIS] } };
 
-/** Signing out fails, and says so. */
+/** A sign-out that never answers, as one still on its way. */
+function signOutForever(): Promise<void> {
+	return new Promise(() => {});
+}
+
+/** Presses the first browser's sign-out, this one's. */
+async function signOutFirst({ canvasElement }: { canvasElement: HTMLElement }): Promise<void> {
+	const button = canvasElement.querySelector<HTMLElement>('[data-track="sign-out-session"]');
+	if (button === null) throw new Error("No browser's sign-out is drawn");
+	await userEvent.click(button);
+}
+
+/** Signing this browser out fails: it stays in the list, and a toast says so with Try again. */
 export const Failing: Story = {
 	args: { signOutOf: failToSignOut, signOutOthers: failToSignOut },
+	play: signOutFirst,
 };
+
+/** Signing this browser out, on its way: its icon is off until the page goes. */
+export const SigningOut: Story = { args: { signOutOf: signOutForever }, play: signOutFirst };
+
+/** Every browser auth/device.ts names, Unknown last. */
+const BROWSERS = ["Chrome", "Edge", "Firefox", "Opera", "Safari", "Unknown"];
+
+/** Every system it names, Unknown last. */
+const SYSTEMS = ["Android", "iOS", "Linux", "macOS", "Windows", "Unknown"];
+
+/**
+ * A browser of every kind on every system, each a day older than the one before:
+ *   6 browsers × 6 systems → 36 rows, "Chrome on Android" used a day ago … "Unknown on Unknown" 36
+ */
+const EVERY_KIND = BROWSERS.flatMap((browser, row) =>
+	SYSTEMS.map((system, column) =>
+		sessionOf({
+			id: newAuthSessionId(),
+			device: `${browser} on ${system}`,
+			ago: msOf("1d") * (row * SYSTEMS.length + column + 1),
+		}),
+	),
+);
+
+/** Signed in on a browser of every kind: a long list, the oldest at its end, then the others' row. */
+export const Many: Story = { args: { sessions: [THIS, ...EVERY_KIND] } };

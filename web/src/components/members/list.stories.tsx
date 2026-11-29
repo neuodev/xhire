@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { InvitationIdSchema, OrgIdSchema, UserIdSchema } from "@xhire/common";
 import type { Invitation, Member } from "@xhire/db/schemas";
+import { userEvent, waitFor } from "storybook/test";
 
 import { MemberList } from "@/components/members/list";
 
@@ -45,8 +46,42 @@ const KARIM: Invitation = {
 };
 
 /** A change that goes through. */
-async function done(): Promise<"done"> {
+async function done(): Promise<"done" | "needs-admin"> {
 	return "done";
+}
+
+/** A change that fails, as one does when the network is down. */
+async function fail(): Promise<never> {
+	throw new Error("The network is down");
+}
+
+/** Clicks what is tracked as `track` once it is drawn, in the story or in a menu's portal. */
+async function press(track: string): Promise<void> {
+	const element = await waitFor(() => {
+		const found = document.querySelector<HTMLElement>(`[data-track="${track}"]`);
+		if (found === null) throw new Error(`Nothing tracked as ${track} is drawn`);
+		return found;
+	});
+	await userEvent.click(element);
+}
+
+/** Opens Ahmed's role menu, the first a viewer other than him can change, and makes him a member. */
+async function demoteAhmed(): Promise<void> {
+	await press("member-role");
+	await press("member-role-member");
+}
+
+/** Opens Ahmed's role menu, picks Remove from company, then confirms it. */
+async function removeAhmed(): Promise<void> {
+	await press("member-role");
+	await press("remove-member");
+	await press("confirm-remove-member");
+}
+
+/** Opens the invitation's menu and cancels it. */
+async function cancelKarim(): Promise<void> {
+	await press("invitation-menu");
+	await press("cancel-invitation");
 }
 
 /** The company's members in settings, as stills. */
@@ -99,6 +134,30 @@ export const LongInvitedEmail: Story = {
 	args: {
 		invitations: [{ ...KARIM, email: "abdelrahman.mostafa.abdelaziz@xhire.net", role: "admin" }],
 	},
+};
+
+/** Changing a role fails: it falls back, and a toast naming the member says so with Try again. */
+export const RoleFailed: Story = { args: { setRole: fail }, play: demoteAhmed };
+
+/**
+ * Changing a role is refused, as it would leave the company no admin (another admin changed
+ * theirs at once): a toast says the company needs one.
+ */
+export const RoleNeedsAdmin: Story = {
+	args: { setRole: async (): Promise<"needs-admin"> => "needs-admin" },
+	play: demoteAhmed,
+};
+
+/** Ahmed's role menu open: the roles, the current one checked, then Remove from company in red. */
+export const RoleMenuOpen: Story = { play: () => press("member-role") };
+
+/** Removing Ahmed fails: a toast naming him says so, and the dialog stays open to try again. */
+export const RemoveFailed: Story = { args: { removeMember: fail }, play: removeAhmed };
+
+/** Cancelling the invitation fails: its row comes back, and a toast says so with Try again. */
+export const CancelFailed: Story = {
+	args: { invitations: [KARIM], cancelInvitation: fail },
+	play: cancelKarim,
 };
 
 /** The admin alone in the company. */

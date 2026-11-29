@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { OrgIdSchema } from "@xhire/common";
 import type { Organization } from "@xhire/db/schemas";
+import { userEvent } from "storybook/test";
 
 import {
 	CompanyDetails,
@@ -84,6 +85,25 @@ export const LongValues: Story = {
 			website: still("https://careers.xhire-technologies.net"),
 			size: still<Organization["size"] | null>("201-1000"),
 		},
+	},
+};
+
+/** A save that fails, as one does when the network is down. */
+async function failToSave(): Promise<void> {
+	throw new Error("The network is down");
+}
+
+/**
+ * An admin renames the company and saving it fails: once the field is still, a toast says so with
+ * Try again, the name kept as typed.
+ */
+export const SaveFailed: Story = {
+	render: () => <CompanyDetails company={XHIRE} admin updateOrganization={failToSave} />,
+	parameters: { nextjs: { appDirectory: true } },
+	play: async ({ canvasElement }) => {
+		const name = canvasElement.querySelector<HTMLElement>("#company-name");
+		if (name === null) throw new Error("The name's field is not drawn");
+		await userEvent.type(name, " Labs");
 	},
 };
 
