@@ -1,7 +1,7 @@
 "use client";
 
 import { Menu } from "@base-ui/react/menu";
-import { route, safe } from "@xhire/common";
+import { type InvitationId, type OrgId, route, safe } from "@xhire/common";
 import type { Membership, ReceivedInvitation } from "@xhire/db/schemas";
 import { Building2, Check, ChevronDown, Plus, X } from "lucide-react";
 import Link from "next/link";
@@ -12,7 +12,7 @@ import { toast } from "sonner";
 
 import { track } from "@/analytics/client";
 import { buttonVariants } from "@/components/common/button";
-import { fittedPopup, menuItem, menuList } from "@/components/common/select";
+import { fittedPopup, MENU_OFFSET_PX, menuItem, menuList } from "@/components/common/select";
 import { ToastAction } from "@/components/common/toaster";
 import { Tooltip } from "@/components/common/tooltip";
 import {
@@ -33,11 +33,11 @@ export type SwitcherProps = {
 	/** The invitations waiting for the recruiter's email, the newest first. */
 	invitations: ReceivedInvitation[];
 	/** Moves this browser into another of them. */
-	switchOrganization(id: string): Promise<void>;
+	switchOrganization(id: OrgId): Promise<void>;
 	/** Joins the company an invitation is to (invitations/received.tsx). */
 	acceptInvitation: AcceptInvitation;
 	/** Declines an invitation, which then leaves the menu. */
-	declineInvitation(id: string): Promise<void>;
+	declineInvitation(id: InvitationId): Promise<void>;
 	/**
 	 * Whether the menu ends with New company: on the platform, unless told; not on the waitlist
 	 * (join/header.tsx), where a company of their own would wait too, and its page leads back there.
@@ -148,7 +148,7 @@ export function OrganizationSwitcher({
 				<ChevronDown className="size-3 shrink-0 text-tertiary" aria-hidden />
 			</Menu.Trigger>
 			<Menu.Portal>
-				<Menu.Positioner align="start" sideOffset={4} className="z-50">
+				<Menu.Positioner align="start" sideOffset={MENU_OFFSET_PX} className="z-50">
 					<Menu.Popup className={fittedPopup}>
 						<Menu.RadioGroup value={picked.orgId} onValueChange={pickById} className={menuList}>
 							<GroupLabel label={t("companies")} />

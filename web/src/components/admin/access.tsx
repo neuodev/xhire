@@ -34,7 +34,7 @@ export function EarlyAccess({
 	/** Whether the company is let in now. */
 	on: boolean;
 	/** Lets the company in from the waitlist, or back onto it (server/admin.ts). */
-	setEarlyAccess(change: { companyId: string; on: boolean }): Promise<void>;
+	setEarlyAccess(change: { companyId: OrgId; on: boolean }): Promise<void>;
 }) {
 	const t = useTranslations("admin.company");
 	/** What the switch shows: `on` as saved, or the flip on its way (useOptimistic). */

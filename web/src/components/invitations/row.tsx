@@ -5,7 +5,7 @@
  * and, for an admin, the menu resending or cancelling it.
  */
 import { Menu } from "@base-ui/react/menu";
-import { safe } from "@xhire/common";
+import { type InvitationId, safe } from "@xhire/common";
 import type { Invitation } from "@xhire/db/schemas";
 import { cx } from "class-variance-authority";
 import { Send, XCircle } from "lucide-react";
@@ -15,7 +15,7 @@ import { useOptimistic, useTransition } from "react";
 import { toast } from "sonner";
 
 import { track } from "@/analytics/client";
-import { fittedPopup, menuItem, menuList } from "@/components/common/select";
+import { fittedPopup, MENU_OFFSET_PX, menuItem, menuList } from "@/components/common/select";
 import { ToastAction } from "@/components/common/toaster";
 import { Tooltip } from "@/components/common/tooltip";
 import type { InviteForm, InviteResult } from "@/components/invitations/schema";
@@ -31,7 +31,7 @@ type Props = {
 	/** Sends it again (server/invitations.ts), its 7 days starting afresh. */
 	invite(form: InviteForm): Promise<InviteResult>;
 	/** Cancels it, deleting it (server/invitations.ts). */
-	cancelInvitation(id: string): Promise<void>;
+	cancelInvitation(id: InvitationId): Promise<void>;
 };
 
 /**
@@ -149,7 +149,7 @@ function InvitationMenu({
 				<RoleValue role={invitation.role} />
 			</Menu.Trigger>
 			<Menu.Portal>
-				<Menu.Positioner align="end" sideOffset={4} className="z-50">
+				<Menu.Positioner align="end" sideOffset={MENU_OFFSET_PX} className="z-50">
 					<Menu.Popup className={fittedPopup}>
 						<div className={menuList}>
 							<Menu.Item data-track="resend-invitation" onClick={resend} className={menuItem()}>

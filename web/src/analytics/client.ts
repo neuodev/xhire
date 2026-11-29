@@ -1,4 +1,4 @@
-import type { AgentTask, CodeLanguage } from "@xhire/common";
+import type { AgentTask, CodeLanguage, UserId } from "@xhire/common";
 import type { MemberRole, SignUpType, UserType } from "@xhire/db/schemas";
 import type { Config, OverridedMixpanel } from "mixpanel-browser";
 
@@ -136,7 +136,7 @@ export function register(properties: Record<string, string>): void {
 }
 
 /** Ties this browser's events to a signed-in user, their type on their profile. */
-export function identify(userId: string, type: UserType): void {
+export function identify(userId: UserId, type: UserType): void {
 	void mixpanel()?.then((client) => {
 		client.identify(userId);
 		client.people.set({ type });
