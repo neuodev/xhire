@@ -1,11 +1,22 @@
 /**
  * The MCP applicant tools (src/mcp/tools/applicants.ts), called as a client calls them, through
- * a real MCP server (test/mcp.ts), on D1 in memory (test/db.ts), with Clerk faked: a job's
- * applicants listed by stage, filtered, searched by name and counted per stage, as the
- * applicants' page reads them, one read in full, and one application read stage by stage through
- * the page's loaders, only inside the recruiter's organization.
+ * a real MCP server (test/mcp.ts), on D1 in memory (test/db.ts), its people and companies made
+ * as sign-up and onboarding make them: a job's applicants listed by stage, filtered, searched by
+ * name and counted per stage, as the applicants' page reads them, one read in full, and one
+ * application read stage by stage through the page's loaders, only inside the recruiter's
+ * organization.
  */
-import { applicant, assessing, cairo, inviting, memoryDb, newJob, newUserId } from "@test/db";
+import {
+	applicant,
+	assessing,
+	cairo,
+	deleteAccount,
+	inviting,
+	memoryDb,
+	newCompany,
+	newJob,
+	newRecruiter,
+} from "@test/db";
 import { type Answer, connect } from "@test/mcp";
 import {
 	type ApplicationId,
@@ -16,31 +27,19 @@ import {
 	newJobId,
 	newNoteId,
 	newSectionId,
-	type OrgId,
-	type UserId,
 } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { times } from "remeda";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { applicantTools } from "@/mcp/tools/applicants";
 
-/** Clerk's backend client, faked: the users and memberships each test gives it. */
-const clerk = vi.hoisted(() => ({
-	users: { getUserList: vi.fn(), getOrganizationMembershipList: vi.fn() },
-}));
-
 vi.mock("server-only", () => ({}));
 vi.mock("cloudflare:workers", () => ({ env: {} }));
-vi.mock("@clerk/nextjs/server", () => ({ clerkClient: async () => clerk }));
 
 beforeAll(() => {
 	memoryDb();
-});
-
-afterEach(() => {
-	vi.resetAllMocks();
 });
 
 /** How many applicants a page of list-applicants holds. */
@@ -48,9 +47,6 @@ const PAGE = 20;
 
 /** No one at any stage: what counts read before any applicant matches. */
 const NO_COUNTS = { analysis: 0, screening: 0, assessment: 0, technical: 0 };
-
-/** The recruiter calling, the same in every test, each in organizations of their own. */
-const RECRUITER = newUserId();
 
 /** A page of list-applicants, read for what the tests check. */
 const ListedSchema = z.looseObject({
@@ -66,44 +62,16 @@ function jsonOf(answer: Answer): unknown {
 	return JSON.parse(answer.text);
 }
 
-/** The recruiter a member of these organizations, as Clerk lists their memberships. */
-function memberOf(orgIds: readonly OrgId[]) {
-	clerk.users.getOrganizationMembershipList.mockResolvedValue({
-		data: orgIds.map((id) => ({ organization: { id, name: "Acme" }, role: "org:admin" })),
-	});
-}
-
 /**
- * Clerk knowing these people, all named Galal Ahmed, and its search finding `found` (no one
- * unless given).
+ * A job of a recruiter's only company, with one applicant, Galal Ahmed, and the tools to call as
+ * that recruiter.
  */
-function clerkKnows(userIds: readonly UserId[], found: readonly UserId[] = []) {
-	clerk.users.getUserList.mockImplementation(
-		async (params: { userId?: string[]; query?: string }) => {
-			if (params.query !== undefined) return { data: found.map((id) => ({ id })) };
-			const asked = params.userId ?? [];
-			return {
-				data: userIds
-					.filter((id) => asked.includes(id))
-					.map((id) => ({
-						id,
-						firstName: "Galal",
-						lastName: "Ahmed",
-						primaryEmailAddress: { emailAddress: "galal@example.com" },
-						imageUrl: "https://img.clerk.com/galal",
-					})),
-			};
-		},
-	);
-}
-
-/** A job of the recruiter's only organization, with one applicant, and the tools to call. */
 async function applied() {
-	const job = await newJob();
+	const recruiter = await newRecruiter();
+	const job = await newJob({ orgId: await newCompany(recruiter), recruiter });
 	const first = await applicant(job.jobId);
-	memberOf([job.orgId]);
-	const call = await connect(applicantTools(RECRUITER));
-	return { ...job, first, call };
+	const call = await connect(applicantTools(recruiter));
+	return { ...job, recruiter, first, call };
 }
 
 /** list-applicants' page for these arguments, on the job. */
@@ -122,7 +90,6 @@ function idsOf(page: z.infer<typeof ListedSchema>) {
 describe("list-applicants", () => {
 	it("lists a job's applicants with their names, how far each got, and how many at each stage", async () => {
 		const { jobId, first, call } = await applied();
-		clerkKnows([first.userId]);
 
 		const listed = jsonOf(await call("list-applicants", { jobId }));
 
@@ -135,7 +102,7 @@ describe("list-applicants", () => {
 				{
 					applicationId: first.id,
 					name: "Galal Ahmed",
-					email: "galal@example.com",
+					email: first.email,
 					location: "Maadi, Cairo",
 					experienceYears: 5,
 					salary: { min: 20_000, max: 30_000 },
@@ -152,7 +119,6 @@ describe("list-applicants", () => {
 		const { jobId, first, call } = await applied();
 		const before = Date.now();
 		await inviting(first.id);
-		clerkKnows([]);
 
 		const listed = await list(call, { jobId, stage: "screening" });
 
@@ -164,9 +130,9 @@ describe("list-applicants", () => {
 		expect(since).toBeGreaterThanOrEqual(before);
 	});
 
-	it("names no one Clerk no longer has", async () => {
-		const { jobId, call } = await applied();
-		clerkKnows([]);
+	it("names no one for a deleted account", async () => {
+		const { jobId, first, call } = await applied();
+		deleteAccount(first.userId);
 
 		const listed = await list(call, { jobId, sort: "experience" });
 
@@ -175,7 +141,6 @@ describe("list-applicants", () => {
 
 	it("reads one stage's applicants alone, its count the total, the others still counted", async () => {
 		const { jobId, call } = await applied();
-		clerkKnows([]);
 
 		const screening = await list(call, { jobId, stage: "screening" });
 
@@ -188,7 +153,6 @@ describe("list-applicants", () => {
 
 	it("narrows the applicants by the page's filters, counting only those they keep", async () => {
 		const { jobId, first, call } = await applied();
-		clerkKnows([]);
 
 		const kept = await list(call, {
 			jobId,
@@ -206,26 +170,22 @@ describe("list-applicants", () => {
 		expect(fewer).toMatchObject({ total: 0, counts: NO_COUNTS, applicants: [] });
 	});
 
-	it("finds applicants by name, through Clerk's search, and none when it finds no one", async () => {
+	it("finds applicants by name, whatever its case, and none when it names no one", async () => {
 		const { jobId, first, call } = await applied();
-		await applicant(jobId);
-		clerkKnows([first.userId], [first.userId]);
+		await applicant(jobId, { firstName: "Omar", lastName: "Adel" });
 
-		const found = await list(call, { jobId, query: " Galal " });
+		const found = await list(call, { jobId, query: " galal AHMED " });
 
 		expect(idsOf(found)).toEqual([first.id]);
 		expect(found.total).toBe(1);
-		expect(clerk.users.getUserList).toHaveBeenCalledWith({ query: "Galal", limit: 500, offset: 0 });
 
-		clerkKnows([]);
-		const nobody = await list(call, { jobId, query: "Omar" });
+		const nobody = await list(call, { jobId, query: "Hesham" });
 		expect(nobody).toMatchObject({ total: 0, counts: NO_COUNTS, applicants: [] });
 	});
 
 	it("reads on from the cursor a page gave, in the same sort", async () => {
 		const { jobId, call } = await applied();
 		await Promise.all(times(PAGE, () => applicant(jobId)));
-		clerkKnows([]);
 
 		const first = await list(call, { jobId, sort: "salary" });
 		const second = await list(call, { jobId, sort: "salary", after: first.next });
@@ -247,11 +207,9 @@ describe("list-applicants", () => {
 	});
 
 	it("acts in the organization named, for a recruiter in several", async () => {
-		const { orgId, jobId, first } = await applied();
-		const other = await newJob();
-		memberOf([other.orgId, orgId]);
-		clerkKnows([]);
-		const call = await connect(applicantTools(RECRUITER));
+		const { orgId, jobId, first, recruiter } = await applied();
+		await newCompany(recruiter, "Globex");
+		const call = await connect(applicantTools(recruiter));
 
 		const listed = await list(call, { jobId, organizationId: orgId });
 		const unnamed = await call("list-applicants", { jobId });
@@ -264,14 +222,13 @@ describe("list-applicants", () => {
 describe("get-applicant", () => {
 	it("reads one applicant in full, their links and skills too", async () => {
 		const { jobId, first, call } = await applied();
-		clerkKnows([first.userId]);
 
 		const read = jsonOf(await call("get-applicant", { jobId, applicationId: first.id }));
 
 		expect(read).toEqual({
 			applicationId: first.id,
 			name: "Galal Ahmed",
-			email: "galal@example.com",
+			email: first.email,
 			location: "Maadi, Cairo",
 			experienceYears: 5,
 			salary: { min: 20_000, max: 30_000 },

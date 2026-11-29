@@ -88,7 +88,7 @@ afterAll(async () => {
 function applicant(applicationId: ApplicationId): Applicant {
 	return {
 		applicationId,
-		orgId: OrgIdSchema.parse("org_2ZhireAcme"),
+		orgId: OrgIdSchema.parse("3b9f6c2e-1a4d-4e8b-9c7f-2d5e8a1b4c6f"),
 		jobId: JobIdSchema.parse("7c9e6679-7425-40de-944b-e07fc1f90ae7"),
 		brief,
 		linkedinUsername: "galal-ahmed",
