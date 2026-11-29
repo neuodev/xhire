@@ -23,14 +23,64 @@ const REFRESH = {
 	scope: "mcp",
 };
 
-/** The form, read for us. */
-function read(form: Record<string, string>) {
-	return readTokenRequest({ body: new URLSearchParams(form).toString(), origin: ORIGIN });
+/** How an app names the form it posts. */
+const FORM_TYPE = "application/x-www-form-urlencoded";
+
+/** The form, posted as one unless told, read for us. */
+function read(form: Record<string, string>, type: string | null = FORM_TYPE) {
+	return readTokenRequest({ body: new URLSearchParams(form).toString(), type, origin: ORIGIN });
 }
 
 describe("readTokenRequest", () => {
 	it("reads an exchange of a code", () => {
 		expect(read(EXCHANGE)).toEqual({ status: "read", request: EXCHANGE });
+	});
+
+	it("reads a form whose type has a charset, in any case", () => {
+		expect(read(EXCHANGE, "Application/X-WWW-Form-Urlencoded; charset=UTF-8")).toMatchObject({
+			status: "read",
+		});
+	});
+
+	it.each([
+		["JSON", "application/json"],
+		["a multipart form", "multipart/form-data; boundary=x"],
+		["no type", null],
+	])("refuses a body sent as %s", (_, type) => {
+		expect(read(EXCHANGE, type)).toEqual({
+			status: "refused",
+			refusal: {
+				error: "invalid_request",
+				description: "Send the form as application/x-www-form-urlencoded.",
+			},
+		});
+	});
+
+	it("refuses a parameter sent twice", () => {
+		const body = `${new URLSearchParams(REFRESH)}&client_id=${encodeURIComponent(CHATGPT)}`;
+		expect(readTokenRequest({ body, type: FORM_TYPE, origin: ORIGIN })).toEqual({
+			status: "refused",
+			refusal: { error: "invalid_request", description: "Send each parameter once." },
+		});
+	});
+
+	it.each([
+		["43 characters", "a".repeat(43)],
+		["128 characters", "a".repeat(128)],
+		["each unreserved character", `AZaz09-._~${"a".repeat(33)}`],
+	])("takes a code verifier of %s", (_, verifier) => {
+		expect(read({ ...EXCHANGE, code_verifier: verifier })).toMatchObject({ status: "read" });
+	});
+
+	it.each([
+		["42 characters", "a".repeat(42)],
+		["129 characters", "a".repeat(129)],
+		["a reserved character", `${"a".repeat(42)}+`],
+	])("refuses a code verifier of %s", (_, verifier) => {
+		expect(read({ ...EXCHANGE, code_verifier: verifier })).toMatchObject({
+			status: "refused",
+			refusal: { error: "invalid_request" },
+		});
 	});
 
 	it("reads a refresh, leaving out what we don't use", () => {
