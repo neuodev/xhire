@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { Avatar } from "@/components/applicants/avatar";
 import { displayName, type Person } from "@/components/applicants/person";
 import { fittedPopup, MENU_OFFSET_PX, menuItem, menuList } from "@/components/common/select";
-import { Spinner } from "@/components/common/spinner";
+import { Shimmer } from "@/components/common/shimmer";
 import { ToastAction } from "@/components/common/toaster";
 import { isNavigation } from "@/navigation";
 
@@ -50,7 +50,7 @@ export type AccountProps = {
 /**
  * The account at the sidebar's foot, as Linear's is: a sidebar link's size and
  * states, the user's photo then their name. It opens a menu above it (below it at a page's head):
- * who is signed in, then Sign out, which waits with a spinner and then opens sign-in. A failure
+ * who is signed in, then Sign out, which says "Signing out…" and then opens sign-in. A failure
  * keeps the session and says so in a toast that tries again.
  *
  *   ┌──────────────────────────┐
@@ -71,7 +71,7 @@ export function AccountMenu({
 	const [busy, setBusy] = useState(false);
 
 	/**
-	 * Signs out, which opens sign-in (auth/actions.ts); the spinner stays until the page goes, and
+	 * Signs out, which opens sign-in (auth/actions.ts); "Signing out…" stays until the page goes, and
 	 * only a failure of the sign-out itself is told.
 	 */
 	async function leave() {
@@ -113,8 +113,8 @@ export function AccountMenu({
 								data-track="sign-out"
 								className={menuItem()}
 							>
-								<SignOutIcon busy={busy} />
-								{t("signOut")}
+								<LogOut className="size-3.5 text-mute rtl:-scale-x-100" aria-hidden />
+								<SignOutLabel busy={busy} />
 							</Menu.Item>
 						</div>
 					</Menu.Popup>
@@ -144,13 +144,17 @@ function Email({
 	);
 }
 
-/** The door, mirrored in Arabic as the way out is; a spinner while signing out. */
-function SignOutIcon({
+/**
+ * What Sign out says: "Sign out", then, while signing out, "Signing out…" shimmering, DESIGN.md's
+ * loading verb in place of a spinner, until the page goes.
+ */
+function SignOutLabel({
 	busy,
 }: {
 	/** Whether signing out is on its way. */
 	busy: boolean;
 }) {
-	if (busy) return <Spinner className="size-3.5" />;
-	return <LogOut className="size-3.5 text-mute rtl:-scale-x-100" aria-hidden />;
+	const t = useTranslations("account");
+	if (busy) return <Shimmer key="busy">{t("signingOut")}</Shimmer>;
+	return t("signOut");
 }
