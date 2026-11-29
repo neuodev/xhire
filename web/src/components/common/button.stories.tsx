@@ -21,7 +21,10 @@ const meta = {
 	args: { label: "signUp.submit", variant: "primary", size: "md", track: "story" },
 	argTypes: {
 		variant: { control: "inline-radio", options: ["primary", "secondary", "ghost", "danger"] },
-		size: { control: "inline-radio", options: ["lg", "md"] },
+		size: {
+			control: "inline-radio",
+			options: ["lg", "md", "sm", "icon", "icon-sm", "icon-lg"],
+		},
 	},
 	decorators: [
 		(Story) => (
@@ -52,6 +55,9 @@ export const Danger: Story = { args: { variant: "danger", label: "signUp.confirm
 /** The marketing pill. */
 export const Large: Story = { args: { size: "lg" } };
 
+/** The page header's, 24px high, as a navbar's actions are. */
+export const Small: Story = { args: { size: "sm", variant: "secondary" } };
+
 /** Its action under way: a spinner before the label, at full strength. */
 export const Busy: Story = { args: { busy: true } };
 
@@ -61,11 +67,27 @@ export const GhostBusy: Story = { args: { variant: "ghost", busy: true, label: "
 /** Unavailable: faded. */
 export const Disabled: Story = { args: { disabled: true } };
 
-/** An icon alone, named for screen readers. */
-export const Icon: Story = {
-	render: () => (
-		<Button size="icon" variant="ghost" aria-label="+" track="story">
-			<Plus className="size-4" />
+/** An icon alone, named for screen readers, 28px round its 16px icon. */
+export const Icon: Story = { render: () => <IconButton size="icon" /> };
+
+/** An icon alone, smaller (24px), as an input's steppers and inline controls. */
+export const IconSmall: Story = { render: () => <IconButton size="icon-sm" /> };
+
+/** An icon alone, larger (48px), as a call's controls. */
+export const IconLarge: Story = { render: () => <IconButton size="icon-lg" variant="secondary" /> };
+
+/** A plus alone, named for screen readers by Add's copy, at `size`. */
+function IconButton({
+	size,
+	variant = "ghost",
+}: {
+	size: ComponentProps<typeof Button>["size"];
+	variant?: ComponentProps<typeof Button>["variant"];
+}) {
+	const t = useTranslations("admin.vault");
+	return (
+		<Button size={size} variant={variant} aria-label={t("add")} track="story">
+			<Plus className="size-4" aria-hidden />
 		</Button>
-	),
-};
+	);
+}

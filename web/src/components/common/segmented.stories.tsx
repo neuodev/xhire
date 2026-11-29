@@ -49,3 +49,14 @@ export const FirstPicked: Story = {};
 
 /** The second side picked. */
 export const SecondPicked: Story = { args: { value: "candidate" } };
+
+/** Labels long for their sides: the control in a column 192px wide, the app's narrowest sidebar. */
+export const Narrow: Story = {
+	decorators: [
+		(Story) => (
+			<div className="w-48">
+				<Story />
+			</div>
+		),
+	],
+};
