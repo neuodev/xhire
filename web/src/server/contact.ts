@@ -3,7 +3,7 @@
 import { renderEmail } from "@xhire/email";
 import { getLocale } from "next-intl/server";
 
-import { withinLimits } from "@/auth/limit";
+import { withinContactLimits } from "@/auth/limit";
 import { type ContactResult, ContactSchema } from "@/components/contact/schema";
 import { SUPPORT } from "@/components/landing/footer";
 import { toLocale } from "@/i18n/config";
@@ -17,11 +17,13 @@ import { sendEmail } from "@/server/email";
  *   the same with website: "https://spam.example" → "sent", dropped
  */
 export async function sendMessage(form: unknown): Promise<ContactResult> {
+	/** A bot's message dropped, then one over /contact's own limits refused (auth/limit.ts). */
 	const values = ContactSchema.parse(form);
 	if (values.website !== "") return "sent";
-	const allowed = await withinLimits(values.email);
+	const allowed = await withinContactLimits(values.email);
 	if (!allowed) return "limited";
 
+	/** The message emailed to support in the sender's language, replies going back to them. */
 	const email = await renderEmail({
 		template: "contact-message",
 		locale: toLocale(await getLocale()),

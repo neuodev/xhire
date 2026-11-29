@@ -10,19 +10,42 @@ import type { Template } from "@/templates";
 export type ContactMessageProps = {
 	/** The language the sender wrote from. */
 	locale: Locale;
+	/** Who wrote, as they typed it in the form: "Galal Mohamed". */
 	name: string;
 	/** Where a reply goes. */
 	email: string;
+	/** What they wrote, its lines as they broke them. */
 	message: string;
 };
+
+/**
+ * Any run of control characters (line breaks and tabs among them) or line and paragraph
+ * separators: what a subject line must never hold.
+ */
+const BREAKS = /[\p{Cc}\p{Zl}\p{Zp}]+/gu;
+
+/**
+ * The sender's name as a subject line can hold it: each run of breaks and control characters one
+ * space, so a name can't start a new line or header, then trimmed:
+ *   "Galal Mohamed"                         → "Galal Mohamed"
+ *   "Galal\r\nBcc: list@example.com"        → "Galal Bcc: list@example.com"
+ *   "\tGalal\u0000 Mohamed\n"          → "Galal Mohamed"
+ */
+export function toSubjectName(name: string): string {
+	return name.replace(BREAKS, " ").trim();
+}
+
+/** The subject: "Message from Galal Mohamed", the name on one line (toSubjectName). */
+function subjectOf({ locale, name }: Pick<ContactMessageProps, "locale" | "name">): string {
+	return fill(MESSAGES[locale].contact.message.subject, { name: toSubjectName(name) });
+}
 
 /** Who wrote, the message line by line, then where a reply goes. */
 export default function ContactMessage({ locale, name, email, message }: ContactMessageProps) {
 	const copy = MESSAGES[locale].contact.message;
-	const subject = fill(copy.subject, { name });
 	return (
 		<Layout locale={locale} preview={message}>
-			<Heading locale={locale}>{subject}</Heading>
+			<Heading locale={locale}>{subjectOf({ locale, name })}</Heading>
 			<Lines text={message} />
 			<Paragraph>{fill(copy.note, { email })}</Paragraph>
 		</Layout>
@@ -47,6 +70,6 @@ ContactMessage.PreviewProps = {
 
 /** {@link ContactMessage} with its subject, for `renderEmail`. */
 export const contactMessage: Template<ContactMessageProps> = {
-	subject: ({ locale, name }) => fill(MESSAGES[locale].contact.message.subject, { name }),
+	subject: subjectOf,
 	body: (props) => <ContactMessage {...props} />,
 };
