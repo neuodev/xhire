@@ -10,8 +10,11 @@
  *   → "q1w2e3r4t5y6u7i8.Zm9vYmFy…"   (base64 IV, a dot, base64 ciphertext and tag)
  *
  * Tokens are 32 random bytes in base64url after their prefix ("xv_" the vault's, "xb_" the
- * blog's); only their SHA-256 is kept. Passwords are kept as PBKDF2-SHA256 under a random salt.
+ * blog's); only their SHA-256 is kept, and compared with a guess in constant time (isSameHash).
+ * Passwords are kept as PBKDF2-SHA256 under a random salt.
  */
+
+import { sumBy, zip } from "remeda";
 
 /** VAULT_KEY's length: 32 bytes, an AES-256 key, written as 64 hex characters. */
 const KEY_BYTES = 32;
@@ -136,6 +139,24 @@ export function newToken(prefix: string = TOKEN_PREFIX): { token: string; hint: 
 export async function hashToken(token: string): Promise<string> {
 	const digest = await crypto.subtle.digest("SHA-256", encoder.encode(token));
 	return toHex(new Uint8Array(digest));
+}
+
+/**
+ * Whether two hashes are the same, compared in a time that does not depend on where they first
+ * differ, so timing a wrong guess tells nothing about the right one. Workers' own
+ * crypto.subtle.timingSafeEqual is not in Node, which runs this package too, so it is done here.
+ * Hashes of different lengths differ at once, as a length is no secret (SHA-256 in hex is always 64):
+ *   ("9b1e…", "9b1e…") → true;  ("9b1e…", "0b1e…") → false;  ("9b1e…", "9b") → false
+ */
+export function isSameHash(a: string, b: string): boolean {
+	if (a.length !== b.length) return false;
+
+	/**
+	 * Every pair of characters' codes XORed, then summed, with no early exit: 0 only when every
+	 * pair is equal. "ab" against "ac" → (97 ^ 97) + (98 ^ 99) = 0 + 1 = 1 → false.
+	 */
+	const difference = sumBy(zip([...a], [...b]), ([x, y]) => x.charCodeAt(0) ^ y.charCodeAt(0));
+	return difference === 0;
 }
 
 /**
