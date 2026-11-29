@@ -72,9 +72,13 @@ async function saveAndPublish({
 	save,
 	savedId,
 }: {
+	/** When it goes public (When). */
 	when: When;
+	/** Each language's text, as the editor holds it. */
 	texts: PostForm["texts"];
+	/** Saves what is waiting; false while the form's values are invalid. */
 	save(): Promise<boolean>;
+	/** The post's id once saved; null while a new post has nothing in it. */
 	savedId(): Promise<string | null>;
 }): Promise<Outcome> {
 	/** Saved first, so what is published is what the editor shows; an invalid form stops here. */
@@ -109,11 +113,17 @@ export function PublishButton({
 	onProblems,
 	onPublished,
 }: {
+	/** The post's live version; null while it is unpublished. */
 	live: LivePost | null;
+	/** Each language's text, as the editor holds it. */
 	texts: PostForm["texts"];
+	/** Saves what is waiting; false while the form's values are invalid. */
 	save(): Promise<boolean>;
+	/** The post's id once saved; null while a new post has nothing in it. */
 	savedId(): Promise<string | null>;
+	/** Told what stopped a Publish. */
 	onProblems(problems: PostProblems): void;
+	/** Told the post as it is live, once published. */
 	onPublished(live: LivePost): void;
 }) {
 	const t = useTranslations("admin.blog.editor");
@@ -209,8 +219,11 @@ function ScheduleMenu({
 	disabled,
 	onSchedule,
 }: {
+	/** Its one item, by where the post stands (ACTIONS); null for a public post. */
 	item: "schedule" | "reschedule" | null;
+	/** Whether a Publish is under way, which turns it off. */
 	disabled: boolean;
+	/** Opens the schedule's dialog. */
 	onSchedule(): void;
 }) {
 	const t = useTranslations("admin.blog.editor");
@@ -249,13 +262,26 @@ function ScheduleMenu({
 }
 
 /** A button's icon while it is idle: a busy button shows its spinner in its place. */
-function Idle({ busy, children }: { busy: boolean; children: ReactNode }) {
+function Idle({
+	busy,
+	children,
+}: {
+	/** Whether the button is busy. */
+	busy: boolean;
+	/** The icon. */
+	children: ReactNode;
+}) {
 	if (busy) return null;
 	return children;
 }
 
 /** That the last Publish failed, beside the button: "Couldn't publish". */
-function Failed({ show }: { show: boolean }) {
+function Failed({
+	show,
+}: {
+	/** Whether the last Publish failed. */
+	show: boolean;
+}) {
 	const t = useTranslations("admin.blog.editor");
 	if (!show) return null;
 	return (
@@ -270,7 +296,12 @@ function Failed({ show }: { show: boolean }) {
  * once it is public there; nothing before, a scheduled post's time included, as the blog does not
  * show it yet.
  */
-export function ViewPost({ live }: { live: LivePost | null }) {
+export function ViewPost({
+	live,
+}: {
+	/** The post's live version; null while it is unpublished. */
+	live: LivePost | null;
+}) {
 	const t = useTranslations("admin.blog.editor");
 	if (live === null || postStatus(live, Date.now()) !== "published") return null;
 	return (
@@ -294,7 +325,12 @@ export function ViewPost({ live }: { live: LivePost | null }) {
  * What stopped the last Publish, above the title: for each language, the fields it lacks and the
  * problems in its MDX, each at its line. Nothing until a Publish was stopped.
  */
-export function PublishProblems({ problems }: { problems: PostProblems | null }) {
+export function PublishProblems({
+	problems,
+}: {
+	/** What stopped the last Publish; null until one was stopped. */
+	problems: PostProblems | null;
+}) {
 	const t = useTranslations("admin.blog.editor.problems");
 	if (problems === null || isReady(problems)) return null;
 
@@ -322,7 +358,15 @@ export function PublishProblems({ problems }: { problems: PostProblems | null })
 }
 
 /** One language's problems, under its name. */
-function LanguageProblems({ locale, found }: { locale: Locale; found: TextProblems }) {
+function LanguageProblems({
+	locale,
+	found,
+}: {
+	/** The language. */
+	locale: Locale;
+	/** What it lacks, and the problems in its MDX. */
+	found: TextProblems;
+}) {
 	const t = useTranslations("admin.blog.editor");
 	return (
 		<div className="flex flex-col gap-1">
@@ -340,7 +384,12 @@ function LanguageProblems({ locale, found }: { locale: Locale; found: TextProble
 }
 
 /** A field the language lacks: "Add a preview image." */
-function MissingProblem({ field }: { field: MissingField }) {
+function MissingProblem({
+	field,
+}: {
+	/** The field it lacks. */
+	field: MissingField;
+}) {
 	const t = useTranslations("admin.blog.editor.problems.missing");
 	return <li>{t(field)}</li>;
 }
@@ -349,7 +398,12 @@ function MissingProblem({ field }: { field: MissingField }) {
  * A problem in the MDX, at its line: "Line 4: <Chart> isn't one posts can use." The line goes in
  * as text, so it keeps its Western digits in Arabic.
  */
-function MdxProblem({ problem }: { problem: Problem }) {
+function MdxProblem({
+	problem,
+}: {
+	/** The problem, at its line and column. */
+	problem: Problem;
+}) {
 	const t = useTranslations("admin.blog.editor.problems.mdx");
 	return <li>{t(problem.kind, { line: String(problem.line), detail: problem.detail })}</li>;
 }

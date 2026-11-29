@@ -25,12 +25,20 @@ import { saveName } from "@/server/recruiters";
 export default async function OnboardingPage({
 	searchParams,
 }: {
+	/** The page's query: where they signed up from (?redirectUrl=/r/jobs/7c1d…). */
 	searchParams: Promise<{ redirectUrl?: string | string[] }>;
 }) {
+	/** Their name comes first: until they give it, the page asks for it. */
 	const signedIn = await requireRecruiterAccount();
 	if (signedIn.user.firstName === null) return <NameForm saveName={saveName} />;
 
+	/** Where they go once in a company: the page they signed up from, or their jobs. */
 	const next = findReturn({ type: "recruiter", back: readBack((await searchParams).redirectUrl) });
+
+	/**
+	 * Their companies and the invitations waiting for them: one already in a company goes on; one
+	 * invited picks one to join or makes their own; anyone else makes their own.
+	 */
 	const [companies, invitations] = await Promise.all([
 		models.members.listForUser(signedIn.user.id),
 		models.invitations.listForUser(signedIn.user.id),

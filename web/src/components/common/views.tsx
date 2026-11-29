@@ -1,5 +1,6 @@
 "use client";
 
+/** The switch between a page's list and its columns (ViewSwitch), and a toolbar's divider. */
 import { Columns3, List } from "lucide-react";
 import { useTranslations } from "next-intl";
 
@@ -20,7 +21,8 @@ export type View = ViewButtonOf["view"];
 
 /**
  * The switch between a page's list and its columns, as Linear's: a 24px icon button for each
- * (icon-sm, the header's size), the one shown pressed, each named by its tooltip. `track` prefixes their analytics ids:
+ * (icon-sm, the header's size), the one shown pressed, each named by its tooltip. `track`
+ * prefixes their analytics ids:
  *   <ViewSwitch view="columns" onPick={…} track="applicants-view" />
  *     → the columns pressed; tracked as applicants-view-list and applicants-view-columns
  */
@@ -29,8 +31,11 @@ export function ViewSwitch({
 	onPick,
 	track,
 }: {
+	/** The view shown. */
 	view: View;
+	/** Told the view picked. */
 	onPick(view: View): void;
+	/** The prefix of the buttons' analytics ids. */
 	track: string;
 }) {
 	const t = useTranslations("views");
@@ -62,9 +67,13 @@ function ViewButton({
 	onPress,
 	track,
 }: {
+	/** The view it shows, and its icon. */
 	button: ViewButtonOf;
+	/** Whether its view is the one shown. */
 	pressed: boolean;
+	/** Shows its view. */
 	onPress(): void;
+	/** The prefix of its analytics id, before its view. */
 	track: string;
 }) {
 	const t = useTranslations("views");

@@ -34,7 +34,9 @@ export type SwitcherProps = {
 	invitations: ReceivedInvitation[];
 	/** Moves this browser into another of them. */
 	switchOrganization(id: string): Promise<void>;
+	/** Joins the company an invitation is to (invitations/received.tsx). */
 	acceptInvitation: AcceptInvitation;
+	/** Declines an invitation, which then leaves the menu. */
 	declineInvitation(id: string): Promise<void>;
 	/**
 	 * Whether the menu ends with New company: on the platform, unless told; not on the waitlist
@@ -49,15 +51,17 @@ export type SwitcherProps = {
  * The sidebar's head, as Linear's workspace button, and the waitlist's (join/header.tsx), the way
  * back to a company let in: the company icon and the current company's name, as wide as they
  * are, and a chevron opening its menu. Its icon lines up with the links' under it (8px in). The
- * menu lists the recruiter's companies, the current one checked, then the invitations waiting,
- * then New company under a divider, but on the waitlist. Picking another shows its name at once,
- * moves this browser into it and opens its jobs; a failure puts the name back and says so in a
- * toast that tries again. While invitations wait, a dot marks the icon. A name reads in its own
- * direction, so a Latin one is cut at its end on an Arabic page too, and sits beside its icon
- * whatever its direction.
+ * menu lists the recruiter's companies under their label, the current one checked, then the
+ * invitations waiting, then New company under a divider, but on the waitlist. Picking another
+ * shows its name at once, moves this browser into it and opens its jobs; a failure puts the name
+ * back and says so in a toast that tries again. While invitations wait, a dot marks the icon, and
+ * the trigger's label counts them for screen readers. A name reads in its own direction, so a
+ * Latin one is cut at its end on an Arabic page too, and sits beside its icon whatever its
+ * direction.
  *
  *   ▦• Xhire ⌄
  *   ┌───────────────────────────────┐
+ *   │ Companies                     │
  *   │ ▦ Xhire                     ✓ │
  *   │───────────────────────────────│
  *   │ Invitations                   │
@@ -84,11 +88,13 @@ export function OrganizationSwitcher({
 	/** The company shown: `current`, or the one picked while the move is on its way (useOptimistic). */
 	const [picked, showPicked] = useOptimistic(current);
 	const [, startTransition] = useTransition();
+	/** Joining an invitation's company, which opens its jobs. */
 	const accepting = useAcceptInvitation({
 		acceptInvitation,
 		next: route("rJobs"),
 		from: "switcher",
 	});
+	/** Declining an invitation, and the invitations shown less those on their way out. */
 	const declining = useDecline({ invitations, declineInvitation });
 
 	/**
@@ -100,12 +106,14 @@ export function OrganizationSwitcher({
 		startTransition(async () => {
 			showPicked(company);
 			const moved = await safe(switchOrganization(company.orgId));
+			/** Moved: its jobs, read afresh. */
 			if (moved.succeeded()) {
 				track("company-switched", {});
 				router.push(route("rJobs"));
 				router.refresh();
 				return;
 			}
+			/** Failed: a toast naming the company, whose Try again picks it again. */
 			const retryButton = (
 				<ToastAction track="retry-switch-company" onClick={() => pick(company)}>
 					{t("retry")}
@@ -171,21 +179,26 @@ function useDecline({
 }: Pick<SwitcherProps, "invitations" | "declineInvitation">) {
 	const t = useTranslations("invitation");
 	const router = useRouter();
+	/** The invitations shown: those handed in, less each one hidden while it is declined. */
 	const [shown, hide] = useOptimistic(invitations, (list, id: ReceivedInvitation["id"]) =>
 		list.filter((invitation) => invitation.id !== id),
 	);
 	const [, startTransition] = useTransition();
 
+	/** Hides the invitation at once and declines it; a failure brings it back, with a toast. */
 	function decline(invitation: ReceivedInvitation) {
+		/** The invitation's own failure toast, so one shows per invitation however often it fails. */
 		const toastId = `decline-${invitation.id}`;
 		toast.dismiss(toastId);
 		startTransition(async () => {
 			hide(invitation.id);
 			const declined = await safe(declineInvitation(invitation.id));
+			/** Declined: the layout read afresh, which no longer has it. */
 			if (declined.succeeded()) {
 				track("invitation-declined", {});
 				return router.refresh();
 			}
+			/** Failed: the transition ends, bringing it back, and a toast tries again. */
 			const retryButton = (
 				<ToastAction track="retry-decline-invitation" onClick={() => decline(invitation)}>
 					{t("retry")}
@@ -199,7 +212,12 @@ function useDecline({
 }
 
 /** The dot on the company icon while invitations wait: ink, as nothing is wrong. */
-function InvitationDot({ show }: { show: boolean }) {
+function InvitationDot({
+	show,
+}: {
+	/** Whether any invitation waits. */
+	show: boolean;
+}) {
 	if (!show) return null;
 	return (
 		<span
@@ -210,7 +228,12 @@ function InvitationDot({ show }: { show: boolean }) {
 }
 
 /** A group's label in the menu: Companies, Invitations. */
-function GroupLabel({ label }: { label: string }) {
+function GroupLabel({
+	label,
+}: {
+	/** The group's name: "Companies". */
+	label: string;
+}) {
 	return (
 		<Menu.GroupLabel className="flex h-7 items-center px-2 text-body-sm text-mute">
 			{label}
@@ -224,8 +247,11 @@ function Invitations({
 	onAccept,
 	onDecline,
 }: {
+	/** The invitations shown, the newest first. */
 	invitations: ReceivedInvitation[];
+	/** Joins an invitation's company. */
 	onAccept(invitation: ReceivedInvitation): void;
+	/** Declines an invitation. */
 	onDecline(invitation: ReceivedInvitation): void;
 }) {
 	const t = useTranslations("switcher");
@@ -257,8 +283,11 @@ function Invitation({
 	onAccept,
 	onDecline,
 }: {
+	/** The invitation shown. */
 	invitation: ReceivedInvitation;
+	/** Joins its company: Join. */
 	onAccept(invitation: ReceivedInvitation): void;
+	/** Declines it: ×. */
 	onDecline(invitation: ReceivedInvitation): void;
 }) {
 	const t = useTranslations("invitation");
@@ -296,7 +325,12 @@ function Invitation({
  * it is the current one. The name only takes the room it needs, so a Latin one on an Arabic page
  * sits by its icon, not at the row's far end.
  */
-function Company({ company }: { company: Membership }) {
+function Company({
+	company,
+}: {
+	/** One of the recruiter's companies. */
+	company: Membership;
+}) {
 	return (
 		<Menu.RadioItem
 			value={company.orgId}
@@ -319,7 +353,15 @@ function Company({ company }: { company: Membership }) {
  * New company, last, under a divider: a plus where the companies' icons sit, opening its page;
  * nothing where the menu offers none (`newCompany`).
  */
-function NewCompany({ show, label }: { show: boolean; label: string }) {
+function NewCompany({
+	show,
+	label,
+}: {
+	/** Whether the menu offers it (`newCompany`). */
+	show: boolean;
+	/** Its label: "New company". */
+	label: string;
+}) {
 	if (!show) return null;
 	return (
 		<>

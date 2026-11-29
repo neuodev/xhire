@@ -37,7 +37,9 @@ export function LeaveCompany({
 }) {
 	const t = useTranslations("settings.company");
 	const router = useRouter();
+	/** Whether the dialog asking to leave is open. */
 	const [open, setOpen] = useState(false);
+	/** The line under the name: why the last admin can't leave, or what leaving means. */
 	const hint = last ? t("lastAdmin") : t("leaveHint");
 
 	/**
@@ -47,12 +49,14 @@ export function LeaveCompany({
 	 */
 	async function leave() {
 		const outcome = await leaveOrganization();
+		/** Refused: say why, close, and read the page afresh, where the icon is now off. */
 		if (outcome === "needs-admin") {
 			toast.error(t("needsAdmin"));
 			setOpen(false);
 			router.refresh();
 			return true;
 		}
+		/** Left: the jobs, which the next company's layout opens, or onboarding when there is none. */
 		track("company-left", {});
 		router.replace(route("rJobs"));
 		router.refresh();

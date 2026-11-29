@@ -14,16 +14,19 @@ import { flagColumn } from "@/columns";
 /** Who a user is to us: one who applies, one who hires, or our own team, who run /admin. */
 export const USER_TYPES = ["candidate", "recruiter", "staff"] as const;
 
+/** One of USER_TYPES: "candidate", "recruiter" or "staff". */
 export type UserType = (typeof USER_TYPES)[number];
 
 /** The types anyone can sign up as; staff are set by hand in D1. */
 export const SignUpTypeSchema = z.enum(USER_TYPES).exclude(["staff"]);
 
+/** A type sign-up offers: "candidate" or "recruiter". */
 export type SignUpType = z.infer<typeof SignUpTypeSchema>;
 
 /** What anyone can sign in with besides a password, each linked in its own column: google_id. */
 export const OAUTH_PROVIDERS = ["google"] as const;
 
+/** One of OAUTH_PROVIDERS: "google". */
 export type OAuthProvider = (typeof OAUTH_PROVIDERS)[number];
 
 /** The longest first or last name, in characters. */
@@ -32,6 +35,7 @@ export const MAX_USER_NAME_LENGTH = 100;
 /** What a member may do in their company: an admin also runs its team; a member hires. */
 export const MEMBER_ROLES = ["admin", "member"] as const;
 
+/** One of MEMBER_ROLES: "admin" or "member". */
 export type MemberRole = (typeof MEMBER_ROLES)[number];
 
 /**
@@ -51,15 +55,23 @@ export const EmailSchema = buildEmailSchema();
  * page they came from.
  */
 export const OAuthSignupSchema = z.strictObject({
+	/** The provider that signed them in: "google". */
 	provider: z.enum(OAUTH_PROVIDERS),
+	/** Their id at the provider, Google's `sub`: "1047…". */
 	providerId: z.string(),
+	/** The email the provider verified: "galal@xhire.net". */
 	email: EmailSchema,
+	/** The first name they share there; null for none. */
 	firstName: z.string().nullable(),
+	/** The last name they share there; null for none, as Google sends for some. */
 	lastName: z.string().nullable(),
+	/** Their photo's address at the provider, copied into our bucket once the account is made. */
 	photo: z.string().nullable(),
+	/** The page they came from, to go on to after onboarding (auth/back.ts); null for none. */
 	back: z.string().nullable(),
 });
 
+/** Who a provider signed in, waiting for the type (OAuthSignupSchema). */
 export type OAuthSignup = z.infer<typeof OAuthSignupSchema>;
 
 /**
@@ -85,15 +97,24 @@ export type CodeCheck =
 
 /** A user, as read: who they are, not how they sign in. */
 export const UserSchema = z.strictObject({
+	/** Their id. */
 	id: UserIdSchema,
+	/** The email they sign in with, one account per email: "galal@xhire.net". */
 	email: EmailSchema,
+	/** Their first name; null while they have given none. */
 	firstName: z.string().nullable(),
+	/** Their last name; null while they have given none. */
 	lastName: z.string().nullable(),
-	/** Their photo's key in the public bucket: "photos/3f9a…/8c2e….webp"; null for none. */
+	/**
+	 * Their photo's key in the private bucket, a JPG or PNG (PHOTO_TYPE_BY_EXTENSION), which web
+	 * serves at the same path (app/photos): "photos/3f9a…/8c2e….jpg"; null for none.
+	 */
 	photo: z.string().nullable(),
+	/** Who they are to us (USER_TYPES). */
 	type: z.enum(USER_TYPES),
 });
 
+/** A user, as read (UserSchema). */
 export type User = z.infer<typeof UserSchema>;
 
 /** A user's name, null while they have given none: sign-up does not ask for it. */
@@ -112,15 +133,19 @@ export function fullName(name: UserName): string | null {
 
 /** A signed-in browser, as read: everything but its token's hash, which never leaves the database. */
 export const SessionSchema = z.strictObject({
+	/** Its id. */
 	id: AuthSessionIdSchema,
+	/** Who is signed in on it. */
 	userId: UserIdSchema,
 	/** The organization they work in; null for a candidate, or a recruiter with none yet. */
 	orgId: OrgIdSchema.nullable(),
 	/** The browser and system: "Chrome on macOS". */
 	device: z.string(),
+	/** When it signed in, in ms since the epoch. */
 	createdAt: z.number().int(),
 	/** When it was last used, to the day: it is noted at most once a day. */
 	lastSeenAt: z.number().int(),
+	/** When it stops working, in ms since the epoch, pushed on as it is used (models/sessions.ts). */
 	expiresAt: z.number().int(),
 	/**
 	 * Until when it may set a new password without the old one, once: 10 minutes from the reset
@@ -129,10 +154,18 @@ export const SessionSchema = z.strictObject({
 	resetExpiresAt: z.number().int().nullable(),
 });
 
+/** A signed-in browser, as read (SessionSchema). */
 export type Session = z.infer<typeof SessionSchema>;
 
 /** The signed-in user's place in their session's company. */
-export type SignedInMember = { orgId: OrgId; role: MemberRole; earlyAccess: boolean };
+export type SignedInMember = {
+	/** The company. */
+	orgId: OrgId;
+	/** Their role there. */
+	role: MemberRole;
+	/** Whether the company was let in from the waitlist. */
+	earlyAccess: boolean;
+};
 
 /**
  * Who is signed in on a browser, as read on each request: their session, their user (what the
@@ -161,6 +194,7 @@ export const SignedInSchema = SessionSchema.extend({
 	member: readMember({ orgId: session.orgId, role, earlyAccess }),
 }));
 
+/** Who is signed in on a browser, split into its parts (SignedInSchema). */
 export type SignedIn = z.output<typeof SignedInSchema>;
 
 /** The member a session's row joins in; null when it joins none (see SignedInSchema). */
@@ -169,8 +203,11 @@ function readMember({
 	role,
 	earlyAccess,
 }: {
+	/** The session's company; null for none. */
 	orgId: OrgId | null;
+	/** Their role there; null when they are not in it. */
 	role: MemberRole | null;
+	/** Whether it was let in from the waitlist; null when they are not in it. */
 	earlyAccess: boolean | null;
 }): SignedInMember | null {
 	if (orgId === null || role === null || earlyAccess === null) return null;

@@ -1,5 +1,10 @@
 "use client";
 
+/**
+ * Inviting someone to the company from its settings: the Invite button an admin sees beside
+ * Members, the dialog it opens (an email and the role it joins with), and sending it, each refusal
+ * told where it can be corrected.
+ */
 import { safe } from "@xhire/common";
 import { MAX_PENDING_INVITATIONS } from "@xhire/db/schemas";
 import { useRouter } from "next/navigation";
@@ -20,13 +25,19 @@ import { useForm } from "@/hooks/form";
 /** The dialog's form as it opens: no email yet, joining as a member. */
 const NEW_INVITE: InviteForm = { email: "", role: "member" };
 
-/** The most invitations waiting at once, as the toast says it: "50". */
+/**
+ * The most invitations waiting at once, as the toast says it, in Western digits whatever the
+ * page's language: 50 → "50"; 1000 → "1,000".
+ */
 const MAX_PENDING = MAX_PENDING_INVITATIONS.toLocaleString("en-US");
 
 /** The invite action, as the page hands it down (server/invitations.ts). */
 type Invite = (form: InviteForm) => Promise<InviteResult>;
 
-/** What the dialog draws from the form, as useForm gives it. */
+/**
+ * What the dialog draws from the form, as useForm gives it: what was typed (`state`), each
+ * field's error, whether it is sending, how a field is set, and the submit handler.
+ */
 export type InviteFormState = Pick<
 	ReturnType<typeof useForm<typeof InviteSchema>>,
 	"state" | "errors" | "submitting" | "set" | "handleSubmit"
@@ -44,16 +55,23 @@ export function InviteMember({
 }: {
 	/** Whether the viewer is an admin, who invites. */
 	show: boolean;
+	/** The company's name, the dialog's first crumb. */
 	company: string;
+	/** Sends the invitation (server/invitations.ts). */
 	invite: Invite;
 }) {
 	const t = useTranslations("settings.company.invitations");
 	const router = useRouter();
+	/** Whether the dialog is open. */
 	const [open, setOpen] = useState(false);
+	/**
+	 * How many invitations were sent from here, the dialog's key, so each one sent remounts it on
+	 * an empty form: 0 on the first, 1 once one went out, and so on.
+	 */
 	const [sent, setSent] = useState(0);
 	if (!show) return null;
 
-	/** Closes on a fresh form, and reads the page again. */
+	/** Closes on a fresh form (the next key: 1 → 2), and reads the page again. */
 	function onSent() {
 		setOpen(false);
 		setSent((count) => count + 1);
@@ -88,10 +106,15 @@ function InviteSender({
 	invite,
 	onSent,
 }: {
+	/** Whether the dialog is open. */
 	open: boolean;
+	/** Told when the dialog opens or closes itself (its ×, Escape). */
 	onOpenChange(open: boolean): void;
+	/** The company's name, the dialog's first crumb. */
 	company: string;
+	/** Sends the invitation (server/invitations.ts). */
 	invite: Invite;
+	/** Told once the invitation went out. */
 	onSent(): void;
 }) {
 	const t = useTranslations("settings.company.invitations");
@@ -100,13 +123,21 @@ function InviteSender({
 
 	/** Sends it, then closes; any refusal stays in the dialog, to correct and send again. */
 	async function send(values: InviteForm): Promise<void> {
+		/** The form as sent: the email trimmed and lower case, " Omar@Xhire.net" → "omar@xhire.net". */
 		const invitation = InviteSchema.parse(values);
 		const sending = await safe(invite(invitation));
 		if (sending.errored()) return void toast.error(t("sendFailed"));
+
+		/**
+		 * A refusal, each told where it can be corrected: a member's email under its field; the
+		 * sender past their limits, or the company at its most invitations waiting, in a toast.
+		 */
 		const result = sending.unwrap();
 		if (result === "already-member") return form.fail({ email: result });
 		if (result === "limited") return void toast.error(auth("limited"));
 		if (result === "full") return void toast.error(t("full", { max: MAX_PENDING }));
+
+		/** Sent: counted, said in a toast naming the email, and the dialog closes. */
 		track("invitation-sent", { role: invitation.role });
 		toast.success(t("sent", { email: invitation.email }));
 		onSent();
@@ -131,14 +162,20 @@ export function InviteDialog({
 	company,
 	form,
 }: {
+	/** Whether the dialog is open. */
 	open: boolean;
+	/** Told when the dialog opens or closes itself (its ×, Escape). */
 	onOpenChange(open: boolean): void;
+	/** The company's name, the dialog's first crumb. */
 	company: string;
+	/** The form it draws and submits (InviteFormState). */
 	form: InviteFormState;
 }) {
 	const t = useTranslations("settings.company.invitations");
 	const auth = useTranslations("auth");
+	/** The email field, focused as the dialog opens. */
 	const email = useRef<HTMLInputElement>(null);
+	/** The email error's message, from its key. */
 	const message = useEmailError(company);
 	return (
 		<Modal
@@ -177,7 +214,13 @@ export function InviteDialog({
 	);
 }
 
-/** The email's error as its message: one of the company's members, or sign-up's own. */
+/**
+ * The email's error as its message, from the key the form keeps: one of the company's members, or
+ * sign-up's own (auth/errors.ts):
+ *   "already-member" → "Already a member of Xhire."
+ *   "email"          → sign-up's message for an email that is not one (auth.errors.email)
+ *   undefined        → undefined, no message
+ */
 function useEmailError(company: string) {
 	const t = useTranslations("settings.company.invitations");
 	const fieldError = useFieldError();

@@ -1023,7 +1023,7 @@ export type Tables = {
 		firstName: string | null;
 		/** "Qassas"; null until they give it. */
 		lastName: string | null;
-		/** Their photo's key in the public bucket: "photos/3f9a…/Lr7W….webp". */
+		/** Their photo's key in the private bucket, a JPG or PNG: "photos/3f9a…/Lr7W….jpg". */
 		photo: string | null;
 		/** "candidate" or "recruiter", as picked on the sign-up form; "staff", set by hand. */
 		type: UserType;
@@ -1114,7 +1114,9 @@ export type Tables = {
 		providerId: string;
 		/** As the provider gave it: "galal@xhire.net". */
 		email: string;
+		/** The first name they share there: "Galal"; null for none. */
 		firstName: string | null;
+		/** The last name they share there: "Qassas"; null for none. */
 		lastName: string | null;
 		/** Their photo's address at the provider; null for none. */
 		photo: string | null;

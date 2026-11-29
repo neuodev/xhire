@@ -1,5 +1,9 @@
 "use client";
 
+/**
+ * The navbar's actions on one of our curated assessments or questions being edited (PublishActions):
+ * publish, unpublish, and delete a draft no job uses.
+ */
 import { safe } from "@xhire/common";
 import type { CuratedUsage } from "@xhire/db/schemas";
 import { EyeOff, Trash2 } from "lucide-react";
@@ -18,8 +22,11 @@ import { Tooltip } from "@/components/common/tooltip";
 export type Publishing = {
 	/** Its row once saved; null for a new one not yet saved. */
 	row: object | null;
+	/** Whether it is published, which candidates' jobs can then use. */
 	published: boolean;
+	/** Publishes it. */
 	publish(): Promise<void>;
+	/** Takes it back to a draft. */
 	unpublish(): Promise<void>;
 	/** Deletes the draft; false when a job started using it since. */
 	remove(): Promise<boolean>;
@@ -36,12 +43,18 @@ export function PublishActions({
 	kind,
 	list,
 }: {
+	/** The one being edited, and what the actions do to it. */
 	editing: Publishing;
+	/** How many draft and published jobs use it. */
 	usage: CuratedUsage;
+	/** What it is, in the analytics ids: "publish-question". */
 	kind: "assessment" | "question";
+	/** The list deleting it goes back to: "/admin/questions". */
 	list: string;
 }) {
+	/** Whether Publish or Unpublish is running. */
 	const [busy, setBusy] = useState(false);
+	/** Whether the last one failed. */
 	const [failed, setFailed] = useState(false);
 
 	/** Runs Publish or Unpublish, busy until it answers. */
@@ -77,14 +90,21 @@ function StatusActions({
 	busy,
 	run,
 }: {
+	/** The one being edited. */
 	editing: Publishing;
+	/** Whether no job, draft or published, uses it, so a draft can be deleted. */
 	unused: boolean;
+	/** What it is, in the analytics ids. */
 	kind: "assessment" | "question";
+	/** The list deleting it goes back to. */
 	list: string;
+	/** Whether Publish or Unpublish is running. */
 	busy: boolean;
+	/** Runs Publish or Unpublish. */
 	run(action: () => Promise<void>): void;
 }) {
 	const t = useTranslations("admin.curated.editor");
+	/** Published: only Unpublish. */
 	if (editing.published)
 		return (
 			<Tooltip content={t("unpublish")}>
@@ -122,13 +142,18 @@ function DeleteDraft({
 	list,
 	show,
 }: {
+	/** The draft being edited. */
 	editing: Publishing;
+	/** What it is, in the analytics ids. */
 	kind: "assessment" | "question";
+	/** The list it goes back to once deleted. */
 	list: string;
+	/** Whether it can be deleted: saved, and used by no job. */
 	show: boolean;
 }) {
 	const t = useTranslations("admin.curated.editor");
 	const router = useRouter();
+	/** Whether the dialog asking is open. */
 	const [asking, setAsking] = useState(false);
 	if (!show) return null;
 
@@ -167,7 +192,12 @@ function DeleteDraft({
 }
 
 /** That the last action did not go through. */
-function Failed({ show }: { show: boolean }) {
+function Failed({
+	show,
+}: {
+	/** Whether it failed; nothing shows when not. */
+	show: boolean;
+}) {
 	const t = useTranslations("modal");
 	if (!show) return null;
 	return (

@@ -1,7 +1,6 @@
 "use client";
 
 /** /join's content: the dot matrix over the waitlist's form, or over the place they joined. */
-
 import { safe } from "@xhire/common";
 import type { ReceivedInvitation } from "@xhire/db/schemas";
 import { useTranslations } from "next-intl";
@@ -32,9 +31,12 @@ export function Join({
 	joined: initially,
 	invitations,
 }: {
+	/** Whether the recruiter is already on the waitlist as the page opens. */
 	joined: boolean;
+	/** The invitations waiting for their email, shown once they joined. */
 	invitations: ReceivedInvitation[];
 }) {
+	/** Whether they are on the waitlist: as the page opened, then true once their entry is saved. */
 	const [joined, setJoined] = useState(initially);
 
 	return (
@@ -59,8 +61,11 @@ function Content({
 	invitations,
 	onJoin,
 }: {
+	/** Whether they are on the waitlist. */
 	joined: boolean;
+	/** The invitations waiting for their email, under their place once joined. */
 	invitations: ReceivedInvitation[];
+	/** Told once their entry is saved. */
 	onJoin: () => void;
 }) {
 	if (joined) return <Joined invitations={invitations} />;
@@ -71,10 +76,17 @@ function Content({
  * Why there is a waitlist, and the email and LinkedIn to join it with. Saving them failing (the
  * network, or the database) leaves the form to be sent again.
  */
-function Waitlist({ onJoin }: { onJoin: () => void }) {
+function Waitlist({
+	onJoin,
+}: {
+	/** Told once their entry is saved. */
+	onJoin: () => void;
+}) {
 	const t = useTranslations();
+	/** Whether the last save failed outright, which the form says above its button. */
 	const [failed, setFailed] = useState(false);
 
+	/** The form, which saves the entry, then says they joined; a failure keeps it to send again. */
 	const form = useForm({
 		schema: JoinSchema,
 		defaults: NEW_JOIN,
@@ -119,7 +131,12 @@ function Waitlist({ onJoin }: { onJoin: () => void }) {
  * Their work email. Its sample, galal@xhire.net, says what goes in, so its label is for screen
  * readers alone, as LinkedIn's is.
  */
-function EmailField({ form }: { form: JoinForm }) {
+function EmailField({
+	form,
+}: {
+	/** The waitlist's form, which the field reads and sets. */
+	form: JoinForm;
+}) {
 	const t = useTranslations("join");
 	const message = useErrorMessage("email");
 	return (
@@ -140,7 +157,12 @@ function EmailField({ form }: { form: JoinForm }) {
 }
 
 /** Their LinkedIn profile, as its link or its username. */
-function LinkedinField({ form }: { form: JoinForm }) {
+function LinkedinField({
+	form,
+}: {
+	/** The waitlist's form, which the field reads and sets. */
+	form: JoinForm;
+}) {
 	const t = useTranslations("join");
 	const message = useErrorMessage("linkedin");
 	return (
@@ -165,16 +187,28 @@ function LinkedinField({ form }: { form: JoinForm }) {
 }
 
 /** Saving them failed outright: the network, or the database. */
-function Failed({ show }: { show: boolean }) {
+function Failed({
+	show,
+}: {
+	/** Whether the last save failed; nothing shows when not. */
+	show: boolean;
+}) {
 	const t = useTranslations("join.errors");
 	if (!show) return null;
 	return <FieldError message={t("failed")} />;
 }
 
-/** A field's error, as its message in the page's language: "Enter your work email." */
+/**
+ * A field's error, as its message in the page's language, from the key the form keeps; none for a
+ * key that is not one of JOIN_ERRORS:
+ *   ("email", "required") → join.errors.email.required, "Enter your work email."
+ *   ("email", "too-long") → undefined, as JOIN_ERRORS has no such key
+ *   ("email", undefined)  → undefined
+ */
 function useErrorMessage(field: "email" | "linkedin") {
 	const t = useTranslations("join.errors");
 	return (message: string | undefined) => {
+		/** The key, when it is one of JOIN_ERRORS: "required" → "required"; "too-long" → undefined. */
 		const key = JOIN_ERRORS.find((error) => error === message);
 		if (key === undefined) return undefined;
 		return t(`${field}.${key}`);
@@ -185,7 +219,12 @@ function useErrorMessage(field: "email" | "linkedin") {
  * Their place on the waitlist, rising into focus as the last ripple rolls out, and the invitations
  * waiting for them under it.
  */
-function Joined({ invitations }: { invitations: ReceivedInvitation[] }) {
+function Joined({
+	invitations,
+}: {
+	/** The invitations waiting for their email, a line each. */
+	invitations: ReceivedInvitation[];
+}) {
 	const t = useTranslations("join.joined");
 	return (
 		<div className="flex max-w-full animate-arrive flex-col items-center motion-reduce:animate-none">
@@ -196,7 +235,15 @@ function Joined({ invitations }: { invitations: ReceivedInvitation[] }) {
 }
 
 /** The page's title, and the line under it. */
-function Heading({ title, description }: { title: string; description: string }) {
+function Heading({
+	title,
+	description,
+}: {
+	/** The page's title. */
+	title: string;
+	/** The line under it. */
+	description: string;
+}) {
 	return (
 		<>
 			<h1 className="text-balance text-heading-lg text-ink sm:text-display-xl sm:leading-[1.2]">

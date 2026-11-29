@@ -34,6 +34,11 @@ import { Field } from "@/components/common/field";
 import { type Segment, Segmented } from "@/components/common/segmented";
 import { useForm } from "@/hooks/form";
 
+/**
+ * Signing up (SignUp): the account's type, Google or the email and password, the dialog confirming
+ * the type, and the emailed code.
+ */
+
 /** What the card draws from the form, as useForm gives it, and each field reads and sets. */
 export type SignUpFormState = Pick<
 	ReturnType<typeof useForm<typeof SignUpSchema>>,
@@ -62,12 +67,18 @@ export function SignUp({
 	back: string | null;
 	/** What Google's return came to, when it signed no one in (?google=). */
 	google: GoogleNotice | null;
+	/** Creates the account and emails its code (auth/signup.ts). */
 	signUp(form: SignUpForm): Promise<SignUpResult>;
+	/** Checks the code verifying the email. */
 	confirmEmail: ConfirmAction;
 }) {
+	/** The account as typed, kept while the code's screen is open. */
 	const [account, setAccount] = useState<SignUpForm>({ type, email: "", password: "" });
+	/** Where signing up is: the account's form, or the emailed code. */
 	const [step, setStep] = useState<"account" | "code">("account");
+	/** Leaving for Google, and coming back. */
 	const trip = useLeaveForGoogle();
+	/** The line Google's return leaves under the title; none otherwise. */
 	const description = useNoticeLine({ notice: google, type });
 	useGoogleToast({ notice: google, retry: () => trip.leave(routeGoogle({ type, back })) });
 
@@ -116,7 +127,9 @@ function useNoticeLine({
 	notice,
 	type,
 }: {
+	/** What Google's return came to; null for none. */
 	notice: GoogleNotice | null;
+	/** The type sign-up picked, whose other has the email. */
 	type: SignUpType;
 }): string | undefined {
 	const t = useTranslations("auth.google");
@@ -139,12 +152,19 @@ function Account({
 	signUp,
 	onSent,
 }: {
+	/** The account to start with, as typed before the code's screen. */
 	defaults: SignUpForm;
+	/** The page they came from; null for none. */
 	back: string | null;
+	/** The line under the title; none for none. */
 	description: string | undefined;
+	/** Whether the browser is on its way to Google. */
 	leaving: boolean;
+	/** Leaves for Google's address. */
 	leave(href: string): void;
+	/** Creates the account and emails its code. */
 	signUp(form: SignUpForm): Promise<SignUpResult>;
+	/** Told the account once its code is on its way. */
 	onSent(values: SignUpForm): void;
 }) {
 	const t = useTranslations("auth");
@@ -152,7 +172,9 @@ function Account({
 	const [confirming, setConfirming] = useState<"google" | "email" | null>(null);
 	/** The email as typed when the server said it has an account, marked until it changes. */
 	const [taken, setTaken] = useState<string | null>(null);
+	/** The form: once its values read right, the dialog confirms the type. */
 	const form = useForm({ schema: SignUpSchema, defaults, onSubmit: () => setConfirming("email") });
+	/** Sign-in's address, with the way back, for an email that has an account. */
 	const signIn = routeBack("signIn", back);
 
 	/**
@@ -180,6 +202,7 @@ function Account({
 	async function create(): Promise<boolean> {
 		const values = SignUpSchema.parse(form.state);
 		const result = await signUp(values);
+		/** Each answer's toast, then the dialog closes on a refusal, or the code's screen opens. */
 		if (result === "limited") toast.error(t("limited"));
 		if (result === "capped") toast.error(t("code.capped"));
 		if (result === "taken") markTaken();
@@ -192,6 +215,7 @@ function Account({
 	/** Marks the email, and offers to sign in instead. */
 	function markTaken() {
 		setTaken(form.state.email);
+		/** The toast's link to sign in, with the way back. */
 		const action = (
 			<AuthLink href={signIn} track="sign-in-taken">
 				{t("signUp.signIn")}
@@ -245,11 +269,13 @@ export function SignUpCard({
 	onCreate,
 	onCancel,
 }: {
+	/** The form the card draws. */
 	form: SignUpFormState;
 	/** The email marked, as the server said it has an account. */
 	taken: boolean;
 	/** The email focused, coming back from the code's pencil to change it. */
 	focused: boolean;
+	/** The page they came from, kept on the link to sign-in; null for none. */
 	back: string | null;
 	/** The line under the title, as Google's return leaves it; none otherwise. */
 	description?: string;
@@ -261,6 +287,7 @@ export function SignUpCard({
 	onGoogle(): void;
 	/** Goes to Google, or creates the account; false or a throw is a failure, which the dialog tells. */
 	onCreate(): Promise<boolean>;
+	/** Closes the dialog, keeping what was typed. */
 	onCancel(): void;
 }) {
 	const t = useTranslations("auth.signUp");
@@ -317,10 +344,13 @@ export function TypeField({
 	type,
 	onChange,
 }: {
+	/** The type picked. */
 	type: SignUpType;
+	/** Told the type picked. */
 	onChange(type: SignUpType): void;
 }) {
 	const t = useTranslations("auth.signUp");
+	/** The switch's two segments, companies first. */
 	const types = useTypes();
 	return (
 		<div className="flex flex-col gap-1.5">
@@ -340,8 +370,14 @@ export function TypeField({
  * The password, with nothing under it until a submit finds it short or too long; then its error,
  * which goes as soon as the password is typed right, as every field's does.
  */
-function PasswordField({ form }: { form: SignUpFormState }) {
+function PasswordField({
+	form,
+}: {
+	/** The form the field reads and writes. */
+	form: SignUpFormState;
+}) {
 	const t = useTranslations("auth");
+	/** The password's error, as its message in the page's language. */
 	const message = useFieldError();
 	return (
 		<Field id="password" label={t("password")} error={message(form.errors.password)}>
@@ -357,7 +393,12 @@ function PasswordField({ form }: { form: SignUpFormState }) {
 }
 
 /** Under the card: the way to sign in for someone who has an account. */
-function SignInInstead({ href }: { href: string }) {
+function SignInInstead({
+	href,
+}: {
+	/** Sign-in's address, with the way back. */
+	href: string;
+}) {
 	const t = useTranslations("auth.signUp");
 	return (
 		<AuthFoot text={t("haveAccount")}>

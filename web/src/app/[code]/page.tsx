@@ -14,15 +14,23 @@ import { findPosting } from "@/server/postings";
  * apply; only a recruiter stays here, reading it alone under a navbar naming the job. A path that
  * is no job's code is a 404 here, where it was typed: /log-in stays /log-in.
  */
-export default async function PostingPage({ params }: { params: Promise<{ code: string }> }) {
+export default async function PostingPage({
+	params,
+}: {
+	/** The address's code: xhire.net/so6qEt0 → "so6qEt0". */
+	params: Promise<{ code: string }>;
+}) {
 	const { code } = await params;
 	const posting = await findPosting(code);
+
+	/** A visitor or a candidate reads the job on the candidate's side instead. */
 	const session = await auth();
 	if (session === null) redirect(route("cJob", { code }));
 	const candidate = await isCandidate();
 	if (candidate) redirect(route("cJob", { code }));
 
 	const t = await getTranslations("dashboard");
+	/** The navbar's one crumb, the job's role: "Senior Software Engineer", "Untitled" for none. */
 	const crumbs = [{ label: jobTitle(posting.details.role, t("untitled")) }];
 	return (
 		<main className="flex min-h-dvh flex-col">

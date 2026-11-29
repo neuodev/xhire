@@ -30,16 +30,21 @@ export function ImportEntries({
 	entries,
 	workspaces,
 }: {
+	/** The environment the settings are imported into. */
 	env: VaultEnv;
+	/** Its settings now, to count which the paste replaces. */
 	entries: VaultEntry[];
+	/** The workspaces the settings can be for. */
 	workspaces: VaultWorkspace[];
 }) {
 	const t = useTranslations("admin.vault");
+	/** Whether the dialog is open. */
 	const [open, setOpen] = useState(false);
 
 	/** How many times it was opened, which keys the form so each opening starts empty. */
 	const [opened, setOpened] = useState(0);
 
+	/** Opens a fresh dialog: opened 2 → 3, a new key, an empty paste. */
 	function start() {
 		setOpened((count) => count + 1);
 		setOpen(true);
@@ -81,20 +86,32 @@ function ImportForm({
 	open,
 	onOpenChange,
 }: {
+	/** The environment the settings are imported into. */
 	env: VaultEnv;
+	/** Its settings now, to count which the paste replaces. */
 	entries: VaultEntry[];
+	/** The workspaces the settings can be for. */
 	workspaces: VaultWorkspace[];
+	/** Whether the dialog is open. */
 	open: boolean;
+	/** Told the dialog opened or closed: closed once imported, or cancelled. */
 	onOpenChange(open: boolean): void;
 }) {
 	const t = useTranslations("admin.vault");
 	const router = useRouter();
+	/** The paste, as typed. */
 	const [text, setText] = useState("");
+	/** The kind new settings are added as. */
 	const [kind, setKind] = useState<VaultKind>("secret");
+	/** The workspaces they are for; none for every workspace. */
 	const [chosen, setChosen] = useState<string[]>([]);
+	/** Whether the import is under way. */
 	const [busy, setBusy] = useState(false);
+	/** Why the last import failed or was refused; null while none has. */
 	const [failure, setFailure] = useState<string | null>(null);
+	/** The paste, read again only when it changes. */
 	const bulk = useMemo(() => readBulk(text), [text]);
+	/** The environment's name: "Production". */
 	const place = t(`envs.${env}`);
 
 	/** Imports the paste once it is ready; a refusal or failure stays in the dialog. */
@@ -105,6 +122,7 @@ function ImportForm({
 		const imported = await safe(importEntries({ env, kind, workspaces: chosen, text }));
 		setBusy(false);
 		if (imported.errored()) return setFailure(t("errors.failed"));
+		/** Refused, as names it sets are taken for other workspaces: "APP_URL, REGION". */
 		const outcome = imported.unwrap();
 		if ("taken" in outcome)
 			return setFailure(t("import.taken", { names: outcome.taken.join(", ") }));
@@ -151,7 +169,10 @@ function ImportForm({
  * Whether the paste can be sent: it sets something, no more than MAX_BULK_SETTINGS, and no line
  * has a problem.
  */
-function ready(bulk: Bulk): boolean {
+function ready(
+	/** The paste, read. */
+	bulk: Bulk,
+): boolean {
 	const count = bulk.settings.length;
 	return bulk.problems.length === 0 && count > 0 && count <= MAX_BULK_SETTINGS;
 }
@@ -162,7 +183,12 @@ function ready(bulk: Bulk): boolean {
  *   ["web"], ["web"] → true;  [], [] → true;  ["engine", "web"], ["web", "engine"] → true
  *   ["engine", "web"], ["web"] → false
  */
-function forExactly(entry: VaultEntry, chosen: readonly string[]): boolean {
+function forExactly(
+	/** A setting the environment has. */
+	entry: VaultEntry,
+	/** The import's workspaces; none for every workspace. */
+	chosen: readonly string[],
+): boolean {
 	if (entry.workspaces.length !== chosen.length) return false;
 	return chosen.every((name) => entry.workspaces.includes(name));
 }
@@ -177,8 +203,11 @@ function Summary({
 	entries,
 	chosen,
 }: {
+	/** The paste, read. */
 	bulk: Bulk;
+	/** The environment's settings now. */
 	entries: VaultEntry[];
+	/** The import's workspaces; none for every workspace. */
 	chosen: string[];
 }) {
 	const t = useTranslations("admin.vault.import");
@@ -189,6 +218,10 @@ function Summary({
 				{t("tooMany", { max: String(MAX_BULK_SETTINGS) })}
 			</p>
 		);
+	/**
+	 * Those the paste replaces, as the environment has their name for exactly these workspaces, and
+	 * the rest new: 3 settings, APP_URL among the entries → added 2, replaced 1.
+	 */
 	const names = entries.filter((entry) => forExactly(entry, chosen)).map((entry) => entry.name);
 	const replaced = bulk.settings.filter((setting) => names.includes(setting.name)).length;
 	const added = bulk.settings.length - replaced;
@@ -200,9 +233,15 @@ function Summary({
 }
 
 /** The first lines with a problem, each with what is wrong, then how many more there are. */
-function Problems({ bulk }: { bulk: Bulk }) {
+function Problems({
+	bulk,
+}: {
+	/** The paste, read. */
+	bulk: Bulk;
+}) {
 	const t = useTranslations("admin.vault.import");
 	if (bulk.problems.length === 0) return null;
+	/** The first PROBLEMS_SHOWN, and how many more: 8 problems → 5 shown, 3 more. */
 	const shown = bulk.problems.slice(0, PROBLEMS_SHOWN);
 	const more = bulk.problems.length - shown.length;
 	return (
@@ -215,7 +254,13 @@ function Problems({ bulk }: { bulk: Bulk }) {
 	);
 }
 
-function More({ count }: { count: number }) {
+/** How many lines with a problem the list leaves out, as text so its digits stay Western. */
+function More({
+	count,
+}: {
+	/** How many it leaves out; none for nothing. */
+	count: number;
+}) {
 	const t = useTranslations("admin.vault.import");
 	if (count === 0) return null;
 	return <li>{t("more", { count: String(count) })}</li>;

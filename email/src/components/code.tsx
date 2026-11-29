@@ -12,6 +12,7 @@ const MINUTES = String(CODE_LIFETIME_MS / msOf("1m"));
 
 /** Props of each code email. */
 export type CodeProps = {
+	/** The language of the user it is sent to. */
 	locale: Locale;
 	/** Six digits: "048213". */
 	code: string;
@@ -21,7 +22,14 @@ export type CodeProps = {
 export const CODE_PREVIEW = { locale: "ar", code: "048213" } satisfies CodeProps;
 
 /** Says what the code is for, then the code, then when it expires. */
-export function CodeEmail({ purpose, locale, code }: CodeProps & { purpose: EmailCodePurpose }) {
+export function CodeEmail({
+	purpose,
+	locale,
+	code,
+}: CodeProps & {
+	/** What the code proves, which picks the subject and the line before the code. */
+	purpose: EmailCodePurpose;
+}) {
 	const copy = MESSAGES[locale].auth.code;
 	const { subject, body } = copy[purpose];
 	return (
@@ -44,7 +52,13 @@ export function codeSubject(purpose: EmailCodePurpose): Template<CodeProps>["sub
  * space, so a double-click selects all six digits as one word. It lines up with the text, on the
  * right in Arabic, while its run stays left to right, so the groups never swap.
  */
-function Digits({ code }: { code: string }) {
+function Digits({
+	code,
+}: {
+	/** Six digits: "048213". */
+	code: string;
+}) {
+	/** Where the groups split: 6 digits → after the 3rd, "048" and "213". */
 	const half = code.length / 2;
 	return (
 		<Text className="my-6 font-mono text-heading-lg text-ink">

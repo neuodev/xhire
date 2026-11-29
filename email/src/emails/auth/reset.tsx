@@ -2,6 +2,10 @@
 import { CODE_PREVIEW, CodeEmail, type CodeProps, codeSubject } from "@/components/code";
 import type { Template } from "@/templates";
 
+/**
+ * Says the code sets a new password, then the code, then when it expires (CodeEmail):
+ *   "Reset your password" · "Enter this code to set a new password." · 048 213
+ */
 export default function Reset(props: CodeProps) {
 	return <CodeEmail purpose="reset-password" {...props} />;
 }

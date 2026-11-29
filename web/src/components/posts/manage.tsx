@@ -35,9 +35,13 @@ export function PostMenu({
 	onHistory,
 	onUnpublished,
 }: {
+	/** The post; null on the new post page until its first save. */
 	postId: PostId | null;
+	/** Its live version; null while it is unpublished. */
 	live: LivePost | null;
+	/** Opens its version history. */
 	onHistory(): void;
+	/** Told once it is taken off the blog. */
 	onUnpublished(): void;
 }) {
 	const t = useTranslations("admin.blog.editor.manage");
@@ -100,7 +104,15 @@ export function PostMenu({
 }
 
 /** Unpublish, in the menu while the post is published or scheduled; nothing before. */
-function UnpublishItem({ live, onClick }: { live: LivePost | null; onClick(): void }) {
+function UnpublishItem({
+	live,
+	onClick,
+}: {
+	/** The post's live version; null while it is unpublished. */
+	live: LivePost | null;
+	/** Asks whether to unpublish it. */
+	onClick(): void;
+}) {
 	const t = useTranslations("admin.blog.editor.manage");
 	if (live === null) return null;
 	return (
@@ -122,9 +134,13 @@ function Confirm({
 	onDone,
 	onCancel,
 }: {
+	/** The post it acts on. */
 	postId: PostId;
+	/** What it asks to be sure of; null while it is closed. */
 	confirming: Confirming | null;
+	/** Told what was done, once it is (not after a delete, which leaves the page). */
 	onDone(done: Confirming): void;
+	/** Closes it, nothing done. */
 	onCancel(): void;
 }) {
 	const t = useTranslations("admin.blog.editor.manage");

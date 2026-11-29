@@ -17,7 +17,12 @@ import { readAccount } from "@/server/people";
  * companies' switcher, which shows our staff the way to /admin too; the agent's panel at the page's
  * end, open or closed as they left it (its cookie), and the bar under them it is opened from (or ⌘J).
  */
-export default async function RecruiterLayout({ children }: { children: ReactNode }) {
+export default async function RecruiterLayout({
+	children,
+}: {
+	/** The recruiter's page open beside the sidebar. */
+	children: ReactNode;
+}) {
 	/** The recruiter, who must be one to see this side (see requireRecruiter). */
 	const recruiter = await requireRecruiter();
 

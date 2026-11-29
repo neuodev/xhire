@@ -12,6 +12,7 @@ import { QuestionSolutionSkeleton } from "@/components/questions/solution";
  */
 export default function Loading() {
 	const t = useTranslations();
+	/** The properties' labels, known before the question: its status, difficulty and topics. */
 	const properties: LoadingProperty[] = [
 		t("admin.curated.editor.status"),
 		t("question.difficulty"),

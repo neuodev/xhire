@@ -18,11 +18,13 @@ import { Navbar } from "@/components/navbar";
 export default async function AdminAssessmentsPage({
 	searchParams,
 }: {
+	/** The page's query, its filters: ?status=draft&category=backend. */
 	searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
 	await requireManagement();
 	const t = await getTranslations("admin.assessments");
 	const tl = await getTranslations("assessment.library");
+	/** The filters the address asks for, and the assessments they keep. */
 	const filters = FiltersSchema.parse(await searchParams);
 	const list = await models.assessments.curated.list(filters);
 

@@ -57,7 +57,12 @@ export function PrivatePreview({
 }
 
 /** The page's private preview, signing out of this browser's session, back to sign-in. */
-export function PrivatePreviewPage({ productUrl }: { productUrl: string }) {
+export function PrivatePreviewPage({
+	productUrl,
+}: {
+	/** The product's address, e.g. https://xhire.net. */
+	productUrl: string;
+}) {
 	const t = useTranslations("account");
 	const [signingOut, setSigningOut] = useState(false);
 

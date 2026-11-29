@@ -86,7 +86,16 @@ export type ApplicantRow = ListedApplicant & { person: Person | null };
  * The list as the recruiter narrows it: its job, its order, its filters, and the name searched
  * ("" for none).
  */
-export type Scope = { jobId: JobId; sort: ApplicantSort; filters: ApplicantFilters; query: string };
+export type Scope = {
+	/** The job they applied to. */
+	jobId: JobId;
+	/** The order picked. */
+	sort: ApplicantSort;
+	/** The filters picked. */
+	filters: ApplicantFilters;
+	/** The name searched, trimmed; "" for none. */
+	query: string;
+};
 
 /**
  * A job's applicants under its tabs, or the page saying there are none yet. `initial` is the
@@ -110,6 +119,7 @@ export function ApplicantList({
 	count: number;
 	/** The places they live in, for the place filter. */
 	places: readonly ApplicantPlace[];
+	/** The page's reading of them, in `display` and `filters`, with nothing searched. */
 	initial: ApplicantsView;
 	/** The filters in the URL. */
 	filters: ApplicantFilters;
@@ -119,9 +129,13 @@ export function ApplicantList({
 	link: string | null;
 }) {
 	const t = useTranslations("applicants");
+	/** The name typed in the search, read once typing pauses (scope.query). */
 	const [query, setQuery] = useState("");
+	/** The filters picked, starting from the URL's. */
 	const [filters, setFilters] = useState(initialFilters);
+	/** The filter menu's and chips' state, changing `filters` through `filter`. */
 	const filtering = useApplicantFilters({ filters, places, onChange: filter });
+	/** The grouping, order, layout and properties picked, kept in the cookie. */
 	const chosen = useDisplay(display);
 
 	/** What the list reads: the order and filters picked, and the name typed once typing pauses. */
@@ -132,7 +146,11 @@ export function ApplicantList({
 		query: useDebounced(query.trim(), SEARCH_DELAY_MS),
 	};
 
-	/** Each reading of the list, kept for when its grouping, order, filters and search come back. */
+	/**
+	 * Each reading of the list, kept for when its grouping, order, filters and search come back,
+	 * keyed by them as JSON; the page's own reading is the first kept:
+	 *   by stage, newest first, no filters, "galal" → '["stage","newest",{…},"galal"]'
+	 */
 	const grouping = groupingOf(chosen.display);
 	const reading = JSON.stringify([grouping, scope.sort, filters, scope.query]);
 	const view = useLoaded(reading, () => viewApplicants({ ...scope, grouping }), {
@@ -149,6 +167,7 @@ export function ApplicantList({
 		);
 	}
 
+	/** No one applied yet: the tabs, and the page saying so, with nothing to search or filter. */
 	if (count === 0)
 		return (
 			<>
@@ -198,15 +217,21 @@ function Applicants({
 	display,
 	onClear,
 }: {
+	/** What the list is narrowed to. */
 	scope: Scope;
+	/** The reading of the list: loading, failed, or its applicants. */
 	view: Loading<ApplicantsView>;
+	/** The reading's key, so its stages and pages start afresh with each new one. */
 	reading: string;
+	/** The grouping, layout and properties picked. */
 	display: Display;
+	/** Clears the filters. */
 	onClear(): void;
 }) {
 	const t = useTranslations("applicants");
 	if (view.status === "loading") return <ApplicantsSkeleton display={display} />;
 	if (view.status === "failed") return <ListNone text={t("failed")} />;
+	/** How many match at each stage; none at any is no match at all. */
 	const counts = view.value.counts;
 	if (STAGES.every((stage) => counts[stage] === 0))
 		return <NoMatch query={scope.query} onClear={onClear} />;
@@ -239,7 +264,15 @@ function Applicants({
  * No one matches, as an empty page: the name searched, saying so with nothing to do; or else the
  * filters, with the button clearing them.
  */
-function NoMatch({ query, onClear }: { query: string; onClear(): void }) {
+function NoMatch({
+	query,
+	onClear,
+}: {
+	/** The name searched; "" for none. */
+	query: string;
+	/** Clears the filters. */
+	onClear(): void;
+}) {
 	const t = useTranslations("applicants");
 	if (query !== "") return <Empty picture={<NoMatches />} title={t("noMatch", { query })} />;
 	return <NoFilterMatches title={t("filters.noMatch")} track="applicant" onClear={onClear} />;
@@ -250,7 +283,13 @@ function Ungrouped({
 	scope,
 	first,
 	properties,
-}: Shown & { scope: Scope; first: Page<ApplicantRow> }) {
+}: Shown & {
+	/** What the list is narrowed to. */
+	scope: Scope;
+	/** The first page, read with the list. */
+	first: Page<ApplicantRow>;
+}) {
+	/** The pages read so far, each next one after the last's cursor. */
 	const pages = usePages({
 		load: (after) => pageApplicants({ ...scope, stage: null, after }),
 		first,
@@ -270,12 +309,18 @@ function Stages({
 	empty,
 	properties,
 }: Shown & {
+	/** What the list is narrowed to. */
 	scope: Scope;
+	/** How many match at each stage. */
 	counts: Record<Stage, number>;
+	/** Each stage's first page. */
 	stages: Record<Stage, Page<ApplicantRow>>;
+	/** The reading's key, so each stage's pages start afresh with a new one. */
 	reading: string;
+	/** Whether a stage no one is at shows too. */
 	empty: boolean;
 }) {
+	/** The stages folded shut; every stage starts open. */
 	const [folded, setFolded] = useState<ReadonlySet<Stage>>(new Set());
 
 	/** Folds the stage, or opens it. */
@@ -314,7 +359,12 @@ const SKELETON_ROW = ["status", "avatar", "name", "place", "state", "salary", "d
 const UNGROUPED_ROWS = ["one", "two", "three", "four", "five"];
 
 /** The applicants while they load, in their layout's and grouping's shape. */
-function ApplicantsSkeleton({ display }: { display: Display }) {
+function ApplicantsSkeleton({
+	display,
+}: {
+	/** The layout and grouping picked, which the skeleton takes the shape of. */
+	display: Display;
+}) {
 	const t = useTranslations("applicants");
 	if (display.layout === "columns") return <BoardSkeleton label={t("loading")} />;
 	if (display.grouping === "stage") return <StagesSkeleton />;
@@ -353,16 +403,25 @@ function StageGroup({
 	onOpen,
 	properties,
 }: Shown & {
+	/** What the list is narrowed to. */
 	scope: Scope;
+	/** The stage the group holds. */
 	stage: Stage;
+	/** How many match at it. */
 	count: number;
+	/** Its first page, read with the list. */
 	first: Page<ApplicantRow>;
+	/** Whether it shows while no one is at it. */
 	empty: boolean;
+	/** Whether it is open, not folded. */
 	open: boolean;
+	/** Told when it is opened or folded. */
 	onOpen(open: boolean): void;
 }) {
 	const t = useTranslations("billing.stages");
+	/** Formats its count in Western digits: 1200 → "1,200". */
 	const amount = useAmount();
+	/** The stage's pages read so far, each next one after the last's cursor. */
 	const pages = usePages({ load: (after) => pageApplicants({ ...scope, stage, after }), first });
 	if (count === 0 && !empty) return null;
 	return (
@@ -394,7 +453,16 @@ function StageBody({
 	scope,
 	pages,
 	properties,
-}: Shown & { stage: Stage; count: number; scope: Scope; pages: Pages<ApplicantRow> }) {
+}: Shown & {
+	/** The stage the body holds. */
+	stage: Stage;
+	/** How many match at it. */
+	count: number;
+	/** What the list is narrowed to. */
+	scope: Scope;
+	/** The stage's pages read so far. */
+	pages: Pages<ApplicantRow>;
+}) {
 	if (count === 0) return <EmptyStage stage={stage} />;
 	return <ApplicantRows scope={scope} pages={pages} properties={properties} />;
 }
@@ -407,7 +475,12 @@ function ApplicantRows({
 	scope,
 	pages,
 	properties,
-}: Shown & { scope: Scope; pages: Pages<ApplicantRow> }) {
+}: Shown & {
+	/** What the list is narrowed to. */
+	scope: Scope;
+	/** The pages read so far. */
+	pages: Pages<ApplicantRow>;
+}) {
 	return (
 		<>
 			<ListRows>
@@ -426,7 +499,17 @@ function ApplicantRows({
  * An applicant's line, showing what the display asks for, opening their application. Their name
  * takes at most 45% of it.
  */
-function ApplicantItem({ scope, row, properties }: Shown & { scope: Scope; row: ApplicantRow }) {
+function ApplicantItem({
+	scope,
+	row,
+	properties,
+}: Shown & {
+	/** What the list is narrowed to, its filters kept on the application's address. */
+	scope: Scope;
+	/** The applicant the line shows. */
+	row: ApplicantRow;
+}) {
+	/** What follows their name: the details the display asks for, such as their place. */
 	const details = useDetails(row, properties);
 	return (
 		<li>
@@ -457,7 +540,15 @@ function ApplicantItem({ scope, row, properties }: Shown & { scope: Scope; row: 
  * Where the applicant stands while shown, in grey as the candidate's list says where an
  * application stands (applications/standing.tsx), in a column of its own so the words line up.
  */
-function StateWord({ state, show }: { state: ApplicantState; show: boolean }) {
+function StateWord({
+	state,
+	show,
+}: {
+	/** Where the applicant stands. */
+	state: ApplicantState;
+	/** Whether the display asks for it. */
+	show: boolean;
+}) {
 	const t = useTranslations("applicants.states");
 	if (!show) return null;
 	return <span className="w-24 shrink-0 truncate text-body-sm text-mute">{t(state)}</span>;
@@ -467,8 +558,17 @@ function StateWord({ state, show }: { state: ApplicantState; show: boolean }) {
  * The salary asked for while shown, short, in its currency, a month: "20K–30K EGP/month"; from sm
  * up only.
  */
-function Salary({ row, show }: { row: ApplicantRow; show: boolean }) {
+function Salary({
+	row,
+	show,
+}: {
+	/** The applicant whose salary it is. */
+	row: ApplicantRow;
+	/** Whether the display asks for it. */
+	show: boolean;
+}) {
 	const t = useTranslations("applicants");
+	/** The range, short, in its currency: 20,000–30,000 EGP → "20K–30K EGP". */
 	const salary = useShortSalary(row);
 	if (!show) return null;
 	return (
@@ -492,10 +592,19 @@ const DAY_MS = 24 * HOUR_MS;
  * column of its own: 3 days 5 hours → "3 days";  5 hours 40 minutes → "5 hr";  12 minutes →
  * "12 min".
  */
-function TimeInStage({ since, show }: { since: number; show: boolean }) {
+function TimeInStage({
+	since,
+	show,
+}: {
+	/** When they reached their stage, in ms since the epoch. */
+	since: number;
+	/** Whether the display asks for it. */
+	show: boolean;
+}) {
 	const format = useFormatter();
 	const now = useNow().getTime();
 	if (!show) return null;
+	/** The time at the stage in its largest unit: 3 days 5 hours ago → { value: 3, unit: "day" }. */
 	const elapsed = largestUnit(now - since);
 	return (
 		<span className="w-16 shrink-0 text-end text-body-sm text-mute tabular-nums">
@@ -521,7 +630,15 @@ function largestUnit(ms: number): { value: number; unit: "day" | "hour" | "minut
 }
 
 /** The day the applicant applied, while shown. */
-function Applied({ at, show }: { at: number; show: boolean }) {
+function Applied({
+	at,
+	show,
+}: {
+	/** When they applied, in ms since the epoch. */
+	at: number;
+	/** Whether the display asks for it. */
+	show: boolean;
+}) {
 	if (!show) return null;
 	return <RowDate at={at} />;
 }
@@ -531,7 +648,12 @@ function Applied({ at, show }: { at: number; show: boolean }) {
  * applicants, that there are none, and for an open job the button copying its public link to
  * share, the link itself not shown; a closed job says it closed empty, with nothing to do.
  */
-function NoApplicants({ link }: { link: string | null }) {
+function NoApplicants({
+	link,
+}: {
+	/** The job's public link while it is open; null once closed. */
+	link: string | null;
+}) {
 	const t = useTranslations("applicants.empty");
 	return (
 		<Empty

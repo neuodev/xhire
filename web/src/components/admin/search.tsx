@@ -21,16 +21,26 @@ export function ListSearch({
 	label,
 	placeholder,
 }: {
+	/** The list's route, which the search's address opens. */
 	to: StaticRouteName;
+	/** The search the page holds now; empty for none. */
 	query: string;
+	/** The list's other filters, kept in the address as the search changes: { status: "draft" }. */
 	keep?: Record<string, string>;
+	/** What screen readers hear the field as. */
 	label: string;
+	/** A sample of what to search for. */
 	placeholder: string;
 }) {
 	const router = useRouter();
+	/** What is typed in the field, which runs only on Enter. */
 	const [text, setText] = useState(query);
 
-	/** The list with the other filters, and this search when there is one. */
+	/**
+	 * The list with the other filters, and this search when there is one:
+	 *   keep { status: "draft" }, typed "nile" → ?status=draft&query=nile
+	 *   keep { status: "draft" }, typed ""     → ?status=draft
+	 */
 	function search(typed: string) {
 		const searched = typed === "" ? keep : { ...keep, query: typed };
 		router.push(route(to, {}, { query: searched }));

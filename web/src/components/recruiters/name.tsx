@@ -37,13 +37,22 @@ const FAILED_TOAST_ID = "save-name-failed";
  * a toast whose Try again sends the form again, its values kept. The action comes from the page
  * (server/recruiters.ts), so stories can stand in for it.
  */
-export function NameForm({ saveName }: { saveName(form: unknown): Promise<void> }) {
+export function NameForm({
+	saveName,
+}: {
+	/** Saves the recruiter's name (server/recruiters.ts). */
+	saveName(form: unknown): Promise<void>;
+}) {
 	const t = useTranslations("onboarding.name");
 	const router = useRouter();
 
 	const form = useForm({
 		schema: NameFormSchema,
 		defaults: NO_NAME,
+		/**
+		 * Saves the name once valid, then reads the page again, which shows the next step; a failure
+		 * is a toast whose Try again sends the form again.
+		 */
 		onSubmit: async (values) => {
 			toast.dismiss(FAILED_TOAST_ID);
 			const saved = await safe(saveName(values));
@@ -79,6 +88,7 @@ export function NameCard({
 	form,
 	busy,
 }: {
+	/** The form's values and errors, and how it changes and sends. */
 	form: NameFormState;
 	/** Saving, the button spinning. */
 	busy: boolean;
@@ -106,7 +116,15 @@ export function NameCard({
 }
 
 /** One part of the name: its label, its field, and its error under it. */
-function NamePartField({ form, part }: { form: NameFormState; part: NamePart }) {
+function NamePartField({
+	form,
+	part,
+}: {
+	/** The form the field is part of. */
+	form: NameFormState;
+	/** The part it edits, whose autocomplete is the browser's: given-name, family-name. */
+	part: NamePart;
+}) {
 	const t = useTranslations("onboarding.name");
 	const message = useErrorMessage();
 	return (
@@ -126,6 +144,7 @@ function NamePartField({ form, part }: { form: NameFormState; part: NamePart }) 
 /** A field's error, as its message in the page's language. */
 function useErrorMessage() {
 	const t = useTranslations("onboarding.name.errors");
+	/** The message of a known error's key, none for no error or an unknown one: "tooLong" → "…". */
 	return (message: string | undefined) => {
 		const key = NAME_ERRORS.find((error) => error === message);
 		if (key === undefined) return undefined;

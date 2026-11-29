@@ -30,6 +30,7 @@ const COMPANY_SECTIONS: readonly SectionSkeleton[] = [
  */
 export function SettingsTabs() {
 	const t = useTranslations("settings.tabs");
+	/** The open tab, from the address: ?tab=company → "company"; none, or another → "account". */
 	const tab = SettingsTabSchema.parse(useSearchParams().get("tab"));
 	return (
 		<nav className="flex gap-1">
@@ -50,8 +51,14 @@ export function SettingsTabs() {
 }
 
 /** A tab on its way, in its shape, under the page's title and tabs, which stay. */
-export function SettingsTabSkeleton({ tab }: { tab: SettingsTab }) {
+export function SettingsTabSkeleton({
+	tab,
+}: {
+	/** The tab on its way. */
+	tab: SettingsTab;
+}) {
 	const t = useTranslations("settings");
+	/** Its sections' shape: the company's details and members, or the account's preferences. */
 	const sections = tab === "company" ? COMPANY_SECTIONS : SETTINGS_SECTIONS;
 	return (
 		<>

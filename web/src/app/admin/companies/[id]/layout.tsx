@@ -20,7 +20,9 @@ export default async function CompanyLayout({
 	children,
 	params,
 }: {
+	/** The open tab's page, under the chips. */
 	children: ReactNode;
+	/** The address's company id: /admin/companies/7c1d… → "7c1d…". */
 	params: Promise<{ id: string }>;
 }) {
 	await requireManagement();

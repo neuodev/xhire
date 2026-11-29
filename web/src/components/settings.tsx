@@ -30,6 +30,7 @@ export function Settings({
 	tabs,
 	children,
 }: {
+	/** The page's title, in the navbar's crumb and over its column. */
 	title: string;
 	/** What the page is for, in grey under its title, for a page that needs saying; none by default. */
 	hint?: string;
@@ -37,6 +38,7 @@ export function Settings({
 	actions?: ReactNode;
 	/** The page's tabs, under its title and hint; none by default. */
 	tabs?: ReactNode;
+	/** The page's sections. */
 	children: ReactNode;
 }) {
 	return (
@@ -51,7 +53,18 @@ export function Settings({
 }
 
 /** The page's title with its hint 8px under it, and its tabs 16px under those when it has any. */
-function Head({ title, hint, tabs }: { title: string; hint?: string; tabs: ReactNode }) {
+function Head({
+	title,
+	hint,
+	tabs,
+}: {
+	/** The page's title. */
+	title: string;
+	/** What the page is for; none by default. */
+	hint?: string;
+	/** The page's tabs; none for a page without. */
+	tabs: ReactNode;
+}) {
 	return (
 		<div className="flex flex-col gap-4">
 			<header className="flex flex-col gap-2">
@@ -64,7 +77,12 @@ function Head({ title, hint, tabs }: { title: string; hint?: string; tabs: React
 }
 
 /** What the page is for, in grey under its title; nothing for a page whose title says it. */
-function PageHint({ hint }: { hint: string | undefined }) {
+function PageHint({
+	hint,
+}: {
+	/** What the page is for; none for a page whose title says it. */
+	hint: string | undefined;
+}) {
 	if (hint === undefined) return null;
 	return <p className="text-body-md text-mute">{hint}</p>;
 }
@@ -76,7 +94,12 @@ function PageHint({ hint }: { hint: string | undefined }) {
 export const COLUMN_WIDTH = "mx-auto w-full max-w-160 px-8";
 
 /** The page's column, 64px (pt-16) under the navbar, as Linear's. */
-function Column({ children }: { children: ReactNode }) {
+function Column({
+	children,
+}: {
+	/** The page's head and sections. */
+	children: ReactNode;
+}) {
 	return (
 		<section className={`flex flex-col gap-8 pt-16 pb-12 ${COLUMN_WIDTH}`}>{children}</section>
 	);
@@ -93,12 +116,22 @@ const SURFACE = "rounded-[10px] bg-card shadow-card";
 const CARD = `flex flex-col divide-y-[0.5px] divide-card-ring ${SURFACE}`;
 
 /** A card of rows with no heading over it, for a page whose own title says what it holds. */
-export function SettingsRows({ children }: { children: ReactNode }) {
+export function SettingsRows({
+	children,
+}: {
+	/** The card's rows (SettingRow). */
+	children: ReactNode;
+}) {
 	return <ul className={CARD}>{children}</ul>;
 }
 
 /** A section's heading, over its card. */
-function SectionTitle({ title }: { title: string }) {
+function SectionTitle({
+	title,
+}: {
+	/** The section's name. */
+	title: string;
+}) {
 	return <h2 className="text-section text-ink">{title}</h2>;
 }
 
@@ -111,8 +144,11 @@ export function SettingsSection({
 	action,
 	children,
 }: {
+	/** The section's heading. */
 	title: string;
+	/** What it does, at the heading's end (Invite); none by default. */
 	action?: ReactNode;
+	/** The card's rows (SettingRow). */
 	children: ReactNode;
 }) {
 	return (
@@ -130,7 +166,15 @@ export function SettingsSection({
  * A section whose card holds something other than rows (billing's table of spending): its
  * heading, then the card as SettingsSection draws it, what it holds drawing its own lines.
  */
-export function SettingsCard({ title, children }: { title: string; children: ReactNode }) {
+export function SettingsCard({
+	title,
+	children,
+}: {
+	/** The section's heading. */
+	title: string;
+	/** What the card holds, drawing its own lines. */
+	children: ReactNode;
+}) {
 	return (
 		<section className="flex flex-col gap-3">
 			<SectionTitle title={title} />
@@ -140,7 +184,12 @@ export function SettingsCard({ title, children }: { title: string; children: Rea
 }
 
 /** A card's only row when it has nothing to list, in grey: "No transactions yet." */
-export function SettingEmpty({ children }: { children: string }) {
+export function SettingEmpty({
+	children,
+}: {
+	/** What the row says. */
+	children: string;
+}) {
 	return (
 		<li className="flex min-h-15 items-center px-4 py-3 text-body-md text-mute">{children}</li>
 	);
@@ -169,6 +218,7 @@ export function SettingRow({
 	label: ReactNode;
 	/** What it does, or a pending invitation's "Invited" with its expiry on hover. */
 	hint?: ReactNode;
+	/** The setting's control, at the row's end. */
 	children: ReactNode;
 }) {
 	return (
@@ -183,7 +233,15 @@ export function SettingRow({
 }
 
 /** The row's name: the control's label when the row names one, its heading otherwise. */
-function RowLabel({ id, children }: { id: string | undefined; children: ReactNode }) {
+function RowLabel({
+	id,
+	children,
+}: {
+	/** The control's id it labels; none for a row that names no control. */
+	id: string | undefined;
+	/** The name. */
+	children: ReactNode;
+}) {
 	if (id === undefined) return <h3 className="text-ui-label text-ink">{children}</h3>;
 	return (
 		<label htmlFor={id} className="text-ui-label text-ink">
@@ -215,11 +273,17 @@ export function SettingField({
 	error,
 	children,
 }: {
+	/** The field's id, which its name labels. */
 	id: string;
+	/** The field's name. */
 	label: string;
+	/** What it is for, in grey under its name; none by default. */
 	hint?: string;
+	/** How wide the field is (fieldWidth); text by default. */
 	width?: VariantProps<typeof fieldWidth>["width"];
+	/** Its error's message, under it; none while it is fine. */
 	error: string | undefined;
+	/** The field. */
 	children: ReactNode;
 }) {
 	return (
@@ -233,7 +297,12 @@ export function SettingField({
 }
 
 /** What the setting does, in grey under its name; nothing for a setting that needs no more. */
-function RowHint({ hint }: { hint: ReactNode }) {
+function RowHint({
+	hint,
+}: {
+	/** What the setting does; undefined for none. */
+	hint: ReactNode;
+}) {
 	if (hint === undefined) return null;
 	return <p className="text-body-sm text-mute">{hint}</p>;
 }
@@ -244,7 +313,14 @@ function RowHint({ hint }: { hint: ReactNode }) {
  * row, then four columns, the last two numbers at the end); or a file's (a profile's CVs: its
  * icon, name and details, the button removing it), then the zone dropping another.
  */
-export type SectionSkeleton = { id: string; rows: readonly string[]; shape?: SectionShape };
+export type SectionSkeleton = {
+	/** The section's key. */
+	id: string;
+	/** Its rows' keys, one per placeholder row: ["one", "two"]. */
+	rows: readonly string[];
+	/** How its rows look; a setting's by default. */
+	shape?: SectionShape;
+};
 
 /** How a section's rows look while they load. */
 type SectionShape = "settings" | "table" | "files";
@@ -266,9 +342,13 @@ export function SettingsSkeleton({
 	label,
 	sections = SETTINGS_SECTIONS,
 }: {
+	/** The page's title, as it will show. */
 	title: string;
+	/** The page's tabs, as they will show; none for a page without. */
 	tabs?: ReactNode;
+	/** That the page loads, for screen readers. */
 	label: string;
+	/** The sections on their way; the settings' own by default. */
 	sections?: readonly SectionSkeleton[];
 }) {
 	return (
@@ -291,7 +371,12 @@ export function SettingsSkeleton({
  * One settings section while it loads, for a page laying out its own (a company's, which shows
  * its billing's usage and history as billing does).
  */
-export function SettingsSectionSkeleton({ section }: { section: SectionSkeleton }) {
+export function SettingsSectionSkeleton({
+	section,
+}: {
+	/** The section on its way. */
+	section: SectionSkeleton;
+}) {
 	return <SectionRows rows={section.rows} shape={section.shape} />;
 }
 
@@ -300,9 +385,12 @@ function SectionRows({
 	rows,
 	shape = "settings",
 }: {
+	/** Its rows' keys. */
 	rows: readonly string[];
+	/** How its rows look; a setting's by default. */
 	shape?: SectionShape;
 }) {
+	/** The row skeleton of the section's shape. */
 	const Row = SECTION_ROWS[shape];
 	return (
 		<div className="flex flex-col gap-3">
@@ -323,7 +411,12 @@ function SectionRows({
  * cells 12px apart and 16px in from the card's edges: the job, its stage, then the candidates and
  * what they cost at the end, the text's widths as the row's place makes them (varied).
  */
-function TableRowSkeleton({ index }: { index: number }) {
+function TableRowSkeleton({
+	index,
+}: {
+	/** The row's place in the section, from 0, which varies its widths. */
+	index: number;
+}) {
 	return (
 		<li className="flex h-9 items-center gap-3 px-4">
 			<Skeleton className="h-3.5" width={varied(index, { min: 7, max: 12, unit: "rem" })} />
@@ -337,7 +430,12 @@ function TableRowSkeleton({ index }: { index: number }) {
 }
 
 /** A table's header row while it loads, its column names smaller; none for a settings section. */
-function TableHeadSkeleton({ show }: { show: boolean }) {
+function TableHeadSkeleton({
+	show,
+}: {
+	/** Whether the section is a table. */
+	show: boolean;
+}) {
 	if (!show) return null;
 	return (
 		<li className="flex h-9 items-center gap-3 px-4">
@@ -353,7 +451,12 @@ function TableHeadSkeleton({ show }: { show: boolean }) {
  * One setting's row while it loads: its name and hint, as wide as the row's place makes them
  * (varied), and its control (30px, 8px corners).
  */
-function RowSkeleton({ index }: { index: number }) {
+function RowSkeleton({
+	index,
+}: {
+	/** The row's place in the section, from 0, which varies its widths. */
+	index: number;
+}) {
 	return (
 		<li className={ROW}>
 			<span className="flex flex-col gap-1.5">
@@ -369,7 +472,12 @@ function RowSkeleton({ index }: { index: number }) {
  * A file's row while it loads, as a profile's CV is (candidates/editor.tsx): as tall as a setting's
  * row (60px), its icon, its name over its size and date, and the button removing it.
  */
-function FileRowSkeleton({ index }: { index: number }) {
+function FileRowSkeleton({
+	index,
+}: {
+	/** The row's place in the section, from 0, which varies its name's width. */
+	index: number;
+}) {
 	return (
 		<li className="flex min-h-15 items-center gap-3 px-4 py-3">
 			<Skeleton className="size-4 shrink-0" />
@@ -386,7 +494,12 @@ function FileRowSkeleton({ index }: { index: number }) {
  * The zone dropping another file, after a files section's rows, as CvDrop draws it in its 12px
  * inset: its upload icon over its two lines; none for the other shapes.
  */
-function DropSkeleton({ show }: { show: boolean }) {
+function DropSkeleton({
+	show,
+}: {
+	/** Whether the section is of files. */
+	show: boolean;
+}) {
 	if (!show) return null;
 	return (
 		<li className="p-3">

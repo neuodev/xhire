@@ -48,15 +48,22 @@ const CARD_WIDTH_PX = 600;
 const DIRECTION: Localized<"rtl" | "ltr"> = { ar: "rtl", en: "ltr" };
 
 /** The job a candidate applied to, which their email is about. */
-type Job = { role: string; company: string };
+type Job = {
+	/** The job's title: "Senior Backend Engineer". */
+	role: string;
+	/** The company hiring: "Xhire". */
+	company: string;
+};
 
 /** Props of {@link Layout}. */
 type LayoutProps = {
+	/** The language the email is in, which sets its direction. */
 	locale: Locale;
 	/** The inbox's preview line, shown after the subject. */
 	preview: string;
 	/** The job the email is about, named in the footer; none for one about the account, a code say. */
 	job?: Job;
+	/** The template's content, between the logo and the footer. */
 	children: ReactNode;
 };
 
@@ -96,7 +103,15 @@ export function Layout({ locale, preview, job, children }: LayoutProps) {
 }
 
 /** The application the email is about, if any, then our domain, underlined, as `Link` removes it. */
-function Footer({ locale, job }: { locale: Locale; job?: Job }) {
+function Footer({
+	locale,
+	job,
+}: {
+	/** The email's language. */
+	locale: Locale;
+	/** The job the email is about; none for one about the account. */
+	job?: Job;
+}) {
 	return (
 		<>
 			<About locale={locale} job={job} />
@@ -110,7 +125,15 @@ function Footer({ locale, job }: { locale: Locale; job?: Job }) {
 }
 
 /** Why the email reached the candidate: the application it is about; nothing without one. */
-function About({ locale, job }: { locale: Locale; job?: Job }) {
+function About({
+	locale,
+	job,
+}: {
+	/** The email's language. */
+	locale: Locale;
+	/** The job the email is about; none for one about the account. */
+	job?: Job;
+}) {
 	if (job === undefined) return null;
 	return (
 		<Text className="mt-0 mb-2 font-sans text-body-sm text-mute">

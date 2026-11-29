@@ -19,6 +19,7 @@ import { EmptyBlog, POST_STATUSES, PostList, type PostStatus } from "@/component
 export default async function AdminBlogPage({
 	searchParams,
 }: {
+	/** The page's query: the status it filters by (?status=draft). */
 	searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
 	await requireManagement();
@@ -42,14 +43,25 @@ export default async function AdminBlogPage({
  * The status the address filters by; null for every post, a missing or unknown one too.
  *   "draft" → "draft";  undefined, "archived", ["draft", "published"] → null
  */
-function statusOf(asked: string | string[] | undefined): PostStatus | null {
+function statusOf(
+	/** The address's ?status=, as the query gives it. */
+	asked: string | string[] | undefined,
+): PostStatus | null {
 	const status = z.enum(POST_STATUSES).safeParse(asked);
 	if (!status.success) return null;
 	return status.data;
 }
 
 /** The posts' list, or the blog's introduction while there are none. */
-function Posts({ posts, status }: { posts: PostSummary[]; status: PostStatus | null }) {
+function Posts({
+	posts,
+	status,
+}: {
+	/** Every post, drafts too, the last changed first. */
+	posts: PostSummary[];
+	/** The status the list is filtered by; null for every post. */
+	status: PostStatus | null;
+}) {
 	if (posts.length === 0) return <EmptyBlog />;
 	return <PostList posts={posts} status={status} now={Date.now()} />;
 }

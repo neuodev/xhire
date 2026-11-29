@@ -1,5 +1,6 @@
 "use client";
 
+/** Closing a job from its navbar (CloseJob), once the recruiter confirms. */
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import type { JobId } from "@xhire/common";
 import { useTranslations } from "next-intl";
@@ -13,8 +14,14 @@ import { closeJob } from "@/server/jobs";
  * Closes an open job after the recruiter confirms, as it can't be reopened: a button in the job's
  * navbar, at the header's size (sm, 24px), opening the dialog that asks.
  */
-export function CloseJob({ jobId }: { jobId: JobId }) {
+export function CloseJob({
+	jobId,
+}: {
+	/** The job it closes. */
+	jobId: JobId;
+}) {
 	const t = useTranslations("job.close");
+	/** Whether the job is closing, which keeps the confirm button from being pressed twice. */
 	const [closing, startClosing] = useTransition();
 
 	return (

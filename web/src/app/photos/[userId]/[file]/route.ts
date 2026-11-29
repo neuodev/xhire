@@ -14,7 +14,9 @@ import { notFound } from "@/server/cvs";
 
 /** Whose photo, and which: a file name as savePhoto writes one, "8c2e4d6f-….jpg". */
 const ParamsSchema = z.strictObject({
+	/** The user the photo is of. */
 	userId: UserIdSchema,
+	/** Its file in their folder: hex digits and dashes, then an extension, so no path climbs out. */
 	file: z.string().regex(/^[0-9a-f-]+\.[a-z]+$/u),
 });
 
@@ -25,18 +27,36 @@ const ParamsSchema = z.strictObject({
  */
 const CACHE_SECONDS = 24 * 60 * 60;
 
+/**
+ * Serves the photo at the path, to whoever may see it: a 404 for a path that is no photo's, for
+ * anyone else, and for a photo gone from the bucket, so none of them tells whether it exists.
+ *   GET /photos/3f9a…/8c2e….jpg, as the candidate → 200, image/jpeg, kept a day
+ *   GET /photos/3f9a…/me.svg                      → 404, no file savePhoto writes
+ */
 export async function GET(
 	_request: Request,
-	{ params }: { params: Promise<{ userId: string; file: string }> },
+	{
+		params,
+	}: {
+		/** The path's parts: /photos/3f9a…/8c2e….jpg → { userId: "3f9a…", file: "8c2e….jpg" }. */
+		params: Promise<{ userId: string; file: string }>;
+	},
 ): Promise<Response> {
+	/** The path, read as a photo's, and whether the viewer may see it. */
 	const parsed = ParamsSchema.safeParse(await params);
 	if (!parsed.success) return notFound();
 	const allowed = await maySee(parsed.data.userId);
 	if (!allowed) return notFound();
 
+	/** The photo as uploaded, with the type it was kept with; none once replaced or removed. */
 	const photo = await bucket().get(storage.photo(parsed.data.userId, parsed.data.file));
 	const type = photo?.httpMetadata?.contentType;
 	if (photo === null || type === undefined) return notFound();
+
+	/**
+	 * Its bytes, kept by this browser alone for a day, and sandboxed: no script or style runs from
+	 * it, and the browser never reads it as another type.
+	 */
 	return new Response(photo.body, {
 		headers: {
 			"Content-Type": type,
@@ -55,7 +75,10 @@ export async function GET(
  *   a recruiter at a company they applied to     → true
  *   signed out, or any other company or user     → false
  */
-async function maySee(userId: UserId): Promise<boolean> {
+async function maySee(
+	/** The user the photo is of. */
+	userId: UserId,
+): Promise<boolean> {
 	const viewer = await readViewer();
 	if (viewer === null) return false;
 	if (viewer.user.id === userId || viewer.user.type === "staff") return true;

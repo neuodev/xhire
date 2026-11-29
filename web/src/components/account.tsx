@@ -14,6 +14,11 @@ import { Spinner } from "@/components/common/spinner";
 import { ToastAction } from "@/components/common/toaster";
 import { isNavigation } from "@/navigation";
 
+/**
+ * The signed-in user's account (AccountMenu): their photo and name, opening a menu that says who
+ * is signed in and signs them out.
+ */
+
 /** The id of the toast a failed sign-out shows, so there is one at a time, gone once tried again. */
 const FAILED_TOAST_ID = "sign-out-failed";
 
@@ -62,6 +67,7 @@ export function AccountMenu({
 	defaultOpen = false,
 }: AccountProps) {
 	const t = useTranslations("account");
+	/** Whether signing out is on its way: Sign out waits, disabled, until the page goes. */
 	const [busy, setBusy] = useState(false);
 
 	/**
@@ -72,8 +78,10 @@ export function AccountMenu({
 		toast.dismiss(FAILED_TOAST_ID);
 		setBusy(true);
 		const done = await safe(signOut());
+		/** Signed out, or on the way to sign-in (Next's redirect throws): the page is going. */
 		if (done.succeeded() || isNavigation(done.error())) return;
 		setBusy(false);
+		/** A failure: the toast's Try again signs out again. */
 		const retryButton = (
 			<ToastAction track="retry-sign-out" onClick={leave}>
 				{t("retry")}
@@ -117,7 +125,12 @@ export function AccountMenu({
 }
 
 /** Who is signed in, in grey over a divider; nothing for no email, which a signed-in user has. */
-function Email({ email }: { email: string | null }) {
+function Email({
+	email,
+}: {
+	/** The signed-in user's email; null for none. */
+	email: string | null;
+}) {
 	if (email === null) return null;
 	return (
 		<>
@@ -132,7 +145,12 @@ function Email({ email }: { email: string | null }) {
 }
 
 /** The door, mirrored in Arabic as the way out is; a spinner while signing out. */
-function SignOutIcon({ busy }: { busy: boolean }) {
+function SignOutIcon({
+	busy,
+}: {
+	/** Whether signing out is on its way. */
+	busy: boolean;
+}) {
 	if (busy) return <Spinner className="size-3.5" />;
 	return <LogOut className="size-3.5 text-mute rtl:-scale-x-100" aria-hidden />;
 }

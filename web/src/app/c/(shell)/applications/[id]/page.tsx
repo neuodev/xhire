@@ -31,12 +31,20 @@ import { Navbar } from "@/components/navbar";
  * (dev/inspector.tsx, dev/candidate.tsx). Someone else's application, or an id that names none, is
  * not found.
  */
-export default async function ApplicationPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ApplicationPage({
+	params,
+}: {
+	/** The address's application id: /c/applications/0b6f… → "0b6f…". */
+	params: Promise<{ id: string }>;
+}) {
 	const { userId } = await requireCandidate();
+	/** The candidate's application; an id of another shape, or someone else's, is not found. */
 	const id = ApplicationIdSchema.safeParse((await params).id);
 	if (!id.success) notFound();
 	const application = await models.applications.view(userId, id.data);
 	if (application === null) notFound();
+
+	/** Its interviews and its submission, and where it stands from them, at this moment. */
 	const [screening, submission, technical] = await Promise.all([
 		models.interviews.readByKind({ applicationId: application.id, kind: "screening" }),
 		models.assessments.submissions.readSubmission(application.id),
@@ -48,6 +56,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
 	});
 
 	const t = await getTranslations();
+	/** The job's role, the document's title and the navbar's last crumb: "Untitled" for none. */
 	const title = jobTitle(application.job.role, t("dashboard.untitled"));
 
 	return (
@@ -77,7 +86,12 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
 }
 
 /** The job has stopped taking applications; the ones it took still go on. */
-async function Closed({ show }: { show: boolean }) {
+async function Closed({
+	show,
+}: {
+	/** Whether the job is closed. */
+	show: boolean;
+}) {
 	const t = await getTranslations("posting");
 	if (!show) return null;
 	return <p className="-mt-3 text-body-md text-mute">{t("closed")}</p>;
@@ -91,7 +105,9 @@ async function Progress({
 	application,
 	journey,
 }: {
+	/** The application, for when and with which CV it was sent. */
 	application: ApplicationView;
+	/** Where each of its stages stands. */
 	journey: Journey;
 }) {
 	const t = await getTranslations("application");
@@ -115,10 +131,16 @@ async function Progress({
  * its seniority, employment type and workplace (each left out while the job has none), the
  * salary asked for, the day it was sent, and the CV sent with it, opening the PDF.
  */
-function ApplicationProperties({ application }: { application: ApplicationView }) {
+function ApplicationProperties({
+	application,
+}: {
+	/** The application shown. */
+	application: ApplicationView;
+}) {
 	const t = useTranslations();
 	const format = useFormatter();
 	const { job } = application;
+	/** The day it was sent, in the page's language: "Oct 17, 2026". */
 	const applied = format.dateTime(application.createdAt, { dateStyle: "medium" });
 	return (
 		<Properties label={t("application.title")}>
@@ -151,7 +173,9 @@ function ApplicationProperties({ application }: { application: ApplicationView }
 
 /** A job's fixed-set value's label, or null, leaving its property out, when it was never set. */
 function choiceLabel<T extends string>(
+	/** The job's value: "senior"; null when it was never set. */
 	value: T | null,
+	/** Names the value in the page's language: "senior" → "Senior". */
 	label: (value: T) => string,
 ): string | null {
 	if (value === null) return null;
@@ -159,7 +183,12 @@ function choiceLabel<T extends string>(
 }
 
 /** The salary asked for, as a property's value: "20,000–30,000 EGP / month". */
-function SalaryValue({ salary }: { salary: Salary }) {
+function SalaryValue({
+	salary,
+}: {
+	/** The salary asked for, its least and most. */
+	salary: Salary;
+}) {
 	const text = useSalaryText(salary);
 	return <span className="truncate px-2 text-body-md text-ink">{text}</span>;
 }

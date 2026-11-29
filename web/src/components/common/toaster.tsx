@@ -1,5 +1,6 @@
 "use client";
 
+/** Where every page's toasts appear (Toaster), and a toast's action (ToastAction). */
 import { CircleAlert, CircleCheck } from "lucide-react";
 import { Toaster as Sonner } from "sonner";
 
@@ -22,12 +23,17 @@ const OWN_DIRECTION = "[unicode-bidi:plaintext] text-start";
  * Where every page's toasts appear (`toast` from sonner), in DESIGN.md's toast: a raised card
  * with a hairline border and a 12px radius, a 16px status icon (a check, or an alert in the error's
  * colour), then the title, and the body under it in the meta colour, then its action, a link at
- * its end (`action`, a ReactNode, so it carries its own data-track). Sonner keeps
- * its own stacking and motion; `unstyled` drops only its look for ours. Its list sets the
- * system's font (ui-sans-serif, so SF Arabic on a Mac), which `unstyled` keeps: each toast sets
- * ours back (font-sans, Rubik), as every other text on the page is.
+ * its end (`action`, a ReactNode, so it carries its own data-track). Sonner keeps its own
+ * stacking and motion; `unstyled` drops only its look for ours. Its list sets the system's font
+ * (ui-sans-serif, so SF Arabic on a Mac), which `unstyled` keeps: each toast sets ours back
+ * (font-sans, Rubik), as every other text on the page is.
  */
-export function Toaster({ dir }: { dir: "ltr" | "rtl" }) {
+export function Toaster({
+	dir,
+}: {
+	/** The page's direction, which picks the corner (CORNERS). */
+	dir: "ltr" | "rtl";
+}) {
 	return (
 		<Sonner
 			dir={dir}
@@ -61,9 +67,13 @@ export function ToastAction({
 	onClick,
 	children,
 }: {
+	/** The stable id analytics reports a click under, as data-track. */
 	track: string;
+	/** The id of the form it sends again, as a submit button; none for a plain button. */
 	form?: string;
+	/** What it does when clicked. */
 	onClick?(): void;
+	/** Its words: "Try again". */
 	children: string;
 }) {
 	return (

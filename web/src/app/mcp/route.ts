@@ -20,6 +20,10 @@ async function verify(): Promise<AuthInfo | undefined> {
 	return undefined;
 }
 
+/**
+ * Every MCP request, verified first (verify), then answered by a server built for its caller: the
+ * principal its token carries, and the tools that principal may use.
+ */
 const handler = withMcpAuth(
 	async (request) => {
 		const principal = PrincipalSchema.parse(request.auth?.extra);

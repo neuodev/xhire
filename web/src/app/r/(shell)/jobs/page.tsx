@@ -27,7 +27,12 @@ export default async function DashboardPage() {
 }
 
 /** The jobs' list, or their introduction while the organization has none. */
-function Jobs({ first }: { first: JobRows }) {
+function Jobs({
+	first,
+}: {
+	/** The list's first page, read with the page. */
+	first: JobRows;
+}) {
 	if (first.jobs.length === 0) return <EmptyJobs />;
 	return <JobList initial={first} />;
 }

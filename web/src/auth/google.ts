@@ -1,3 +1,7 @@
+/**
+ * Signing in and up with Google (app/auth/google): off to Google, then back to sign the browser
+ * in. Anything but signing in comes back to sign-in or sign-up as ?google=<GoogleNotice>.
+ */
 import "server-only";
 
 import { GoogleSignIn, newPkce, type OAuthProfile } from "@xhire/api";
@@ -26,22 +30,22 @@ import { appOrigin } from "@/server/links";
 import { photoExtension } from "@/users/photo";
 
 /**
- * Signing in and up with Google (app/auth/google): off to Google, then back to sign the browser
- * in. Anything but signing in comes back to sign-in or sign-up as ?google=<GoogleNotice>.
- */
-
-/**
  * What the browser left for Google with: the state Google sends back, the PKCE verifier, the
  * account sign-up picked (null from sign-in), and the page they came from, checked again on the
  * way back, as a cookie can be edited (auth/back.ts).
  */
 const TripSchema = z.strictObject({
+	/** A random UUID Google sends back as it was, telling this trip from another tab's. */
 	state: z.string(),
+	/** The PKCE verifier, proving to Google the code is ours (newPkce). */
 	verifier: z.string(),
+	/** The account sign-up picked; null from sign-in. */
 	type: SignUpTypeSchema.nullable(),
+	/** The page they came from, checked again (auth/back.ts): "/c/jobs/so6qEt0"; null for none. */
 	back: z.string().nullable().transform(readBack),
 });
 
+/** A trip to Google and back (TripSchema). */
 type Trip = z.infer<typeof TripSchema>;
 
 /** Where a trip leaves from and comes back to: sign-up's type, null from sign-in, and the way back. */
@@ -68,6 +72,7 @@ function google(): GoogleSignIn {
  */
 export async function startGoogle(request: NextRequest): Promise<never> {
 	const query = request.nextUrl.searchParams;
+	/** Where the trip leaves from, as the page sent it: ?type=recruiter&redirectUrl=%2Fr%2Fjobs. */
 	const start: Start = {
 		type: SignUpTypeSchema.nullable().parse(query.get("type")),
 		back: readBack(query.get("redirectUrl")),
@@ -81,6 +86,7 @@ export async function startGoogle(request: NextRequest): Promise<never> {
 async function authorize(start: Start): Promise<string> {
 	const client = google();
 	const pkce = await newPkce();
+	/** The trip, kept in a cookie for as long as a code lasts, 10 minutes, to read on its return. */
 	const trip: Trip = { ...start, state: crypto.randomUUID(), verifier: pkce.verifier };
 	const jar = await cookies();
 	jar.set(GOOGLE_COOKIE, JSON.stringify(trip), serverCookie(CODE_LIFETIME_MS / 1000));
@@ -120,6 +126,7 @@ async function takeTrip(): Promise<Trip | null> {
 	const value = jar.get(GOOGLE_COOKIE)?.value;
 	jar.delete(clearedCookie(GOOGLE_COOKIE));
 	if (value === undefined) return null;
+	/** The cookie read as a trip; one that is no JSON, or not a trip's, is none. */
 	const trip = safe(() => TripSchema.parse(JSON.parse(value)));
 	if (trip.errored()) return null;
 	return trip.unwrap();
@@ -136,6 +143,7 @@ async function signIn(profile: OAuthProfile, trip: Trip): Promise<string> {
 	const allowed = await withinLimits(profile.email);
 	if (!allowed) return routeNotice({ start: trip, notice: "limited" });
 
+	/** The account linked to Google's first, then the verified one with its email, then none. */
 	const linked = await models.users.findByProvider({ provider: "google", id: profile.id });
 	if (linked !== null) return enter(linked, trip.back);
 	const verified = await models.users.findVerified(profile.email);
@@ -152,6 +160,7 @@ async function signIn(profile: OAuthProfile, trip: Trip): Promise<string> {
  * then links it.
  */
 async function signUp(profile: OAuthProfile, trip: Trip): Promise<string> {
+	/** Who Google signed in, and the page they came from, as the account is made from. */
 	const signup: OAuthSignup = {
 		provider: "google",
 		providerId: profile.id,
@@ -193,6 +202,7 @@ export async function createGoogleAccount(type: SignUpType): Promise<GoogleSignu
 	const signup = await models.oauthSignups.read(token);
 	if (signup === null) return EXPIRED;
 
+	/** The account made, then what was kept for it ended, whatever came of it. */
 	const next = await createAccount({ signup, type });
 	await models.oauthSignups.end(token);
 	jar.delete(clearedCookie(SIGNUP_COOKIE));
@@ -209,7 +219,9 @@ async function createAccount({
 	signup,
 	type,
 }: {
+	/** Who Google signed in. */
 	signup: OAuthSignup;
+	/** The account they are signing up as. */
 	type: SignUpType;
 }): Promise<string | null> {
 	const userId = await models.users.registerWithProvider({
@@ -221,8 +233,10 @@ async function createAccount({
 		lastName: signup.lastName,
 	});
 	if (userId === null) return null;
+	/** Their Google photo, kept when it can be; failing to copy it fails nothing else. */
 	if (signup.photo !== null) await safe(copyPhoto(userId, signup.photo));
 
+	/** Signed in, then off to their side's onboarding, which leads on to the page they came from. */
 	await startSession({ userId, orgId: null });
 	const onboarding = type === "candidate" ? "cOnboarding" : "rOnboarding";
 	return routeBack(onboarding, findReturn({ type, back: signup.back }));
@@ -272,9 +286,11 @@ async function copyPhoto(userId: UserId, url: string): Promise<void> {
 	const response = await fetch(url);
 	const type = response.headers.get("content-type");
 	if (!response.ok || type === null) return;
+	/** The photo's extension by its type: "image/png" → "png"; a WebP is not kept. */
 	const extension = photoExtension(type);
 	if (extension === null) return;
 
+	/** Kept under a new name in the user's folder, then set as theirs: photos/3f9a…/8c2e….png. */
 	const key = storage.photo(userId, `${crypto.randomUUID()}.${extension}`);
 	await bucket().put(key, await response.arrayBuffer(), { httpMetadata: { contentType: type } });
 	await models.users.setPhoto(userId, key);

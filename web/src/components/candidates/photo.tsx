@@ -1,5 +1,6 @@
 "use client";
 
+/** The candidate's photo at the end of its settings row (Photo): changing it, and removing it. */
 import { safe } from "@xhire/common";
 import { Pencil, Trash2 } from "lucide-react";
 import Image from "next/image";
@@ -23,7 +24,12 @@ const PHOTO_PX = 32;
  * A change to the photo: what saves it, and the key of what its toast says when saving fails
  * outright (profile.photo.errors.*).
  */
-type Change = { save: () => Promise<PhotoProblem | null>; failed: "failed" | "removeFailed" };
+type Change = {
+	/** Saves the change; what is wrong with the photo, or null once saved. */
+	save: () => Promise<PhotoProblem | null>;
+	/** The key of what the toast says when saving fails outright: a new photo's, or removing's. */
+	failed: "failed" | "removeFailed";
+};
 
 /**
  * The candidate's photo, at a settings row's end, as Linear's: the photo is the way to change it,
@@ -35,11 +41,19 @@ type Change = { save: () => Promise<PhotoProblem | null>; failed: "failed" | "re
  *
  *   (🗑) (◉)   hovered: ◉ darkened, ✎ over it, "Change photo" above it
  */
-export function Photo({ photo }: { photo: string | null }) {
+export function Photo({
+	photo,
+}: {
+	/** The photo's key in our private bucket: "photos/3f9a…/8c2e….jpg"; null for none. */
+	photo: string | null;
+}) {
 	const t = useTranslations("profile.photo");
 	const router = useRouter();
+	/** The hidden file input the photo's button opens. */
 	const input = useRef<HTMLInputElement>(null);
+	/** Whether a change is saving, until the page is read again. */
 	const [busy, startTransition] = useTransition();
+	/** What is wrong with the file last picked, or the server's refusal; null for nothing. */
 	const [problem, setProblem] = useState<PhotoProblem | null>(null);
 	/** The id of the row's failure toast, so it shows once however often saving fails. */
 	const toastId = useId();
@@ -67,12 +81,17 @@ export function Photo({ photo }: { photo: string | null }) {
 
 	/** Takes the file picked, saving it if it can be a photo; the same one can be picked again after. */
 	function pick(event: ChangeEvent<HTMLInputElement>) {
+		/** The file picked, the input emptied so picking the same one again fires again. */
 		const file = event.target.files?.item(0);
 		event.target.value = "";
 		if (file === null || file === undefined) return;
+
+		/** Checked here first: a WebP, or a JPG over 10 MB, is said under the row, never sent. */
 		const found = findPhotoProblem(file);
 		setProblem(found);
 		if (found !== null) return;
+
+		/** Sent as the form's `photo`, as server/photos.ts reads it. */
 		const data = new FormData();
 		data.set("photo", file);
 		apply({ save: () => savePhoto(data), failed: "failed" });
@@ -114,7 +133,12 @@ export function Photo({ photo }: { photo: string | null }) {
 }
 
 /** The photo itself, or the empty profile while there is none. */
-function Face({ photo }: { photo: string | null }) {
+function Face({
+	photo,
+}: {
+	/** The photo's key; null for none. */
+	photo: string | null;
+}) {
 	const t = useTranslations("profile.photo");
 	if (photo === null) return <EmptyAvatar size={PHOTO_PX} />;
 	return (
@@ -133,7 +157,12 @@ function Face({ photo }: { photo: string | null }) {
  * Over the photo: a pencil on a darker photo while hovered or focused, and a spinner while it saves.
  * White on black whatever the theme, as it sits on a picture, not on one of our surfaces.
  */
-function PhotoOverlay({ busy }: { busy: boolean }) {
+function PhotoOverlay({
+	busy,
+}: {
+	/** Whether a change is saving. */
+	busy: boolean;
+}) {
 	if (busy)
 		return (
 			<span className="absolute inset-0 flex items-center justify-center bg-black/50 text-white">
@@ -156,8 +185,11 @@ function Remove({
 	disabled,
 	onRemove,
 }: {
+	/** Whether there is a photo to remove; nothing shows when not. */
 	show: boolean;
+	/** Whether a change is saving, which it waits for. */
 	disabled: boolean;
+	/** Removes the photo. */
 	onRemove(): void;
 }) {
 	const t = useTranslations("profile.photo");
@@ -179,7 +211,12 @@ function Remove({
 }
 
 /** What is wrong with the file picked; nothing until then, as the row's hint says what it takes. */
-function PhotoError({ problem }: { problem: PhotoProblem | null }) {
+function PhotoError({
+	problem,
+}: {
+	/** What is wrong with it, as the key of its message; null for nothing. */
+	problem: PhotoProblem | null;
+}) {
 	const t = useTranslations("profile.photo");
 	if (problem === null) return null;
 	return (

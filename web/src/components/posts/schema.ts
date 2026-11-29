@@ -83,7 +83,10 @@ export type LivePost = {
  *   { slug: "hiring", revisionId: "9b1e…", publishAt: 1767225600000 } → the same, as a LivePost
  *   { revisionId: null, publishAt: null }                            → null
  */
-export function liveOf(post: Pick<Post, "slug" | "revisionId" | "publishAt">): LivePost | null {
+export function liveOf(
+	/** The post, as read. */
+	post: Pick<Post, "slug" | "revisionId" | "publishAt">,
+): LivePost | null {
 	if (post.revisionId === null || post.publishAt === null) return null;
 	return { slug: post.slug, publishAt: post.publishAt, revisionId: post.revisionId };
 }
@@ -94,7 +97,10 @@ export function liveOf(post: Pick<Post, "slug" | "revisionId" | "publishAt">): L
  *   { slug: "hiring", authors: ["3f9a…"], drafts: { en: { title: "Hiring", …, updatedAt: … } }, … }
  *   → { slug: "hiring", authors: ["3f9a…"], texts: { en: { title: "Hiring", … } } }
  */
-export function toPostForm(post: Post): PostForm {
+export function toPostForm(
+	/** The post, as read. */
+	post: Post,
+): PostForm {
 	/**
 	 * Each language the post is written in, its draft's text alone; none for one it lacks.
 	 *   drafts { en: { title: "Hiring", …, updatedBy, updatedAt } } → { en: { title: "Hiring", … } }

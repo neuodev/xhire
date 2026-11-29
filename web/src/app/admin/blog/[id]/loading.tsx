@@ -16,11 +16,13 @@ const LINES = ["one", "two", "three", "four", "five"];
  */
 export default function Loading() {
 	const t = useTranslations("admin.blog");
+	/** The "Properties" card's labels: where it stands, its language and its address. */
 	const properties: LoadingProperty[] = [
 		t("editor.status"),
 		t("editor.language"),
 		t("editor.address"),
 	];
+	/** A card each after it: the authors, the description, the tags and the preview image. */
 	const cards: LoadingProperty[][] = [
 		[{ label: t("editor.authors"), value: "chips" }],
 		[{ label: t("editor.description"), value: "text" }],

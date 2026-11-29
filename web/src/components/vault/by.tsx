@@ -14,7 +14,19 @@ const AVATAR_PX = 24;
  * readers.
  *   <By people={people} userId="3f9a…" label="Changed by Ahmed Ghait 4 days ago" />
  */
-export function By({ people, userId, label }: { people: People; userId: UserId; label: string }) {
+export function By({
+	people,
+	userId,
+	label,
+}: {
+	/** Everyone the list's rows name, by their user id. */
+	people: People;
+	/** Who acted. */
+	userId: UserId;
+	/** Who did what, and when: "Changed by Ahmed Ghait 4 days ago". */
+	label: string;
+}) {
+	/** Their photo and name; none for an account deleted since, which shows a blank circle. */
 	const person = people[userId];
 	return (
 		<Tooltip content={label}>
@@ -30,7 +42,12 @@ export function By({ people, userId, label }: { people: People; userId: UserId; 
  * A token where a person would be, for an access a token made: a key in a circle the avatar's
  * size, its name and start on hover.
  */
-export function ByToken({ label }: { label: string }) {
+export function ByToken({
+	label,
+}: {
+	/** The token's name and start, as the log's row names it (vault/log.tsx). */
+	label: string;
+}) {
 	return (
 		<Tooltip content={label}>
 			<span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-hairline bg-hairline-soft text-mute">

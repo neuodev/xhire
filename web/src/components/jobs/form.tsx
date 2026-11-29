@@ -1,5 +1,9 @@
 "use client";
 
+/**
+ * The job's draft as a document (JobForm): its title, description and properties, each saving
+ * itself, and Publish (PublishButton), which marks what publishing finds missing.
+ */
 import { type JobId, MAX_CAP, route } from "@xhire/common";
 import {
 	EMPLOYMENT_TYPES,
@@ -63,7 +67,15 @@ type Name = keyof Values;
  * it. Every change saves itself (see JobDraft). Our agent edits the same draft from its card: its
  * changes appear here live.
  */
-export function JobForm({ form, steps }: { form: Form; steps: ReactNode }) {
+export function JobForm({
+	form,
+	steps,
+}: {
+	/** The draft's form, which every part reads and sets. */
+	form: Form;
+	/** The draft's steps, over the document. */
+	steps: ReactNode;
+}) {
 	return (
 		<FormContext value={form}>
 			<Document header={steps} properties={<JobProperties />}>
@@ -92,7 +104,7 @@ function isJobMissing(missing: Missing): missing is JobMissing {
 	return !isAssessmentMissing(missing) && missing !== "questionId";
 }
 
-/** Where each field missing for publication is edited. */
+/** Where each field missing for publication is edited: a missing `locationId` is the location's. */
 const MISSING_FIELDS: Record<JobMissing, Name> = {
 	role: "role",
 	description: "description",
@@ -104,11 +116,11 @@ const MISSING_FIELDS: Record<JobMissing, Name> = {
 };
 
 /**
- * Publish, in the page's bar at the header's size (sm, 24px): saves what is waiting, the job's and its other steps' (`flush`),
- * then opens the job to candidates and shows the link to share, or marks what it lacks, handing
- * everything it lacks to `onMissing` for the other steps. Closing the link goes back to the jobs
- * list. `savedId` is the job's id once that save is done: on a new job's page, the one it just
- * created.
+ * Publish, in the page's bar at the header's size (sm, 24px): saves what is waiting, the job's
+ * and its other steps' (`flush`), then opens the job to candidates and shows the link to share,
+ * or marks what it lacks, handing everything it lacks to `onMissing` for the other steps. Closing
+ * the link goes back to the jobs list. `savedId` is the job's id once that save is done: on a new
+ * job's page, the one it just created.
  */
 export function PublishButton({
 	form,
@@ -116,14 +128,20 @@ export function PublishButton({
 	flush,
 	onMissing,
 }: {
+	/** The job's own step's form, saved first. */
 	form: Form;
+	/** The job's id once saved; null on a new job's page with nothing saved. */
 	savedId(): JobId | null;
+	/** Saves what the other steps have waiting; false when one could not. */
 	flush(): Promise<boolean>;
+	/** Told everything publishing found missing, for the other steps to mark theirs. */
 	onMissing(missing: readonly Missing[]): void;
 }) {
 	const t = useTranslations("job.form");
 	const router = useRouter();
+	/** Whether it is saving or publishing; it stays on once published, under the link's dialog. */
 	const [busy, setBusy] = useState(false);
+	/** The link to share once published; null until then. */
 	const [link, setLink] = useState<string | null>(null);
 
 	/**
@@ -132,11 +150,17 @@ export function PublishButton({
 	 */
 	async function publish() {
 		setBusy(true);
+		/** The job's step, then the others; a step that could not save stops it here. */
 		const saved = (await form.submit()) && (await flush());
 		if (!saved) return setBusy(false);
 		const result = await publishSaved(savedId());
 		if (result.published) return setLink(result.link);
 		setBusy(false);
+
+		/**
+		 * What the job's own step lacks, each marked "Required" on its field, and everything handed
+		 * on: ["role", "locationId", "questionId"] → role and location marked here, all three on.
+		 */
 		const job = result.missing.filter(isJobMissing);
 		form.fail(Object.fromEntries(job.map((missing) => [MISSING_FIELDS[missing], t("required")])));
 		onMissing(result.missing);
@@ -163,8 +187,17 @@ async function publishSaved(jobId: JobId | null): ReturnType<typeof publishJob> 
 }
 
 /** What a field shows under it: the change our agent made under the recruiter's edit, its error. */
-function Notes({ name, error }: { name: Name; error?: string }) {
+function Notes({
+	name,
+	error,
+}: {
+	/** The field the notes are under. */
+	name: Name;
+	/** Its error as it should read, in place of the form's; the form's when not given. */
+	error?: string;
+}) {
 	const form = useJobForm();
+	/** The error shown: the one given, or the form's for the field. */
 	const message = error === undefined ? form.errors[name] : error;
 	return (
 		<>
@@ -175,7 +208,12 @@ function Notes({ name, error }: { name: Name; error?: string }) {
 }
 
 /** A field's error, in red under it; nothing while it is fine. */
-function FieldError({ message }: { message: string | undefined }) {
+function FieldError({
+	message,
+}: {
+	/** The error; undefined while the field is fine. */
+	message: string | undefined;
+}) {
 	if (message === undefined) return null;
 	return (
 		<p role="alert" className="text-body-sm text-error">
@@ -185,7 +223,12 @@ function FieldError({ message }: { message: string | undefined }) {
 }
 
 /** The agent changed a field the recruiter is editing: they pick which version stays. */
-function Conflict({ name }: { name: Name }) {
+function Conflict({
+	name,
+}: {
+	/** The field the agent and the recruiter both changed. */
+	name: Name;
+}) {
 	const t = useTranslations("job.form");
 	const form = useJobForm();
 	if (form.conflicts[name] === undefined) return null;
@@ -262,7 +305,15 @@ function JobProperties() {
 }
 
 /** A property of the job, labelled with its field's name, its notes under it. */
-function JobProperty({ name, children }: { name: Name; children: ReactNode }) {
+function JobProperty({
+	name,
+	children,
+}: {
+	/** The field it edits, whose name labels it. */
+	name: Name;
+	/** The field's control. */
+	children: ReactNode;
+}) {
 	const t = useTranslations("job.form");
 	return (
 		<Property id={name} label={t(name)} notes={<Notes name={name} />}>
@@ -314,8 +365,11 @@ function ChoiceProperty({
 	options,
 	sample,
 }: {
+	/** The field it edits. */
 	name: ChoiceName;
+	/** The values it can be, each with its label and icon. */
 	options: Option[];
+	/** The value of the option shown as its placeholder: "senior". */
 	sample: string;
 }) {
 	const form = useJobForm();
@@ -342,7 +396,11 @@ function ChoiceProperty({
 	);
 }
 
-/** The option a select reported, or null when it was cleared. */
+/**
+ * The option a select reported, typed as the field's own, or null when it was cleared or is not
+ * one of them:
+ *   (WORKPLACES, "remote") → "remote";  (WORKPLACES, null) → null;  (WORKPLACES, "moon") → null
+ */
 function matchOption<T extends string>(options: readonly T[], value: string | null): T | null {
 	const match = options.find((option) => option === value);
 	if (match === undefined) return null;
@@ -419,6 +477,7 @@ function budgetError(
 	error: string | undefined,
 	t: ReturnType<typeof useTranslations>,
 ): string | undefined {
+	/** The error as a key of budget.errors: "tooLarge" → "tooLarge"; "Required." → undefined. */
 	const key = BUDGET_ERRORS.find((known) => known === error);
 	if (key === undefined) return error;
 	return t(`budget.errors.${key}`, { max: MAX_CAP.toLocaleString("en-US") });

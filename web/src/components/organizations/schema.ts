@@ -15,8 +15,10 @@ import { z } from "zod";
 /** What can be wrong with a field, as the key of its message (organization.errors.*). */
 export const ORGANIZATION_ERRORS = ["nameRequired", "sizeRequired", "tooLong", "url"] as const;
 
+/** One of the form's problems (ORGANIZATION_ERRORS). */
 export type OrganizationError = (typeof ORGANIZATION_ERRORS)[number];
 
+/** A check's message: its problem's key, which the form translates: "url" → { message: "url" }. */
 const error = (key: OrganizationError) => ({ message: key });
 
 /**
@@ -27,11 +29,13 @@ const error = (key: OrganizationError) => ({ message: key });
  *   size     one of COMPANY_SIZES; null (nothing picked) is "sizeRequired".
  */
 export const OrganizationFormSchema = z.strictObject({
+	/** The company's name, required. */
 	name: z
 		.string()
 		.trim()
 		.min(1, error("nameRequired"))
 		.max(MAX_ORGANIZATION_NAME_LENGTH, error("tooLong")),
+	/** Its website, an https address; empty for none. */
 	website: z
 		.string()
 		.transform(normalizeUrl)
@@ -48,7 +52,10 @@ export const OrganizationFormSchema = z.strictObject({
  * `(size) => size !== null` is inferred as a type predicate, which would make zod drop null
  * from the output type.
  */
-function isPicked(size: CompanySize | null): boolean {
+function isPicked(
+	/** The size picked; null for none yet. */
+	size: CompanySize | null,
+): boolean {
 	return size !== null;
 }
 

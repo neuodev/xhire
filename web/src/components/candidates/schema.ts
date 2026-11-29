@@ -1,3 +1,7 @@
+/**
+ * A candidate's profile as its forms hold it, on onboarding and their profile page: the schema
+ * each field is checked by, its errors, onboarding's steps, and the form built from what is saved.
+ */
 import { type Locale, westernDigits } from "@xhire/common";
 import {
 	buildHttpsUrlSchema,
@@ -44,6 +48,7 @@ export const PROFILE_ERRORS = [
 	"cvDuplicate",
 ] as const;
 
+/** One of PROFILE_ERRORS: "required". */
 export type ProfileError = (typeof PROFILE_ERRORS)[number];
 
 /** A schema's message for this error: { message: "required" }. */
@@ -63,8 +68,8 @@ function buildOptionalField(
 /**
  * Years of experience as typed: whole years from 0 to MAX_EXPERIENCE_YEARS, in Western or
  * Arabic digits, kept as text like every field of the form (the server reads the number with
- * readYears). "4" and "٤" give "4", " 04 " gives "04" (4 years), "0" is someone just starting
- * out. Empty is "required"; "3.5", "three" and "51" are "years".
+ * readYears). "4" and the Arabic-Indic four (U+0664) give "4", " 04 " gives "04" (4 years), "0"
+ * is someone just starting out. Empty is "required"; "3.5", "three" and "51" are "years".
  */
 const ExperienceSchema = z
 	.string()
@@ -101,8 +106,11 @@ const NameSchema = z.string().trim().min(1, buildError("required")).max(100, bui
  * GitHub and LinkedIn as usernames, the portfolio as an https URL.
  */
 export const ProfileSchema = z.strictObject({
+	/** Their first name, saved to their user: " Galal " → "Galal". */
 	firstName: NameSchema,
+	/** Their last name, saved to their user. */
 	lastName: NameSchema,
+	/** Their phone, in E.164: "01001234567" → "+201001234567". */
 	phone: z
 		.string()
 		.transform(normalizePhone)
@@ -123,6 +131,10 @@ export const ProfileSchema = z.strictObject({
 		.pipe(
 			z.string().min(1, buildError("required")).regex(LINKEDIN_USERNAME, buildError("linkedin")),
 		),
+	/**
+	 * Optional: an https URL of their work that is neither GitHub nor LinkedIn, which have their
+	 * own fields: "galal.dev" → "https://galal.dev"; "github.com/galal" is "portfolio".
+	 */
 	portfolio: buildOptionalField(
 		normalizeUrl,
 		buildHttpsUrlSchema(buildError("url")).refine(
@@ -130,6 +142,7 @@ export const ProfileSchema = z.strictObject({
 			buildError("portfolio"),
 		),
 	),
+	/** Their years of experience, as typed (ExperienceSchema). */
 	experience: ExperienceSchema,
 	/** Strongest first: at least one, at most MAX_CANDIDATE_SKILLS. */
 	skills: z
@@ -140,6 +153,7 @@ export const ProfileSchema = z.strictObject({
 
 /** The form as it holds the profile: all text, with the ids of the place and skills it was given. */
 export type ProfileForm = z.output<typeof ProfileSchema>;
+/** The profile once checked, normalized as it is stored. */
 export type ProfileValues = z.output<typeof ProfileSchema>;
 
 /** Onboarding's first step: who they are and where they live. Its own form, and its own save. */
@@ -160,14 +174,17 @@ export const LinksStepSchema = ProfileSchema.pick({
 	portfolio: true,
 });
 
-/** What each step's form holds. */
+/** What onboarding's first step's form holds: their name, phone and place. */
 export type AboutStepValues = z.output<typeof AboutStepSchema>;
+/** What onboarding's second step's form holds: their years and skills. */
 export type ExperienceStepValues = z.output<typeof ExperienceStepSchema>;
+/** What onboarding's third step's form holds: their GitHub, LinkedIn and portfolio. */
 export type LinksStepValues = z.output<typeof LinksStepSchema>;
 
 /** Onboarding's steps, in order; the last is the first CV, which finishes it. */
 export const ONBOARDING_STEPS = ["about", "experience", "links", "cv"] as const;
 
+/** One of ONBOARDING_STEPS: "about". */
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 
 /**
@@ -181,7 +198,9 @@ export function findOnboardingStep({
 	candidate,
 	skills,
 }: {
+	/** Their candidate row; null before the first step saved one. */
 	candidate: Candidate | null;
+	/** Their skills saved so far. */
 	skills: readonly ChosenSkill[];
 }): OnboardingStep {
 	if (candidate === null || candidate.phone === null) return "about";
@@ -225,10 +244,15 @@ export function buildProfileForm({
 	skills,
 	locale,
 }: {
+	/** Their user's name. */
 	identity: UserName;
+	/** Their candidate row. */
 	candidate: Candidate;
+	/** The place they live in. */
 	place: ChosenLocation;
+	/** Their skills, strongest first. */
 	skills: ChosenSkill[];
+	/** The page's language, which the place is named in. */
 	locale: Locale;
 }): ProfileForm {
 	return {
@@ -249,7 +273,10 @@ function formatYears(years: number | null): string {
 	return String(years);
 }
 
-/** The name fields, from the candidate's user. */
+/**
+ * The name fields, from the candidate's user, a name not given empty:
+ *   { firstName: "Galal", lastName: null } → { firstName: "Galal", lastName: "" }
+ */
 function readNameFields(identity: UserName): Pick<ProfileForm, "firstName" | "lastName"> {
 	return { firstName: formatText(identity.firstName), lastName: formatText(identity.lastName) };
 }

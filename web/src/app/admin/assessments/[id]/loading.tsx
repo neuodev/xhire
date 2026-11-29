@@ -13,10 +13,12 @@ import { NavbarSkeleton } from "@/components/navbar";
  */
 export default function Loading() {
 	const t = useTranslations();
+	/** The "Properties" card's labels: where it stands, and what it tests. */
 	const properties: LoadingProperty[] = [
 		t("admin.curated.editor.status"),
 		{ label: t("admin.assessments.editor.focus"), value: "text" },
 	];
+	/** The second card's labels: what recruiters filter and weigh it by, its tags as chips. */
 	const choices: LoadingProperty[] = [
 		t("assessment.category"),
 		t("assessment.level"),

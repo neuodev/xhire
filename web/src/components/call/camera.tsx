@@ -4,7 +4,6 @@
  * The candidate's own camera: in the call, a tile of their video, or their photo while it is off,
  * read from the call (live.tsx); in the lobby, its preview.
  */
-
 import { useLocalParticipant } from "@livekit/components-react";
 import { cva } from "class-variance-authority";
 import type { LocalVideoTrack } from "livekit-client";
@@ -25,6 +24,7 @@ import { PHOTO_ATTRIBUTE } from "@/users/photo";
 export function Camera() {
 	const t = useTranslations("call");
 	const { moved, style, handlers } = useDrag();
+	/** Counts the tile moved, once the first drag or arrow key moves it. */
 	useEffect(() => {
 		if (moved) track("call-camera-moved", {});
 	}, [moved]);
@@ -54,6 +54,7 @@ const tile = cva(
 export function CameraTile({ className, ...props }: ComponentProps<"section">) {
 	const t = useTranslations("call");
 	const candidate = useLive("candidate");
+	/** Whether to outline the tile: speaking with the mic on, so muting clears it at once. */
 	const speaking = candidate.speaking && candidate.microphone.on;
 	return (
 		<section {...props} className={tile({ speaking, className })}>
@@ -89,6 +90,7 @@ function Feed() {
  */
 function Photo() {
 	const { localParticipant } = useLocalParticipant();
+	/** The photo's address: "/photos/3f9a…/8c2e….jpg"; undefined for none. */
 	const photo = localParticipant.attributes[PHOTO_ATTRIBUTE];
 	if (photo === undefined) return <Avatar person={null} size={PHOTO_PX} />;
 	return <Avatar person={{ name: null, email: null, imageUrl: photo }} size={PHOTO_PX} />;
@@ -99,7 +101,13 @@ function Photo() {
  * there is only the browser's raw mic level, which room noise sets off, and in the call LiveKit's
  * server says who speaks.
  */
-export function Preview({ camera }: { camera: LocalVideoTrack }) {
+export function Preview({
+	camera,
+}: {
+	/** The browser's camera track, before the call. */
+	camera: LocalVideoTrack;
+}) {
+	/** The video element, once mounted, that the camera plays in. */
 	const [video, setVideo] = useState<HTMLVideoElement | null>(null);
 	useAttached(camera, video);
 	return (

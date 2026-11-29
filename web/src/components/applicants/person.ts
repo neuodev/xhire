@@ -1,7 +1,21 @@
-/** Someone as a page names them: their name (null until they give one), email and photo (null for none). */
-export type Person = { name: string | null; email: string | null; imageUrl: string | null };
+/** Someone as a page names them and shows their photo (Person), and the name it gives them. */
 
-// The name to show: the candidate's name, else their email, else "No name" (a deleted account).
+/** Someone as a page names them: their name, email and photo. */
+export type Person = {
+	/** Their full name; null until they give one. */
+	name: string | null;
+	/** Their email; null for none. */
+	email: string | null;
+	/** Their photo's address; null for none. */
+	imageUrl: string | null;
+};
+
+/**
+ * The name to show: their name, else their email, else `unnamed` (a deleted account):
+ *   { name: "Galal Qassas", email: "galal@xhire.net" } → "Galal Qassas"
+ *   { name: null, email: "galal@xhire.net" }           → "galal@xhire.net"
+ *   null                                               → unnamed ("No name")
+ */
 export function displayName(person: Person | null, unnamed: string): string {
 	if (person === null) return unnamed;
 	return person.name ?? person.email ?? unnamed;

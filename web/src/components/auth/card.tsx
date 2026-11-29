@@ -2,6 +2,8 @@ import { cva, type VariantProps } from "class-variance-authority";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+/** The frame of every auth screen (AuthCard), the line under it (AuthFoot) and its links. */
+
 /**
  * A screen under the layout's logo, as sign-in, sign-up and onboarding draw theirs: its title and
  * the line under it when there is one, a card of Linear's holding the form (DESIGN.md §7), then
@@ -19,9 +21,13 @@ export function AuthCard({
 	foot,
 	children,
 }: {
+	/** The screen's title, over the card. */
 	title: string;
+	/** The line under the title; none for a screen without one. */
 	description?: string;
+	/** What goes under the card, such as AuthFoot's link to the other page. */
 	foot?: ReactNode;
+	/** The form the card holds. */
 	children: ReactNode;
 }) {
 	return (
@@ -40,13 +46,26 @@ export function AuthCard({
  * The line under the title, in grey, broken anywhere when one word is wider than the card (a
  * long email); nothing for a screen without one.
  */
-function Description({ text }: { text: string | undefined }) {
+function Description({
+	text,
+}: {
+	/** The line; none for a screen without one. */
+	text: string | undefined;
+}) {
 	if (text === undefined) return null;
 	return <p className="text-menu text-tertiary wrap-anywhere">{text}</p>;
 }
 
 /** Under the card, a line and its link to the other page: "No account? Create one". */
-export function AuthFoot({ text, children }: { text: string; children: ReactNode }) {
+export function AuthFoot({
+	text,
+	children,
+}: {
+	/** The line before the link: "No account?". */
+	text: string;
+	/** The link (AuthLink). */
+	children: ReactNode;
+}) {
 	return (
 		<p className="flex gap-1.5 text-menu text-tertiary">
 			<span>{text}</span>
@@ -75,8 +94,11 @@ export function AuthLink({
 	track,
 	children,
 }: {
+	/** The page it opens. */
 	href: string;
+	/** Its analytics id (data-track). */
 	track: string;
+	/** Its words. */
 	children: string;
 }) {
 	return (
@@ -92,7 +114,14 @@ export function AuthButton({
 	track,
 	onClick,
 	children,
-}: VariantProps<typeof authLink> & { track: string; onClick(): void; children: string }) {
+}: VariantProps<typeof authLink> & {
+	/** Its analytics id (data-track). */
+	track: string;
+	/** Takes the step. */
+	onClick(): void;
+	/** Its words. */
+	children: string;
+}) {
 	return (
 		<button type="button" data-track={track} onClick={onClick} className={authLink({ place })}>
 			{children}

@@ -15,6 +15,8 @@ import { TypeField } from "@/components/auth/signup";
 import { Button } from "@/components/common/button";
 import { ToastAction } from "@/components/common/toaster";
 
+/** The account's type, asked after Google when sign-in's email has no account (GoogleSignup). */
+
 /** The failure toast's id, so Try again replaces it rather than stacking another. */
 const FAILED_TOAST_ID = "google-signup-failed";
 
@@ -36,11 +38,14 @@ export function GoogleSignup({
 	type: SignUpType;
 	/** The page they came from (auth/back.ts); null for none. */
 	back: string | null;
+	/** Makes the account Google signed in, as the type picked (auth/signup.ts). */
 	create(input: { type: SignUpType }): Promise<GoogleSignupResult>;
 }) {
 	const t = useTranslations("auth.google");
 	const router = useRouter();
+	/** The type picked, opening on `type`. */
 	const [picked, setPicked] = useState(type);
+	/** Whether the account is being made, until the next page shows. */
 	const [busy, setBusy] = useState(false);
 
 	/** Makes the account and goes on; past its 10 minutes, back to sign-in, which says so. */
@@ -49,6 +54,7 @@ export function GoogleSignup({
 		setBusy(true);
 		const made = await safe(create({ type: picked }));
 		if (made.errored()) return fail();
+		/** Created or expired, on to the page it gives; only a new account is counted. */
 		const result = made.unwrap();
 		if (result.status === "created") track("signed-up", { type: picked });
 		router.replace(result.next);
@@ -57,6 +63,7 @@ export function GoogleSignup({
 	/** Our side failed: the button ready again, and the toast with Try again. */
 	function fail() {
 		setBusy(false);
+		/** The toast's Try again, sending the same type. */
 		const retryButton = (
 			<ToastAction track="retry-google-signup" onClick={submit}>
 				{t("retry")}
@@ -98,16 +105,21 @@ export function GoogleSignupCard({
 	onCreate,
 	onOtherAccount,
 }: {
+	/** The email Google gave, under the title. */
 	email: string;
+	/** The type picked. */
 	type: SignUpType;
 	/** Making the account, until the next page shows. */
 	busy: boolean;
+	/** Told the type picked. */
 	onType(type: SignUpType): void;
+	/** Makes the account. */
 	onCreate(): void;
 	/** Back to Google's picker, for another account. */
 	onOtherAccount(): void;
 }) {
 	const t = useTranslations("auth");
+	/** Under the card: back to Google's picker. */
 	const otherAccount = (
 		<AuthButton place="foot" track="other-google-account" onClick={onOtherAccount}>
 			{t("google.otherAccount")}

@@ -25,8 +25,10 @@ import { updateOrganization } from "@/server/organizations";
 export default async function SettingsPage({
 	searchParams,
 }: {
+	/** The page's query: the open tab (?tab=company). */
 	searchParams: Promise<{ tab?: string }>;
 }) {
+	/** The tab the address asks for: none, or an unknown one, is Account. */
 	const tab = SettingsTabSchema.parse((await searchParams).tab);
 	const t = await getTranslations("settings");
 	return (
@@ -39,7 +41,12 @@ export default async function SettingsPage({
 }
 
 /** The tab asked for. */
-function OpenTab({ tab }: { tab: SettingsTab }) {
+function OpenTab({
+	tab,
+}: {
+	/** The tab the address asks for. */
+	tab: SettingsTab;
+}) {
 	if (tab === "company") return <Company />;
 	return <Account />;
 }
@@ -61,15 +68,20 @@ async function Account() {
  */
 async function Company() {
 	const recruiter = await requireRecruiter();
+	/** The company, its members and its invitations waiting, side by side. */
 	const [company, members, invitations] = await Promise.all([
 		models.organizations.read(recruiter.orgId),
 		models.members.listForOrg(recruiter.orgId),
 		models.invitations.listForOrg(recruiter.orgId),
 	]);
 	if (company === null) notFound();
+	/** Whether the recruiter runs its team: edits it, invites, and changes others' roles. */
 	const admin = recruiter.role === "admin";
 
-	/** Whether the recruiter is its only admin, who can't leave. */
+	/**
+	 * Whether the recruiter is its only admin, who can't leave:
+	 *   admins Galal, Omar; Galal viewing → false;  admin Galal alone → true;  a member → false
+	 */
 	const last = admin && members.filter((member) => member.role === "admin").length === 1;
 	return (
 		<>

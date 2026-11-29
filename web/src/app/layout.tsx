@@ -28,6 +28,7 @@ import "./globals.css";
  * rules ship.
  */
 const rubik = Rubik({ subsets: ["latin", "arabic"], variable: "--font-rubik" });
+/** Geist Mono, for code, its Latin letters alone. */
 const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
 
 /**
@@ -58,6 +59,7 @@ export async function generateMetadata(): Promise<Metadata> {
 	const t = await getTranslations("metadata");
 	const locale = toLocale(await getLocale());
 	const preview = PREVIEWS[locale];
+	/** The brand line as the title and description, and the preview image at its size. */
 	const title = t("title");
 	const description = t("description");
 	const images = [
@@ -86,7 +88,12 @@ export async function generateMetadata(): Promise<Metadata> {
  * would otherwise fail hydration on every page. React ignores only <body>'s attributes, so a
  * mismatch anywhere inside the page is still reported.
  */
-export default async function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({
+	children,
+}: {
+	/** The page. */
+	children: ReactNode;
+}) {
 	/**
 	 * The page's language, its direction (right to left for one we don't know, as Arabic is the
 	 * default), the theme its cookie holds, and the sizes the resizable panes were left at, as

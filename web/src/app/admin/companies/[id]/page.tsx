@@ -26,9 +26,12 @@ export default async function CompanyPage({
 	params,
 	searchParams,
 }: {
+	/** The address's company id: /admin/companies/7c1d… → "7c1d…". */
 	params: Promise<{ id: string }>;
+	/** The page's query: the open tab (?tab=usage). */
 	searchParams: Promise<{ tab?: string }>;
 }) {
+	/** The company and the tab the address asks for: none, or an unknown one, is Members. */
 	const { id } = await requireParams("adminCompany", params);
 	const tab = CompanyTabSchema.parse((await searchParams).tab);
 	return (
@@ -39,7 +42,15 @@ export default async function CompanyPage({
 }
 
 /** The tab asked for. */
-function OpenTab({ tab, companyId }: { tab: CompanyTab; companyId: OrgId }) {
+function OpenTab({
+	tab,
+	companyId,
+}: {
+	/** The tab the address asks for. */
+	tab: CompanyTab;
+	/** The company it is a tab of. */
+	companyId: OrgId;
+}) {
 	if (tab === "usage") return <Usage companyId={companyId} />;
 	if (tab === "transactions") return <Transactions companyId={companyId} />;
 	return <Members companyId={companyId} />;
@@ -49,8 +60,14 @@ function OpenTab({ tab, companyId }: { tab: CompanyTab; companyId: OrgId }) {
  * A company's members, for management, beside the card letting it in from the waitlist. The layout
  * found the company, so a company gone since is a 404.
  */
-async function Members({ companyId }: { companyId: OrgId }) {
+async function Members({
+	companyId,
+}: {
+	/** The company whose members are listed. */
+	companyId: OrgId;
+}) {
 	await requireManagement();
+	/** Its members and whether it has early access, side by side, as neither needs the other. */
 	const [members, company] = await Promise.all([
 		models.members.listForOrg(companyId),
 		models.organizations.read(companyId),
@@ -67,7 +84,12 @@ async function Members({ companyId }: { companyId: OrgId }) {
 }
 
 /** What a company spent lately, for management, per job and stage, up to this moment. */
-async function Usage({ companyId }: { companyId: OrgId }) {
+async function Usage({
+	companyId,
+}: {
+	/** The company whose spending is listed. */
+	companyId: OrgId;
+}) {
 	await requireManagement();
 	const usage = await readRecentUsage(companyId, Date.now());
 	return <UsageList usage={usage} />;
@@ -79,7 +101,12 @@ async function Usage({ companyId }: { companyId: OrgId }) {
  * the pages it has loaded, so it is keyed by its newest transaction: credit just added brings a new
  * one, and a list started afresh from it.
  */
-async function Transactions({ companyId }: { companyId: OrgId }) {
+async function Transactions({
+	companyId,
+}: {
+	/** The company whose transactions are listed. */
+	companyId: OrgId;
+}) {
 	await requireManagement();
 	/** The list's first page and the credit, side by side, as neither needs the other. */
 	const [initial, balance] = await Promise.all([

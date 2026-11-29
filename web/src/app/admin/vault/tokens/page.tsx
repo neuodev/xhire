@@ -16,7 +16,9 @@ import { readTokens } from "@/vault/read";
  *   ?token=new → open, nothing picked;  nothing, ?env=prod, ?token=old → closed, nothing picked
  */
 const SearchSchema = z.object({
+	/** The environment the dialog starts with picked; null for none, or one that is not ours. */
 	env: z.enum(VAULT_ENVS).nullable().catch(null).default(null),
+	/** Whether the dialog opens at once: only ?token=new does. */
 	token: z
 		.literal("new")
 		.optional()
@@ -33,10 +35,12 @@ const SearchSchema = z.object({
 export default async function VaultTokensPage({
 	searchParams,
 }: {
+	/** The page's query: ?env=local&token=new (SearchSchema). */
 	searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
 	await requireManagement();
 	const t = await getTranslations("admin.vault");
+	/** Whether to open the dialog, and with what picked; then every token and who made each. */
 	const { env, token } = SearchSchema.parse(await searchParams);
 	const { tokens, people } = await readTokens();
 

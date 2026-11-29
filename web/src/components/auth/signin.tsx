@@ -35,6 +35,8 @@ import { Button } from "@/components/common/button";
 import { Field } from "@/components/common/field";
 import { useForm } from "@/hooks/form";
 
+/** Signing in (SignIn): its form, the emailed code it may need, and the reset it leads to. */
+
 /** The sign-in action, as the page hands it down: the form, and the page they came from. */
 type SignInAction = (input: SignInForm & { back: string | null }) => Promise<SignInResult>;
 
@@ -66,14 +68,22 @@ export function SignIn({
 	back: string | null;
 	/** What Google's return came to, when it signed no one in (?google=). */
 	google: GoogleNotice | null;
+	/** Signs in with the email and password (auth/signin.ts). */
 	signIn: SignInAction;
+	/** Checks the code verifying the email (auth/signup.ts). */
 	confirmEmail: ConfirmAction;
+	/** Checks the code confirming a new browser (auth/signin.ts). */
 	confirmLogin: ConfirmAction;
+	/** The reset's actions (auth/reset.ts). */
 	reset: ResetActions;
 }) {
+	/** The email and password typed, kept while a code's screen or the reset is open. */
 	const [account, setAccount] = useState<SignInForm>({ email: "", password: "" });
+	/** Where signing in is. */
 	const [step, setStep] = useState<Step>("account");
+	/** Leaving for Google, and coming back. */
 	const trip = useLeaveForGoogle();
+	/** Leaves for Google to sign in, no type picked, with the way back. */
 	const goToGoogle = () => trip.leave(routeGoogle({ type: null, back }));
 	useGoogleToast({ notice: google, retry: goToGoogle });
 
@@ -86,6 +96,7 @@ export function SignIn({
 	/** Signing in again sends a new code, while the email is unverified or the browser new. */
 	async function resend(): Promise<SignUpResult> {
 		const result = await signIn({ ...account, back });
+		/** A code again, or the tries or the hour's codes taken; anything else can't follow a code. */
 		if (result.status === "code") return result.sent;
 		if (result.status === "limited" || result.status === "capped") return result.status;
 		throw new Error(`Signing in again came to ${result.status}`);
@@ -99,6 +110,7 @@ export function SignIn({
 		return result;
 	}
 
+	/** The step's screen: a code's, the reset, or the form. */
 	if (step === "verify-email" || step === "login") {
 		return (
 			<CodeForm
@@ -147,20 +159,28 @@ function Account({
 	onCode,
 	onForgot,
 }: {
+	/** The email and password to start with, as typed before a code's screen or the reset. */
 	defaults: SignInForm;
+	/** The page they came from; null for none. */
 	back: string | null;
+	/** Whether the browser is on its way to Google. */
 	leaving: boolean;
+	/** Leaves for Google. */
 	onGoogle(): void;
+	/** Signs in with the email and password. */
 	signIn: SignInAction;
 	/** A code was emailed for `purpose`; its screen comes next. */
 	onCode(values: SignInForm, purpose: SignInCodePurpose): void;
+	/** On to the reset, with what was typed. */
 	onForgot(values: SignInForm): void;
 }) {
 	const t = useTranslations("auth");
 	const router = useRouter();
 	/** The email and password the server turned down. */
 	const [wrong, setWrong] = useState<SignInForm | null>(null);
+	/** The form: signs in once its values read right. */
 	const form = useForm({ schema: SignInSchema, defaults, onSubmit: submit });
+	/** Whether both fields stay red: they still hold what the server turned down. */
 	const marked = wrong?.email === form.state.email && wrong.password === form.state.password;
 
 	/**
@@ -170,6 +190,7 @@ function Account({
 	async function submit(values: SignInForm) {
 		const sent = await safe(signIn({ ...values, back }));
 		if (sent.errored()) return void toast.error(t("signIn.errors.failed"));
+		/** The server's answer: a code's screen, a toast, signed in, or else wrong. */
 		const result = sent.unwrap();
 		if (result.status === "code" && result.sent === "waiting") toast(t("code.waiting"));
 		if (result.status === "code") return onCode(values, result.purpose);
@@ -179,6 +200,7 @@ function Account({
 			track("signed-in", {});
 			return router.replace(result.next);
 		}
+		/** Wrong: both fields red until either changes. */
 		setWrong(values);
 		toast.error(t("signIn.errors.wrong"));
 	}
@@ -219,17 +241,23 @@ export function SignInCard({
 	onGoogle,
 	onForgot,
 }: {
+	/** The form the card draws. */
 	form: SignInFormState;
 	/** Both fields marked, as the server turned them down. */
 	marked: boolean;
+	/** The page they came from, kept on the link to sign-up; null for none. */
 	back: string | null;
 	/** Leaving for Google, after Continue with Google. */
 	leaving: boolean;
+	/** Leaves for Google. */
 	onGoogle(): void;
+	/** On to the reset. */
 	onForgot(): void;
 }) {
 	const t = useTranslations("auth");
+	/** A field's error, as its message in the page's language. */
 	const message = useFieldError();
+	/** Forgot password?, at the end of the password's label row. */
 	const forgot = (
 		<AuthButton place="label" track="forgot-password" onClick={onForgot}>
 			{t("reset.forgot")}
@@ -270,7 +298,12 @@ export function SignInCard({
 }
 
 /** Under the card: the way to create an account for someone who has none. */
-function SignUpInstead({ href }: { href: string }) {
+function SignUpInstead({
+	href,
+}: {
+	/** Sign-up's address, with the way back. */
+	href: string;
+}) {
 	const t = useTranslations("auth.signIn");
 	return (
 		<AuthFoot text={t("noAccount")}>

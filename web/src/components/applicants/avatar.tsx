@@ -19,7 +19,15 @@ const ICON_SHARE = 2 / 3;
  * Someone's photo, `size` px across, or a person icon for one with no photo or a deleted account.
  * Decorative: their name sits beside it.
  */
-export function Avatar({ person, size }: { person: Person | null; size: number }) {
+export function Avatar({
+	person,
+	size,
+}: {
+	/** Whose photo it is; null for a deleted account. */
+	person: Person | null;
+	/** Its width and height, in px. */
+	size: number;
+}) {
 	if (person === null || person.imageUrl === null) return <EmptyAvatar size={size} />;
 	return (
 		<Image src={person.imageUrl} alt="" width={size} height={size} unoptimized className={avatar} />
@@ -30,7 +38,12 @@ export function Avatar({ person, size }: { person: Person | null; size: number }
  * A grey person icon in a missing photo's place, as large as a photo would be, as the call's
  * camera tile shows a missing face.
  */
-export function EmptyAvatar({ size }: { size: number }) {
+export function EmptyAvatar({
+	size,
+}: {
+	/** Its width and height, in px. */
+	size: number;
+}) {
 	return (
 		<span
 			style={{ width: size, height: size }}

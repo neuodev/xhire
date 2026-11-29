@@ -1,5 +1,9 @@
 "use client";
 
+/**
+ * The invitations a recruiter on the waitlist was sent, as a line each on the waitlist page: who
+ * invited them where, and Join.
+ */
 import { route } from "@xhire/common";
 import type { ReceivedInvitation } from "@xhire/db/schemas";
 import { Building2 } from "lucide-react";
@@ -17,9 +21,12 @@ export function InvitationLines({
 	invitations,
 	acceptInvitation,
 }: {
+	/** The invitations waiting for their email, the newest first. */
 	invitations: ReceivedInvitation[];
+	/** Joins the invitation's company (server/organizations.ts). */
 	acceptInvitation: AcceptInvitation;
 }) {
+	/** Which invitation is joining, and how to join one, going on to their jobs once in. */
 	const accepting = useAcceptInvitation({
 		acceptInvitation,
 		next: route("rJobs"),
@@ -51,9 +58,11 @@ export function InvitationLine({
 	joining,
 	onAccept,
 }: {
+	/** The invitation the line shows. */
 	invitation: ReceivedInvitation;
 	/** The invitation joining, null while none is. */
 	joining: ReceivedInvitation["id"] | null;
+	/** Joins the invitation's company. */
 	onAccept(invitation: ReceivedInvitation): void;
 }) {
 	const t = useTranslations("invitation");
@@ -80,7 +89,12 @@ export function InvitationLine({
  * The line's words: who invited them where, "Galal Mohamed invited you to Xhire"; only where,
  * "You're invited to Xhire", for a sender we can't name, whose account is deleted.
  */
-function LineText({ invitation }: { invitation: ReceivedInvitation }) {
+function LineText({
+	invitation,
+}: {
+	/** The invitation whose words these are. */
+	invitation: ReceivedInvitation;
+}) {
 	const t = useTranslations("invitation");
 	const company = invitation.orgName;
 	if (invitation.inviter === null) return t.rich("invitedTo", { company, b: inInk });

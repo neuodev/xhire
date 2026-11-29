@@ -13,6 +13,7 @@ import { NavbarSkeleton } from "@/components/navbar";
  */
 export default function Loading() {
 	const t = useTranslations();
+	/** The properties' labels, as the page lists them, its CV a button. */
 	const properties: LoadingProperty[] = [
 		t("application.properties.status"),
 		t("job.form.seniority"),

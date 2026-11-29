@@ -1,5 +1,6 @@
 "use client";
 
+/** The pricing simulator's page (Simulator), development only. */
 import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { egp } from "@xhire/common";
 import { cx } from "class-variance-authority";
@@ -25,8 +26,8 @@ import { simulate } from "@/cost/simulate";
  * header (a 24px button, sm) forgets it (saved.ts), runs the cost model on it on every change
  * (`simulate`, in cost/simulate.ts) and shows the result, laid out as Linear lays out a project
  * (DESIGN.md §6): an inset panel on the app's surface, its 44px header, the numbers in a column
- * and the controls in a properties column beside them, the two scrolling together under the header. Ours alone,
- * so English only and left to right whatever the locale.
+ * and the controls in a properties column beside them, the two scrolling together under the
+ * header. Ours alone, so English only and left to right whatever the locale.
  *
  *   ┌ Development › Pricing simulator ─ 1 USD = 54 EGP today · 60 EGP in prices  (Reset) ┐
  *   │ Pricing simulator                          │ ┌ Exchange rate ───────┐ │
@@ -38,6 +39,7 @@ import { simulate } from "@/cost/simulate";
 export function Simulator() {
 	const saved = useSavedScenario();
 	const scenario = saved.scenario;
+	/** The cost model run on the scenario, afresh on every change. */
 	const outcome = simulate(scenario);
 
 	return (
@@ -89,7 +91,13 @@ function Intro() {
  *
  *   { cost: 54, price: 60 } → "1 USD = 54 EGP today · 60 EGP in prices"
  */
-function Rate({ scenario }: { scenario: Scenario }) {
+function Rate({
+	scenario,
+}: {
+	/** The scenario whose rates these are. */
+	scenario: Scenario;
+}) {
+	/** Each rate as EGP: 54 → "54 EGP". */
 	const today = formatEgp(egp(scenario.rate.cost).units);
 	const priced = formatEgp(egp(scenario.rate.price).units);
 	return (

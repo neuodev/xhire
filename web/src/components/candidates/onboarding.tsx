@@ -1,5 +1,21 @@
 "use client";
 
+/**
+ * A new candidate's profile, one step to a screen as Linear onboards: who they are, their experience,
+ * their work online, then their first CV. Each step is a form of its own: it checks its own fields,
+ * saves them to the server on its own, with its button spinning and its fields disabled meanwhile,
+ * and shows there whatever the server finds wrong. They start from the first step not saved yet.
+ *
+ *              About you
+ *      Companies see this with …
+ *      ━━━━  ────  ────  ────
+ *   ╭──────────────────────────────────────╮
+ *   │ First name             [Ahmed      ] │
+ *   │ ──────────────────────────────────── │
+ *   │ Phone number           [010 …      ] │
+ *   ╰──────────────────────────────────────╯
+ *   (Back)                        (Continue)
+ */
 import { safe } from "@xhire/common";
 import { cx } from "class-variance-authority";
 import { useRouter } from "next/navigation";
@@ -24,23 +40,6 @@ import { COLUMN_WIDTH, SettingsRows } from "@/components/settings";
 import type { FieldState } from "@/hooks/autosave";
 import { useForm } from "@/hooks/form";
 import { saveAboutStep, saveCvStep, saveExperienceStep, saveLinksStep } from "@/server/candidates";
-
-/**
- * A new candidate's profile, one step to a screen as Linear onboards: who they are, their experience,
- * their work online, then their first CV. Each step is a form of its own: it checks its own fields,
- * saves them to the server on its own, with its button spinning and its fields disabled meanwhile,
- * and shows there whatever the server finds wrong. They start from the first step not saved yet.
- *
- *              About you
- *      Companies see this with …
- *      ━━━━  ────  ────  ────
- *   ╭──────────────────────────────────────╮
- *   │ First name             [Ahmed      ] │
- *   │ ──────────────────────────────────── │
- *   │ Phone number           [010 …      ] │
- *   ╰──────────────────────────────────────╯
- *   (Back)                        (Continue)
- */
 
 /** The first step's place; its form has no way back. */
 const FIRST = 0;
@@ -79,14 +78,20 @@ export function OnboardingForm({
 }: {
 	/** The page they go on to at the end: the one they signed up from, or the jobs. */
 	next: string;
+	/** The profile as saved so far, blanks for what is not. */
 	defaults: ProfileForm;
 	/** Their photo's key, null for none; it saves on its own, apart from the steps. */
 	photo: string | null;
+	/** The step they start from: the first not saved yet (findOnboardingStep). */
 	start: OnboardingStep;
 }) {
+	/** The step shown. */
 	const [name, setName] = useState(start);
+	/** What the steps hold, typed and left included. */
 	const [values, setValues] = useState(defaults);
+	/** What the server holds. */
 	const [saved, setSaved] = useState(defaults);
+	/** The step's place among ONBOARDING_STEPS: "experience" → 1. */
 	const place = ONBOARDING_STEPS.indexOf(name);
 
 	/** Shows the step at this place. Reads no further than the list: .at(-1) would give the last. */
@@ -123,16 +128,33 @@ export function OnboardingForm({
 
 /** What a field step is given: what the steps hold, the photo's key, and where its form goes next. */
 type StepProps = {
+	/** What the steps hold, the step's own fields among them. */
 	values: ProfileForm;
+	/** What the server holds, so a step sent as saved goes straight on. */
 	saved: ProfileForm;
+	/** Their photo's key, null for none. */
 	photo: string | null;
+	/** The step's place among ONBOARDING_STEPS, from 0. */
 	place: number;
+	/** Told the step's values once saved, to go on. */
 	onDone(step: Partial<ProfileForm>): void;
+	/** Told the step's values as typed, to go back. */
 	onBack(step: Partial<ProfileForm>): void;
 };
 
 /** The form of the step shown, each its own, so none keeps another's state or errors. */
-function ShownStep({ name, next, step }: { name: OnboardingStep; next: string; step: StepProps }) {
+function ShownStep({
+	name,
+	next,
+	step,
+}: {
+	/** The step shown. */
+	name: OnboardingStep;
+	/** The page the last step goes on to. */
+	next: string;
+	/** What a field step is given. */
+	step: StepProps;
+}) {
 	if (name === "about") return <AboutStep {...step} />;
 	if (name === "experience") return <ExperienceStep {...step} />;
 	if (name === "links") return <LinksStep {...step} />;
@@ -150,16 +172,23 @@ function useStepSave<Values>({
 	onProblems,
 	onDone,
 }: {
+	/** Saves the step (server/candidates.ts); what it found wrong, none once saved. */
 	save(values: Values): Promise<ProfileErrors>;
+	/** Told what the server found wrong, for the step's fields. */
 	onProblems(errors: ProfileErrors): void;
+	/** Told the values once saved. */
 	onDone(values: Values): void;
 }) {
+	/** Whether the last save got no answer at all. */
 	const [failed, setFailed] = useState(false);
 
+	/** Saves the values, then goes on, marks what is wrong, or says it failed. */
 	async function submit(values: Values) {
 		setFailed(false);
 		const answer = await safe(() => save(values));
 		if (answer.errored()) return setFailed(true);
+
+		/** What the server found wrong: { phone: "phone" } marks the phone; {} goes on. */
 		const errors = answer.unwrap();
 		if (Object.keys(errors).length > 0) return onProblems(errors);
 		onDone(values);
@@ -269,11 +298,26 @@ function LinksStep({ values, saved, place, onDone, onBack }: StepProps) {
  * Their first CV, which finishes onboarding. It stays busy once saved, while the next page loads, so
  * it is not sent twice.
  */
-function CvStep({ next, place, onBack }: { next: string; place: number; onBack(): void }) {
+function CvStep({
+	next,
+	place,
+	onBack,
+}: {
+	/** The page they go on to once it is saved. */
+	next: string;
+	/** The step's place, the last. */
+	place: number;
+	/** Back to the step before. */
+	onBack(): void;
+}) {
 	const router = useRouter();
+	/** The CV picked; null until one is. */
 	const [cv, setCv] = useState<File | null>(null);
+	/** What is wrong with it, from the browser's check or the server's; undefined for nothing. */
 	const [problem, setProblem] = useState<ProfileError | undefined>(undefined);
+	/** Whether it is sending, or saved while the next page loads. */
 	const [busy, setBusy] = useState(false);
+	/** Whether the last send got no answer at all. */
 	const [failed, setFailed] = useState(false);
 
 	/** Picks the CV, saying at once what is wrong with the file. */
@@ -286,6 +330,7 @@ function CvStep({ next, place, onBack }: { next: string; place: number; onBack()
 	async function send(file: File) {
 		setBusy(true);
 		setFailed(false);
+		/** The form saveCvStep reads: the file, and where to go on to. */
 		const data = new FormData();
 		data.set("cv", file);
 		data.set("next", next);
@@ -294,12 +339,15 @@ function CvStep({ next, place, onBack }: { next: string; place: number; onBack()
 			setBusy(false);
 			return setFailed(true);
 		}
+
+		/** Saved: on to where it leads, still busy; refused: what is wrong with the file. */
 		const saved = answer.unwrap();
 		if ("destination" in saved) return router.replace(saved.destination);
 		setBusy(false);
 		setProblem(saved.problem);
 	}
 
+	/** Sends the CV picked; none picked is "required", sent nowhere. */
 	function submit(event: SubmitEvent<HTMLFormElement>) {
 		event.preventDefault();
 		if (cv === null) return setProblem("required");
@@ -326,11 +374,17 @@ function StepForm({
 	onBack,
 	children,
 }: {
+	/** The step's place, from 0: the first has no way back. */
 	place: number;
+	/** Whether it is saving, its button spinning and its fields disabled. */
 	busy: boolean;
+	/** Whether the last save got no answer at all. */
 	failed: boolean;
+	/** Sends the step. */
 	onSubmit(event: SubmitEvent<HTMLFormElement>): void;
+	/** Back to the step before. */
 	onBack(): void;
+	/** The step's fields. */
 	children: ReactNode;
 }) {
 	return (
@@ -343,7 +397,12 @@ function StepForm({
 }
 
 /** That the step could not be saved at all: the network, or the server. */
-function Failed({ show }: { show: boolean }) {
+function Failed({
+	show,
+}: {
+	/** Whether the last save failed; nothing shows when not. */
+	show: boolean;
+}) {
 	const t = useTranslations("candidateOnboarding");
 	if (!show) return null;
 	return (
@@ -355,12 +414,18 @@ function Failed({ show }: { show: boolean }) {
 
 /** What a step's form reads and sets of a field. */
 type BoundForm<Values> = {
+	/** Each field's value. */
 	state: Values;
+	/** Each field's error, by field; none for a field that is fine. */
 	errors: Partial<Record<keyof Values, string>>;
+	/** Sets a field's value. */
 	set<Field extends keyof Values>(field: Field, value: Values[Field]): void;
 };
 
-/** One field, bound to its step's form, which saves it with the step's other fields. */
+/**
+ * One field, bound to its step's form, which saves it with the step's other fields, so it never
+ * shows saving or saved on its own.
+ */
 function bind<Values, Field extends keyof Values>(
 	form: BoundForm<Values>,
 	field: Field,
@@ -375,7 +440,15 @@ function bind<Values, Field extends keyof Values>(
 }
 
 /** The step's title and what it is for, over how far along they are. */
-function StepHead({ name, place }: { name: OnboardingStep; place: number }) {
+function StepHead({
+	name,
+	place,
+}: {
+	/** The step shown. */
+	name: OnboardingStep;
+	/** Its place, from 0. */
+	place: number;
+}) {
 	const t = useTranslations("candidateOnboarding");
 	return (
 		<header className="flex flex-col items-center gap-4 text-center">
@@ -388,8 +461,16 @@ function StepHead({ name, place }: { name: OnboardingStep; place: number }) {
 	);
 }
 
-/** How far along they are: a short bar per step, filled up to this one, and in words for readers. */
-function Progress({ place }: { place: number }) {
+/**
+ * How far along they are: a short bar per step, filled up to this one, and in words for readers,
+ * counted from 1: place 1 of 4 steps → two bars filled, "Step 2 of 4".
+ */
+function Progress({
+	place,
+}: {
+	/** The step's place, from 0. */
+	place: number;
+}) {
 	const t = useTranslations("candidateOnboarding");
 	return (
 		<div className="flex w-40 gap-1">
@@ -408,8 +489,20 @@ function Progress({ place }: { place: number }) {
 }
 
 /** Back, after the first step, at the start; at the end Continue, or finishing on the last. */
-function StepActions({ place, busy, onBack }: { place: number; busy: boolean; onBack(): void }) {
+function StepActions({
+	place,
+	busy,
+	onBack,
+}: {
+	/** The step's place, from 0. */
+	place: number;
+	/** Whether it is saving, its button spinning. */
+	busy: boolean;
+	/** Back to the step before. */
+	onBack(): void;
+}) {
 	const t = useTranslations("candidateOnboarding");
+	/** Whether it is the last step, the CV: of 4 steps, place 3. */
 	const last = place === ONBOARDING_STEPS.length - 1;
 	return (
 		<div className="mt-2 flex items-center justify-between">
@@ -427,7 +520,15 @@ function StepActions({ place, busy, onBack }: { place: number; busy: boolean; on
 }
 
 /** The way back a step; nothing on the first. */
-function BackButton({ show, onBack }: { show: boolean; onBack(): void }) {
+function BackButton({
+	show,
+	onBack,
+}: {
+	/** Whether there is a step to go back to. */
+	show: boolean;
+	/** Back to the step before. */
+	onBack(): void;
+}) {
 	const t = useTranslations("candidateOnboarding");
 	if (!show) return null;
 	return (

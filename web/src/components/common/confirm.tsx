@@ -1,5 +1,6 @@
 "use client";
 
+/** Linear's confirm dialog (ConfirmDialog), asking once before an action. */
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { safe } from "@xhire/common";
 import { useTranslations } from "next-intl";
@@ -31,8 +32,11 @@ export function ConfirmDialog({
 	onConfirm,
 	onClose,
 }: {
+	/** Whether it is open. */
 	open: boolean;
+	/** Its question: "Delete this draft?". */
 	title: string;
+	/** What follows the question, in grey: "This can't be undone.". */
 	description: string;
 	/** The confirm button's label: what it does. */
 	action: string;
@@ -42,10 +46,13 @@ export function ConfirmDialog({
 	track: string;
 	/** What a failure's toast says, when it can say more than modal.failed. */
 	failed?: string;
+	/** Runs the action; true once done, false (or thrown) for a failure. */
 	onConfirm(): Promise<boolean>;
+	/** Told when it is cancelled: Cancel, Escape or the backdrop. */
 	onClose(): void;
 }) {
 	const t = useTranslations("modal");
+	/** Whether the action is running, or done until the dialog closes. */
 	const [busy, setBusy] = useState(false);
 
 	/** Each opening starts afresh, not busy, as React lets state follow a prop. */
@@ -59,6 +66,7 @@ export function ConfirmDialog({
 	async function confirm() {
 		setBusy(true);
 		const done = await safe(onConfirm);
+		/** Done: it stays busy until its caller closes it. Anything else is a failure, said below. */
 		if (!done.errored() && done.unwrap()) return;
 		setBusy(false);
 		toast.error(failed ?? t("failed"));

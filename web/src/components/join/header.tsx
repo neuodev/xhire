@@ -1,3 +1,4 @@
+/** The waitlist page's head (JoinHeader): the company switcher and the account menu. */
 import { AccountMenu, type AccountProps } from "@/components/account";
 import { OrganizationSwitcher, type SwitcherProps } from "@/components/organizations/switcher";
 
@@ -15,7 +16,9 @@ export function JoinHeader({
 	switcher,
 	account,
 }: {
+	/** The company switcher's props, shown without New company. */
 	switcher: SwitcherProps;
+	/** The account menu's props, shown as the head's. */
 	account: AccountProps;
 }) {
 	return (

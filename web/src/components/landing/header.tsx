@@ -1,3 +1,4 @@
+/** The landing page's top bar (Header): the logo, its sections' links, and the way in. */
 import { route } from "@xhire/common";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
@@ -66,7 +67,18 @@ async function Sections() {
 }
 
 /** One link in the top bar: a pill that fills on hover. */
-function Section({ href, track, label }: { href: string; track: string; label: string }) {
+function Section({
+	href,
+	track,
+	label,
+}: {
+	/** Where it leads: the landing page at the section, "/#pricing". */
+	href: string;
+	/** Its analytics id, the section's: "pricing". */
+	track: string;
+	/** Its text, the section's name in the page's language. */
+	label: string;
+}) {
 	return (
 		<Link
 			href={href}
@@ -86,6 +98,7 @@ function Section({ href, track, label }: { href: string; track: string; label: s
 async function Entry() {
 	const t = await getTranslations("home");
 	const session = await auth();
+	/** Signed in: the dashboard, whatever their account. */
 	if (session !== null) {
 		return (
 			<ButtonLink href={route("rJobs")} track="open-dashboard">

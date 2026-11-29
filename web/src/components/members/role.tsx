@@ -18,7 +18,12 @@ export const roleTrigger =
 	"flex h-7 cursor-pointer items-center gap-1 rounded-pill ps-2 pe-2 text-menu text-body transition-colors hover:bg-ghost-hover focus-visible:outline-2 focus-visible:outline-link data-popup-open:bg-ghost-hover";
 
 /** What a role's trigger shows: the role's name, then the chevron. */
-export function RoleValue({ role }: { role: MemberRole }) {
+export function RoleValue({
+	role,
+}: {
+	/** The role shown. */
+	role: MemberRole;
+}) {
 	const t = useTranslations("admin.company.roles");
 	return (
 		<>
@@ -47,13 +52,18 @@ export function RolePicker({
 	className,
 	children,
 }: {
+	/** The role picked now, checked in the menu and shown on its trigger. */
 	role: MemberRole;
+	/** Told the role picked. */
 	onPick(role: MemberRole): void;
+	/** The trigger's analytics id, and the start of each role's: "member-role" → "member-role-admin". */
 	track: string;
+	/** The trigger's own classes, after roleTrigger's: "-me-2" at a row's end. */
 	className?: string;
+	/** The actions under the roles, after a line: a member's Remove; none for no line. */
 	children?: ReactNode;
 }) {
-	/** The role picked in the menu, which Base UI hands back untyped. */
+	/** Tells onPick the role picked in the menu, which Base UI hands back untyped. */
 	function pick(value: unknown) {
 		const picked = MEMBER_ROLES.find((each) => each === value);
 		if (picked !== undefined) onPick(picked);
@@ -84,7 +94,15 @@ export function RolePicker({
  * A role in the menu: its name over what it can do, and a check at the row's end while it is
  * picked. Tracked under its picker's id: "member-role-admin", "invite-role-admin".
  */
-function RoleItem({ role, track }: { role: MemberRole; track: string }) {
+function RoleItem({
+	role,
+	track,
+}: {
+	/** The role this item picks. */
+	role: MemberRole;
+	/** Its picker's analytics id, which the item's starts with. */
+	track: string;
+}) {
 	const t = useTranslations("settings.company.about");
 	const roles = useTranslations("admin.company.roles");
 	return (
@@ -106,7 +124,12 @@ function RoleItem({ role, track }: { role: MemberRole; track: string }) {
 }
 
 /** The actions after the roles, under a line; nothing when there are none. */
-function MoreActions({ children }: { children: ReactNode }) {
+function MoreActions({
+	children,
+}: {
+	/** The actions; undefined for none. */
+	children: ReactNode;
+}) {
 	if (children === undefined) return null;
 	return (
 		<>
