@@ -1,7 +1,7 @@
 "use client";
 
 import { Menu } from "@base-ui/react/menu";
-import { safe, type UserId } from "@xhire/common";
+import { type InvitationId, safe, type UserId } from "@xhire/common";
 import type { Invitation, Member, MemberRole } from "@xhire/db/schemas";
 import { UserMinus } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -33,13 +33,13 @@ type Props = {
 	/** The company's name, as the remove dialog says it. */
 	company: string;
 	/** Makes another member an admin or a member (server/members.ts). */
-	setRole(change: { userId: string; role: MemberRole }): Promise<"done" | "needs-admin">;
+	setRole(change: { userId: UserId; role: MemberRole }): Promise<"done" | "needs-admin">;
 	/** Takes another member out of the company. */
-	removeMember(userId: string): Promise<void>;
+	removeMember(userId: UserId): Promise<void>;
 	/** Invites an email, or sends its invitation again (server/invitations.ts). */
 	invite(form: InviteForm): Promise<InviteResult>;
 	/** Cancels an invitation still waiting (server/invitations.ts). */
-	cancelInvitation(id: string): Promise<void>;
+	cancelInvitation(id: InvitationId): Promise<void>;
 };
 
 /**

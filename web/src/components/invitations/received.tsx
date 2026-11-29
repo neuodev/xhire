@@ -5,7 +5,7 @@
  * accepting it, and who sent it.
  */
 
-import { safe } from "@xhire/common";
+import { type InvitationId, safe } from "@xhire/common";
 import type { ReceivedInvitation } from "@xhire/db/schemas";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -17,7 +17,7 @@ import { ToastAction } from "@/components/common/toaster";
 import type { AcceptResult } from "@/components/invitations/schema";
 
 /** Accepting an invitation (server/organizations.ts), handed down so stories can stand in. */
-export type AcceptInvitation = (id: string) => Promise<AcceptResult>;
+export type AcceptInvitation = (id: InvitationId) => Promise<AcceptResult>;
 
 /**
  * Accepts invitations: joined, it opens `next` with a toast; gone meanwhile, a toast and the page
