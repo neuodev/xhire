@@ -1,17 +1,17 @@
 "use client";
 
 /**
- * Opens the parts of an application in the browser. The page arrives with every part already read,
- * so moving between them only changes the address and asks the server for nothing.
+ * Opens the parts of an application. A part is a query on the application's one page
+ * (address.ts), which reads only the part it names: moving to another asks the server for it, as
+ * any link does, while the page's layout (the crumbs, the tabs, the pager) stays on screen.
  */
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Activity, type ComponentProps, type ReactNode, useEffect, useRef } from "react";
+import { type ComponentProps, type ReactNode, useEffect, useRef } from "react";
 
 import {
 	type Address,
-	addressKey,
 	keepFilters,
 	readAddress,
 } from "@/components/applicants/application/address";
@@ -22,52 +22,28 @@ export function useAddress(): Address {
 }
 
 /**
- * A link to a part of this application, opened in place, keeping the list's filters; a new tab
- * still loads it whole.
+ * A link to a part of this application, keeping the filters of the list it was opened from:
+ *   href "/a?tab=analysis", at "/a?tab=screening&state=todo" → "/a?tab=analysis&state=todo"
  */
 export function AddressLink({ href, ...link }: ComponentProps<typeof Link> & { href: string }) {
-	const target = keepFilters(href, useSearchParams());
-	return (
-		<Link
-			{...link}
-			href={target}
-			prefetch={false}
-			onNavigate={(event) => {
-				event.preventDefault();
-				window.history.pushState(null, "", target);
-			}}
-		/>
-	);
+	return <Link {...link} href={keepFilters(href, useSearchParams())} prefetch={false} />;
 }
 
 /**
- * Every part, by addressKey, the address's on screen and back at the top of the page's scroller, its
- * parent. No box of its own (contents), so a part fills the page as if placed there directly.
+ * The part open, back at the top of the page's scroller, its parent, as it opens: keyed by its
+ * address on the page, so each part opens at its top rather than where the last one was left. No
+ * box of its own (contents), so the part fills the page as if placed there directly.
  */
-export function OpenPanel({ panels }: { panels: Readonly<Record<string, ReactNode>> }) {
-	const open = addressKey(useAddress());
+export function OpenPart({ children }: { children: ReactNode }) {
 	const place = useRef<HTMLDivElement>(null);
 
-	// biome-ignore lint/correctness/useExhaustiveDependencies: `open` is what moves it back to the top.
 	useEffect(() => {
 		place.current?.parentElement?.scrollTo({ top: 0 });
-	}, [open]);
+	}, []);
 
 	return (
 		<div ref={place} className="contents">
-			{Object.entries(panels).map(([key, panel]) => (
-				<Part key={key} open={key === open}>
-					{panel}
-				</Part>
-			))}
+			{children}
 		</div>
 	);
-}
-
-/**
- * A part, drawn ahead while hidden so it opens at once, and keeping its state (the files open) when
- * left. Effects run only while it shows, so the code viewer downloads nothing until it is opened.
- */
-function Part({ open, children }: { open: boolean; children: ReactNode }) {
-	return <Activity mode={open ? "visible" : "hidden"}>{children}</Activity>;
 }
