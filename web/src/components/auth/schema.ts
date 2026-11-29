@@ -123,7 +123,7 @@ export const NewPasswordSchema = SignUpSchema.pick({ password: true });
 export type NewPasswordForm = z.input<typeof NewPasswordSchema>;
 
 /**
- * What saving the new password came to: saved, or expired, as the reset code started the session
- * too long ago; either way, the page to go on to.
+ * What saving the new password came to: saved, or expired, as the session's reset grant is past
+ * its 10 minutes, used, or was never given; either way, the page to go on to.
  */
 export type NewPasswordResult = { status: "saved" | "expired"; next: string };

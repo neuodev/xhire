@@ -15,6 +15,7 @@ function sessionOf({ id, device, ago }: { id: string; device: string; ago: numbe
 		createdAt: lastSeenAt,
 		lastSeenAt,
 		expiresAt: lastSeenAt + msOf("30d"),
+		resetExpiresAt: null,
 	};
 }
 

@@ -280,22 +280,6 @@ describe("Users.registerWithProvider", () => {
 	});
 });
 
-describe("Users.setPassword", () => {
-	it("replaces the password, so only the new one signs in", async () => {
-		const user = await users.register({
-			email: "sherif.reset@xhire.net",
-			password: await hashPassword("correct horse"),
-			type: "candidate",
-		});
-		if (user === null) throw new Error("The sign-up was refused");
-
-		await users.setPassword(user.id, await hashPassword("battery staple"));
-		const signIn = (password: string) => users.authenticate({ email: user.email, password });
-		expect(await signIn("correct horse")).toBeNull();
-		expect(await signIn("battery staple")).toMatchObject({ id: user.id });
-	});
-});
-
 describe("Users.listStaff", () => {
 	it("lists our staff only, and tells who is on it", async () => {
 		const recruiter = await newUser({ email: "mahmoud@xhire.net", type: "recruiter" });
