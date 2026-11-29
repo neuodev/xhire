@@ -162,6 +162,7 @@ export function newInvitationId(): InvitationId {
 	return InvitationIdSchema.parse(crypto.randomUUID());
 }
 
+/** A new connection's id, made as the app's code is exchanged (db's models/connections.ts). */
 export function newConnectionId(): ConnectionId {
 	return ConnectionIdSchema.parse(crypto.randomUUID());
 }
