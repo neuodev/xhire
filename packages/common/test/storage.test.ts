@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ApplicationIdSchema, asCvId, asSessionId, asUserId, PlaygroundCallIdSchema } from "@/ids";
-import { BUCKET_BY_DEPLOYMENT, storage } from "@/storage";
+import { BUCKET_BY_DEPLOYMENT, photoExtension, photoType, storage } from "@/storage";
 
 /** An application's id, in the paths below. */
 const APPLICATION = ApplicationIdSchema.parse("0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90");
@@ -233,5 +233,22 @@ describe("storage", () => {
 
 	it("keeps users' photos in a folder per user", () => {
 		expect(storage.photo(USER, "8c2e.jpg")).toBe(`photos/${USER}/8c2e.jpg`);
+	});
+});
+
+describe("photoExtension", () => {
+	it("names the extension a photo is kept under, and none for another type", () => {
+		expect(photoExtension("image/jpeg")).toBe("jpg");
+		expect(photoExtension("image/png")).toBe("png");
+		expect(photoExtension("image/webp")).toBeNull();
+	});
+});
+
+describe("photoType", () => {
+	it("reads a photo's type from its key's extension, and none for another", () => {
+		expect(photoType(storage.photo(USER, "8c2e.jpg"))).toBe("image/jpeg");
+		expect(photoType(storage.photo(USER, "8c2e.png"))).toBe("image/png");
+		expect(photoType(storage.photo(USER, "8c2e.webp"))).toBeNull();
+		expect(photoType(storage.photo(USER, "jpg"))).toBeNull();
 	});
 });

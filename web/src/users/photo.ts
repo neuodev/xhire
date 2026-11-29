@@ -3,7 +3,7 @@
  * (server/photos.ts): a JPG or PNG of up to 10 MB (PHOTO_TYPE_BY_EXTENSION). And where the
  * browser reads one: our bucket is private, so the app serves each photo at its key (app/photos).
  */
-import { PHOTO_TYPE_BY_EXTENSION } from "@xhire/common";
+import { PHOTO_TYPE_BY_EXTENSION, photoExtension } from "@xhire/common";
 
 /** A photo's largest size: 10 MB, 10 × 1024 × 1024 = 10,485,760 bytes. */
 const PHOTO_MAX_BYTES = 10 * 1024 * 1024;
@@ -15,18 +15,8 @@ export type PhotoProblem = "type" | "size";
 export const PHOTO_ACCEPT = Object.values(PHOTO_TYPE_BY_EXTENSION).join(",");
 
 /**
- * The extension a photo of this type is kept under; null for a type a photo can't be:
- *   "image/png" → "png";  "image/webp" → null
- */
-export function photoExtension(type: string): string | null {
-	const found = Object.entries(PHOTO_TYPE_BY_EXTENSION).find(([, photoType]) => photoType === type);
-	if (found === undefined) return null;
-	const [extension] = found;
-	return extension;
-}
-
-/**
- * What is wrong with a picked file, or null when it can be a photo:
+ * What is wrong with a picked file, or null when it can be a photo (photoExtension, in
+ * @xhire/common, names the types one may be):
  *   a 12 MB JPG → "size";  a WebP or a PDF of any size → "type";  a 2 MB PNG → null
  */
 export function findPhotoProblem(file: File): PhotoProblem | null {

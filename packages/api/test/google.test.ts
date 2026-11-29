@@ -5,12 +5,15 @@ import { GoogleSignIn, newPkce } from "@/google";
 
 /** Answers each request in turn, as JSON with its status, and returns the mock to inspect it. */
 function respond(...answers: { status: number; body: unknown }[]) {
-	const fetch = vi.spyOn(globalThis, "fetch");
-	for (const answer of answers)
-		fetch.mockResolvedValueOnce(
-			new Response(JSON.stringify(answer.body), { status: answer.status }),
-		);
-	return fetch;
+	/** The responses, in the order the requests take them. */
+	const responses = answers.map(
+		(answer) => new Response(JSON.stringify(answer.body), { status: answer.status }),
+	);
+	return vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
+		const next = responses.shift();
+		if (next === undefined) throw new Error("No answer left for this request");
+		return next;
+	});
 }
 
 afterEach(() => {

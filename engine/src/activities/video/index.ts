@@ -11,13 +11,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { ApplicationFailure, Context, log } from "@temporalio/activity";
-import {
-	type ApplicationId,
-	PHOTO_TYPE_BY_EXTENSION,
-	safe,
-	storage,
-	type UserId,
-} from "@xhire/common";
+import { type ApplicationId, photoType, safe, storage, type UserId } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { fullName, type User } from "@xhire/db/schemas";
 
@@ -148,16 +142,14 @@ async function probeRecordings(folder: string): Promise<Probed[]> {
 
 /**
  * The photo at this key in our bucket as a data URL, for the slate to hold whole, labelled with
- * the type its extension names (PHOTO_TYPE_BY_EXTENSION), as ffmpeg draws nothing for a wrong
- * label. Null for a type no photo may be, or a file gone from the bucket, which leaves the slate a
- * plain circle:
+ * the type its extension names (photoType), as ffmpeg draws nothing for a wrong label. Null for a
+ * type no photo may be, or a file gone from the bucket, which leaves the slate a plain circle:
  *   photos/3f9a…/8c2e….jpg  → "data:image/jpeg;base64,/9j/4AAQ…"
  *   photos/3f9a…/8c2e….webp → null
  */
 async function readPhoto(key: string): Promise<string | null> {
-	const extension = key.split(".").at(-1);
-	const found = Object.entries(PHOTO_TYPE_BY_EXTENSION).find(([name]) => name === extension);
-	if (found === undefined) {
+	const type = photoType(key);
+	if (type === null) {
 		log.warn("The photo is of a type the slate cannot hold", { key });
 		return null;
 	}
@@ -166,7 +158,6 @@ async function readPhoto(key: string): Promise<string | null> {
 		log.warn("The photo is gone from the bucket", { key });
 		return null;
 	}
-	const [, type] = found;
 	return `data:${type};base64,${Buffer.from(bytes).toString("base64")}`;
 }
 

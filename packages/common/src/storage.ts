@@ -56,6 +56,8 @@
  * Every key is joined onto its folder's (`join`), never pasted together, and every file has a function
  * named for it, so no caller writes a path.
  */
+import { entries } from "remeda";
+
 import type { Deployment } from "@/hosts";
 import type { ApplicationId, CvId, PlaygroundCallId, SessionId, UserId } from "@/ids";
 import type { InterviewKind } from "@/interview";
@@ -535,3 +537,35 @@ export const storage = {
  *   photos/3f9a…/8c2e….jpg → "image/jpeg"
  */
 export const PHOTO_TYPE_BY_EXTENSION = { jpg: "image/jpeg", png: "image/png" } as const;
+
+/** An extension a photo is kept under: "jpg" or "png". */
+export type PhotoExtension = keyof typeof PHOTO_TYPE_BY_EXTENSION;
+
+/** A type a photo may be: "image/jpeg" or "image/png". */
+export type PhotoType = (typeof PHOTO_TYPE_BY_EXTENSION)[PhotoExtension];
+
+/**
+ * The extension a photo of this type is kept under, as web saves one; null for a type no photo
+ * may be:
+ *   "image/png" → "png";  "image/webp" → null
+ */
+export function photoExtension(type: string): PhotoExtension | null {
+	const found = entries(PHOTO_TYPE_BY_EXTENSION).find(([, photoType]) => photoType === type);
+	if (found === undefined) return null;
+	const [extension] = found;
+	return extension;
+}
+
+/**
+ * The type of the photo at this key, by its extension, as the engine reads one back; null for a
+ * key no photo is kept under:
+ *   "photos/3f9a…/8c2e….jpg" → "image/jpeg";  "photos/3f9a…/8c2e….webp" → null
+ */
+export function photoType(key: string): PhotoType | null {
+	const found = entries(PHOTO_TYPE_BY_EXTENSION).find(([extension]) =>
+		key.endsWith(`.${extension}`),
+	);
+	if (found === undefined) return null;
+	const [, type] = found;
+	return type;
+}

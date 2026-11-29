@@ -5,12 +5,13 @@
 import "server-only";
 
 import { GoogleSignIn, newPkce, type OAuthProfile } from "@xhire/api";
-import { CODE_LIFETIME_MS, route, safe, storage, type UserId } from "@xhire/common";
+import { CODE_LIFETIME_MS, photoExtension, route, safe, storage, type UserId } from "@xhire/common";
 import { type OAuthSignup, type SignUpType, SignUpTypeSchema, type User } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { NextRequest } from "next/server";
+import { isNonNull, pickBy } from "remeda";
 import { z } from "zod";
 
 import { findLanding, findReturn, readBack, routeBack } from "@/auth/back";
@@ -27,7 +28,6 @@ import type { GoogleNotice, GoogleSignupResult } from "@/components/auth/schema"
 import { config } from "@/config";
 import { bucket } from "@/server/bucket";
 import { appOrigin } from "@/server/links";
-import { photoExtension } from "@/users/photo";
 
 /**
  * What the browser left for Google with: the state Google sends back, the PKCE verifier, the
@@ -268,10 +268,17 @@ function startPage(start: Start): "signIn" | "signUp" {
  *   sign-up as a candidate, from /c/jobs, "failed"
  *     → /sign-up?google=failed&type=candidate&redirectUrl=%2Fc%2Fjobs
  */
-function routeNotice({ start, notice }: { start: Start; notice: GoogleNotice }): string {
-	const query: Record<string, string> = { google: notice };
-	if (start.type !== null) query.type = start.type;
-	if (start.back !== null) query.redirectUrl = start.back;
+function routeNotice({
+	start,
+	notice,
+}: {
+	/** Where the trip left from. */
+	start: Start;
+	/** What came of it. */
+	notice: GoogleNotice;
+}): string {
+	/** The notice, then the type and the way back that the trip has, those it lacks left out. */
+	const query = pickBy({ google: notice, type: start.type, redirectUrl: start.back }, isNonNull);
 	return route(startPage(start), {}, { query });
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { findPhotoProblem, PHOTO_ACCEPT, photoExtension, photoUrl } from "@/users/photo";
+import { findPhotoProblem, PHOTO_ACCEPT, photoUrl } from "@/users/photo";
 
 /** A file of `type`, `bytes` long, as the picker gives one. */
 function picked(type: string, bytes: number): File {
@@ -23,14 +23,6 @@ describe("findPhotoProblem", () => {
 
 	it("refuses a photo over 10 MB", () => {
 		expect(findPhotoProblem(picked("image/png", TEN_MB + 1))).toBe("size");
-	});
-});
-
-describe("photoExtension", () => {
-	it("names the extension a photo is kept under, and none for another type", () => {
-		expect(photoExtension("image/jpeg")).toBe("jpg");
-		expect(photoExtension("image/png")).toBe("png");
-		expect(photoExtension("image/webp")).toBeNull();
 	});
 });
 

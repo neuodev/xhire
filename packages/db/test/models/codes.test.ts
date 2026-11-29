@@ -6,7 +6,7 @@ import {
 	newUserId,
 	type UserId,
 } from "@xhire/common";
-import { countBy, times } from "remeda";
+import { constant, countBy, identity, times } from "remeda";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { db } from "@/db";
@@ -93,8 +93,9 @@ describe("EmailCodes.start", () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 		const userId = await newUser();
 		const first = Date.now();
-		for (const minute of times(5, (index) => index))
-			await advanceAndStart({ userId, at: first + msOf("1m") * minute });
+		await Array.fromAsync(times(5, identity()), (minute) =>
+			advanceAndStart({ userId, at: first + msOf("1m") * minute }),
+		);
 
 		vi.setSystemTime(first + msOf("5m"));
 		expect(await codes.start({ userId, purpose: "login" })).toEqual({ status: "capped" });
@@ -107,8 +108,9 @@ describe("EmailCodes.start", () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 		const userId = await newUser();
 		const first = Date.now();
-		for (const minute of times(4, (index) => index))
-			await advanceAndStart({ userId, at: first + msOf("1m") * minute });
+		await Array.fromAsync(times(4, identity()), (minute) =>
+			advanceAndStart({ userId, at: first + msOf("1m") * minute }),
+		);
 
 		vi.setSystemTime(first + msOf("4m"));
 		await codes.discard((await startFor({ userId, purpose: "login" })).id);
@@ -146,10 +148,10 @@ describe("EmailCodes.check", () => {
 		const { id, code } = await startCode();
 		const guess = wrongGuess(code);
 
-		for (const _ of Array.from({ length: 4 }))
-			expect(await codes.check({ id, purpose: "verify-email", code: guess })).toEqual({
-				status: "wrong",
-			});
+		const wrong = await Array.fromAsync(times(4, identity()), () =>
+			codes.check({ id, purpose: "verify-email", code: guess }),
+		);
+		expect(wrong).toEqual(times(4, constant({ status: "wrong" })));
 		expect(await codes.check({ id, purpose: "verify-email", code: guess })).toEqual({
 			status: "expired",
 		});
@@ -241,15 +243,16 @@ describe("EmailCodes.check, over a day", () => {
 
 	/** Five wrong guesses at the code, one after another, its last expiring it. */
 	async function failFive(started: { id: EmailCodeId; code: string }) {
-		for (const _ of times(5, () => null))
-			await codes.check({ id: started.id, purpose: "login", code: wrongGuess(started.code) });
+		await Array.fromAsync(times(5, identity()), () =>
+			codes.check({ id: started.id, purpose: "login", code: wrongGuess(started.code) }),
+		);
 	}
 
 	it("locks the user's codes for a purpose after 20 wrong guesses a day, then lets them in", async () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 		const userId = await newUser();
 		const verify = await startFor({ userId, purpose: "verify-email" });
-		for (const _ of times(4, () => null)) await failFive(await nextCode(userId));
+		await Array.fromAsync(times(4, identity()), async () => failFive(await nextCode(userId)));
 		expect(await countFailures(userId)).toBe(20);
 
 		const locked = await nextCode(userId);
