@@ -5,22 +5,33 @@
  */
 import { memoryDb, newCompany, newRecruiter } from "@test/db";
 import { newOrgId } from "@xhire/common";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { listOrganizations, OrganizationInput, resolveOrganization } from "@/mcp/organizations";
 
 vi.mock("server-only", () => ({}));
 vi.mock("cloudflare:workers", () => ({ env: {} }));
+vi.mock("@opennextjs/cloudflare", () => ({ getCloudflareContext: () => ({ env: {} }) }));
 
 beforeAll(() => {
 	memoryDb();
 });
 
+/** On xhire.net, where only the companies we let in from the waitlist reach the tools. */
+beforeEach(() => {
+	vi.stubEnv("NODE_ENV", "production");
+});
+
+afterEach(() => {
+	vi.unstubAllEnvs();
+});
+
 describe("listOrganizations", () => {
-	it("lists the recruiter's companies, each with its name and their role", async () => {
+	it("lists the recruiter's companies we let in, each with its name and their role", async () => {
 		const recruiter = await newRecruiter();
-		const acme = await newCompany(recruiter, "Acme");
-		const globex = await newCompany(recruiter, "Globex");
+		const acme = await newCompany(recruiter, { name: "Acme" });
+		const globex = await newCompany(recruiter, { name: "Globex" });
+		await newCompany(recruiter, { name: "Initech", waiting: true });
 
 		const listed = await listOrganizations(recruiter);
 
@@ -44,20 +55,22 @@ describe("resolveOrganization", () => {
 		const acme = await newCompany(recruiter);
 		expect(await resolveOrganization(recruiter, undefined)).toBe(acme);
 
-		const globex = await newCompany(recruiter, "Globex");
+		const globex = await newCompany(recruiter, { name: "Globex" });
 		expect(await resolveOrganization(recruiter, globex)).toBe(globex);
 	});
 
-	it("refuses one they are not in, none at all, and several unnamed", async () => {
+	it("refuses one not theirs or still waiting, none at all, and several unnamed", async () => {
 		const recruiter = await newRecruiter();
-		await expect(resolveOrganization(recruiter, undefined)).rejects.toThrow("any organization");
+		await expect(resolveOrganization(recruiter, undefined)).rejects.toThrow("no organization");
+
+		const waiting = await newCompany(recruiter, { waiting: true });
+		await expect(resolveOrganization(recruiter, undefined)).rejects.toThrow("waitlist");
+		await expect(resolveOrganization(recruiter, waiting)).rejects.toThrow("isn't yours");
 
 		await newCompany(recruiter);
-		await expect(resolveOrganization(recruiter, newOrgId())).rejects.toThrow(
-			"not a member of that",
-		);
+		await expect(resolveOrganization(recruiter, newOrgId())).rejects.toThrow("isn't yours");
 
-		await newCompany(recruiter, "Globex");
+		await newCompany(recruiter, { name: "Globex" });
 		await expect(resolveOrganization(recruiter, undefined)).rejects.toThrow("several");
 	});
 });
