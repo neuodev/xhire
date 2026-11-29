@@ -5,7 +5,7 @@ import { Suspense } from "react";
 
 import { requireRecruiter } from "@/auth/recruiter";
 import { LeaveCompany } from "@/components/members/leave";
-import { MemberList } from "@/components/members/list";
+import { PagedMemberList } from "@/components/members/list";
 import { CompanyDetails } from "@/components/organizations/details";
 import { Preferences } from "@/components/preferences";
 import { type SettingsTab, SettingsTabSchema } from "@/components/recruiters/tab";
@@ -13,7 +13,7 @@ import { SettingsTabSkeleton, SettingsTabs } from "@/components/recruiters/tabs"
 import { Sessions } from "@/components/sessions";
 import { Settings } from "@/components/settings";
 import { cancelInvitation, invite } from "@/server/invitations";
-import { leaveOrganization, removeMember, setRole } from "@/server/members";
+import { leaveOrganization, loadMembers, removeMember, setRole } from "@/server/members";
 import { updateOrganization } from "@/server/organizations";
 
 /**
@@ -68,11 +68,15 @@ async function Account() {
  */
 async function Company() {
 	const recruiter = await requireRecruiter();
-	/** The company, its members and its invitations waiting, side by side. */
-	const [company, members, invitations] = await Promise.all([
+	/**
+	 * The company, the first page of its members, its invitations waiting (never more than 50) and
+	 * how many admins it has across every page, side by side.
+	 */
+	const [company, first, invitations, admins] = await Promise.all([
 		models.organizations.read(recruiter.orgId),
-		models.members.listForOrg(recruiter.orgId),
+		loadMembers(null),
 		models.invitations.listForOrg(recruiter.orgId),
+		models.members.countAdmins(recruiter.orgId),
 	]);
 	if (company === null) notFound();
 	/** Whether the recruiter runs its team: edits it, invites, and changes others' roles. */
@@ -82,12 +86,13 @@ async function Company() {
 	 * Whether the recruiter is its only admin, who can't leave:
 	 *   admins Galal, Omar; Galal viewing → false;  admin Galal alone → true;  a member → false
 	 */
-	const last = admin && members.filter((member) => member.role === "admin").length === 1;
+	const last = admin && admins === 1;
 	return (
 		<>
 			<CompanyDetails company={company} admin={admin} updateOrganization={updateOrganization} />
-			<MemberList
-				members={members}
+			<PagedMemberList
+				first={first}
+				loadMembers={loadMembers}
 				invitations={invitations}
 				me={recruiter.userId}
 				admin={admin}

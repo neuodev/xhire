@@ -158,8 +158,31 @@ describe("Sessions.list", () => {
 		vi.setSystemTime(Date.now() + msOf("1h"));
 		await sessions.start({ userId: galal, orgId: null, device: "Chrome on macOS" });
 
-		const devices = (await sessions.list(galal)).map((session) => session.device);
-		expect(devices).toEqual(["Chrome on macOS", "Firefox on Windows"]);
+		const page = await sessions.list({ userId: galal, limit: 2, after: null });
+		expect(page.items.map((session) => session.device)).toEqual([
+			"Chrome on macOS",
+			"Firefox on Windows",
+		]);
+		expect(page.next).toBeNull();
+	});
+
+	it("pages through the sessions, each page after the cursor the last gave", async () => {
+		const userId = await newUser();
+		vi.useFakeTimers({ toFake: ["Date"] });
+		await sessions.start({ userId, orgId: null, device: "Safari on iOS" });
+		vi.setSystemTime(Date.now() + 1);
+		await sessions.start({ userId, orgId: null, device: "Firefox on Windows" });
+		vi.setSystemTime(Date.now() + 1);
+		await sessions.start({ userId, orgId: null, device: "Chrome on macOS" });
+
+		const first = await sessions.list({ userId, limit: 2, after: null });
+		expect(first.items.map((session) => session.device)).toEqual([
+			"Chrome on macOS",
+			"Firefox on Windows",
+		]);
+		if (first.next === null) throw new Error("The first page gave no cursor");
+		const second = await sessions.list({ userId, limit: 2, after: first.next });
+		expect(second).toMatchObject({ items: [{ device: "Safari on iOS" }], next: null });
 	});
 });
 

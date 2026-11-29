@@ -1,7 +1,7 @@
 "use server";
 
 import { batch, egp, type JobId, OrgIdSchema, type RetryPolicy, route, safe } from "@xhire/common";
-import { CursorSchema, type Page, type Transaction } from "@xhire/db/schemas";
+import { CursorSchema, type Member, type Page, type Transaction } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { revalidatePath } from "next/cache";
 import { notFound } from "next/navigation";
@@ -10,7 +10,7 @@ import { z } from "zod";
 
 import { requireManagement } from "@/auth/management";
 import { GrantFormSchema } from "@/components/admin/schema";
-import { type CompanyPage, listCompanies, listTransactions } from "@/server/companies";
+import { type CompanyPage, listCompanies, listMembers, listTransactions } from "@/server/companies";
 import { workflows } from "@/server/workflows";
 
 /**
@@ -29,6 +29,21 @@ export async function loadTransactions({
 }): Promise<Page<Transaction>> {
 	await requireManagement();
 	return listTransactions({ orgId: OrgIdSchema.parse(companyId), after });
+}
+
+/** A page of the company's members, after the page before's `next`; the first with null. */
+export async function loadCompanyMembers({
+	companyId,
+	after,
+}: {
+	companyId: string;
+	after: string | null;
+}): Promise<Page<Member>> {
+	await requireManagement();
+	return listMembers({
+		orgId: OrgIdSchema.parse(companyId),
+		after: CursorSchema.nullable().parse(after),
+	});
 }
 
 /**

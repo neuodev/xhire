@@ -1,4 +1,5 @@
 import {
+	AuthSessionIdSchema,
 	CODE_LIFETIME_MS,
 	msOf,
 	newAuthSessionId,
@@ -6,10 +7,14 @@ import {
 	safe,
 	type UserId,
 } from "@xhire/common";
+import { sql } from "kysely";
+import { z } from "zod";
 
 import { hashToken, newToken } from "@/cipher";
+import { cutPage, decodeCursor, filterAfter, type OrderKeys, sortBy } from "@/cursor";
 import { batch, db } from "@/db";
 import { type Session, SessionSchema, type SignedIn, SignedInSchema } from "@/schemas/auth";
+import { CursorSchema, type Page } from "@/schemas/page";
 
 /** A session token's prefix: "xs_Lr7Wq0aP…". */
 const TOKEN_PREFIX = "xs_";
@@ -25,6 +30,17 @@ const EXTEND_EVERY_MS = msOf("1d");
  * lasts, 10 minutes, time enough to type one.
  */
 const RESET_LIFETIME_MS = CODE_LIFETIME_MS;
+
+/** Where a page of a user's sessions ends, as its cursor keeps it. */
+const SessionCursorSchema = z.strictObject({
+	/** When the page's last session was last used, in ms. */
+	lastSeenAt: z.number().int(),
+	/** Its id, which orders sessions last used at the same ms. */
+	id: AuthSessionIdSchema,
+});
+
+/** The sessions' order (OrderKeys): the most recently used first, then by id. */
+const LATEST_FIRST: OrderKeys = [sql`-sessions.last_seen_at`, sql`sessions.id`];
 
 /**
  * The signed-in browsers (sessions), each opened by its token, the session cookie's value. Only
@@ -180,16 +196,44 @@ export class Sessions {
 		return SignedInSchema.parse({ ...row, ...extended });
 	}
 
-	/** The user's live sessions, the most recently used first. */
-	async list(userId: UserId): Promise<Session[]> {
+	/**
+	 * A page of the user's live sessions, the most recently used first; the first page with `after`
+	 * null, each next one after the cursor the last gave, as every sign-in adds one:
+	 *   list({ userId, limit: 2, after: null })   → { items: [today's, yesterday's], next: "eyJs…" }
+	 *   list({ userId, limit: 2, after: "eyJs…" }) → { items: [last week's], next: null }
+	 */
+	async list({
+		userId,
+		limit,
+		after,
+	}: {
+		/** Whose sessions they are. */
+		userId: UserId;
+		/** The sessions a page holds. */
+		limit: number;
+		/** Where the page starts, the cursor the page before gave; null for the first. */
+		after: string | null;
+	}): Promise<Page<Session>> {
+		const from =
+			after === null ? null : decodeCursor(SessionCursorSchema, CursorSchema.parse(after));
 		const rows = await db
 			.selectFrom("sessions")
 			.select(SessionSchema.keyof().options)
 			.where("userId", "=", userId)
 			.where("expiresAt", ">", Date.now())
-			.orderBy("lastSeenAt", "desc")
+			/** After the cursor's session: the latest used first, so its negated time, then its id. */
+			.$call((selected) => {
+				if (from === null) return selected;
+				return selected.where(filterAfter(LATEST_FIRST, [-from.lastSeenAt, from.id]));
+			})
+			.$call(sortBy(LATEST_FIRST))
+			.limit(limit + 1)
 			.execute();
-		return rows.map((row) => SessionSchema.parse(row));
+		return cutPage({
+			rows: rows.map((row) => SessionSchema.parse(row)),
+			limit,
+			readKeys: (session) => ({ lastSeenAt: session.lastSeenAt, id: session.id }),
+		});
 	}
 
 	/**

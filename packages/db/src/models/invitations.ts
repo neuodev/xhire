@@ -90,7 +90,10 @@ export class Invitations {
 		return { status: "created", invitation };
 	}
 
-	/** The company's invitations still waiting, the newest first. */
+	/**
+	 * The company's invitations still waiting, the newest first, all at once: `create` refuses one
+	 * past MAX_PENDING_INVITATIONS (50), so there are never more to page through.
+	 */
 	async listForOrg(orgId: OrgId): Promise<Invitation[]> {
 		const rows = await db
 			.selectFrom("invitations")
@@ -106,7 +109,8 @@ export class Invitations {
 	/**
 	 * The invitations still waiting for the user's email, the newest first, each with its company's
 	 * name and its sender's, null once their account is deleted, as the invitation stays; none for a
-	 * candidate, who never joins a company.
+	 * candidate, who never joins a company. All at once, not paged: each company holds one per email,
+	 * and each lasts 7 days, so only the companies inviting this one person this week are listed.
 	 */
 	async listForUser(userId: UserId): Promise<ReceivedInvitation[]> {
 		const rows = await db

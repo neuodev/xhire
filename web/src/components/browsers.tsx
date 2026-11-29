@@ -1,7 +1,7 @@
 "use client";
 
 import { type AuthSessionId, msOf, safe } from "@xhire/common";
-import type { Session } from "@xhire/db/schemas";
+import type { Page, Session } from "@xhire/db/schemas";
 import { LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useLocale, useNow, useTranslations } from "next-intl";
@@ -15,9 +15,12 @@ import {
 	type System,
 } from "@/auth/device";
 import { Button } from "@/components/common/button";
+import { MoreRows } from "@/components/common/more";
+import { Skeleton } from "@/components/common/skeleton";
 import { ToastAction } from "@/components/common/toaster";
 import { Tooltip } from "@/components/common/tooltip";
 import { SettingRow, SettingsSection } from "@/components/settings";
+import { usePages } from "@/hooks/pages";
 import { isNavigation } from "@/navigation";
 
 /** The settings' list of browsers the user is signed in on (BrowserList), each signed out here. */
@@ -55,17 +58,64 @@ export function BrowserList({ sessions, current, signOutOf, signOutOthers }: Pro
 	const t = useTranslations("settings.sessions");
 	return (
 		<SettingsSection title={t("title")}>
-			{sessions.map((session) => (
-				<Browser
-					key={session.id}
-					session={session}
-					current={session.id === current}
-					signOut={() => signOutOf(session.id)}
-				/>
-			))}
+			<BrowserRows sessions={sessions} current={current} signOutOf={signOutOf} />
 			<Others show={sessions.length > 1} signOutOthers={signOutOthers} />
 		</SettingsSection>
 	);
+}
+
+/** PagedBrowserList's props: BrowserList's, its sessions read a page at a time. */
+type PagedProps = Omit<Props, "sessions"> & {
+	/** The first page of the user's sessions, read on the server (auth/actions.ts, loadSessions). */
+	first: Page<Session>;
+	/** Reads the page after a cursor, null for the first (auth/actions.ts). */
+	loadSessions(after: string | null): Promise<Page<Session>>;
+};
+
+/**
+ * BrowserList, its sessions read a page at a time, as every sign-in adds one: the first page from
+ * the server, each next one as the list's end scrolls into view (usePages, MoreRows). Signing one
+ * out reads the page afresh, which hands a new first page: the list starts again from it, keyed
+ * by its sessions, as the pages after it moved.
+ *   first page [9b1e…, 4fad…] → key "9b1e…,4fad…"; 4fad… signed out → key "9b1e…", a new list
+ */
+export function PagedBrowserList({ first, ...props }: PagedProps) {
+	const version = first.items.map((session) => session.id).join(",");
+	return <BrowserPages key={version} first={first} {...props} />;
+}
+
+/** The pages of sessions read so far, as one BrowserList, then the next page on its way. */
+function BrowserPages({ first, loadSessions, current, signOutOf, signOutOthers }: PagedProps) {
+	const pages = usePages({ load: loadSessions, first });
+	return (
+		<>
+			<BrowserList
+				sessions={pages.items}
+				current={current}
+				signOutOf={signOutOf}
+				signOutOthers={signOutOthers}
+			/>
+			<MoreRows pages={pages}>
+				<Skeleton className="h-15 w-full rounded-[10px]" />
+			</MoreRows>
+		</>
+	);
+}
+
+/** Each browser's row, this one marked. */
+function BrowserRows({
+	sessions,
+	current,
+	signOutOf,
+}: Pick<Props, "sessions" | "current" | "signOutOf">) {
+	return sessions.map((session) => (
+		<Browser
+			key={session.id}
+			session={session}
+			current={session.id === current}
+			signOut={() => signOutOf(session.id)}
+		/>
+	));
 }
 
 /**

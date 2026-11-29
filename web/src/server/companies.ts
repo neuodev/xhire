@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { OrgId } from "@xhire/common";
-import type { OrganizationSummary, Page } from "@xhire/db/schemas";
+import type { Member, OrganizationSummary, Page } from "@xhire/db/schemas";
 import { type Balance, models, type Transaction } from "@xhire/db/worker";
 
 /**
@@ -14,6 +14,22 @@ const COMPANIES_PER_PAGE = 20;
 
 /** Transactions per page of a company's list of them. */
 const TRANSACTIONS_PER_PAGE = 20;
+
+/** Members per page of a company's list of them, about two screens of its 36px rows. */
+const MEMBERS_PER_PAGE = 50;
+
+/** A page of the company's members, the earliest to join first; the first page with `after` null. */
+export async function listMembers({
+	orgId,
+	after,
+}: {
+	/** The company whose members are listed. */
+	orgId: OrgId;
+	/** Where the page starts, the cursor the page before gave; null for the first. */
+	after: string | null;
+}): Promise<Page<Member>> {
+	return models.members.listForOrg({ orgId, limit: MEMBERS_PER_PAGE, after });
+}
 
 /** A company in /admin's list, with its credit. */
 export type CompanyRow = OrganizationSummary & { balance: Balance };

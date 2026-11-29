@@ -27,7 +27,10 @@ describe("Organizations.create", () => {
 			size: "11-50",
 			earlyAccess: false,
 		});
-		expect(await new Members().listForOrg(id)).toMatchObject([{ userId: admin, role: "admin" }]);
+		expect(await new Members().listForOrg({ orgId: id, limit: 2, after: null })).toMatchObject({
+			items: [{ userId: admin, role: "admin" }],
+			next: null,
+		});
 	});
 
 	it("refuses a company with no name, and sets up nothing", async () => {
