@@ -1,17 +1,20 @@
+/**
+ * Clerk's Backend API, for what only Clerk keeps: people's names and emails, and organisations'
+ * names. The agent shows a recruiter their applicants by name, and finds them by name, as the
+ * applicants' page does; the application workflow emails candidates about a company's job.
+ */
 import { type OrgId, orNull, type UserId, UserIdSchema } from "@xhire/common";
+import { chunk } from "remeda";
 import { z } from "zod";
 
 import { failure } from "@/clients/failure";
 import { config } from "@/config";
 
-/**
- * Clerk's Backend API, for what only Clerk keeps: people's names and emails, and organisations'
- * names. The agent shows a recruiter their applicants by name, as the applicants' page does, and
- * the application workflow emails candidates about a company's job.
- */
-
 /** Ids per request: they go in the URL, so 100 keeps it short, as web's readPeople. */
 const CLERK_LIMIT = 100;
+
+/** The most accounts a name search finds: Clerk's limit for one request, as web's searchPeople. */
+const SEARCH_LIMIT = 500;
 
 /** How long Clerk may take to answer, in ms. */
 const TIMEOUT_MS = 10_000;
@@ -32,32 +35,55 @@ const UserSchema = z.object({
 	image_url: z.string().nullable().default(null),
 });
 
+/** See UserSchema. */
 type User = z.infer<typeof UserSchema>;
 
 /**
- * The people with these ids, by id. A deleted account is missing from the map.
+ * A user as a search reads them: their id alone, the rest of what Clerk sends dropped, as in
+ * UserSchema.
+ */
+const FoundSchema = z.object({ id: UserIdSchema });
+
+/**
+ * The people with these ids, by id, read CLERK_LIMIT at a time, all at once. A deleted account is
+ * missing from the map.
  *
  *   readPeople(["user_1"]) → Map { "user_1" → { name: "Galal Ahmed", email: "galal@example.com" } }
+ *   230 ids → 3 requests, of 100, 100 and 30;  no ids → no request, an empty map
  */
 export async function readPeople(userIds: readonly UserId[]): Promise<Map<UserId, Person>> {
-	const batches = Array.from({ length: Math.ceil(userIds.length / CLERK_LIMIT) }, (_, index) =>
-		userIds.slice(index * CLERK_LIMIT, (index + 1) * CLERK_LIMIT),
-	);
-	const pages = await Promise.all(batches.map(listUsers));
+	const pages = await Promise.all(chunk(userIds, CLERK_LIMIT).map(listUsers));
 	return new Map(pages.flat().map((user) => [user.id, personOf(user)]));
 }
 
-/** One request for up to CLERK_LIMIT users. */
+/**
+ * The accounts whose name or email holds `query`, as Clerk searches them, the first SEARCH_LIMIT
+ * only: names live in Clerk, so a search of applicants by name starts here, as web's
+ * searchPeople does.
+ *
+ *   searchPeople("galal") → ["user_1", "user_7"];  no account matches → []
+ */
+export async function searchPeople(query: string): Promise<UserId[]> {
+	const search = new URLSearchParams({ query, limit: String(SEARCH_LIMIT) });
+	const found = z.array(FoundSchema).parse(await get(`users?${search}`));
+	return found.map((user) => user.id);
+}
+
+/**
+ * One request for up to CLERK_LIMIT users, each id its own `user_id` parameter:
+ *   ["user_1", "user_2"] → users?limit=100&user_id=user_1&user_id=user_2
+ */
 async function listUsers(userIds: readonly UserId[]): Promise<User[]> {
-	const query = new URLSearchParams({ limit: String(CLERK_LIMIT) });
-	for (const id of userIds) query.append("user_id", id);
+	const query = new URLSearchParams([
+		["limit", String(CLERK_LIMIT)],
+		...userIds.map((id): [string, string] => ["user_id", id]),
+	]);
 	return z.array(UserSchema).parse(await get(`users?${query}`));
 }
 
 /** The organisation's name, e.g. for a candidate's email about its job. */
 export async function readOrganizationName(orgId: OrgId): Promise<string> {
-	const { name } = z.object({ name: z.string() }).parse(await get(`organizations/${orgId}`));
-	return name;
+	return z.object({ name: z.string() }).parse(await get(`organizations/${orgId}`)).name;
 }
 
 /** Clerk's answer to a GET on its Backend API, e.g. `users?…`; a refusal fails as failure.ts says. */
@@ -80,9 +106,10 @@ async function get(path: string): Promise<unknown> {
 export type Contact = { firstName: string | null; email: string | null };
 
 /**
- * How we reach the person with this id; null for a deleted account.
+ * How we reach the person with this id; null for a deleted account. A blank first name is none.
  *
  *   readContact("user_1") → { firstName: "Galal", email: "galal@xhire.net" }
+ *   first_name " " → { firstName: null, … }
  */
 export async function readContact(userId: UserId): Promise<Contact | null> {
 	const [user] = await listUsers([userId]);
@@ -100,7 +127,10 @@ export async function readProfile(
 	return { name: personOf(user).name, imageUrl: user.image_url };
 }
 
-/** A user's name, their first and last joined, and their primary email. */
+/**
+ * A user's name, their first and last joined, and their primary email:
+ *   "Galal", "Ahmed" → "Galal Ahmed";  "Galal", null → "Galal";  null, null → null
+ */
 function personOf(user: User): Person {
 	const name = [user.first_name, user.last_name].filter((part) => part !== null).join(" ");
 	return { name: orNull(name), email: primaryEmail(user) };

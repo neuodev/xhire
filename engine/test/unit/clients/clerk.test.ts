@@ -1,8 +1,12 @@
+/**
+ * Clerk's Backend API client (src/clients/clerk.ts), with Clerk faked at fetch: people read by id
+ * and searched by name, a person's contact, and an organisation's name.
+ */
 import { ApplicationFailure } from "@temporalio/activity";
 import { OrgIdSchema, UserIdSchema } from "@xhire/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { readContact, readOrganizationName, readPeople } from "@/clients/clerk";
+import { readContact, readOrganizationName, readPeople, searchPeople } from "@/clients/clerk";
 
 const GALAL = UserIdSchema.parse("user_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXa");
 const OMAR = UserIdSchema.parse("user_2Z8sQ8gGNEc4UvQ0Lq7c1sOBbXb");
@@ -66,6 +70,25 @@ describe("readPeople", () => {
 
 		expect(error).toBeInstanceOf(ApplicationFailure);
 		expect(error).toMatchObject({ type: "ClerkRequestRejected", nonRetryable: true });
+	});
+});
+
+describe("searchPeople", () => {
+	it("finds the accounts whose name or email holds the text, the first 500", async () => {
+		const fetch = vi
+			.spyOn(globalThis, "fetch")
+			.mockResolvedValue(Response.json([{ id: GALAL, first_name: "Galal" }, { id: OMAR }]));
+
+		expect(await searchPeople("Galal Ahmed")).toEqual([GALAL, OMAR]);
+		const [url, init] = fetch.mock.calls.at(0) ?? [];
+		expect(String(url)).toBe("https://api.clerk.com/v1/users?query=Galal+Ahmed&limit=500");
+		expect(init).toMatchObject({ headers: { authorization: "Bearer sk_test" } });
+	});
+
+	it("finds no one when no account matches", async () => {
+		vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json([]));
+
+		expect(await searchPeople("Omar")).toEqual([]);
 	});
 });
 
