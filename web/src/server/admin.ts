@@ -36,7 +36,9 @@ export async function loadCompanyMembers({
 	companyId,
 	after,
 }: {
+	/** The company whose members are listed, as the browser sent it. */
 	companyId: string;
+	/** Where the page starts, the cursor the page before gave; null for the first. */
 	after: string | null;
 }): Promise<Page<Member>> {
 	await requireManagement();
