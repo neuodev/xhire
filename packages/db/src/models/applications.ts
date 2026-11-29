@@ -16,6 +16,7 @@ import {
 } from "@xhire/common";
 import { type ExpressionBuilder, sql } from "kysely";
 import { jsonArrayFrom, jsonObjectFrom } from "kysely/helpers/sqlite";
+import { omit, pick } from "remeda";
 import { z } from "zod";
 
 import {
@@ -405,10 +406,14 @@ const PlaceSchema = z
 		parent: parentName === null ? null : { name: parentName },
 	}));
 
-/** A row with its place columns gathered into `location`. */
+/**
+ * A row with its place columns gathered into `location`:
+ *   { id, locationId, locationName: '{"en":"Maadi"}', parentName: '{"en":"Cairo"}' }
+ *   → { id, location: { id: locationId, name: { en: "Maadi" }, parent: { name: { en: "Cairo" } } } }
+ */
 function withLocation<Row extends z.input<typeof PlaceSchema>>(row: Row) {
-	const { locationId, locationName, parentName, ...rest } = row;
-	return { ...rest, location: PlaceSchema.parse({ locationId, locationName, parentName }) };
+	const columns = ["locationId", "locationName", "parentName"] as const;
+	return { ...omit(row, columns), location: PlaceSchema.parse(pick(row, columns)) };
 }
 
 /**
@@ -794,12 +799,14 @@ export class Applications {
 			.where("applications.id", "=", id)
 			.executeTakeFirst();
 		if (row === undefined) return null;
-		const { stage, state, since, states, ...details } = row;
 		const skills = await listedSkills(UserIdSchema.parse(row.userId));
+
+		/** The row's details, then how far they got, which are the rest of it. */
+		const details = omit(row, ["stage", "state", "since", "states"]);
 		return {
 			...ApplicantDetailsSchema.parse({ ...withLocation(details), skills }),
-			progress: ApplicantProgressSchema.parse({ stage, state, since }),
-			states: readStates(states),
+			progress: ApplicantProgressSchema.parse(pick(row, ["stage", "state", "since"])),
+			states: readStates(row.states),
 		};
 	}
 

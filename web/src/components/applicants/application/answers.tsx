@@ -146,9 +146,25 @@ export function Likeliest({
 	const word = t(`${question}.options.${best.option}`);
 	return (
 		<Tooltip content={<Chances question={question} options={options} />}>
-			<span className="cursor-default">{mark ? mark(best.option, word) : word}</span>
+			<span className="cursor-default">
+				<Marked option={best.option} word={word} mark={mark} />
+			</span>
 		</Tooltip>
 	);
+}
+
+/** An option in words, drawn by `mark` when given: "senior", "Senior" → mark("senior", "Senior"). */
+function Marked({
+	option,
+	word,
+	mark,
+}: {
+	option: string;
+	word: string;
+	mark?(option: string, word: string): ReactNode;
+}) {
+	if (mark === undefined) return word;
+	return mark(option, word);
 }
 
 /** Every option of a question, likeliest first. */
