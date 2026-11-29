@@ -14,7 +14,6 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 
 import { routeBack } from "@/auth/back";
-import { describeDevice } from "@/auth/device";
 
 /** The page asked for, its path and query, as the proxy passes it: "/c/applications/0b6f…?tab=video". */
 export const PATH_HEADER = "x-path";
@@ -104,8 +103,8 @@ export async function startSession({
 	reset?: boolean;
 }): Promise<void> {
 	const jar = await cookies();
-	/** The browser and system, from its user agent, as the session lists them (auth/device.ts). */
-	const device = describeDevice((await headers()).get("user-agent"));
+	/** Its user agent, as it sent it, which the Sessions section names its browser from (auth/device.ts). */
+	const device = (await headers()).get("user-agent");
 	/**
 	 * The session started and the browser confirmed at once, then both tokens set as cookies for
 	 * 400 days; the browser's token is the one it had, when it was confirmed before.

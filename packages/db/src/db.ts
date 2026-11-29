@@ -1040,8 +1040,11 @@ export type Tables = {
 		userId: string;
 		/** The organization they work in; null for a candidate. */
 		orgId: string | null;
-		/** The browser and system: "Chrome on macOS". */
-		device: string;
+		/**
+		 * The user agent the browser signed in with, which names its browser and system:
+		 * "Mozilla/5.0 (Macintosh; …) Chrome/131.0 …"; null when it sent none (0079_session_agents.sql).
+		 */
+		device: string | null;
 		/** When they signed in, in milliseconds. */
 		createdAt: number;
 		/** When it was last used, in milliseconds. */
