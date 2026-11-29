@@ -1,4 +1,10 @@
-import { type JobId, JobIdSchema, STAGES } from "@xhire/common";
+import {
+	INTERVIEW_KINDS,
+	type InterviewKind,
+	type JobId,
+	JobIdSchema,
+	STAGES,
+} from "@xhire/common";
 import { type AgentEvent, type JobSnapshot, JobSnapshotSchema } from "@xhire/db/schemas";
 import { z } from "zod";
 
@@ -42,6 +48,10 @@ export const TOOLS = [
 	"close-job",
 	"list-applicants",
 	"get-applicant",
+	"get-applicant-overview",
+	"get-applicant-analysis",
+	"get-applicant-interview",
+	"get-applicant-assessment",
 	"get-billing",
 	"list-transactions",
 ] as const;
@@ -152,20 +162,24 @@ export function jobsIn(events: AgentEvent[]): Set<JobId> {
 
 /**
  * The words that fill a call's sentence: how many it found (jobs, assessments, questions,
- * applicants), the place asked for, the applicant read; null for what the call does not have.
+ * applicants), the place asked for, the applicant read, the interview read
+ * (get-applicant-interview's screening or technical); null for what the call does not have.
  */
 export function valuesOf(call: Call): {
 	count: number | null;
 	place: string | null;
 	name: string | null;
+	kind: InterviewKind | null;
 } {
 	const output = call.result?.output;
 	const applicant = z.looseObject({ name: z.string() }).safeParse(output);
 	const place = z.looseObject({ place: z.string() }).safeParse(call.input);
+	const interview = z.looseObject({ kind: z.enum(INTERVIEW_KINDS) }).safeParse(call.input);
 	return {
 		count: countOf(output),
 		place: place.success ? place.data.place : null,
 		name: applicant.success ? applicant.data.name : null,
+		kind: interview.success ? interview.data.kind : null,
 	};
 }
 

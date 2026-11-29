@@ -1,39 +1,21 @@
-import { clock, msOf } from "@xhire/common";
-import type {
-	AskedQuestion,
-	Interview,
-	InterviewNote,
-	InterviewQuestion,
-	InterviewReport,
-	InterviewSection,
-	InterviewSession,
-	InterviewSolution,
-	QuestionCode,
-} from "@xhire/db/schemas";
-import { sum } from "remeda";
-
 /**
  * What the recruiter's Screening and Technical tabs read of an interview, from what it left in D1.
  * What Clef was asked about a screening interview as a whole is @xhire/db's SCREENING_QUESTIONS,
  * which the engine asks it by.
  */
+import { clock, msOf } from "@xhire/common";
+import type {
+	AskedQuestion,
+	HeldInterview,
+	Interview,
+	InterviewQuestion,
+	InterviewSession,
+	QuestionCode,
+} from "@xhire/db/schemas";
+import { sum } from "remeda";
 
-/** What an interview left of an application. */
-export type CallRecord = {
-	/** The interview itself. */
-	interview: Interview;
-	/** Its sections in order, each with its questions in order. */
-	sections: readonly InterviewSection[];
-	/** The interviewer's notes, the first first. */
-	notes: readonly InterviewNote[];
-	/** Each call it was held over, the first first. */
-	sessions: readonly InterviewSession[];
-	/** The time talked from its first question on, in ms. */
-	talkedMs: number;
-	/** The solutions the interviewer saved, simplest first; none in a screening interview. */
-	solutions: readonly InterviewSolution[];
-	/** What evaluating it found; null until that is written. */
-	report: InterviewReport | null;
+/** What an interview left of an application (models.interviews.readHeld), and its summary. */
+export type CallRecord = HeldInterview & {
 	/** What it found in a paragraph; null until that is written. */
 	summary: string | null;
 };

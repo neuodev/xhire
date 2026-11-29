@@ -6,6 +6,9 @@
 import {
 	type AssessmentReport,
 	type AssessmentSubmission,
+	type Check,
+	countMet,
+	readChecks,
 	type StageStates,
 	SUBMISSION_QUESTIONS,
 } from "@xhire/db/schemas";
@@ -14,7 +17,6 @@ import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { values } from "remeda";
 
-import { type Check, countMet, readChecks } from "@/applications/overview";
 import type { AssessmentView } from "@/components/applicants/application/address";
 import { Likeliest, Summary } from "@/components/applicants/application/answers";
 import { StageEmpty, Standing, useDate } from "@/components/applicants/application/panel";

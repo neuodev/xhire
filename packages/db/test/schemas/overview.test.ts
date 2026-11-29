@@ -1,8 +1,15 @@
+import { submissionSummary } from "@test/assessments";
 import { newApplicationId } from "@xhire/common";
-import type { Analysis, GithubActivity, LinkedinReport } from "@xhire/db/schemas";
 import { describe, expect, it } from "vitest";
 
-import { type InterviewRecord, readOverview, type StageRecords } from "@/applications/overview";
+import type { Analysis, GithubActivity, LinkedinReport } from "@/schemas/analyses";
+import type { AssessmentReport } from "@/schemas/assessments";
+import {
+	type InterviewRecord,
+	readOverview,
+	reportOf,
+	type StageRecords,
+} from "@/schemas/overview";
 
 /** Whose analyses these are. */
 const APPLICATION = newApplicationId();
@@ -198,6 +205,30 @@ describe("readOverview", () => {
 			records({ submission: { assignedAt: 500, submittedAt: 600 }, report }),
 		);
 		expect(overview.steps.assessment.facts).toEqual([]);
+	});
+
+	it("reads the overview's report from an evaluation, with its tree's secrets", () => {
+		const report = {
+			skipped: null,
+			rubric: ["Rate-limits per key"],
+			summary: submissionSummary([".env"]),
+			answers: { "rubric-1": { met: 1 } },
+			prompt: null,
+		};
+		const evaluation = { applicationId: APPLICATION, version: 1, report, createdAt: 1 };
+		expect(reportOf(evaluation)).toEqual({ ...report, secrets: [".env"] });
+	});
+
+	it("reads no report before the evaluation, or from one skipped", () => {
+		const report: AssessmentReport = {
+			skipped: "unreadable",
+			rubric: [],
+			summary: null,
+			answers: {},
+			prompt: null,
+		};
+		expect(reportOf(null)).toBeNull();
+		expect(reportOf({ applicationId: APPLICATION, version: 1, report, createdAt: 1 })).toBeNull();
 	});
 
 	it("flags each committed secret by its path, on the code", () => {

@@ -1752,6 +1752,26 @@
 				"done": "قرأ طلب <b>{name}</b>",
 				"do": "قراءة طلب إلى <b>{role}</b>"
 			},
+			"get-applicant-overview": {
+				"doing": "يقرأ ملخص طلب إلى <b>{role}</b>",
+				"done": "قرأ ملخص طلب إلى <b>{role}</b>",
+				"do": "قراءة ملخص طلب إلى <b>{role}</b>"
+			},
+			"get-applicant-analysis": {
+				"doing": "يقرأ تحليل المرشح لمتقدم إلى <b>{role}</b>",
+				"done": "قرأ تحليل المرشح لمتقدم إلى <b>{role}</b>",
+				"do": "قراءة تحليل المرشح لمتقدم إلى <b>{role}</b>"
+			},
+			"get-applicant-interview": {
+				"doing": "يقرأ {kind, select, technical {المقابلة التقنية} other {المقابلة المبدئية}} لمتقدم إلى <b>{role}</b>",
+				"done": "قرأ {kind, select, technical {المقابلة التقنية} other {المقابلة المبدئية}} لمتقدم إلى <b>{role}</b>",
+				"do": "قراءة {kind, select, technical {المقابلة التقنية} other {المقابلة المبدئية}} لمتقدم إلى <b>{role}</b>"
+			},
+			"get-applicant-assessment": {
+				"doing": "يقرأ الاختبار العملي لمتقدم إلى <b>{role}</b>",
+				"done": "قرأ الاختبار العملي لمتقدم إلى <b>{role}</b>",
+				"do": "قراءة الاختبار العملي لمتقدم إلى <b>{role}</b>"
+			},
 			"get-billing": {
 				"doing": "يراجع الرصيد",
 				"done": "راجع الرصيد",

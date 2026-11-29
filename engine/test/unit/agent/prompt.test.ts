@@ -27,6 +27,10 @@ describe("agentInstructions", () => {
 		);
 	});
 
+	it("reads an application from its overview before a stage in full", () => {
+		expect(agentInstructions(session("en"), NOW)).toContain("start with get-applicant-overview");
+	});
+
 	it("stays the same all day, so the model's cache of it holds", () => {
 		const recruiter = session("en");
 		const later = Date.UTC(2026, 9, 18, 23, 59);

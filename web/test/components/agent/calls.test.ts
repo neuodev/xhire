@@ -96,6 +96,12 @@ describe("valuesOf", () => {
 		expect(count([JOB, JOB, JOB])).toBe(3);
 		expect(count({ ok: true })).toBeNull();
 	});
+
+	it("names the interview get-applicant-interview read, and none for another call", () => {
+		const input = { jobId: JOB.id, applicationId: "a", kind: "technical" };
+		expect(valuesOf(call("get-applicant-interview", input, {})).kind).toBe("technical");
+		expect(valuesOf(call("get-applicant", { jobId: JOB.id }, {})).kind).toBeNull();
+	});
 });
 
 describe("fieldsOf", () => {

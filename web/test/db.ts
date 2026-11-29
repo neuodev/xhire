@@ -14,6 +14,7 @@ import {
 	type ApplicationId,
 	type JobId,
 	type LocationId,
+	newAssessmentId,
 	type OrgId,
 	OrgIdSchema,
 	type SkillId,
@@ -101,6 +102,32 @@ export async function newJob(): Promise<{ orgId: OrgId; jobId: JobId }> {
 	const orgId = newOrgId();
 	const job = await models.jobs.create(orgId, newUserId());
 	return { orgId, jobId: job.id };
+}
+
+/**
+ * A curated backend assessment, "API rate limiter", with one check, set on the organization's
+ * job, as a recruiter chooses it for their draft.
+ */
+export async function assessing({ orgId, jobId }: { orgId: OrgId; jobId: JobId }): Promise<void> {
+	const id = newAssessmentId();
+	await models.assessments.curated.add([
+		{
+			id,
+			slug: `rate-limiter-${id}`,
+			title: "API rate limiter",
+			focus: "Per-client limits on a REST API",
+			instructions: "## Context\n\nLimit each client to 10 requests a second.",
+			durationMinutes: 240,
+			category: "backend",
+			difficulty: "hard",
+			tags: ["rest-api", "concurrency"],
+			levels: [],
+			rubric: ["Returns 429 once a client goes over its limit."],
+			quality: 4,
+			url: "https://github.com/acme/rate-limiter",
+		},
+	]);
+	await models.jobs.update(orgId, jobId, { assessmentId: id });
 }
 
 /**

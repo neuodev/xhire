@@ -101,12 +101,13 @@ function Sentence({ call, form }: { call: Call; form: Form }) {
 	const t = useTranslations("agent.tools");
 	const format = useFormatter();
 	const role = useJobTitle(jobIdOf(call));
-	const { count, place, name } = valuesOf(call);
+	const { count, place, name, kind } = valuesOf(call);
 	const values: Record<string, string | number> = { role };
 	if (count !== null) values.count = count;
 	if (count !== null) values.shown = format.number(count, { numberingSystem: "latn" });
 	if (place !== null) values.place = place;
 	if (name !== null) values.name = name;
+	if (kind !== null) values.kind = kind;
 	return (
 		<span dir="auto" className="min-w-0 truncate text-body">
 			{t.rich(`${toolOf(call)}.${form}`, {

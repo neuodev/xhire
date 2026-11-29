@@ -22,6 +22,7 @@ import {
 	type FinishedStatus,
 	type HeardPoint,
 	HeardPointSchema,
+	type HeldInterview,
 	type Interview,
 	type InterviewCode,
 	InterviewCodeSchema,
@@ -349,6 +350,37 @@ export class Interviews {
 			.executeTakeFirst();
 		if (row === undefined) return null;
 		return InterviewSchema.parse(row);
+	}
+
+	/**
+	 * What the application's interview of this kind left, as the recruiter's page and tools read it:
+	 * the interview, its sections, notes, sessions, time talked, solutions and what evaluating it
+	 * found; null before the candidate is invited to one. The caller has checked the application
+	 * belongs to the organization (Applications.viewForOrg): this reads by its id alone.
+	 */
+	async readHeld({
+		applicationId,
+		kind,
+	}: {
+		/** The application. */
+		applicationId: ApplicationId;
+		/** Screening or technical. */
+		kind: InterviewKind;
+	}): Promise<HeldInterview | null> {
+		const interview = await this.readByKind({ applicationId, kind });
+		if (interview === null) return null;
+
+		/** Everything else it left, read at once by its id. */
+		const [sections, notes, sessions, talkedMs, solutions, evaluation] = await Promise.all([
+			this.readSections(interview.id),
+			this.readNotes(interview.id),
+			this.readSessions(interview.id),
+			this.readTalkedMs(interview.id),
+			this.readSolutions(interview.id),
+			this.readEvaluation(interview.id),
+		]);
+		const report = evaluation === null ? null : evaluation.report;
+		return { interview, sections, notes, sessions, talkedMs, solutions, report };
 	}
 
 	/** The interview; null when there is none with this id. */

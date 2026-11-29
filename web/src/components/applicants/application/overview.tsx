@@ -16,11 +16,18 @@
  */
 
 import { clock, STAGES, type Stage } from "@xhire/common";
-import type { StageStates } from "@xhire/db/schemas";
+import type {
+	Fact,
+	Flag,
+	Found,
+	Overview,
+	StageStates,
+	StageSummaries,
+	Step,
+} from "@xhire/db/schemas";
 import { useFormatter, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
-import type { Fact, Flag, Found, Overview, Step } from "@/applications/overview";
 import {
 	ANALYSIS_VIEWS,
 	type AnalysisView,
@@ -36,17 +43,6 @@ import { useAmount } from "@/components/applications/salary";
 import { RowDate, rowVariants } from "@/components/common/list";
 import { StatusIcon, statusOf } from "@/components/common/status";
 import { StepsSkeleton, TimelineStep } from "@/components/common/timeline";
-
-/**
- * Each stage's summary, as its tab shows it: Candidate analysis's one per source; null until it is
- * written.
- */
-export type StageSummaries = {
-	analysis: Record<AnalysisView, string | null>;
-	screening: string | null;
-	assessment: string | null;
-	technical: string | null;
-};
 
 /** The timeline of the application's stages, each with its summary, then its flags. */
 export function ApplicationOverview({

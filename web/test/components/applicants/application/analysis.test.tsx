@@ -1,9 +1,14 @@
 import { renderInEnglish } from "@test/intl";
 import { newApplicationId } from "@xhire/common";
-import type { CvReport, GithubReport, LinkedinReport } from "@xhire/db/schemas";
+import {
+	type CvReport,
+	type Findings,
+	type GithubReport,
+	type LinkedinReport,
+	readFindings,
+} from "@xhire/db/schemas";
 import { describe, expect, it, vi } from "vitest";
 
-import { type Findings, readFindings } from "@/applications/analysis";
 import type { AnalysisView } from "@/components/applicants/application/address";
 import {
 	ApplicationAnalysis,

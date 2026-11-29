@@ -539,6 +539,27 @@ export const InterviewSectionSchema = z.strictObject({
 /** See InterviewSectionSchema. */
 export type InterviewSection = z.infer<typeof InterviewSectionSchema>;
 
+/**
+ * What an interview left of an application, as the recruiter's page and tools read it
+ * (Interviews.readHeld).
+ */
+export type HeldInterview = {
+	/** The interview itself. */
+	interview: Interview;
+	/** Its sections in order, each with its questions in order. */
+	sections: readonly InterviewSection[];
+	/** The interviewer's notes, the first first. */
+	notes: readonly InterviewNote[];
+	/** Each call it was held over, the first first. */
+	sessions: readonly InterviewSession[];
+	/** The time talked from its first question on, in ms. */
+	talkedMs: number;
+	/** The solutions the interviewer saved, simplest first; none in a screening interview. */
+	solutions: readonly InterviewSolution[];
+	/** What evaluating it found; null until that is written. */
+	report: InterviewReport | null;
+};
+
 /** A question as the plan gives it: pending, until the call reaches it. */
 export type NewInterviewQuestion = Pick<
 	InterviewQuestion,
