@@ -2130,7 +2130,7 @@
 	"auth": {
 		"showPassword": "إظهار كلمة المرور",
 		"hidePassword": "إخفاء كلمة المرور",
-		"limited": "محاولات كثيرة. حاول مرة أخرى بعد دقيقة.",
+		"limited": "محاولات كثيرة. جرّب مرة ثانية بعد دقيقة.",
 		"email": "الإيميل",
 		"emailSample": "galal@xhire.net",
 		"password": "كلمة المرور",

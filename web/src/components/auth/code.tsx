@@ -65,7 +65,8 @@ export function CodeForm({
 	/**
 	 * Checks a whole code; one short of six only marks the boxes. A wrong, expired or locked one
 	 * (the day's wrong guesses taken) clears them, red, with its toast, for the next code, which its
-	 * sixth digit checks again; an expired one can be replaced at once.
+	 * sixth digit checks again; an expired one can be replaced at once. Too many guesses this minute
+	 * keeps the code as typed, with its toast, to confirm again once the minute is up.
 	 */
 	function check(value: string) {
 		if (!CodeSchema.safeParse(value).success) return setInvalid(true);
@@ -74,6 +75,7 @@ export function CodeForm({
 			if (checked.errored()) return void toast.error(t("code.failed"));
 			const result = checked.unwrap();
 			if (result.status === "accepted") return router.replace(result.next);
+			if (result.status === "limited") return void toast.error(t("limited"));
 
 			toast.error(t(`code.${result.status}`));
 			restart({ invalid: true });

@@ -7,6 +7,7 @@ import { renderEmail } from "@xhire/email";
 import { cookies } from "next/headers";
 import { getLocale } from "next-intl/server";
 
+import { withinLimits } from "@/auth/limit";
 import { serverCookie } from "@/auth/session";
 import { toLocale } from "@/i18n/config";
 import { sendEmail } from "@/server/email";
@@ -15,7 +16,7 @@ import { sendEmail } from "@/server/email";
  * The one-time codes we email (models/codes.ts): to verify an email, confirm a new browser, or
  * reset a password. The pending code's id rides in a cookie, so a code works only in the browser
  * that asked for it. For server actions, which check who is asking, and their limits
- * (auth/limit.ts), first.
+ * (auth/limit.ts), before sending a code; checking one keeps its own limits (checkCode).
  */
 
 /** The cookie holding the pending code's id. */
@@ -52,11 +53,16 @@ export async function sendCode({
 	return "sent";
 }
 
+/** What checking a code came to (CodeCheck), or limited: too many guesses this minute (auth/limit.ts). */
+export type CodeConfirm = CodeCheck | { status: "limited" };
+
 /**
- * Checks a code typed in this browser against its pending one for `purpose`; an accepted one
- * clears the cookie.
+ * Checks a code typed in this browser against its pending one for `purpose`, within the limits
+ * for the code's id and the IP (auth/limit.ts), which every confirm action goes through; an
+ * accepted one clears the cookie.
  *   right → { status: "accepted", userId };  wrong → { status: "wrong" }
  *   none pending here, used, or past its time or guesses → { status: "expired" }
+ *   the code's 6th guess this minute, or the IP's 11th request → { status: "limited" }
  */
 export async function checkCode({
 	purpose,
@@ -64,10 +70,12 @@ export async function checkCode({
 }: {
 	purpose: EmailCodePurpose;
 	code: string;
-}): Promise<CodeCheck> {
+}): Promise<CodeConfirm> {
 	const jar = await cookies();
 	const id = EmailCodeIdSchema.safeParse(jar.get(CODE_COOKIE)?.value);
 	if (!id.success) return { status: "expired" };
+	const allowed = await withinLimits(id.data);
+	if (!allowed) return { status: "limited" };
 
 	const checked = await models.emailCodes.check({ id: id.data, purpose, code });
 	if (checked.status === "accepted") jar.delete(CODE_COOKIE);
