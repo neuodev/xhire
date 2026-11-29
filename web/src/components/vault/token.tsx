@@ -64,6 +64,7 @@ export function CreateToken({
 		if (!next && startOpen) window.history.replaceState(null, "", route("adminVaultTokens"));
 	}
 
+	/** Opens the dialog afresh: one more opening, so its steps start empty. */
 	function start() {
 		setOpened((count) => count + 1);
 		change(true);
@@ -123,6 +124,10 @@ function TokenForm({
 	/** The name's field, which the dialog focuses as it opens. */
 	const field = useRef<HTMLDivElement>(null);
 
+	/**
+	 * The name and environments, checked as they are sent: made, the token is shown and the page
+	 * reads its list again; a failure says so under the name.
+	 */
 	const form = useForm({
 		schema: VaultTokenFormSchema,
 		defaults: newVaultToken(env),
@@ -213,13 +218,14 @@ function toggledEnv({ chosen, env }: { chosen: readonly VaultEnv[]; env: VaultEn
 
 /**
  * The token made, shown this once: that it won't be shown again, the token to copy, and the way
- * out. It lives only in this dialog's state.
+ * out. It lives only in this dialog's state. Exported for its story, as only a token the server
+ * made opens it in the app.
  *   (Vault) › (Tokens) › Your new token
  *   Copy it now. It won't be shown again.
  *   [xv_3fA9kQ2z…                       ⧉]
  *                                              (Done)
  */
-function TokenMade({
+export function TokenMade({
 	open,
 	onOpenChange,
 	secret,

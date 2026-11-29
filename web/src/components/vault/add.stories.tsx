@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { asUserId } from "@xhire/common";
 import type { VaultWorkspace } from "@xhire/db/schemas";
+import { userEvent } from "storybook/test";
 
 import { AddEntry } from "@/components/vault/add";
 
@@ -41,6 +42,16 @@ const WORKSPACES: VaultWorkspace[] = [
 /** The Add button, in Production; press it to open the dialog. */
 export const Production: Story = {
 	render: () => <AddEntry env="production" workspaces={WORKSPACES} />,
+};
+
+/** The dialog open, empty, as Add opens it in Production. */
+export const Open: Story = {
+	render: () => <AddEntry env="production" workspaces={WORKSPACES} />,
+	play: async ({ canvasElement }) => {
+		const add = canvasElement.querySelector<HTMLElement>('[data-track="add-vault-entry"]');
+		if (add === null) throw new Error("Add is not drawn");
+		await userEvent.click(add);
+	},
 };
 
 /** No workspace declared yet: the setting can only be for every workspace. */
