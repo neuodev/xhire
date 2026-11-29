@@ -42,8 +42,9 @@ export async function signUp(form: unknown): Promise<SignUpResult> {
 }
 
 /**
- * Checks the code typed in this browser; the right one verifies the email, signs the user in, and
- * gives their onboarding, which then goes on to the page they came from, when it is their side's:
+ * Checks the code typed in this browser; the right one verifies the email, in the same batch that
+ * uses it up (models/codes.ts), signs the user in, and gives their onboarding, which then goes on
+ * to the page they came from, when it is their side's:
  *   candidate, from /c/jobs/so6qEt0 → /c/onboarding?redirectUrl=%2Fc%2Fjobs%2Fso6qEt0
  *   recruiter, from nowhere         → /r/onboarding?redirectUrl=%2Fr%2Fjobs
  */
@@ -52,8 +53,12 @@ export async function confirmEmail(input: unknown): Promise<ConfirmResult> {
 	const checked = await checkCode({ purpose: "verify-email", code: values.code });
 	if (checked.status !== "accepted") return { status: checked.status };
 
-	const type = SignUpTypeSchema.parse(await models.users.verifyEmail(checked.userId));
-	await startSession({ userId: checked.userId, orgId: null });
+	/** The user, gone only when deleted between the check and now, as deleting them deletes the code. */
+	const user = await models.users.byId(checked.userId);
+	if (user === null) return { status: "expired" };
+
+	const type = SignUpTypeSchema.parse(user.type);
+	await startSession({ userId: user.id, orgId: null });
 	const back = findReturn({ type, back: readBack(values.back) });
 	const onboarding = type === "candidate" ? "cOnboarding" : "rOnboarding";
 	return { status: "accepted", next: routeBack(onboarding, back) };

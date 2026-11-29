@@ -36,6 +36,18 @@ async function newUser({
 	return id;
 }
 
+/** Verifies the user's email as signing up does: the code emailed to it, entered. */
+async function verify(userId: UserId): Promise<void> {
+	const started = await codes.start({ userId, purpose: "verify-email" });
+	if (started === null) throw new Error("The code did not start");
+	const checked = await codes.check({
+		id: started.id,
+		purpose: "verify-email",
+		code: started.code,
+	});
+	if (checked.status !== "accepted") throw new Error(`The code came to ${checked.status}`);
+}
+
 /** The user's password hash, type and verification, as stored. */
 async function readSignUp(id: UserId) {
 	return db
@@ -74,7 +86,7 @@ describe("Users.register", () => {
 			type: "candidate",
 		});
 
-		expect(await users.verifyEmail(again.id)).toBe("candidate");
+		await verify(again.id);
 		expect(await readSignUp(again.id)).toMatchObject({ emailVerifiedAt: expect.any(Number) });
 		expect(await users.register({ email, password: "pbkdf2$1$e$f", type: "recruiter" })).toBeNull();
 		expect(await readSignUp(again.id)).toMatchObject({ password: "pbkdf2$1$c$d" });
@@ -151,7 +163,7 @@ describe("Users.authenticate", () => {
 			type: "recruiter",
 			verified: false,
 		});
-		await users.verifyEmail(user.id);
+		await verify(user.id);
 		expect(await users.authenticate(signIn)).toEqual({
 			...user,
 			type: "recruiter",
@@ -186,7 +198,7 @@ describe("Users.findVerified", () => {
 		if (user === null) throw new Error("The sign-up was refused");
 
 		expect(await users.findVerified(" Hany.Reset@Xhire.net")).toBeNull();
-		await users.verifyEmail(user.id);
+		await verify(user.id);
 		expect(await users.findVerified(" Hany.Reset@Xhire.net")).toEqual({
 			...user,
 			type: "recruiter",
@@ -261,7 +273,7 @@ describe("Users.registerWithProvider", () => {
 		const email = "hassan.google@xhire.net";
 		const user = await users.register({ email, password: "pbkdf2$1$a$b", type: "recruiter" });
 		if (user === null) throw new Error("The sign-up was refused");
-		await users.verifyEmail(user.id);
+		await verify(user.id);
 
 		expect(await signUp(email, "1047-hassan")).toBeNull();
 		expect(await readSignUp(user.id)).toMatchObject({ password: "pbkdf2$1$a$b" });
@@ -281,12 +293,6 @@ describe("Users.setPassword", () => {
 		const signIn = (password: string) => users.authenticate({ email: user.email, password });
 		expect(await signIn("correct horse")).toBeNull();
 		expect(await signIn("battery staple")).toMatchObject({ id: user.id });
-	});
-});
-
-describe("Users.verifyEmail", () => {
-	it("throws for an unknown user", async () => {
-		await expect(users.verifyEmail(newUserId())).rejects.toThrow();
 	});
 });
 

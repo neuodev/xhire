@@ -83,7 +83,8 @@ export class EmailCodes {
 	 * five in one statement, which takes it only while the code is live and under five, so guesses
 	 * sent at once cannot all slip in under the limit: ten at once → five counted, five refused. The
 	 * guess is then compared in constant time, and a right one is used up as it is accepted, so it
-	 * works once even when two right guesses race. The fifth wrong guess expires the code.
+	 * works once even when two right guesses race; a right verify-email code verifies its user's
+	 * email as it is used up (acceptCode). The fifth wrong guess expires the code.
 	 *   1st to 4th wrong → { status: "wrong" };  5th wrong → { status: "expired" }
 	 *   right, under five → { status: "accepted", userId };  any guess after → { status: "expired" }
 	 */
@@ -100,7 +101,7 @@ export class EmailCodes {
 		if (counted === null) return { status: "expired" };
 
 		const right = isSameHash(counted.hash, await hashToken(code));
-		if (right) return acceptCode({ id, hash: counted.hash });
+		if (right) return acceptCode({ id, purpose, hash: counted.hash });
 		if (counted.attempts >= MAX_ATTEMPTS) return { status: "expired" };
 		return { status: "wrong" };
 	}
@@ -146,20 +147,51 @@ async function countGuess({
 	return CountedSchema.parse(row);
 }
 
+/** A used code's row, as the batch that deletes it returns it. */
+const UsedSchema = z.strictObject({ userId: UserIdSchema });
+
 /**
  * Accepts the code a right guess named for its user, using it up: it is deleted while it is still
  * the code the guess was compared against (its `hash`); expired when another right guess used it
- * first.
+ * first, or signing up again spent it (models/users.ts). A verify-email code verifies its user's
+ * email in the same batch, on the same condition, so nothing can change the account between the
+ * code being used and the email verified: a sign-up again either spends the code first, and
+ * neither happens, or comes after, and finds the email verified, so taken.
  */
-async function acceptCode({ id, hash }: { id: EmailCodeId; hash: string }): Promise<CodeCheck> {
-	const used = await db
+async function acceptCode({
+	id,
+	purpose,
+	hash,
+}: {
+	id: EmailCodeId;
+	purpose: EmailCodePurpose;
+	hash: string;
+}): Promise<CodeCheck> {
+	/** The code's user, while it is still the code compared: none once used or spent. */
+	const holder = db
+		.selectFrom("emailCodes")
+		.select("userId")
+		.where("id", "=", id)
+		.where("hash", "=", hash);
+
+	/** For a verify-email code, its user's email marked verified, unless it already was. */
+	const verify = db
+		.updateTable("users")
+		.set({ emailVerifiedAt: Date.now() })
+		.where("id", "in", holder)
+		.where("emailVerifiedAt", "is", null);
+
+	/** The code deleted, with the user it was for. */
+	const use = db
 		.deleteFrom("emailCodes")
 		.where("id", "=", id)
 		.where("hash", "=", hash)
-		.returning("userId")
-		.executeTakeFirst();
+		.returning("userId");
+
+	const results = await batch(purpose === "verify-email" ? [verify, use] : [use]);
+	const used = results.at(-1)?.rows.at(0);
 	if (used === undefined) return { status: "expired" };
-	return { status: "accepted", userId: UserIdSchema.parse(used.userId) };
+	return { status: "accepted", userId: UsedSchema.parse(used).userId };
 }
 
 /**

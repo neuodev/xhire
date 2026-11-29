@@ -130,6 +130,25 @@ describe("EmailCodes.check", () => {
 		});
 	});
 
+	it("verifies the email as a verify-email code is used, and not for another purpose", async () => {
+		const { userId, id, code } = await startCode();
+		const login = await codes.start({ userId, purpose: "login" });
+		if (login === null) throw new Error("The code did not start");
+		const readVerified = async () =>
+			(
+				await db
+					.selectFrom("users")
+					.select("emailVerifiedAt")
+					.where("id", "=", userId)
+					.executeTakeFirstOrThrow()
+			).emailVerifiedAt;
+
+		await codes.check({ id: login.id, purpose: "login", code: login.code });
+		expect(await readVerified()).toBeNull();
+		await codes.check({ id, purpose: "verify-email", code });
+		expect(await readVerified()).toEqual(expect.any(Number));
+	});
+
 	it("accepts only one of two right guesses sent at once", async () => {
 		const { userId, id, code } = await startCode();
 
