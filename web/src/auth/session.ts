@@ -14,16 +14,43 @@ import { describeDevice } from "@/auth/device";
 export const PATH_HEADER = "x-path";
 
 /**
+ * What a signing-in cookie's name starts with outside `next dev`: a browser takes a __Host- cookie
+ * only when it is Secure, for the whole site (Path=/) and for this host alone (no Domain), so no
+ * other host under xhire.net (p.xhire.net, the preview) can plant one that xhire.net then reads.
+ */
+const HOST_PREFIX = "__Host-";
+
+/**
+ * A signing-in cookie's name as the browser keeps it: __Host- prefixed (HOST_PREFIX), but under
+ * `next dev`, which serves http, where a browser refuses the Secure that __Host- needs, so there
+ * the cookie is plain and not Secure (serverOptions decides both on isDev alike):
+ *   "session" → "__Host-session";  under `next dev` → "session"
+ */
+function hostCookie(name: string): string {
+	if (isDev()) return name;
+	return `${HOST_PREFIX}${name}`;
+}
+
+/**
  * The session cookie: its value is the session's token (models/sessions.ts). The proxy reads it
  * too, on preview (auth/preview.ts).
  */
-export const SESSION_COOKIE = "session";
+export const SESSION_COOKIE = hostCookie("session");
 
 /**
  * The device cookie: its value is the browser's token (models/devices.ts), which signing out
  * keeps, so a browser confirmed once needs no code again.
  */
-const DEVICE_COOKIE = "device";
+const DEVICE_COOKIE = hostCookie("device");
+
+/** The cookie holding the pending emailed code's id (auth/codes.ts). */
+export const CODE_COOKIE = hostCookie("email-code");
+
+/** The cookie that keeps what the trip to Google needs back (auth/google.ts). */
+export const GOOGLE_COOKIE = hostCookie("google");
+
+/** The cookie that holds the token of who Google signed in, while they pick the type (auth/google.ts). */
+export const SIGNUP_COOKIE = hostCookie("google-signup");
 
 /**
  * How long the browser keeps either cookie, in seconds: the most browsers allow, 400 days, from
@@ -32,11 +59,25 @@ const DEVICE_COOKIE = "device";
 const COOKIE_MAX_AGE_S = msOf("400d") / 1000;
 
 /**
- * Options for a cookie only the server reads, kept `maxAge` seconds: hidden from scripts, and sent
- * over HTTPS only, but under `next dev`.
+ * What every cookie only the server reads is set with: hidden from scripts, for the whole site, and
+ * sent over HTTPS only, but under `next dev`, as its name is prefixed only then (hostCookie).
  */
+function serverOptions() {
+	return { httpOnly: true, secure: !isDev(), sameSite: "lax", path: "/" } as const;
+}
+
+/** Options for a cookie only the server reads, kept `maxAge` seconds (serverOptions). */
 export function serverCookie(maxAge: number) {
-	return { httpOnly: true, secure: !isDev(), sameSite: "lax", path: "/", maxAge } as const;
+	return { ...serverOptions(), maxAge } as const;
+}
+
+/**
+ * The cookie to clear, for `cookies().delete()`, with the options it was set with: a browser
+ * ignores clearing a __Host- cookie without Secure and Path=/, which Next's delete(name) leaves out.
+ *   jar.delete(clearedCookie(SESSION_COOKIE)) → Set-Cookie: __Host-session=; Path=/; Secure; …
+ */
+export function clearedCookie(name: string) {
+	return { name, ...serverOptions() };
 }
 
 /**
@@ -98,7 +139,7 @@ export async function endSession(): Promise<void> {
 	const token = jar.get(SESSION_COOKIE)?.value;
 	if (token === undefined) return;
 	await models.sessions.end(token);
-	jar.delete(SESSION_COOKIE);
+	jar.delete(clearedCookie(SESSION_COOKIE));
 }
 
 /**

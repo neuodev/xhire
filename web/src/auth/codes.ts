@@ -14,19 +14,17 @@ import { cookies } from "next/headers";
 import { getLocale } from "next-intl/server";
 
 import { withinLimits } from "@/auth/limit";
-import { serverCookie } from "@/auth/session";
+import { CODE_COOKIE, clearedCookie, serverCookie } from "@/auth/session";
 import { toLocale } from "@/i18n/config";
 import { sendEmail } from "@/server/email";
 
 /**
  * The one-time codes we email (models/codes.ts): to verify an email, confirm a new browser, or
  * reset a password. The pending code's id rides in a cookie, so a code works only in the browser
- * that asked for it. For server actions, which check who is asking, and their limits
- * (auth/limit.ts), before sending a code; checking one keeps its own limits (checkCode).
+ * that asked for it (CODE_COOKIE, auth/session.ts). For server actions, which check who is asking,
+ * and their limits (auth/limit.ts), before sending a code; checking one keeps its own limits
+ * (checkCode).
  */
-
-/** The cookie holding the pending code's id. */
-const CODE_COOKIE = "email-code";
 
 /**
  * What sending came to (CodeStart): sent; waiting, as the last code is under a minute old, which
@@ -100,6 +98,6 @@ export async function checkCode({
 	if (!allowed) return { status: "limited" };
 
 	const checked = await models.emailCodes.check({ id: id.data, purpose, code });
-	if (checked.status === "accepted") jar.delete(CODE_COOKIE);
+	if (checked.status === "accepted") jar.delete(clearedCookie(CODE_COOKIE));
 	return checked;
 }

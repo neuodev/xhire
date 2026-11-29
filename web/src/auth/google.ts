@@ -11,7 +11,14 @@ import { z } from "zod";
 
 import { findLanding, findReturn, readBack, routeBack } from "@/auth/back";
 import { withinLimits } from "@/auth/limit";
-import { readFirstCompany, serverCookie, startSession } from "@/auth/session";
+import {
+	clearedCookie,
+	GOOGLE_COOKIE,
+	readFirstCompany,
+	SIGNUP_COOKIE,
+	serverCookie,
+	startSession,
+} from "@/auth/session";
 import type { GoogleNotice, GoogleSignupResult } from "@/components/auth/schema";
 import { config } from "@/config";
 import { bucket } from "@/server/bucket";
@@ -22,12 +29,6 @@ import { photoExtension } from "@/users/photo";
  * Signing in and up with Google (app/auth/google): off to Google, then back to sign the browser
  * in. Anything but signing in comes back to sign-in or sign-up as ?google=<GoogleNotice>.
  */
-
-/** The cookie that keeps what the trip to Google needs back, for as long as a code lasts. */
-const GOOGLE_COOKIE = "google";
-
-/** The cookie that holds the token of who Google signed in, while they pick the type (askType). */
-const SIGNUP_COOKIE = "google-signup";
 
 /**
  * What the browser left for Google with: the state Google sends back, the PKCE verifier, the
@@ -117,7 +118,7 @@ async function findNext({ query, trip }: { query: URLSearchParams; trip: Trip })
 async function takeTrip(): Promise<Trip | null> {
 	const jar = await cookies();
 	const value = jar.get(GOOGLE_COOKIE)?.value;
-	jar.delete(GOOGLE_COOKIE);
+	jar.delete(clearedCookie(GOOGLE_COOKIE));
 	if (value === undefined) return null;
 	const trip = safe(() => TripSchema.parse(JSON.parse(value)));
 	if (trip.errored()) return null;
@@ -194,7 +195,7 @@ export async function createGoogleAccount(type: SignUpType): Promise<GoogleSignu
 
 	const next = await createAccount({ signup, type });
 	await models.oauthSignups.end(token);
-	jar.delete(SIGNUP_COOKIE);
+	jar.delete(clearedCookie(SIGNUP_COOKIE));
 	if (next === null) return EXPIRED;
 	return { status: "created", next };
 }
