@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { InvitationIdSchema, OrgIdSchema, UserIdSchema } from "@xhire/common";
 import type { Membership, ReceivedInvitation } from "@xhire/db/schemas";
+import { userEvent, waitFor } from "storybook/test";
 
 import { OrganizationSwitcher } from "@/components/organizations/switcher";
 
@@ -117,4 +118,58 @@ export const OpenOnWaitlist: Story = {
 /** Open, an invitation from a deleted account waiting: its company alone, no sender under it. */
 export const OpenInvitedByUnknown: Story = {
 	args: { invitations: [{ ...INVITATION, invitedBy: null, inviter: null }], defaultOpen: true },
+};
+
+/** An action that fails, as one does when the network is down. */
+async function fail(): Promise<never> {
+	throw new Error("The network is down");
+}
+
+/** An action that never answers, as one still on its way. */
+function wait(): Promise<never> {
+	return new Promise(() => {});
+}
+
+/** Finds what is tracked as `track` once it is drawn in the menu's portal, by its text if given. */
+async function find(track: string, text = ""): Promise<HTMLElement> {
+	return waitFor(() => {
+		const found = [...document.querySelectorAll<HTMLElement>(`[data-track="${track}"]`)].find(
+			(element) => element.textContent?.includes(text),
+		);
+		if (found === undefined) throw new Error(`Nothing tracked as ${track} is drawn`);
+		return found;
+	});
+}
+
+/** Picks Xsocial in the open menu. */
+async function pickXsocial(): Promise<void> {
+	await userEvent.click(await find("pick-company", XSOCIAL.orgName));
+}
+
+/** Switching to Xsocial, on its way: its name shows at once, the menu closed. */
+export const Switching: Story = {
+	args: { companies: [XHIRE, XSOCIAL], defaultOpen: true, switchOrganization: wait },
+	play: pickXsocial,
+};
+
+/** Switching to Xsocial failed: Xhire's name comes back, and a toast says so with Try again. */
+export const SwitchFailed: Story = {
+	args: { companies: [XHIRE, XSOCIAL], defaultOpen: true, switchOrganization: fail },
+	play: pickXsocial,
+};
+
+/** Declining the invitation failed: its row comes back, and a toast says so with Try again. */
+export const DeclineFailed: Story = {
+	args: { invitations: [INVITATION], defaultOpen: true, declineInvitation: fail },
+	play: async () => {
+		await userEvent.click(await find("decline-invitation"));
+	},
+};
+
+/** Joining Xsocial failed: a toast naming it says so with Try again. */
+export const AcceptFailed: Story = {
+	args: { invitations: [INVITATION], defaultOpen: true, acceptInvitation: fail },
+	play: async () => {
+		await userEvent.click(await find("accept-invitation"));
+	},
 };

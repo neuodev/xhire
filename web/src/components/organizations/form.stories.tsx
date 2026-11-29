@@ -1,7 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { route } from "@xhire/common";
 import { useTranslations } from "next-intl";
+import { userEvent, waitFor } from "storybook/test";
 
-import { OrganizationCard, type OrganizationFormState } from "@/components/organizations/form";
+import {
+	OrganizationCard,
+	OrganizationForm,
+	type OrganizationFormState,
+} from "@/components/organizations/form";
 
 /** A company's form, filled in. */
 const FILLED: OrganizationFormState["state"] = {
@@ -104,3 +110,47 @@ export const LongName: Story = {
 
 /** New company, from the switcher: its own title and button. */
 export const NewCompany: Story = { args: { page: "new-company" } };
+
+/** Setting the company up, failing as one does when the network is down. */
+async function failToCreate(): Promise<void> {
+	throw new Error("The network is down");
+}
+
+/** The form that sends itself, at onboarding, its setting up failing. */
+function FailingForm() {
+	const t = useTranslations("onboarding.company");
+	return (
+		<OrganizationForm
+			title={t("title")}
+			description={t("description")}
+			submit={t("submit")}
+			next={route("rJobs")}
+			createOrganization={failToCreate}
+		/>
+	);
+}
+
+/** Finds an element once it is drawn, in the story or in a menu's portal. */
+async function find(selector: string): Promise<HTMLElement> {
+	return waitFor(() => {
+		const found = document.querySelector<HTMLElement>(selector);
+		if (found === null) throw new Error(`Nothing matches ${selector}`);
+		return found;
+	});
+}
+
+/**
+ * Filled in and sent, the server failing: the button spins, then a toast says so with Try again,
+ * which sends the form again, its values kept.
+ */
+export const SaveFailed: StoryObj<typeof FailingForm> = {
+	render: () => <FailingForm />,
+	parameters: { nextjs: { appDirectory: true } },
+	play: async () => {
+		await userEvent.type(await find("#name"), FILLED.name);
+		await userEvent.type(await find("#website"), "https://xhire.net");
+		await userEvent.click(await find("#size"));
+		await userEvent.click(await find('[role="option"]'));
+		await userEvent.click(await find('[data-track="create-company"]'));
+	},
+};
