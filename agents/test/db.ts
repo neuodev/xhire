@@ -86,7 +86,7 @@ export function seededApplication(file: string): Seeded {
 		.run(seeded.cvId, seeded.userId, `cvs/${seeded.cvId}.pdf`, "cv.pdf", CV_BYTES, now);
 	sqlite
 		.prepare(
-			"INSERT INTO applications (id, job_id, user_id, cv_id, salary_min, salary_max, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+			"INSERT INTO applications (id, job_id, user_id, cv_id, salary_min, salary_max, stage, state, since, created_at) VALUES (?, ?, ?, ?, ?, ?, 'analysis', 'reading', ?, ?)",
 		)
 		.run(
 			seeded.applicationId,
@@ -95,6 +95,7 @@ export function seededApplication(file: string): Seeded {
 			seeded.cvId,
 			SALARY.min,
 			SALARY.max,
+			now,
 			now,
 		);
 	sqlite.close();
