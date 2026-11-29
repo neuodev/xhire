@@ -1,5 +1,9 @@
 import { choice, each, questions, render, when } from "@xhire/common";
-import type { InterviewQuestion, InterviewSection } from "@xhire/db/schemas";
+import {
+	type InterviewQuestion,
+	type InterviewSection,
+	SCREENING_QUESTIONS,
+} from "@xhire/db/schemas";
 
 import {
 	AI_JUDGEMENT,
@@ -42,7 +46,7 @@ function hasDone(name: string) {
 
 /** How real the experience they described is. */
 const experience = choice({
-	id: "experience",
+	id: SCREENING_QUESTIONS.experience,
 	instructions:
 		"In the transcript (@transcript), where the candidate walks through their past roles, how real is the experience they describe, for the job (@job)?",
 	options: EXPERIENCE,
@@ -50,7 +54,7 @@ const experience = choice({
 
 /** How much of it was their own. */
 const ownership = choice({
-	id: "ownership",
+	id: SCREENING_QUESTIONS.ownership,
 	instructions:
 		"In the transcript (@transcript), where the candidate walks through their past roles, how much do they say of what they did themselves?",
 	options: OWNERSHIP,
@@ -58,7 +62,7 @@ const ownership = choice({
 
 /** How deep their technical answers go. */
 const technicalDepth = choice({
-	id: "technical-depth",
+	id: SCREENING_QUESTIONS.technicalDepth,
 	instructions:
 		"In the transcript (@transcript), where the interviewer asks about the tools and technologies they used (@plan), how deep do the candidate's answers go?",
 	options: TECHNICAL_DEPTH,
@@ -66,7 +70,7 @@ const technicalDepth = choice({
 
 /** How they judge AI's work. */
 const aiJudgement = choice({
-	id: "ai-judgement",
+	id: SCREENING_QUESTIONS.aiJudgement,
 	instructions:
 		"In the transcript (@transcript), where the interviewer asks about AI in their everyday work (@plan), how does the candidate judge what it gives them?",
 	options: AI_JUDGEMENT,
@@ -74,7 +78,7 @@ const aiJudgement = choice({
 
 /** How they work with people. */
 const collaboration = choice({
-	id: "collaboration",
+	id: SCREENING_QUESTIONS.collaboration,
 	instructions:
 		"In the transcript (@transcript), where the interviewer asks about feedback and how they like to work (@plan), how specific is what the candidate says about working with people?",
 	options: COLLABORATION,
@@ -82,7 +86,7 @@ const collaboration = choice({
 
 /** How they worked through what they told of. */
 const problemSolving = choice({
-	id: "problem-solving",
+	id: SCREENING_QUESTIONS.problemSolving,
 	instructions:
 		"In the transcript (@transcript), where the interviewer asks about past situations (@plan), how did the candidate work through the ones they told of?",
 	options: PROBLEM_SOLVING,
@@ -90,7 +94,7 @@ const problemSolving = choice({
 
 /** Whether what they said backs up what their CV claims. */
 const standsBehindCv = choice({
-	id: "stands-behind-cv",
+	id: SCREENING_QUESTIONS.standsBehindCv,
 	instructions:
 		"Does the candidate stand behind their CV (@cv)? Compare what they said in the transcript (@transcript) with what the CV claims, using what the analysis found (@analysis) to see where to look. Judge only claims the call touched.",
 	options: STANDS_BEHIND_CV,

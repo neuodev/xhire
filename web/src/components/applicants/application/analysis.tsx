@@ -8,17 +8,20 @@
  *   Relevance to the job   Same role
  */
 
-import type { GithubReport, LinkedinReport, SENIORITIES } from "@xhire/db/schemas";
+import {
+	CV_QUESTIONS,
+	type GithubReport,
+	LINKEDIN_QUESTIONS,
+	type LinkedinReport,
+	REPOSITORY_QUESTIONS,
+	type SENIORITIES,
+} from "@xhire/db/schemas";
 import { FolderCode, GitPullRequest, KeyRound, ThumbsUp } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
+import { values } from "remeda";
 
-import {
-	CV_QUESTIONS,
-	type Findings,
-	LINKEDIN_QUESTIONS,
-	REPOSITORY_QUESTIONS,
-} from "@/applications/analysis";
+import type { Findings } from "@/applications/analysis";
 import type { AnalysisView } from "@/components/applicants/application/address";
 import {
 	AnswerGroup,
@@ -110,7 +113,7 @@ function CvView({
 				</>
 			}
 		>
-			<AnswerGroup questions={CV_QUESTIONS} answers={found.report.answers} />
+			<AnswerGroup questions={values(CV_QUESTIONS)} answers={found.report.answers} />
 		</Source>
 	);
 }
@@ -144,7 +147,7 @@ function LinkedinView({
 				</>
 			}
 		>
-			<AnswerGroup questions={LINKEDIN_QUESTIONS} answers={found.report.answers} />
+			<AnswerGroup questions={values(LINKEDIN_QUESTIONS)} answers={found.report.answers} />
 			<FoundFlags flags={source.flags} />
 			<RowGroup
 				icon={<ThumbsUp aria-hidden className="size-3.5 text-mute" />}
@@ -275,7 +278,12 @@ function RepositoryRow({ repository }: { repository: GithubReport["repositories"
 		<FoldRow
 			track="application-repository"
 			name={repository.name}
-			details={<Likeliest question="complexity" answer={repository.answers.complexity} />}
+			details={
+				<Likeliest
+					question={REPOSITORY_QUESTIONS.complexity}
+					answer={repository.answers[REPOSITORY_QUESTIONS.complexity]}
+				/>
+			}
 			end={
 				<RowEnd>
 					{t("commits", { count: repository.commits, amount: amount(repository.commits) })}
@@ -283,7 +291,7 @@ function RepositoryRow({ repository }: { repository: GithubReport["repositories"
 			}
 		>
 			<ul className="-ms-10.5 -me-4 flex flex-col">
-				<Answers questions={REPOSITORY_QUESTIONS} answers={repository.answers} />
+				<Answers questions={values(REPOSITORY_QUESTIONS)} answers={repository.answers} />
 				<Measure name={t("files")}>
 					{t("fileCounts", { files: amount(tree.files), tests: amount(tree.testFiles) })}
 				</Measure>

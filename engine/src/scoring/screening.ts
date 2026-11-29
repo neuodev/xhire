@@ -1,3 +1,5 @@
+import { SCREENING_QUESTIONS } from "@xhire/db/schemas";
+
 import type { Answers } from "@/clients/clef";
 import type {
 	AI_JUDGEMENT,
@@ -91,13 +93,13 @@ const STANDS_BEHIND_CV_VALUES = {
 
 /** The rubric: what counts, and how much: 15 + 10 + 20 + 10 + 10 + 15 + 20 = 100. */
 const RUBRIC: readonly Question[] = [
-	{ id: "experience", weight: 15, worthByOption: EXPERIENCE_VALUES },
-	{ id: "ownership", weight: 10, worthByOption: OWNERSHIP_VALUES },
-	{ id: "technical-depth", weight: 20, worthByOption: TECHNICAL_DEPTH_VALUES },
-	{ id: "ai-judgement", weight: 10, worthByOption: AI_JUDGEMENT_VALUES },
-	{ id: "collaboration", weight: 10, worthByOption: COLLABORATION_VALUES },
-	{ id: "problem-solving", weight: 15, worthByOption: PROBLEM_SOLVING_VALUES },
-	{ id: "stands-behind-cv", weight: 20, worthByOption: STANDS_BEHIND_CV_VALUES },
+	{ id: SCREENING_QUESTIONS.experience, weight: 15, worthByOption: EXPERIENCE_VALUES },
+	{ id: SCREENING_QUESTIONS.ownership, weight: 10, worthByOption: OWNERSHIP_VALUES },
+	{ id: SCREENING_QUESTIONS.technicalDepth, weight: 20, worthByOption: TECHNICAL_DEPTH_VALUES },
+	{ id: SCREENING_QUESTIONS.aiJudgement, weight: 10, worthByOption: AI_JUDGEMENT_VALUES },
+	{ id: SCREENING_QUESTIONS.collaboration, weight: 10, worthByOption: COLLABORATION_VALUES },
+	{ id: SCREENING_QUESTIONS.problemSolving, weight: 15, worthByOption: PROBLEM_SOLVING_VALUES },
+	{ id: SCREENING_QUESTIONS.standsBehindCv, weight: 20, worthByOption: STANDS_BEHIND_CV_VALUES },
 ];
 
 /** The interview's score, as rubric.ts works it out from Clef's answers. */

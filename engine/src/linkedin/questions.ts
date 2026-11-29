@@ -1,5 +1,5 @@
 import { choice, each, questions, render, when } from "@xhire/common";
-import type { LinkedinReport } from "@xhire/db/schemas";
+import { LINKEDIN_QUESTIONS, type LinkedinReport } from "@xhire/db/schemas";
 
 import type { CvDocument } from "@/cv/document";
 import {
@@ -21,12 +21,13 @@ import { linkedinPrompt } from "@/linkedin/state";
  * comparisons read.
  */
 
-/** The ids the answers come back under: relationship-1, quality-1, … */
+/**
+ * The ids the answers come back under: the profile's, which the recruiter's page and tools read
+ * the report by (@xhire/db's LINKEDIN_QUESTIONS), then the nth recommendation's:
+ *   QUESTION.timeline → "timeline-match";  QUESTION.relationship(1) → "relationship-1"
+ */
 export const QUESTION = {
-	timeline: "timeline-match",
-	titles: "titles-match",
-	activity: "activity",
-	photo: "photo",
+	...LINKEDIN_QUESTIONS,
 	relationship: (n: number) => `relationship-${n}`,
 	quality: (n: number) => `quality-${n}`,
 } as const;

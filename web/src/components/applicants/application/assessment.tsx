@@ -3,10 +3,16 @@
  * each beside a rail of what evaluating it found. No overall score: the recruiter judges.
  */
 
-import type { AssessmentReport, AssessmentSubmission, StageStates } from "@xhire/db/schemas";
+import {
+	type AssessmentReport,
+	type AssessmentSubmission,
+	type StageStates,
+	SUBMISSION_QUESTIONS,
+} from "@xhire/db/schemas";
 import { KeyRound } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
+import { values } from "remeda";
 
 import { type Check, countMet, readChecks } from "@/applications/overview";
 import type { AssessmentView } from "@/components/applicants/application/address";
@@ -32,19 +38,6 @@ import { type Status, StatusIcon } from "@/components/common/status";
 
 /** The namespace of the tab's copy. */
 const COPY = "applicants.application.assessment";
-
-/** What Clef was asked about how the submission is built, in the order the rail shows them. */
-const BUILT_QUESTIONS = [
-	"structure",
-	"architecture",
-	"testing",
-	"error-handling",
-	"security",
-	"docs",
-	"commits",
-	"pull-requests",
-	"issues",
-] as const;
 
 /** Keys for the lines drawn while a view loads. */
 const CHECKS = ["one", "two", "three", "four"];
@@ -244,13 +237,16 @@ function checkStatus(option: string): Status {
 	return "backlog";
 }
 
-/** How it's built, in Clef's likeliest answers; nothing before they are written, or for one skipped. */
+/**
+ * How it's built, in Clef's likeliest answers, in the order @xhire/db's SUBMISSION_QUESTIONS lists
+ * them; nothing before they are written, or for one skipped.
+ */
 function BuiltCard({ report }: { report: AssessmentReport | null }) {
 	const t = useTranslations(COPY);
 	if (report === null || report.summary === null) return null;
 	return (
 		<PropertyCard title={t("built")}>
-			{BUILT_QUESTIONS.map((question) => (
+			{values(SUBMISSION_QUESTIONS).map((question) => (
 				<BuiltProperty key={question} question={question} answer={report.answers[question]} />
 			))}
 		</PropertyCard>

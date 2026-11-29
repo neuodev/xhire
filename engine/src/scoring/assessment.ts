@@ -1,4 +1,4 @@
-import type { AssessmentReport } from "@xhire/db/schemas";
+import { type AssessmentReport, SUBMISSION_QUESTIONS } from "@xhire/db/schemas";
 
 import type { ARCHITECTURE, ISSUES, PULL_REQUESTS, RUBRIC } from "@/assessment/criteria";
 import {
@@ -60,15 +60,15 @@ const ISSUES_VALUES = {
 
 /** Every question but the recruiter's checks, whose number depends on the assessment. */
 const QUALITY: readonly Question[] = [
-	{ id: "architecture", weight: 9, worthByOption: ARCHITECTURE_VALUES },
-	{ id: "testing", weight: 9, worthByOption: TESTING_VALUES },
-	{ id: "security", weight: 6, worthByOption: SECURITY_VALUES },
-	{ id: "error-handling", weight: 6, worthByOption: ERROR_HANDLING_VALUES },
-	{ id: "structure", weight: 5, worthByOption: STRUCTURE_VALUES },
-	{ id: "docs", weight: 3, worthByOption: DOCS_VALUES },
-	{ id: "commits", weight: 6, worthByOption: COMMITS_VALUES },
-	{ id: "pull-requests", weight: 4, worthByOption: PULL_REQUESTS_VALUES },
-	{ id: "issues", weight: 2, worthByOption: ISSUES_VALUES },
+	{ id: SUBMISSION_QUESTIONS.architecture, weight: 9, worthByOption: ARCHITECTURE_VALUES },
+	{ id: SUBMISSION_QUESTIONS.testing, weight: 9, worthByOption: TESTING_VALUES },
+	{ id: SUBMISSION_QUESTIONS.security, weight: 6, worthByOption: SECURITY_VALUES },
+	{ id: SUBMISSION_QUESTIONS.errorHandling, weight: 6, worthByOption: ERROR_HANDLING_VALUES },
+	{ id: SUBMISSION_QUESTIONS.structure, weight: 5, worthByOption: STRUCTURE_VALUES },
+	{ id: SUBMISSION_QUESTIONS.docs, weight: 3, worthByOption: DOCS_VALUES },
+	{ id: SUBMISSION_QUESTIONS.commits, weight: 6, worthByOption: COMMITS_VALUES },
+	{ id: SUBMISSION_QUESTIONS.pullRequests, weight: 4, worthByOption: PULL_REQUESTS_VALUES },
+	{ id: SUBMISSION_QUESTIONS.issues, weight: 2, worthByOption: ISSUES_VALUES },
 ];
 
 /**

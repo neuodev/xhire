@@ -1,4 +1,5 @@
 import { choice, questions } from "@xhire/common";
+import { CV_QUESTIONS } from "@xhire/db/schemas";
 
 import { ACCOMPLISHMENTS, EXPERIENCE, GAP, GROWTH, RELEVANCE, SENIORITY } from "@/cv/criteria";
 import { cvPrompt } from "@/cv/state";
@@ -9,16 +10,13 @@ import { cvPrompt } from "@/cv/state";
  * every CV with text, in one request: experience says whether the others have anything to read.
  */
 
-/** The ids the answers come back under. */
-export const QUESTION = {
-	experience: "experience",
-	relevance: "experience-relevance",
-	accomplishments: "accomplishments",
-	growth: "growth",
-	gap: "gap",
-	seniority: "seniority",
-} as const;
+/**
+ * The ids the answers come back under, which the recruiter's page and tools read the report by
+ * (@xhire/db's CV_QUESTIONS): QUESTION.relevance → "experience-relevance".
+ */
+export const QUESTION = CV_QUESTIONS;
 
+/** Which work experience the CV lists. */
 const experience = choice({
 	id: QUESTION.experience,
 	instructions: "What work experience does the candidate's CV list?",

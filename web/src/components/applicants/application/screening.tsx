@@ -3,9 +3,10 @@
  * it as a whole.
  */
 
-import type { StageStates } from "@xhire/db/schemas";
+import { SCREENING_QUESTIONS, type StageStates } from "@xhire/db/schemas";
+import { values } from "remeda";
 
-import { type CallRecord, SCREENING_QUESTIONS } from "@/applications/interview";
+import type { CallRecord } from "@/applications/interview";
 import {
 	AnswerGroup,
 	AnswersSkeleton,
@@ -35,7 +36,7 @@ export function ApplicationScreening({
 /** What Clef found of the interview as a whole; nothing before that is written. */
 function Findings({ record }: { record: CallRecord | null }) {
 	if (record === null || record.report === null) return null;
-	return <AnswerGroup questions={SCREENING_QUESTIONS} answers={record.report.answers} />;
+	return <AnswerGroup questions={values(SCREENING_QUESTIONS)} answers={record.report.answers} />;
 }
 
 /** The tab while it loads: the video, its summary and findings, beside the rail. */
