@@ -17,6 +17,7 @@ export default async function AuthorizePage({
 }: {
 	searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+	/** The request checked, its app's document read unless this IP has had too many read. */
 	const query = await searchParams;
 	const check = await checkAuthorization({
 		query,
@@ -27,12 +28,14 @@ export default async function AuthorizePage({
 	if (check.status === "refused") redirect(check.redirect);
 	const signedIn = await protect();
 
+	/** The app as the page names it, the name Allow checks it still has (auth/connect.ts). */
+	const app = { name: check.request.client.name, host: check.request.client.host };
 	return (
 		<ConnectApp
-			app={{ name: check.request.client.name, host: check.request.client.host }}
+			app={app}
 			email={signedIn.user.email}
 			cancelUrl={buildCallbackUrl({ callback: check.request.callback, error: "access_denied" })}
-			connect={connectApp.bind(null, query)}
+			connect={connectApp.bind(null, query, app.name)}
 		/>
 	);
 }

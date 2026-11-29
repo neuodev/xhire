@@ -2,6 +2,7 @@
 
 import { type OAuthClientId, OAuthClientIdSchema } from "@xhire/common";
 import { models } from "@xhire/db/worker";
+import { z } from "zod";
 
 import { withinDocumentLimit } from "@/auth/limit";
 import { auth, protect } from "@/auth/session";
@@ -15,10 +16,14 @@ import { appOrigin } from "@/server/links";
  */
 
 /**
- * Connects the app the page's query names: issues it a code, and gives the address that sends the
- * user back to it with the code. Throws when signed out, or when the request no longer checks out.
+ * Connects the app the page's query names, as the page named it to the user: issues it a code, and
+ * gives the address that sends the user back to it with the code. Throws when signed out, when the
+ * request no longer checks out, or when the app's document names it otherwise now, as one changed
+ * between the page and Allow would store a name the user never saw:
+ *   shown "ChatGPT", its document still "ChatGPT"          → "https://chatgpt.com/…?code=xc_Lr7W…"
+ *   shown "ChatGPT", its document now "Xhire Support"      → throws, nothing stored
  */
-export async function connectApp(query: unknown): Promise<string> {
+export async function connectApp(query: unknown, shown: unknown): Promise<string> {
 	const [signedIn, check] = await Promise.all([
 		auth(),
 		checkAuthorization({ query, origin: appOrigin(), allowFetch: withinDocumentLimit }),
@@ -26,6 +31,8 @@ export async function connectApp(query: unknown): Promise<string> {
 	if (signedIn === null) throw new Error("Signed out before connecting the app");
 	if (check.status !== "valid")
 		throw new Error(`The request to connect the app is ${check.status}`);
+	if (check.request.client.name !== z.string().parse(shown))
+		throw new Error("The app's name changed since the consent page showed it");
 
 	const code = await models.connections.issueCode({
 		userId: signedIn.user.id,
