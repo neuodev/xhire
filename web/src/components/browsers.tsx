@@ -81,8 +81,10 @@ function Browser({
 	const t = useTranslations("settings.sessions");
 	/** When it was last used, to the day: "yesterday". */
 	const when = useDaysAgo(session.lastSeenAt);
+	/** Under it, "This browser" on this one, when it was last used on another. */
+	const hint = current ? t("current") : t("used", { when });
 	return (
-		<SettingRow label={session.device} hint={current ? t("current") : t("used", { when })}>
+		<SettingRow label={session.device} hint={hint}>
 			<SignOut label={t("signOut")} track="sign-out-session" signOut={signOut} />
 		</SettingRow>
 	);
