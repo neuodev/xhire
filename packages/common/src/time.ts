@@ -20,13 +20,18 @@ export function msOf(duration: Duration): number {
 	return ms(duration);
 }
 
+/** Seconds in a minute. */
+const SECONDS_PER_MINUTE = 60;
+
 /**
- * Seconds as a clock reads them, parts of a second dropped:
- *   5 → "0:05";  872.6 → "14:32";  3,725 → "62:05"
+ * Seconds as a clock reads them, whole minutes then the seconds left, parts of a second dropped:
+ *   5 → "0:05";  872.6 → 872 → 872 / 60 = 14, 872 − 14 × 60 = 32 → "14:32";  3,725 → "62:05"
  */
 export function clock(seconds: number): string {
 	const whole = Math.floor(seconds);
-	return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+	const minutes = Math.floor(whole / SECONDS_PER_MINUTE);
+	const left = String(whole % SECONDS_PER_MINUTE).padStart(2, "0");
+	return `${minutes}:${left}`;
 }
 
 /**

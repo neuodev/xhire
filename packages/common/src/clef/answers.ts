@@ -1,5 +1,7 @@
 /** Reading what Clef answered to a question: each option's probability. */
 
+import { entries, map, pipe, sortBy } from "remeda";
+
 /** An option, and the probability Clef gave it. */
 export type Option = { option: string; probability: number };
 
@@ -8,9 +10,12 @@ export type Option = { option: string; probability: number };
  *   { mid: 0.2, senior: 0.8 } → senior 0.8, then mid 0.2
  */
 export function rankOptions(probabilities: Readonly<Record<string, number>>): Option[] {
-	return Object.entries(probabilities)
-		.map(([option, probability]) => ({ option, probability }))
-		.sort((a, b) => b.probability - a.probability);
+	return pipe(
+		probabilities,
+		entries(),
+		map(([option, probability]) => ({ option, probability })),
+		sortBy([(option) => option.probability, "desc"]),
+	);
 }
 
 /**
