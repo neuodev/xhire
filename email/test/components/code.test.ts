@@ -1,7 +1,7 @@
 import { SAMPLES } from "@test/samples";
 import { EMAIL_CODE_PURPOSES, LOCALES } from "@xhire/common";
 import { describe, expect, it } from "vitest";
-import { fill, MESSAGES } from "@/messages";
+import { format, MESSAGES } from "@/messages";
 import { renderEmail } from "@/render";
 
 describe.each(LOCALES)("each code email in %s", (locale) => {
@@ -14,7 +14,7 @@ describe.each(LOCALES)("each code email in %s", (locale) => {
 			expect(rendered.subject).toBe(copy[purpose].subject);
 			expect(rendered.text).toContain(copy[purpose].body);
 			expect(rendered.text).toContain(email.code);
-			expect(rendered.text).toContain(fill(copy.expiry, { minutes: "10" }));
+			expect(rendered.text).toContain(format(locale, copy.expiry, { minutes: 10 }));
 		},
 	);
 });

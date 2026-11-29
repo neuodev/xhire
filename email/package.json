@@ -19,6 +19,7 @@
 		"@react-email/render": "2.1.0",
 		"@xhire/common": "workspace:*",
 		"class-variance-authority": "0.7.1",
+		"intl-messageformat": "11.2.15",
 		"react": "19.3.0",
 		"react-dom": "19.3.0",
 		"tailwindcss": "4.3.3"

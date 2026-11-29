@@ -1,6 +1,12 @@
 import type { Locale } from "@xhire/common";
 import { describe, expect, it } from "vitest";
-import { fill, MESSAGES, PLACEHOLDER } from "@/messages";
+import { fill, format, MESSAGES } from "@/messages";
+
+/**
+ * A message's argument: a plain `{name}`, or an ICU one, `{minutes, plural, …}`, by its name.
+ *   "in {minutes, plural, one {# minute} other {# minutes}} for {email}" → minutes, email
+ */
+const ARGUMENT = /\{(\w+)[,}]/g;
 
 /**
  * Every message in a copy object, however deep, by its dotted key.
@@ -28,7 +34,7 @@ function placeholders(locale: Locale) {
 	return Object.fromEntries(
 		messagesOf(MESSAGES[locale]).map(([key, message]) => [
 			key,
-			Array.from(message.matchAll(PLACEHOLDER), ([, name]) => name).sort(),
+			Array.from(message.matchAll(ARGUMENT), ([, name]) => name).sort(),
 		]),
 	);
 }
@@ -36,6 +42,33 @@ function placeholders(locale: Locale) {
 describe("MESSAGES", () => {
 	it("has the same keys and placeholders in both languages", () => {
 		expect(placeholders("en")).toEqual(placeholders("ar"));
+	});
+});
+
+describe("format", () => {
+	/** A plural with Arabic's forms for 3 to 10 and 11 to 99, its words in English. */
+	const MINUTES =
+		"in {minutes, plural, one {a minute} two {two minutes} few {# few} many {# many} other {# other}}";
+
+	it("picks each plural's form by its count, as the language counts", () => {
+		expect(format("ar", MINUTES, { minutes: 1 })).toBe("in a minute");
+		expect(format("ar", MINUTES, { minutes: 2 })).toBe("in two minutes");
+		expect(format("ar", MINUTES, { minutes: 10 })).toBe("in 10 few");
+		expect(format("ar", MINUTES, { minutes: 11 })).toBe("in 11 many");
+		expect(format("en", MINUTES, { minutes: 10 })).toBe("in 10 other");
+	});
+
+	it("prints counts in Western digits in Arabic too, and fills plain values", () => {
+		expect(
+			format("ar", "{days, plural, other {# days}} for {email}", {
+				days: 1000,
+				email: "omar@xhire.net",
+			}),
+		).toBe("1,000 days for omar@xhire.net");
+	});
+
+	it("throws on a value it needs and is not given", () => {
+		expect(() => format("en", MINUTES, {})).toThrow();
 	});
 });
 

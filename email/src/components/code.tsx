@@ -4,11 +4,11 @@ import { Text } from "react-email";
 import { Heading } from "@/components/heading";
 import { Layout } from "@/components/layout";
 import { Paragraph } from "@/components/paragraph";
-import { fill, MESSAGES } from "@/messages";
+import { format, MESSAGES } from "@/messages";
 import type { Template } from "@/templates";
 
-/** How long a code works, as the email states it: "10" minutes. */
-const MINUTES = String(CODE_LIFETIME_MS / msOf("1m"));
+/** How long a code works, in minutes, as the email states it: 600,000 ms / 60,000 = 10. */
+const MINUTES = CODE_LIFETIME_MS / msOf("1m");
 
 /** Props of each code email. */
 export type CodeProps = {
@@ -37,7 +37,7 @@ export function CodeEmail({
 			<Heading locale={locale}>{subject}</Heading>
 			<Paragraph>{body}</Paragraph>
 			<Digits code={code} />
-			<Paragraph>{fill(copy.expiry, { minutes: MINUTES })}</Paragraph>
+			<Paragraph>{format(locale, copy.expiry, { minutes: MINUTES })}</Paragraph>
 		</Layout>
 	);
 }
