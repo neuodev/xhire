@@ -139,8 +139,10 @@ export async function hashToken(token: string): Promise<string> {
 }
 
 /**
- * PBKDF2's rounds for a new password: about 12 ms of CPU, the most Workers allow. Each hash keeps
- * its own, so this can rise without breaking older ones.
+ * PBKDF2's rounds for a new password: 100,000, the most Workers' Web Crypto takes, as deriveBits
+ * throws above it there (Node has no such cap, so only a Worker shows it). It is a limit of the
+ * runtime, not a budget of CPU time we chose. Each hash keeps its own count, so it can rise if
+ * Workers ever take more, without breaking older hashes.
  */
 const PASSWORD_ITERATIONS = 100_000;
 
