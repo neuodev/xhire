@@ -3,7 +3,7 @@ import { useTranslations } from "next-intl";
 import { useEffect } from "react";
 import { toast } from "sonner";
 
-import { ConnectAppCard, UnknownApp } from "@/components/auth/connect";
+import { ConnectAppCard, ConnectAppSkeleton, UnknownApp } from "@/components/auth/connect";
 import { ToastAction } from "@/components/common/toaster";
 
 /** Our failure to connect the app, as the page shows it: the toast with Try again, kept on screen. */
@@ -76,3 +76,12 @@ export const LongHost: Story = {
 
 /** A request whose app, or the address it would send the user back to, we can't trust. */
 export const Unknown: Story = { render: () => <UnknownApp /> };
+
+/** The card's skeleton, labelled in the toolbar's language, as the page's loading.tsx labels it. */
+function LoadingCard() {
+	const t = useTranslations("loading");
+	return <ConnectAppSkeleton label={t("page")} />;
+}
+
+/** While the app's document is read: the card in its shape. */
+export const Loading: Story = { render: () => <LoadingCard /> };
