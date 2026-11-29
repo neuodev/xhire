@@ -47,7 +47,7 @@ function photoOf(initials: string, color: string): string {
 	)}`;
 }
 
-/** The applicant, as their Clerk account holds them. */
+/** The applicant, as their account holds them. */
 const GALAL: Person = {
 	name: "Galal Ahmed",
 	email: "galal@example.com",
@@ -91,7 +91,7 @@ function applicantOf(changes: Partial<ViewedApplicant>): ViewedApplicant {
 	return {
 		id: asApplicationId("0b7c1e2a-3d4f-4a5b-8c6d-9e0f1a2b0001"),
 		jobId: asJobId("6b1f0c4e-2d3a-4f5b-9c8d-7e6f5a4b3c2d"),
-		userId: asUserId("user_2ApplicantGalal"),
+		userId: asUserId("5d2a9c41-6e3b-4f8a-b1c7-9e0f2d4a6b8c"),
 		salaryMin: 20_000,
 		salaryMax: 30_000,
 		createdAt: APPLIED_AT,
