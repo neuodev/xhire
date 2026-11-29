@@ -28,9 +28,10 @@ import { truncateText } from "@/shared/text";
  * and emailing the candidate their invitation, reminders and receipt, in the language they use,
  * marking their submission dormant once the reminders give up, archiving the repository they
  * submit in the bucket, in the application's folder beside its calls, under
- * applications/<application>/assessment/: repo.bundle, issues.json and pulls.json, then reading
- * that archive back, asking Clef about it and saving what it found. For the technical interview,
- * packing its HEAD beside them (head.tar.gz), and reading what Sonnet plans the assessment review from.
+ * applications/<application>/assessment/: repo.bundle, issues.json and pulls.json, and its HEAD
+ * packed beside them (head.tar.gz) for recruiters and the technical interview, then reading that
+ * archive back, asking Clef about it and saving what it found, and reading what Sonnet plans the
+ * assessment review from.
  */
 
 /**
@@ -97,13 +98,13 @@ const ItemsSchema = z.array(z.record(z.string(), z.unknown()));
 
 /**
  * Archives the submitted repository whole, every branch and tag, as a git bundle
- * (assessment/bundle.ts), and packs its HEAD beside it, for recruiters to read it from then on. An
- * empty repository has nothing to keep.
+ * (assessment/bundle.ts). An empty repository has nothing to keep. Its HEAD is packed from the
+ * bundle by an activity of its own (archiveHead), which the workflow calls next, so a retry of one
+ * never repeats the other's write.
  */
 export async function archiveRepository(applicationId: ApplicationId): Promise<void> {
 	const { url } = await readSubmittedRepository(applicationId);
 	await archiveBundle({ applicationId, url, signal: Context.current().cancellationSignal });
-	await archiveHead(applicationId);
 }
 
 /** Archives the repository at `url` as a git bundle, for `archiveRepository` and scripts. */
