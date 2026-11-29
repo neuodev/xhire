@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { userEvent, waitFor } from "storybook/test";
-
 import type { ReactNode } from "react";
+import { userEvent, waitFor } from "storybook/test";
 
 import { AccountMenu, type AccountProps } from "@/components/account";
 import type { Person } from "@/components/applicants/person";
