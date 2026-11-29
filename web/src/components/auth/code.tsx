@@ -63,8 +63,9 @@ export function CodeForm({
 	const first = useRef<HTMLInputElement>(null);
 
 	/**
-	 * Checks a whole code; one short of six only marks the boxes. A wrong or expired one clears them,
-	 * red, for the next code, which its sixth digit checks again; an expired one can be replaced at once.
+	 * Checks a whole code; one short of six only marks the boxes. A wrong, expired or locked one
+	 * (the day's wrong guesses taken) clears them, red, with its toast, for the next code, which its
+	 * sixth digit checks again; an expired one can be replaced at once.
 	 */
 	function check(value: string) {
 		if (!CodeSchema.safeParse(value).success) return setInvalid(true);

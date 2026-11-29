@@ -2195,6 +2195,7 @@
 			"resend": "Send a new code",
 			"wrong": "Wrong code. Try again.",
 			"expired": "This code has expired.",
+			"locked": "Too many wrong codes today. Try again tomorrow.",
 			"resent": "New code sent.",
 			"failed": "We couldn't check the code. Try again."
 		},

@@ -1,4 +1,4 @@
-import { msOf, newEmailCodeId, newUserId, type UserId } from "@xhire/common";
+import { type EmailCodeId, msOf, newEmailCodeId, newUserId, type UserId } from "@xhire/common";
 import { countBy, times } from "remeda";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -171,6 +171,65 @@ describe("EmailCodes.check", () => {
 		expect(await codes.check({ id, purpose: "verify-email", code })).toEqual({
 			status: "expired",
 		});
+	});
+});
+
+describe("EmailCodes.check, over a day", () => {
+	/** A new login code for the user, a minute after the last, so it is not refused for its wait. */
+	async function nextCode(userId: UserId) {
+		vi.setSystemTime(Date.now() + msOf("1m"));
+		const started = await codes.start({ userId, purpose: "login" });
+		if (started === null) throw new Error("The code did not start");
+		return started;
+	}
+
+	/** The user's wrong guesses kept, for any purpose. */
+	async function countFailures(userId: UserId): Promise<number> {
+		const rows = await db
+			.selectFrom("emailCodeFailures")
+			.select("attempt")
+			.where("userId", "=", userId)
+			.execute();
+		return rows.length;
+	}
+
+	/** Five wrong guesses at the code, one after another, its last expiring it. */
+	async function failFive(started: { id: EmailCodeId; code: string }) {
+		for (const _ of times(5, () => null))
+			await codes.check({ id: started.id, purpose: "login", code: wrongGuess(started.code) });
+	}
+
+	it("locks the user's codes for a purpose after 20 wrong guesses a day, then lets them in", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		const userId = await newUser();
+		const verify = await codes.start({ userId, purpose: "verify-email" });
+		if (verify === null) throw new Error("The code did not start");
+		for (const _ of times(4, () => null)) await failFive(await nextCode(userId));
+		expect(await countFailures(userId)).toBe(20);
+
+		const locked = await nextCode(userId);
+		expect(await codes.check({ id: locked.id, purpose: "login", code: locked.code })).toEqual({
+			status: "locked",
+		});
+		expect(
+			await codes.check({ id: verify.id, purpose: "verify-email", code: verify.code }),
+		).toEqual({ status: "accepted", userId });
+
+		vi.setSystemTime(Date.now() + msOf("1d"));
+		const tomorrow = await nextCode(userId);
+		expect(await countFailures(userId)).toBe(0);
+		expect(await codes.check({ id: tomorrow.id, purpose: "login", code: tomorrow.code })).toEqual({
+			status: "accepted",
+			userId,
+		});
+	});
+
+	it("keeps only the wrong guesses, not the right one", async () => {
+		const { userId, id, code } = await startCode();
+
+		await codes.check({ id, purpose: "verify-email", code: wrongGuess(code) });
+		await codes.check({ id, purpose: "verify-email", code });
+		expect(await countFailures(userId)).toBe(1);
 	});
 });
 
