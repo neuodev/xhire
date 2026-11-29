@@ -1,4 +1,4 @@
-import { route, type StaticRouteName } from "@xhire/common";
+import { route, type StaticRouteName, safe } from "@xhire/common";
 import type { SignUpType, UserType } from "@xhire/db/schemas";
 
 /**
@@ -8,14 +8,27 @@ import type { SignUpType, UserType } from "@xhire/db/schemas";
  */
 
 /**
- * A page of ours to come back to, from a query's value: a path on this site, or null for anything
- * else, as another site, or a path a browser reads as one ("//evil.com", "/\evil.com").
- *   "/c/jobs/so6qEt0" → "/c/jobs/so6qEt0";  "https://evil.com" → null;  "//evil.com" → null
+ * The origin a path is resolved against to tell where a browser would take it. It is no address
+ * of ours (.invalid never resolves): only whether a path stays on it is read.
+ */
+const SITE = "https://back.invalid";
+
+/**
+ * A page of ours to come back to, from a query's value: the path, query and hash a browser would
+ * open on this site, or null for anything that would leave it. The value is resolved as a browser
+ * resolves a link, so every way of naming another site is caught as the browser reads it: a
+ * scheme, a leading "//", a backslash (read as "/"), or a tab or newline inside "//" (dropped):
+ *   "/c/jobs/so6qEt0"  → "/c/jobs/so6qEt0";   "/c/../r/jobs#open" → "/r/jobs#open"
+ *   "https://evil.com" → null;  "//evil.com" → null;  "/\evil.com" → null;  "/\t/evil.com" → null
+ *   "//[" (no host a URL can hold) → null;  "c/jobs" (no leading "/") → null
  */
 export function readBack(value: unknown): string | null {
 	if (typeof value !== "string" || !value.startsWith("/")) return null;
-	if (value.startsWith("//") || value.startsWith("/\\")) return null;
-	return value;
+	const url = safe(() => new URL(value, SITE));
+	if (url.errored()) return null;
+	const resolved = url.unwrap();
+	if (resolved.origin !== SITE) return null;
+	return resolved.pathname + resolved.search + resolved.hash;
 }
 
 /**
