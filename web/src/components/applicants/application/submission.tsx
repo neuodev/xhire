@@ -39,8 +39,8 @@ export function SubmissionCode({
 	const { load, reload } = useEditors({ download, language: null });
 	if (download.kind === "failed") return <Failed text={t("failed")} retry={retry} rail={rail} />;
 	if (load.kind === "failed") return <Failed text={t("failed")} retry={reload} rail={rail} />;
-	if (download.kind !== "ready") return <SubmissionCodeSkeleton rail={rail} />;
-	if (download.files === null) return missing;
+	if (download.kind === "downloading") return <SubmissionCodeSkeleton rail={rail} />;
+	if (download.kind === "missing" || download.files === null) return missing;
 	if (load.kind !== "ready") return <SubmissionCodeSkeleton rail={rail} />;
 	return <Code files={download.files} viewer={load.editors.RepositoryViewer} rail={rail} />;
 }
