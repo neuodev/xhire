@@ -6,7 +6,7 @@ import { models } from "@xhire/db/worker";
 import { renderEmail } from "@xhire/email";
 import { getLocale } from "next-intl/server";
 
-import { withinLimits } from "@/auth/limit";
+import { withinInviteLimit } from "@/auth/limit";
 import { type Recruiter, requireAdmin } from "@/auth/recruiter";
 import { type InviteResult, InviteSchema } from "@/components/invitations/schema";
 import { toLocale } from "@/i18n/config";
@@ -27,9 +27,15 @@ import { appOrigin } from "@/server/links";
 export async function invite(form: unknown): Promise<InviteResult> {
 	const admin = await requireAdmin();
 	const values = InviteSchema.parse(form);
-	const allowed = await withinLimits(values.email);
+
+	/**
+	 * Limited by the company's invitation emails, never the invitee's sign-in limit, which five
+	 * invitations a minute would have spent, locking them out of signing in (auth/limit.ts).
+	 */
+	const allowed = await withinInviteLimit(admin.orgId);
 	if (!allowed) return "limited";
 
+	/** Saved, or refused: the email is a member's already, or too many wait (Invitations.create). */
 	const created = await models.invitations.create({
 		orgId: admin.orgId,
 		email: values.email,
@@ -38,6 +44,7 @@ export async function invite(form: unknown): Promise<InviteResult> {
 	});
 	if (created.status !== "created") return created.status;
 
+	/** Emailed, or cancelled and thrown, so no invitation waits without its email. */
 	const sent = await safe(sendInvitation({ admin, invitation: created.invitation }));
 	if (sent.errored()) await safe(models.invitations.cancel(created.invitation));
 	sent.unwrap();
