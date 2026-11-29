@@ -37,12 +37,13 @@ type Nothing = Record<string, never>;
 
 /** What the run records of each step it has just done. */
 export type StepPayloads = {
-	/** The candidate's sources are read, the results saved, and candidate analysis paid for. */
+	/**
+	 * The candidate's sources are read, the results saved, candidate analysis paid for, and each
+	 * source's summary started.
+	 */
 	analyzed: Nothing;
 	/** The same, and their score raised a flag, so the job has no gate for them. */
 	flagged: Nothing;
-	/** Each source's summary is written, or given up on. */
-	"analysis-summarized": Nothing;
 	/** The job's reads filled up since it was released, so nothing was read or paid for. */
 	"analysis-refused": Nothing;
 	/** The candidate is invited to the stage's interview. */
@@ -70,10 +71,11 @@ export type StepPayloads = {
 		/** When the look found it over, in ms since the epoch. */
 		endedAt: number;
 	};
-	/** The interview's evaluation is done, or could not be, and this is where it rests. */
+	/**
+	 * The interview's evaluation is done, or could not be, its summary started, and this is where it
+	 * rests.
+	 */
 	"interview-evaluated": { rest: InterviewRest };
-	/** The interview's summary is written, or given up on. */
-	"interview-summarized": Nothing;
 	/** A look found they never reached a question in time: its charge is to cancel. */
 	"interview-lapsed": Nothing;
 	/** The charge of an interview they never reached a question in is cancelled. */
@@ -94,10 +96,8 @@ export type StepPayloads = {
 	"assessment-refused": Nothing;
 	/** The receipt is emailed and the submitted repository archived. */
 	"assessment-pulled": Nothing;
-	/** The submission is evaluated, and its charge settled or cancelled. */
+	/** The submission is evaluated, its charge settled or cancelled, and its summary started. */
 	"assessment-evaluated": Nothing;
-	/** The submission's summary is written, or given up on. */
-	"assessment-summarized": Nothing;
 };
 
 /** A step the run records. */
@@ -358,13 +358,12 @@ export const ON_SIGNAL: SignalTransitions = {
 };
 
 /**
- * What each step the run has just done changes. Analysis, once read and paid for, writes its summaries
- * before it rests where its score says:
- *   reading, analyzed           → summarizing, rest analyzed
- *   summarizing, rest analyzed  → analyzed
- *   summarizing, rest flagged   → flagged
- * The assessment, once evaluated, writes its summary before it rests:
- *   evaluating   → summarizing → evaluated
+ * What each step the run has just done changes. A stage's summaries are written in workflows of their
+ * own, which the state never waits for (summary.ts), so analysis, once read and paid for, rests where
+ * its score says at once, and the assessment once evaluated:
+ *   reading, analyzed  → analyzed
+ *   reading, flagged   → flagged
+ *   evaluating         → evaluated
  * A reminder of a type the candidate has since moved past, by opening the assessment while it was
  * sent, does not fit:
  *   due, start, "start"           → one more reminder
@@ -373,13 +372,11 @@ export const ON_SIGNAL: SignalTransitions = {
  *   started, covered  → evaluating, covered
  * Closing one they never reached a question in leaves it dormant:
  *   cancelling        → dormant
- * The evaluation says where it rests (determineInterviewRest in @xhire/db), once its summary is written
- * and its video built:
- *   evaluating, covered, rest evaluated  → summarizing, covered, rest evaluated
- *   invited, rest evaluated              → does not fit
- *   summarizing, covered, rest evaluated → rendering, covered, rest evaluated
- * Its video comes last, as only a call that was held has one:
- *   rendering, covered, rest evaluated   → evaluated, covered
+ * The evaluation says where it rests (determineInterviewRest in @xhire/db), once its video is built:
+ *   evaluating, covered, rest evaluated → rendering, covered, rest evaluated
+ *   invited, rest evaluated             → does not fit
+ * Its video comes after, as only a call that was held has one:
+ *   rendering, covered, rest evaluated  → evaluated, covered
  * A look found the interview not over, so the next is set; the one after, at once, if something said to
  * look while this one was under way:
  *   invited, not started, lookAt day 2  → invited, not due
@@ -390,32 +387,16 @@ export const ON_STEP: StepTransitions = {
 		from: "analysis",
 		when: (stage) => stage.status === "reading",
 		change: (data) => {
-			data.stage = { name: "analysis", status: "summarizing", rest: "analyzed" };
+			data.stage = { name: "analysis", status: "analyzed" };
 		},
 	}),
 	flagged: leaveStage({
 		from: "analysis",
 		when: (stage) => stage.status === "reading",
 		change: (data) => {
-			data.stage = { name: "analysis", status: "summarizing", rest: "flagged" };
+			data.stage = { name: "analysis", status: "flagged" };
 		},
 	}),
-	"analysis-summarized": applyFirstFit(
-		leaveStage({
-			from: "analysis",
-			when: (stage) => stage.status === "summarizing" && stage.rest === "analyzed",
-			change: (data) => {
-				data.stage = { name: "analysis", status: "analyzed" };
-			},
-		}),
-		leaveStage({
-			from: "analysis",
-			when: (stage) => stage.status === "summarizing" && stage.rest === "flagged",
-			change: (data) => {
-				data.stage = { name: "analysis", status: "flagged" };
-			},
-		}),
-	),
 	"analysis-refused": leaveStage({
 		from: "analysis",
 		when: (stage) => stage.status === "reading",
@@ -477,21 +458,10 @@ export const ON_STEP: StepTransitions = {
 		from: "evaluating",
 		change: ({ stage, interview, payload }) => {
 			stage.interview = {
-				status: "summarizing",
-				id: interview.id,
-				reason: interview.reason,
-				rest: payload.rest,
-			};
-		},
-	}),
-	"interview-summarized": buildInterviewRow({
-		from: "summarizing",
-		change: ({ stage, interview }) => {
-			stage.interview = {
 				status: "rendering",
 				id: interview.id,
 				reason: interview.reason,
-				rest: interview.rest,
+				rest: payload.rest,
 			};
 		},
 	}),
@@ -575,12 +545,6 @@ export const ON_STEP: StepTransitions = {
 	}),
 	"assessment-evaluated": buildAssessmentRow({
 		from: "evaluating",
-		change: ({ stage }) => {
-			stage.assessment = { status: "summarizing" };
-		},
-	}),
-	"assessment-summarized": buildAssessmentRow({
-		from: "summarizing",
 		change: ({ stage }) => {
 			stage.assessment = { status: "evaluated" };
 		},

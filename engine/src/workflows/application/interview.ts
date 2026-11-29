@@ -4,7 +4,8 @@
  * INVITATION_DAYS and emailed. The stage's charge is held only when they join (web/src/server/calls.ts),
  * so a candidate who never shows up holds nothing. Once the probe finds the interview over (probe.ts) it
  * is evaluated, and the charge settled, or cancelled with nothing to evaluate, as when they never reached
- * a question, or when the evaluation kept failing for GIVE_UP_EVALUATING_MS.
+ * a question, or when the evaluation kept failing for GIVE_UP_EVALUATING_MS. Evaluated, its summary is
+ * started in a workflow of its own (summary.ts), and the run goes on to its video.
  */
 import { log, sleep } from "@temporalio/workflow";
 import {
@@ -64,6 +65,7 @@ import {
 	type InterviewRunState,
 	REMINDER_INTERVAL_MS,
 } from "@/workflows/application/state";
+import { startSummary } from "@/workflows/application/summary";
 import { usageRows } from "@/workflows/application/usage";
 import { CALL_IDS, newInterviewId } from "@/workflows/ids";
 
@@ -242,9 +244,9 @@ export type Evaluation<J> = {
 };
 
 /**
- * The evaluating sub-phase, of either interview: records its end, judges it, saves what that found, and
- * resolves its charge (docs/interview/screening/evaluation.md, docs/interview/technical/evaluation.md). A
- * call cannot be held again, so no failure fails the run:
+ * The evaluating sub-phase, of either interview: records its end, judges it, saves what that found,
+ * resolves its charge (docs/interview/screening/evaluation.md, docs/interview/technical/evaluation.md),
+ * and starts its summary (`recordEvaluated`). A call cannot be held again, so no failure fails the run:
  *
  *   the end or the save fails          → logged, and this phase tried again in 5 minutes
  *   reading or Clef fails              → logged as an error, the charge left pending, and this phase
@@ -284,7 +286,28 @@ export async function evaluateInterview<J>(
 	/** Saved, which says where it rests. */
 	const saved = await safe(evaluation.save({ applicationId, interview, judged: judged.unwrap() }));
 	if (saved.errored()) return await waitToTryAgain(saved.error());
-	state.record("interview-evaluated", { rest: saved.unwrap() });
+	await recordEvaluated({ state, stage: stage.name, rest: saved.unwrap() });
+}
+
+/**
+ * Starts the interview's summary (summary.ts), which the run goes on without, then records where it
+ * rests, its video still to build. Started however the evaluation ended, even given up on: the summary
+ * reads what D1 holds, and writes nothing when Clef read nothing of the call.
+ */
+async function recordEvaluated({
+	state,
+	stage,
+	rest,
+}: {
+	/** The application's state. */
+	state: ApplicationState;
+	/** The interview's stage, which is also what its summary is of. */
+	stage: InterviewStage;
+	/** Where it rests. */
+	rest: InterviewRest;
+}): Promise<void> {
+	await startSummary({ applicationId: state.applicationId, subject: stage });
+	state.record("interview-evaluated", { rest });
 }
 
 /**
@@ -302,7 +325,7 @@ async function giveUpEvaluating({
 }): Promise<void> {
 	const cancelled = await safe(cancelHeldCharge({ applicationId: state.applicationId, stage }));
 	if (cancelled.errored()) return await waitToTryAgain(cancelled.error());
-	state.record("interview-evaluated", { rest: "completed" });
+	await recordEvaluated({ state, stage, rest: "completed" });
 }
 
 /** A stage held as an interview. */

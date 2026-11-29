@@ -83,8 +83,8 @@ const INTERVIEW_RESTS = [
  *   started     the first question began, as the last look found; looked at as `invited` is
  *   evaluating  it ended (reason) at `since`; the end is to record, it is to evaluate, and the charge to
  *               resolve
- *   summarizing evaluated, the charge resolved; its summary is to write, then its video to build
- *   rendering   summarized; its final video is to build, then it rests at `rest`
+ *   rendering   evaluated, the charge resolved, its summary started; its final video is to build, then
+ *               it rests at `rest`
  *   cancelling  they never reached a question in time; any charge the join held is to cancel
  *   evaluated   a report, and it ended as it should: the job moves them on from screening
  *   abandoned   a report, and it was cut short: only a person moves them on
@@ -103,12 +103,6 @@ const InterviewRunStateSchema = z.discriminatedUnion("status", [
 		since: z.number().int(),
 	}),
 	z.strictObject({ status: z.literal("cancelling"), id: InterviewIdSchema }),
-	z.strictObject({
-		status: z.literal("summarizing"),
-		id: InterviewIdSchema,
-		reason: z.enum(INTERVIEW_END_REASONS),
-		rest: z.enum(INTERVIEW_RESTS),
-	}),
 	z.strictObject({
 		status: z.literal("rendering"),
 		id: InterviewIdSchema,
@@ -163,8 +157,8 @@ const ReminderTypeSchema = z.enum(["start", "submit"]) satisfies z.ZodType<Remin
  *   submitted   archived; it waits, free, for the job to release it
  *   holding     released; the charge is to hold
  *   evaluating  the charge held; it is to evaluate
- *   summarizing evaluated; its summary is to write
- *   evaluated   evaluated, the charge settled, or cancelled when nothing could be read
+ *   evaluated   evaluated, the charge settled, or cancelled when nothing could be read; its summary
+ *               started
  */
 const AssessmentRunStateSchema = z.discriminatedUnion("status", [
 	z.strictObject({ status: z.literal("inviting") }),
@@ -180,36 +174,24 @@ const AssessmentRunStateSchema = z.discriminatedUnion("status", [
 	z.strictObject({ status: z.literal("submitted") }),
 	z.strictObject({ status: z.literal("holding") }),
 	z.strictObject({ status: z.literal("evaluating"), chargeId: TransactionIdSchema }),
-	z.strictObject({ status: z.literal("summarizing") }),
 	z.strictObject({ status: z.literal("evaluated") }),
 ]);
 
 /** See AssessmentRunStateSchema. */
 export type AssessmentRunState = z.infer<typeof AssessmentRunStateSchema>;
 
-/** Where analysis rests once its summaries are written: advanced by the job, or flagged and kept. */
-const ANALYSIS_RESTS = ["analyzed", "flagged"] as const;
-
 /**
  * Analysis, as the workflow follows it:
  *
- *   reading      its sources are to read, and it to pay for
- *   summarizing  read and paid for; each source's summary is to write, then it rests at `rest`
- *   analyzed     waiting for the job to advance them
- *   flagged      staying there, their score having raised a flag
- *   unread       the job's reads filled up as it was released; waiting to be released again
+ *   reading   its sources are to read, and it to pay for
+ *   analyzed  read and paid for, each source's summary started; waiting for the job to advance them
+ *   flagged   the same, staying there, their score having raised a flag
+ *   unread    the job's reads filled up as it was released; waiting to be released again
  */
-const AnalysisStageStateSchema = z.discriminatedUnion("status", [
-	z.strictObject({
-		name: z.literal("analysis"),
-		status: z.enum(["reading", "unread", ...ANALYSIS_RESTS]),
-	}),
-	z.strictObject({
-		name: z.literal("analysis"),
-		status: z.literal("summarizing"),
-		rest: z.enum(ANALYSIS_RESTS),
-	}),
-]);
+const AnalysisStageStateSchema = z.strictObject({
+	name: z.literal("analysis"),
+	status: z.enum(["reading", "unread", "analyzed", "flagged"]),
+});
 
 /**
  * The one stage the application is at, and only what the run needs of it. The stages before it are
@@ -291,15 +273,13 @@ function determineInterviewSub<I extends InterviewRunState>(interview: I): "prob
  * worked out from it (`determinePhase`), never stored.
  *
  *   const state = ApplicationState.from({ applicationId, jobId, stage, lastReportedPhase: null });
- *   state.record("analyzed", {});  // analysis, summarizing, rest analyzed
- *   state.record("analysis-summarized", {});  // analysis, analyzed
+ *   state.record("analyzed", {});  // analysis, analyzed
  *   state.apply("advance", { from: { name: "analysis", sub: "analyzed" } });  // screening, inviting
  *   state.record("interview-invited", { id, lookAt });  // screening, invited
  *   state.recordPhaseReported({ name: "screening", sub: "invited" });  // the job knows
  *   state.apply("interview-changed", { interviewId: id });  // probing
  *   state.record("interview-ended", { reason: "covered", endedAt });  // evaluating
- *   state.record("interview-evaluated", { rest: "evaluated" });  // summarizing
- *   state.record("interview-summarized", {});  // rendering
+ *   state.record("interview-evaluated", { rest: "evaluated" });  // rendering
  *   state.record("interview-rendered", {});  // evaluated
  *   state.apply("advance", { from: { name: "screening", sub: "evaluated" } });  // assessment, inviting
  *   continueAsNew({ applicationId, state: state.toObject() });

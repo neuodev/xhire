@@ -26,6 +26,7 @@ export { job } from "@/workflows/job";
  * (@xhire/workflows: CALL_PLAYGROUND_WORKFLOW), which Temporal looks it up by.
  */
 export { callPlayground as "call-playground" } from "@/workflows/playground";
+export { summary } from "@/workflows/summary";
 
 /**
  * Temporal refuses to schedule an activity with no timeout: a lost worker would otherwise

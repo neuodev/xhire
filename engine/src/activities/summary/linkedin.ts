@@ -1,5 +1,5 @@
 /**
- * The LinkedIn summary's activities, each one step of writing it (workflows/application/summary.ts), and
+ * The LinkedIn summary's activities, each one step of writing it (workflows/summary), and
  * each safe to retry:
  *
  *   readLinkedinSummarySources → (the workflow renders the message) → storeSummaryPrompt

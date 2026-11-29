@@ -1,3 +1,11 @@
+/**
+ * The assessment's phases. The assessment is assigned and the candidate emailed, with no charge
+ * held, then reminded on the workflow's durable timers: to start it until they open it, then to
+ * submit it, at most MAX_REMINDERS each, before the submission is marked dormant (state.ts). Once
+ * a submission is accepted, the candidate is emailed its receipt and the repository is archived, all
+ * for free. It then waits for the job to release it, when the stage's charge is held, the submission
+ * evaluated, the charge settled, and its summary started in a workflow of its own (summary.ts).
+ */
 import { log } from "@temporalio/workflow";
 import { type ApplicationId, safe, type TransactionId } from "@xhire/common";
 import type { AssessmentReport } from "@xhire/db/schemas";
@@ -25,17 +33,9 @@ import {
 } from "@/workflows/application/activities";
 import { withinLimits } from "@/workflows/application/github";
 import type { ApplicationState } from "@/workflows/application/state";
+import { startSummary } from "@/workflows/application/summary";
 import { usageRows } from "@/workflows/application/usage";
 import { newTxId } from "@/workflows/ids";
-
-/**
- * The assessment's phases. The assessment is assigned and the candidate emailed, with no charge
- * held, then reminded on the workflow's durable timers: to start it until they open it, then to
- * submit it, at most MAX_REMINDERS each, before the submission is marked dormant (state.ts). Once
- * a submission is accepted, the candidate is emailed its receipt and the repository is archived, all
- * for free. It then waits for the job to release it, when the stage's charge is held, the submission
- * evaluated, and the charge settled.
- */
 
 /** The inviting-to-assessment phase: assigns the assessment and emails the invitation. */
 export async function inviteToAssessment(state: ApplicationState): Promise<void> {
@@ -94,9 +94,10 @@ export async function pullAssessment(state: ApplicationState): Promise<void> {
 }
 
 /**
- * The evaluating-assessment phase: evaluates the submission, then settles its charge. One with
- * nothing read is reported unreadable and its charge cancelled; a failure cancels the charge too,
- * then fails the run as the evaluation did.
+ * The evaluating-assessment phase: evaluates the submission, settles its charge, then starts its
+ * summary, which the run goes on without (summary.ts). One with nothing read is reported unreadable
+ * and its charge cancelled, its summary started all the same, to find nothing to write; a failure
+ * cancels the charge too, then fails the run as the evaluation did.
  */
 export async function evaluateAssessment(state: ApplicationState): Promise<void> {
 	const chargeId = evaluatingCharge(state);
@@ -107,6 +108,7 @@ export async function evaluateAssessment(state: ApplicationState): Promise<void>
 	}
 	if (evaluated.unwrap().skipped === null) await settleCharge(chargeId);
 	else await cancelCharge(chargeId);
+	await startSummary({ applicationId: state.applicationId, subject: "assessment" });
 	state.record("assessment-evaluated", {});
 }
 

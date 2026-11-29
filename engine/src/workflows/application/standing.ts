@@ -11,32 +11,27 @@ import type {
 	InterviewRunState,
 } from "@/workflows/application/state";
 
-/** An analysis status: reading, summarizing, analyzed, … */
+/** An analysis status: reading, unread, analyzed or flagged. */
 type AnalysisStatus = Extract<ApplicationStageState, { name: "analysis" }>["status"];
 
 /**
- * The state each analysis status shows as: unread and summarizing are still reading for the
- * recruiter, as the job has not heard of them yet.
+ * The state each analysis status shows as: unread is still reading for the recruiter, as the job has
+ * not had them read yet.
  */
 const STATE_BY_ANALYSIS: Record<AnalysisStatus, ApplicantState> = {
 	reading: "reading",
 	unread: "reading",
-	summarizing: "reading",
 	analyzed: "analyzed",
 	flagged: "flagged",
 };
 
-/**
- * The state each interview status shows as: evaluating, summarizing and rendering are over for the
- * candidate.
- */
+/** The state each interview status shows as: evaluating and rendering are over for the candidate. */
 const STATE_BY_INTERVIEW: Record<InterviewRunState["status"], ApplicantState> = {
 	inviting: "inviting",
 	uninvited: "uninvited",
 	invited: "invited",
 	started: "started",
 	evaluating: "completed",
-	summarizing: "completed",
 	rendering: "completed",
 	evaluated: "completed",
 	abandoned: "completed",
@@ -55,7 +50,6 @@ const STATE_BY_ASSESSMENT: Record<
 	submitted: "submitted",
 	holding: "submitted",
 	evaluating: "submitted",
-	summarizing: "submitted",
 	evaluated: "evaluated",
 };
 
@@ -74,7 +68,7 @@ function readAssessmentState(assessment: AssessmentRunState): ApplicantState {
 
 /**
  * The state of the stage the application is at:
- *   analysis, summarizing  → reading
+ *   analysis, unread       → reading
  *   analysis, flagged      → flagged
  *   screening, evaluating  → completed
  */

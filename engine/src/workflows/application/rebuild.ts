@@ -30,6 +30,12 @@ import {
  *
  * What D1 cannot say costs little, and is accepted. An invitation email the terminated run had not
  * sent yet is never sent, a receipt it had sent goes again, and a repeated evaluation asks Clef again.
+ *
+ * Nothing here is about summaries: each is written in a workflow of its own, which the run starts once
+ * the stage's results are in D1 and which outlives it (summary.ts). A step done again starts its summary
+ * again, which one still being written ignores. A run terminated between the stage's last write and
+ * that start leaves the stage without its summary, as D1 cannot tell a summary never started from one
+ * that will never be written (a CV with no text, or one no answer kept every rule for).
  */
 
 /** The charge holding the stage's price, pending or settled; null when it holds none. */
@@ -99,8 +105,7 @@ function rebuildOpenInterview({
  * An interview from its row and its stage's charge still pending, screening or technical. The row is
  * written before the evaluation and the charge, so a row over with the charge still pending is one
  * interrupted on its way out, or one Clef failed for good on, which is asked again here. With none, the
- * report says where it rests, once its video is built, which one with none yet is first. Its summary
- * is not rebuilt: a run that stopped while writing it rests without one.
+ * report says where it rests, once its video is built, which one with none yet is first:
  *
  *   completed, pending                         → evaluating: asking Clef again
  *   completed, none, no video, evaluated, covered → rendering, then evaluated
@@ -202,11 +207,10 @@ function rebuildTechnicalInterview({
 /**
  * The assessment, once it is assigned. Assigned and not submitted, it is invited, with the type of
  * reminder the opening says. Submitted, the evaluation and the charge say how far it went. A charge
- * means the job released it, after it was archived. As for analysis (`rebuildStage`), a run interrupted
- * while it wrote the summary rests without it:
+ * means the job released it, after it was archived:
  *
  *   evaluated, pending      → evaluating: it is still to settle, asking Clef again
- *   evaluated, none         → evaluated, with or without its summary
+ *   evaluated, none         → evaluated
  *   not evaluated, pending  → evaluating
  *   not evaluated, none     → pulling: the receipt and the archive again, then waiting for the job
  */
@@ -243,9 +247,7 @@ function rebuildAssessment({
 /**
  * The stage the application is at, the latest D1 has any sign of. A candidate is analyzed once
  * candidate analysis's charge is settled, the last thing it does (billing.ts); interrupted before
- * that, they are read again, holding the same charge. A run interrupted while it wrote their
- * summaries rests without the ones it had not saved: D1 cannot tell a summary still to write from one
- * that will never be (a CV with no text, or one no answer kept every rule for):
+ * that, they are read again, holding the same charge:
  *
  *   candidate analysis not settled  → analysis, reading
  *   a technical interview begun     → technical

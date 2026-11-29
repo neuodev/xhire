@@ -47,7 +47,6 @@ const STATUSES: [InterviewRunState, boolean][] = [
 	[{ status: "invited", ...LIVE }, true],
 	[{ status: "started", ...LIVE }, true],
 	[{ status: "evaluating", id, since: 1, reason: "covered" }, false],
-	[{ status: "summarizing", id, reason: "covered", rest: "evaluated" }, false],
 	[{ status: "rendering", id, reason: "covered", rest: "evaluated" }, false],
 	[{ status: "cancelling", id }, false],
 	[{ status: "evaluated", id, reason: "covered" }, true],
@@ -75,13 +74,6 @@ describe("ApplicationState.determinePhase", () => {
 		const phase = determinePhaseAt({ name: "analysis", status: "reading" });
 
 		expect(phase).toEqual({ name: "analysis", sub: "reading" });
-		expect(isIdle(phase)).toBe(false);
-	});
-
-	it("reads analysis writing its summaries as summarizing, with work to do", () => {
-		const phase = determinePhaseAt({ name: "analysis", status: "summarizing", rest: "analyzed" });
-
-		expect(phase).toEqual({ name: "analysis", sub: "summarizing" });
 		expect(isIdle(phase)).toBe(false);
 	});
 
@@ -128,7 +120,6 @@ describe("ApplicationState.determinePhase", () => {
 		[{ status: "submitted" }, "submitted", true],
 		[{ status: "holding" }, "holding", false],
 		[{ status: "evaluating", chargeId }, "evaluating", false],
-		[{ status: "summarizing" }, "summarizing", false],
 		[{ status: "evaluated" }, "evaluated", true],
 	])("reads an assessment that is %j as %s, idle: %s", (assessment, sub, idle) => {
 		const phase = determinePhaseAt({ name: "assessment", assessment });
