@@ -1,5 +1,5 @@
 import { CODE_DIGITS, type EmailCodePurpose } from "@xhire/common";
-import { buildEmailSchema, SignUpTypeSchema } from "@xhire/db/schemas";
+import { buildEmailSchema, type CodeCheck, SignUpTypeSchema } from "@xhire/db/schemas";
 import { z } from "zod";
 
 import type { CodeSend } from "@/auth/codes";
@@ -97,8 +97,13 @@ export const CodeSchema = z.string().regex(new RegExp(`^\\d{${CODE_DIGITS}}$`));
 /** What confirming a code is sent: the code, and the page they came from (auth/back.ts). */
 export const ConfirmSchema = z.strictObject({ code: CodeSchema, back: z.string().nullable() });
 
-/** What confirming a code came to: accepted, with the page to go on to, or wrong or expired. */
-export type ConfirmResult = { status: "accepted"; next: string } | { status: "wrong" | "expired" };
+/**
+ * What confirming a code came to: accepted, with the page to go on to; or wrong, expired, or
+ * locked, as the day's wrong guesses at codes for it are taken (CodeCheck).
+ */
+export type ConfirmResult =
+	| { status: "accepted"; next: string }
+	| { status: Exclude<CodeCheck["status"], "accepted"> };
 
 /** A confirm action, as a page hands it down (auth/signup.ts, auth/signin.ts, auth/reset.ts). */
 export type ConfirmAction = (input: z.input<typeof ConfirmSchema>) => Promise<ConfirmResult>;

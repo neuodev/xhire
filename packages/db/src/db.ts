@@ -1075,6 +1075,19 @@ export type Tables = {
 		/** When it was sent, in milliseconds. */
 		createdAt: number;
 	};
+	/** The wrong guesses at emailed codes, for a day (0076_code_failures.sql). */
+	emailCodeFailures: {
+		/** The code guessed at (emailCodes), long gone by the time this is. */
+		codeId: string;
+		/** Which guess on that code it was: 1 to 5. */
+		attempt: number;
+		/** The user the code was sent to (users). */
+		userId: string;
+		/** The code's: "verify-email", "login" or "reset-password". */
+		purpose: EmailCodePurpose;
+		/** When it was guessed, in milliseconds. */
+		createdAt: number;
+	};
 	/** Who a provider signed in with no account yet, while they pick its type (0074_oauth_signups.sql). */
 	oauthSignups: {
 		/** The cookie's SHA-256, in hex: all that is kept of it. */

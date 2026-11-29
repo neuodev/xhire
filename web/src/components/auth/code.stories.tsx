@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
 import { CodeForm } from "@/components/auth/code";
+import type { ConfirmResult } from "@/components/auth/schema";
 
 /**
- * The emailed code's screen, just sent, with emails of each length, and as a new browser and a
- * reset show it.
+ * The emailed code's screen, just sent, with emails of each length, as a new browser and a reset
+ * show it, and locked for the day.
  */
 const meta = {
 	title: "Auth/Code",
@@ -14,7 +15,7 @@ const meta = {
 	args: {
 		purpose: "verify-email",
 		email: "galal@xhire.net",
-		confirm: async () => ({ status: "wrong" }),
+		confirm: async (): Promise<ConfirmResult> => ({ status: "wrong" }),
 		resend: async () => "sent",
 		onBack: () => {},
 	},
@@ -40,6 +41,12 @@ export const Login: Story = { args: { purpose: "login" } };
 
 /** A reset's code: its own title and line, and no pencil, as the email step stays behind it. */
 export const ResetPassword: Story = { args: { purpose: "reset-password", onBack: undefined } };
+
+/**
+ * The day's wrong guesses taken: any code typed turns the boxes red, with its toast, until a day
+ * after the first of them.
+ */
+export const Locked: Story = { args: { confirm: async () => ({ status: "locked" }) } };
 
 /** An email too long to sit beside the sentence moves, whole, to the line under it. */
 export const LongEmail: Story = { args: { email: "mohamed.abdelrahman.elsayed@xhire.net" } };

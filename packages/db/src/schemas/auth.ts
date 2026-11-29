@@ -63,10 +63,13 @@ export type OAuthSignup = z.infer<typeof OAuthSignupSchema>;
 
 /**
  * What checking an emailed code came to: accepted, for the user it was sent to; wrong, with
- * guesses left; or expired: unknown, used, past its time, or out of guesses, so a new one is needed.
- * The fifth wrong guess is expired, not wrong.
+ * guesses left; expired: unknown, used, past its time, or out of guesses, so a new one is needed;
+ * or locked: the user's codes for its purpose took their day's wrong guesses, so no code of theirs
+ * for it takes a guess until the oldest is a day old. The fifth wrong guess is expired, not wrong.
  */
-export type CodeCheck = { status: "accepted"; userId: UserId } | { status: "wrong" | "expired" };
+export type CodeCheck =
+	| { status: "accepted"; userId: UserId }
+	| { status: "wrong" | "expired" | "locked" };
 
 /** A user, as read: who they are, not how they sign in. */
 export const UserSchema = z.strictObject({
