@@ -6,7 +6,7 @@
  * marked by its icon, as the candidate's applications mark it (applications/standing.tsx).
  */
 
-import { type ApplicantState, locationLabel, STATE_STATUSES } from "@xhire/db/schemas";
+import { type ApplicantState, locationLabel, STATUS_BY_STATE } from "@xhire/db/schemas";
 import { cx } from "class-variance-authority";
 import { useLocale, useTranslations } from "next-intl";
 
@@ -28,12 +28,12 @@ export type Shown = Pick<Display, "properties">;
 export const AVATAR_SIZE = 18;
 
 /**
- * How a state is marked: by its status (STATE_STATUSES), a submitted assessment as under review,
+ * How a state is marked: by its status (STATUS_BY_STATE), a submitted assessment as under review,
  * as it waits on our evaluation.
  */
 function statusOf(state: ApplicantState): Status {
 	if (state === "submitted") return "in-review";
-	return STATE_STATUSES[state];
+	return STATUS_BY_STATE[state];
 }
 
 /**

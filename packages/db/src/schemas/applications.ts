@@ -184,12 +184,12 @@ export const APPLICANT_SORTS = ["newest", "experience", "salary"] as const;
 
 export type ApplicantSort = (typeof APPLICANT_SORTS)[number];
 
-/** Ranges of experience a filter keeps, the fewest years first (EXPERIENCE_BOUNDS). */
+/** Ranges of experience a filter keeps, the fewest years first (BOUNDS_BY_EXPERIENCE). */
 export const EXPERIENCE_RANGES = ["0-2", "3-5", "6-9", "10-plus"] as const;
 
 export type ExperienceRange = (typeof EXPERIENCE_RANGES)[number];
 
-/** Ranges of the lowest monthly salary asked for a filter keeps, the lowest first (SALARY_BOUNDS). */
+/** Ranges of the lowest monthly salary asked for a filter keeps, the lowest first (BOUNDS_BY_SALARY). */
 export const SALARY_RANGES = ["under-10k", "10k-20k", "20k-30k", "30k-50k", "50k-plus"] as const;
 
 export type SalaryRange = (typeof SALARY_RANGES)[number];
@@ -198,7 +198,7 @@ export type SalaryRange = (typeof SALARY_RANGES)[number];
 export type Bounds = { min: number; below: number | null };
 
 /** Each experience range's years: "3-5" keeps 3, 4 or 5. */
-export const EXPERIENCE_BOUNDS: Record<ExperienceRange, Bounds> = {
+export const BOUNDS_BY_EXPERIENCE: Record<ExperienceRange, Bounds> = {
 	"0-2": { min: 0, below: 3 },
 	"3-5": { min: 3, below: 6 },
 	"6-9": { min: 6, below: 10 },
@@ -209,7 +209,7 @@ export const EXPERIENCE_BOUNDS: Record<ExperienceRange, Bounds> = {
  * Each salary range's lowest monthly salary asked for, in EGP: "10k-20k" keeps 10,000 to 19,999,
  * so asking 20K–30K is in "20k-30k".
  */
-export const SALARY_BOUNDS: Record<SalaryRange, Bounds> = {
+export const BOUNDS_BY_SALARY: Record<SalaryRange, Bounds> = {
 	"under-10k": { min: 0, below: 10_000 },
 	"10k-20k": { min: 10_000, below: 20_000 },
 	"20k-30k": { min: 20_000, below: 30_000 },
@@ -222,7 +222,7 @@ export const SALARY_BOUNDS: Record<SalaryRange, Bounds> = {
  * across filters every one set must hold; an empty filter leaves that side open. So
  * { stages: ["assessment"], statuses: ["done"], experience: ["3-5", "6-9"] } keeps those whose
  * assessment was evaluated, with 3 to 9 years. A status keeps the states it holds
- * (STATE_STATUSES). A place keeps those living there and, for a governorate, in its districts:
+ * (STATUS_BY_STATE). A place keeps those living there and, for a governorate, in its districts:
  * Cairo keeps Nasr City. Who gave no experience is in no experience range.
  */
 export const ApplicantFiltersSchema = z.strictObject({

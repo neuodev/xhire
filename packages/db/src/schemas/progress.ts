@@ -36,7 +36,7 @@ export const APPLICANT_STATUSES = ["todo", "in-progress", "done", "stopped"] as 
 export type ApplicantStatus = (typeof APPLICANT_STATUSES)[number];
 
 /** Each state's status. */
-export const STATE_STATUSES: Record<ApplicantState, ApplicantStatus> = {
+export const STATUS_BY_STATE: Record<ApplicantState, ApplicantStatus> = {
 	reading: "in-progress",
 	analyzed: "done",
 	flagged: "stopped",
