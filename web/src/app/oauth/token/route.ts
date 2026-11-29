@@ -9,7 +9,11 @@ import { appOrigin } from "@/server/links";
  * it for tokens, and refreshes them before the hour is up.
  */
 export async function POST(request: Request): Promise<Response> {
-	const read = readTokenRequest({ body: await request.text(), origin: appOrigin() });
+	const read = readTokenRequest({
+		body: await request.text(),
+		type: request.headers.get("content-type"),
+		origin: appOrigin(),
+	});
 	if (read.status === "refused") return answerRefusal(read.refusal);
 	const tokens = await grantTokens(read.request);
 	if (tokens === null)
