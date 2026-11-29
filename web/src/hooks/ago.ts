@@ -20,6 +20,6 @@ export function useDaysAgo(at: number): string {
 	 */
 	const days = Math.max(0, Math.floor((now.getTime() - at) / DAY_MS));
 	/** In the page's language with Western digits, "yesterday" for −1 day (numeric: auto). */
-	const format =new Intl.RelativeTimeFormat(`${locale}-u-nu-latn`, { numeric: "auto" });
+	const format = new Intl.RelativeTimeFormat(`${locale}-u-nu-latn`, { numeric: "auto" });
 	return format.format(-days, "day");
 }
