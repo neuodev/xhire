@@ -537,10 +537,16 @@ function NoApplicants({ link }: { link: string | null }) {
 		<Empty
 			picture={<EmptyApplicants closed={link === null} />}
 			title={t("title")}
-			intro={t(link === null ? "closed" : "body")}
+			intro={t(introKey(link))}
 			action={shareAction(link)}
 		/>
 	);
+}
+
+/** The empty page's line under its title: that a closed job closed empty, or how to share an open one's. */
+function introKey(link: string | null): "closed" | "body" {
+	if (link === null) return "closed";
+	return "body";
 }
 
 /** The empty page's action: copying an open job's link; none for a closed job's. */
