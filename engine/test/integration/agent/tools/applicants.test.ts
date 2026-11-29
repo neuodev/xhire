@@ -245,7 +245,7 @@ describe("list-applicants", () => {
 		expect(idsOf(found)).not.toContain(other);
 		expect(found.total).toBe(1);
 		const [url] = fetch.mock.calls.at(0) ?? [];
-		expect(String(url)).toBe("https://api.clerk.com/v1/users?query=Galal&limit=500");
+		expect(String(url)).toBe("https://api.clerk.com/v1/users?query=Galal&limit=500&offset=0");
 
 		clerkKnows([]);
 		const { output: nobody } = await listApplicants.run(
