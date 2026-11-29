@@ -670,6 +670,7 @@
 				"general": "General",
 				"video": "Video",
 				"videoWaiting": "Not ready yet",
+				"ofTotal": "{done} of {total}",
 				"shown": "Shown",
 				"missed": "Not shown",
 				"endReasons": {
