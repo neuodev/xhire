@@ -343,10 +343,17 @@ async function acceptCode({
 	return { status: "accepted", userId: UsedSchema.parse(used).userId };
 }
 
+/** How many values a decimal digit takes: 0 to 9. */
+const DIGIT_VALUES = 10;
+
 /**
  * CODE_DIGITS random digits, leading zeros kept: "048213". Each is a random 32-bit number modulo
- * 10: 2^32 = 429,496,729 × 10 + 6, so 0 to 5 are each 1 in 429 million likelier, too little to matter.
+ * DIGIT_VALUES: 2^32 = 429,496,729 × 10 + 6, so 0 to 5 are each 1 in 429 million likelier, too
+ * little to matter.
  */
 function newCode(): string {
-	return Array.from(crypto.getRandomValues(new Uint32Array(CODE_DIGITS)), (n) => n % 10).join("");
+	return Array.from(
+		crypto.getRandomValues(new Uint32Array(CODE_DIGITS)),
+		(n) => n % DIGIT_VALUES,
+	).join("");
 }

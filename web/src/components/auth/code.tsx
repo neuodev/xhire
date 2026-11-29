@@ -1,7 +1,13 @@
 "use client";
 
 import { OTPField } from "@base-ui/react/otp-field";
-import { CODE_DIGITS, CODE_RESEND_AFTER_MS, type EmailCodePurpose, safe } from "@xhire/common";
+import {
+	CODE_DIGITS,
+	CODE_RESEND_AFTER_MS,
+	type EmailCodePurpose,
+	safe,
+	secondsOf,
+} from "@xhire/common";
 import { Pencil } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -322,7 +328,7 @@ function Resend({
 	const t = useTranslations("auth.code");
 	const now = useNow();
 	/** The wait left, in whole seconds: 26.2 s → 27. */
-	const seconds = Math.ceil((until - now) / 1000);
+	const seconds = Math.ceil(secondsOf(until - now));
 	if (seconds > 0) {
 		return (
 			<Button variant="ghost" track="resend-code" disabled className="tabular-nums">

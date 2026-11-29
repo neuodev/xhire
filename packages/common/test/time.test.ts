@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { buildTimers, clock, msOf, sleep } from "@/time";
+import { buildTimers, clock, msOf, secondsOf, sleep } from "@/time";
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -11,6 +11,14 @@ describe("clock", () => {
 		expect(clock(5)).toBe("0:05");
 		expect(clock(872.6)).toBe("14:32");
 		expect(clock(3_725)).toBe("62:05");
+	});
+});
+
+describe("secondsOf", () => {
+	it("gives a duration in seconds, fractions kept", () => {
+		expect(secondsOf("10m")).toBe(600);
+		expect(secondsOf("400d")).toBe(34_560_000);
+		expect(secondsOf(1_500)).toBe(1.5);
 	});
 });
 

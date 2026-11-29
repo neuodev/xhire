@@ -26,6 +26,12 @@ export type Connection = { serverUrl: string; participantToken: string };
 const ROOM_DEPARTURE_SECONDS = 1;
 
 /**
+ * How long a participant's token works, as LiveKit reads a duration: an hour, time enough to join
+ * the call it was made for; a join after it gets a new one.
+ */
+const TOKEN_TTL = "1h";
+
+/**
  * The LiveKit room an interview's call is held in: the interview's id, the same each time the
  * candidate joins, so their voice agent is assigned to it before the join (server/voice.ts):
  *   screening interview 7c1e… → room 7c1e…
@@ -61,7 +67,7 @@ export async function agentConnection({
 	const token = new AccessToken(livekit.apiKey, livekit.apiSecret, {
 		identity: user.id,
 		attributes: photoAttributes(user.photo),
-		ttl: "1h",
+		ttl: TOKEN_TTL,
 	});
 	const room = readMetadataRoom(metadata);
 	token.addGrant({ room, roomJoin: true, canPublish: true, canSubscribe: true });

@@ -20,6 +20,17 @@ export function msOf(duration: Duration): number {
 	return ms(duration);
 }
 
+/** Milliseconds in a second. */
+const MS_PER_SECOND = msOf("1s");
+
+/**
+ * A duration in seconds, as a cookie's Max-Age takes it; fractions kept for the caller to round:
+ *   "10m" → 600;  "400d" → 34,560,000;  1_500 → 1.5
+ */
+export function secondsOf(duration: Duration): number {
+	return msOf(duration) / MS_PER_SECOND;
+}
+
 /** Seconds in a minute. */
 const SECONDS_PER_MINUTE = 60;
 

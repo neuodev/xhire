@@ -6,6 +6,7 @@ import {
 	EmailCodeIdSchema,
 	type EmailCodePurpose,
 	safe,
+	secondsOf,
 } from "@xhire/common";
 import type { CodeCheck, User } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
@@ -70,7 +71,7 @@ export async function sendCode({
 
 /** Keeps the pending code's id in this browser, for as long as a code lasts, to check it here. */
 async function keepCode(id: EmailCodeId): Promise<void> {
-	(await cookies()).set(CODE_COOKIE, id, serverCookie(CODE_LIFETIME_MS / 1000));
+	(await cookies()).set(CODE_COOKIE, id, serverCookie(secondsOf(CODE_LIFETIME_MS)));
 }
 
 /** What checking a code came to (CodeCheck), or limited: too many guesses this minute (auth/limit.ts). */
