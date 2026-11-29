@@ -9,21 +9,21 @@
  */
 
 import { clock, INTERVIEW_MINUTES, type InterviewKind, msOf } from "@xhire/common";
-import type {
-	HeardPoint,
-	Interview,
-	InterviewNote,
-	InterviewQuestion,
-	InterviewSection,
-	QuestionCode,
-	StageStates,
+import {
+	countQuestions,
+	type HeardPoint,
+	type Interview,
+	type InterviewNote,
+	type InterviewQuestion,
+	type InterviewSection,
+	type QuestionCode,
+	type StageStates,
 } from "@xhire/db/schemas";
 import { cx } from "class-variance-authority";
 import { useFormatter, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { type CallRecord, momentOf, pointsOf } from "@/applications/interview";
-import { countQuestions } from "@/applications/overview";
 import { Summary } from "@/components/applicants/application/answers";
 import { AskedLines } from "@/components/applicants/application/lines";
 import { StageEmpty, Standing, useDate } from "@/components/applicants/application/panel";

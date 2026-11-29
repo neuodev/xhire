@@ -1,8 +1,8 @@
+import type { Flag } from "@xhire/db/schemas";
 import { TriangleAlert } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
-import type { Flag } from "@/applications/overview";
 import { useAmount } from "@/components/applications/salary";
 import { GroupHeader, ListRows, RowColumns, rowVariants } from "@/components/common/list";
 

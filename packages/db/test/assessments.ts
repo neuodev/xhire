@@ -5,7 +5,7 @@ import { job } from "@test/seed";
 import type { AssessmentId, JobId, OrgId } from "@xhire/common";
 import { Assessments } from "@/models/assessments";
 import { Jobs } from "@/models/jobs";
-import type { Assessment, AssessmentPatch } from "@/schemas/assessments";
+import type { Assessment, AssessmentPatch, AssessmentReport } from "@/schemas/assessments";
 
 const assessments = new Assessments();
 const jobs = new Jobs();
@@ -45,4 +45,30 @@ export async function customCopy(scope: Scope): Promise<Assessment> {
 	const copy = await edit(scope, { title: "Ours now" });
 	if (copy === null) throw new Error("the edit should have copied the assessment");
 	return copy;
+}
+
+/**
+ * What evaluating a small submission read: 3 files, 2 commits, no pull requests or issues, and
+ * these committed secrets' paths (none unless given).
+ */
+export function submissionSummary(
+	secrets: string[] = [],
+): NonNullable<AssessmentReport["summary"]> {
+	return {
+		tree: {
+			files: 3,
+			sourceFiles: 1,
+			testFiles: 1,
+			docsFiles: 1,
+			ci: [],
+			secrets,
+			dependencyUpdates: false,
+			securityPolicy: false,
+			truncated: false,
+		},
+		files: { read: 3, unread: 0 },
+		commits: { total: 2, conventional: { level: "too-few", commits: 2, conventional: 2 } },
+		pullRequests: { total: 0, merged: 0 },
+		issues: { total: 0, closed: 0 },
+	};
 }

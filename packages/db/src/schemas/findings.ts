@@ -1,13 +1,16 @@
-import type { Locale } from "@xhire/common";
-import type { Analysis, StageScore, Summary } from "@xhire/db/schemas";
-
-import { analysisFlags, type Flag } from "@/applications/overview";
-
 /**
- * What the recruiter's Analysis tab reads of each source, from what the stage left in D1. The
- * questions Clef answered of each are @xhire/db's CV_QUESTIONS, LINKEDIN_QUESTIONS and
- * REPOSITORY_QUESTIONS, which the engine asks them by.
+ * What the recruiter's Analysis tab reads of each source, from what the stage left in D1, and each
+ * stage's summary in the recruiter's language: for the page (web's server/analysis.ts), and for the
+ * tools our agent and MCP server read an application with (schemas/review.ts). The questions Clef
+ * answered of each source are CV_QUESTIONS, LINKEDIN_QUESTIONS and REPOSITORY_QUESTIONS
+ * (schemas/analyses.ts), which the engine asks them by.
  */
+import type { Locale } from "@xhire/common";
+
+import type { Analysis } from "@/schemas/analyses";
+import { analysisFlags, type Flag } from "@/schemas/overview";
+import type { StageScore } from "@/schemas/scores";
+import type { Summary } from "@/schemas/summaries";
 
 /** A summary as the page reads it: what it summarises, and its text in each language written. */
 export type WrittenSummary = Pick<Summary, "subject" | "textByLocale">;
@@ -36,6 +39,35 @@ export function summaryOf(
 		.filter((written) => written.subject === subject)
 		.flatMap((written) => [written.textByLocale[locale], ...Object.values(written.textByLocale)]);
 	return texts.find((text) => text !== undefined) ?? null;
+}
+
+/**
+ * Each stage's summary, as its tab shows it: candidate analysis's one per source; null until it is
+ * written.
+ */
+export type StageSummaries = {
+	analysis: Record<Analysis["source"], string | null>;
+	screening: string | null;
+	assessment: string | null;
+	technical: string | null;
+};
+
+/**
+ * Each stage's summary in the recruiter's language (summaryOf), as the overview shows them:
+ *   [{ subject: "cv", textByLocale: { en: "Built two APIs." } }], en
+ *   → { analysis: { cv: "Built two APIs.", linkedin: null, github: null }, screening: null, … }
+ */
+export function summariesOf(summaries: readonly WrittenSummary[], locale: Locale): StageSummaries {
+	return {
+		analysis: {
+			cv: summaryOf(summaries, "cv", locale),
+			linkedin: summaryOf(summaries, "linkedin", locale),
+			github: summaryOf(summaries, "github", locale),
+		},
+		screening: summaryOf(summaries, "screening", locale),
+		assessment: summaryOf(summaries, "assessment", locale),
+		technical: summaryOf(summaries, "technical", locale),
+	};
 }
 
 /** A source: its analysis, null before it was read, and its summary, null until it is written. */

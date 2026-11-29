@@ -1,8 +1,9 @@
 import { type Locale, newApplicationId } from "@xhire/common";
-import type { Analysis, Summary } from "@xhire/db/schemas";
 import { describe, expect, it } from "vitest";
 
-import { readFindings, summaryOf, type WrittenSummary } from "@/applications/analysis";
+import type { Analysis } from "@/schemas/analyses";
+import { readFindings, summariesOf, summaryOf, type WrittenSummary } from "@/schemas/findings";
+import type { Summary } from "@/schemas/summaries";
 
 /** A LinkedIn read, finding no photo. */
 const LINKEDIN: Analysis = {
@@ -54,5 +55,23 @@ describe("summaryOf", () => {
 		["technical", "en", null],
 	])("reads the %s summary in %s as %s", (subject, locale, text) => {
 		expect(summaryOf(SUMMARIES, subject, locale)).toBe(text);
+	});
+});
+
+describe("summariesOf", () => {
+	it("reads each stage's summary in the language asked, one per source for analysis", () => {
+		const summaries: WrittenSummary[] = [
+			{ subject: "cv", textByLocale: { en: "Built two APIs." } },
+			{ subject: "github", textByLocale: { en: "Weekly commits." } },
+			{ subject: "screening", textByLocale: { en: "Answered every question." } },
+			{ subject: "assessment", textByLocale: { en: "Covers every check." } },
+			{ subject: "technical", textByLocale: { en: "Knows his code." } },
+		];
+		expect(summariesOf(summaries, "en")).toEqual({
+			analysis: { cv: "Built two APIs.", linkedin: null, github: "Weekly commits." },
+			screening: "Answered every question.",
+			assessment: "Covers every check.",
+			technical: "Knows his code.",
+		});
 	});
 });

@@ -1,20 +1,20 @@
+/**
+ * What the recruiter's overview of an application says, from what each stage left in D1: each
+ * stage's date and key facts, and every flag with where it was found. Nothing here is written by a
+ * model, and nothing is shown that was not stored. The page reads it (web's server/overview.ts), and
+ * so do the tools our agent and MCP server read an application with (schemas/review.ts), so they
+ * never disagree.
+ */
 import { bestOption, msOf, type QuestionStatus, type Stage } from "@xhire/common";
+
+import type { Analysis, GithubActivity, LINKEDIN_FLAGS } from "@/schemas/analyses";
 import type {
-	Analysis,
+	AssessmentEvaluation,
 	AssessmentReport,
 	AssessmentSubmission,
-	GithubActivity,
-	Interview,
-	LINKEDIN_FLAGS,
-	SCORE_FLAGS,
-	StageScore,
-} from "@xhire/db/schemas";
-
-/**
- * What the recruiter's overview of an application says, from what each stage left in D1
- * (server/overview.ts): each stage's date and key facts, and every flag with where it was found.
- * Nothing here is written by a model, and nothing is shown that was not stored.
- */
+} from "@/schemas/assessments";
+import type { Interview } from "@/schemas/interviews";
+import type { SCORE_FLAGS, StageScore } from "@/schemas/scores";
 
 /** An interview, with what its stage says of it. */
 export type InterviewRecord = {
@@ -219,6 +219,17 @@ function assessmentStep({ submission, report, title }: StageRecords): Step {
 		at: submission.submittedAt ?? submission.assignedAt,
 		facts: [...named, ...checksOf(report)],
 	};
+}
+
+/**
+ * What evaluating the submission found, as the overview reads it, its secrets from its tree; null
+ * before it, or for one skipped, which has no tree:
+ *   rubric ["Rate-limits per key"], tree.secrets [".env"] → { rubric, answers, secrets: [".env"] }
+ *   skipped as unreadable (summary null)                 → null
+ */
+export function reportOf(evaluation: AssessmentEvaluation | null): StageRecords["report"] {
+	if (evaluation === null || evaluation.report.summary === null) return null;
+	return { ...evaluation.report, secrets: evaluation.report.summary.tree.secrets };
 }
 
 /** The overview of an application, from what each stage left of it. */

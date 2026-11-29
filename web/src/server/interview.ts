@@ -1,10 +1,10 @@
 import "server-only";
 
-import type { ApplicationId, InterviewKind } from "@xhire/common";
+import type { ApplicationId, InterviewKind, Locale } from "@xhire/common";
+import { summaryOf } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { getLocale } from "next-intl/server";
 
-import { summaryOf } from "@/applications/analysis";
 import type { CallRecord, TechnicalRecord } from "@/applications/interview";
 import { toLocale } from "@/i18n/config";
 import { readSummaries } from "@/server/analysis";
@@ -12,20 +12,35 @@ import { loadInterview } from "@/server/overview";
 
 /**
  * What an interview's tab shows of an application the caller has checked belongs to the
- * organization (models.applications.viewForOrg): these reads go by its id alone, its summary in the
- * recruiter's language. Null before the invitation.
+ * organization (models.applications.viewForOrg), its summary in the recruiter's language, the
+ * request's. Null before the invitation.
  */
 export async function loadCall(
 	applicationId: ApplicationId,
 	kind: InterviewKind,
 ): Promise<CallRecord | null> {
-	const [record, summaries, locale] = await Promise.all([
+	return loadCallIn({ applicationId, kind, locale: toLocale(await getLocale()) });
+}
+
+/**
+ * What an interview's tab shows, as loadCall reads it, its summary in `locale`: for the MCP tools,
+ * whose clients tell no language through the request. These reads go by the application's id alone.
+ */
+export async function loadCallIn({
+	applicationId,
+	kind,
+	locale,
+}: {
+	applicationId: ApplicationId;
+	kind: InterviewKind;
+	locale: Locale;
+}): Promise<CallRecord | null> {
+	const [record, summaries] = await Promise.all([
 		loadInterview(applicationId, kind),
 		readSummaries(applicationId),
-		getLocale(),
 	]);
 	if (record === null) return null;
-	return { ...record, summary: summaryOf(summaries, kind, toLocale(locale)) };
+	return { ...record, summary: summaryOf(summaries, kind, locale) };
 }
 
 /** What the Technical tab shows: the interview, and the coding question its job asks. */

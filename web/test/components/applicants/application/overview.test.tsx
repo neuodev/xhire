@@ -1,13 +1,11 @@
 import { renderInEnglish } from "@test/intl";
 import { newApplicationId, newJobId } from "@xhire/common";
-import type { StageStates } from "@xhire/db/schemas";
+import type { Flag, Overview, StageStates, StageSummaries, Step } from "@xhire/db/schemas";
 import { describe, expect, it, vi } from "vitest";
 
-import type { Flag, Overview, Step } from "@/applications/overview";
 import {
 	ApplicationOverview,
 	ApplicationOverviewSkeleton,
-	type StageSummaries,
 } from "@/components/applicants/application/overview";
 
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));

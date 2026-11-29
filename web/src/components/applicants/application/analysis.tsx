@@ -10,6 +10,7 @@
 
 import {
 	CV_QUESTIONS,
+	type Findings,
 	type GithubReport,
 	LINKEDIN_QUESTIONS,
 	type LinkedinReport,
@@ -21,7 +22,6 @@ import { useFormatter, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { values } from "remeda";
 
-import type { Findings } from "@/applications/analysis";
 import type { AnalysisView } from "@/components/applicants/application/address";
 import {
 	AnswerGroup,

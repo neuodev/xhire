@@ -1120,6 +1120,54 @@ function evaluationOf(interview: NewInterview): InterviewEvaluation {
 	};
 }
 
+describe("Interviews' readHeld", () => {
+	it("reads nothing before the invitation", async () => {
+		const { applicationId } = await application();
+
+		expect(await interviews.readHeld({ applicationId, kind: "screening" })).toBeNull();
+	});
+
+	it("reads what the interview left: its sections, notes, sessions, time talked and report", async () => {
+		const { applicationId } = await application();
+		const interview = invitation(applicationId);
+		await interviews.invite(interview);
+		const note = {
+			id: newNoteId(),
+			interviewId: interview.id,
+			questionId: null,
+			text: "Asked to switch to English halfway.",
+			createdAt: HOUR_MS,
+		};
+		await interviews.addNote(note);
+		await interviews.saveEvaluation(evaluationOf(interview));
+
+		const held = await interviews.readHeld({ applicationId, kind: "screening" });
+
+		expect(held).toEqual({
+			interview: expect.objectContaining({ id: interview.id, kind: "screening" }),
+			sections: await interviews.readSections(interview.id),
+			notes: [note],
+			sessions: [],
+			talkedMs: 0,
+			solutions: [],
+			report: evaluationOf(interview).report,
+		});
+		expect(held?.sections.map((section) => section.name)).toEqual([
+			"resume-walkthrough",
+			"culture-fit",
+		]);
+	});
+
+	it("reads no report before the evaluation", async () => {
+		const { applicationId } = await application();
+		await interviews.invite(invitation(applicationId));
+
+		const held = await interviews.readHeld({ applicationId, kind: "screening" });
+
+		expect(held?.report).toBeNull();
+	});
+});
+
 describe("Interviews' evaluation", () => {
 	it("is null until the evaluation ran, then reads back as it was saved", async () => {
 		const applied = await application();

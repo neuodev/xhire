@@ -1,7 +1,8 @@
 /**
  * The agent's applicants tools (src/agent/tools/applicants.ts) on a database in memory, with
  * Clerk's API faked at fetch: a job's applicants listed by stage, filtered, searched by name and
- * counted per stage, as the applicants' page reads them, and one read in full.
+ * counted per stage, as the applicants' page reads them, one read in full, and one application
+ * read stage by stage, as its page's tabs show it, only inside the session's organisation.
  */
 import { session } from "@test/agent";
 import { applicant, application, memoryDb } from "@test/db";
@@ -9,14 +10,26 @@ import {
 	type ApplicationId,
 	type LocationId,
 	LocationIdSchema,
+	msOf,
+	newInterviewId,
+	newInterviewQuestionId,
 	newJobId,
+	newNoteId,
+	newSectionId,
 	type UserId,
 } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { times } from "remeda";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getApplicant, listApplicants } from "@/agent/tools/applicants";
+import {
+	getApplicant,
+	getApplicantAnalysis,
+	getApplicantAssessment,
+	getApplicantInterview,
+	getApplicantOverview,
+	listApplicants,
+} from "@/agent/tools/applicants";
 
 beforeAll(() => {
 	memoryDb();
@@ -292,5 +305,337 @@ describe("get-applicant", () => {
 		await expect(getApplicant.run(context, { jobId: newJobId(), applicationId })).rejects.toThrow(
 			"No such applicant",
 		);
+	});
+});
+
+/** Nov 29, 2026, 09:00 UTC, in ms since the epoch, and as an ISO string. */
+const NOV_29 = Date.UTC(2026, 10, 29, 9);
+const NOV_29_ISO = "2026-11-29T09:00:00.000Z";
+
+/** How long an invitation is open in these tests: a week, in ms. */
+const WEEK_MS = msOf("7d");
+
+/** A summary of the application's `subject`, written in English and Arabic. */
+async function summarized(
+	applicationId: ApplicationId,
+	subject: "cv" | "screening" | "assessment",
+	en: string,
+): Promise<void> {
+	await models.summaries.save({
+		applicationId,
+		subject,
+		version: 1,
+		textByLocale: { en, ar: `(${en}, in Arabic)` },
+		createdAt: NOV_29,
+	});
+}
+
+/** The application's CV read, Clef sure of their seniority, and its summary written. */
+async function analysed(applicationId: ApplicationId): Promise<void> {
+	await models.analyses.save({
+		applicationId,
+		version: 1,
+		createdAt: NOV_29,
+		source: "cv",
+		report: { skipped: null, answers: { seniority: { senior: 0.8, mid: 0.2 } }, prompt: null },
+	});
+	await models.applications.saveProgress(applicationId, { stage: "analysis", state: "analyzed" });
+	await summarized(applicationId, "cv", "Built two APIs.");
+}
+
+/**
+ * The application's screening interview: one question, done; a note about it; Clef finding
+ * concrete experience; and its summary written.
+ */
+async function screened(applicationId: ApplicationId): Promise<void> {
+	const id = newInterviewId();
+	const questionId = newInterviewQuestionId();
+	await models.interviews.invite({
+		id,
+		applicationId,
+		kind: "screening",
+		plan: `applications/${applicationId}/interviews/screening/plan.json`,
+		invitedAt: NOV_29,
+		expiresAt: NOV_29 + WEEK_MS,
+		sections: [
+			{
+				id: newSectionId(),
+				name: "resume-walkthrough",
+				position: 0,
+				questions: [
+					{
+						id: questionId,
+						position: 0,
+						question: "Walk me through the refunds rewrite.",
+						priority: "must",
+						minutes: 3,
+						followUps: [],
+						listenFor: ["Their own part in it."],
+						code: null,
+						truth: null,
+					},
+				],
+			},
+		],
+	});
+	await models.interviews.addNote({
+		id: newNoteId(),
+		interviewId: id,
+		questionId,
+		text: "Vague on on-call.",
+		createdAt: NOV_29,
+	});
+	await models.interviews.saveEvaluation({
+		interviewId: id,
+		version: 1,
+		report: {
+			skipped: null,
+			summary: {
+				reason: "covered",
+				must: { done: 1, total: 1 },
+				talkedMs: 0,
+				transcripts: { read: 1, lost: 0 },
+			},
+			answers: { experience: { concrete: 0.7, general: 0.3 } },
+			prompt: null,
+		},
+		createdAt: NOV_29,
+	});
+	await models.applications.saveProgress(applicationId, { stage: "screening", state: "invited" });
+	await summarized(applicationId, "screening", "Explains the rewrite in numbers.");
+}
+
+/**
+ * The application's assessment: assigned, opened and submitted on NOV_29, evaluated with its check
+ * likeliest met and a committed .env, and its summary written.
+ */
+async function assessed(applicationId: ApplicationId): Promise<void> {
+	const submissions = models.assessments.submissions;
+	await submissions.assign({ applicationId, assignedAt: NOV_29 });
+	await submissions.open({ applicationId, openedAt: NOV_29 });
+	await submissions.submit({
+		applicationId,
+		repositoryUrl: "https://github.com/galal/rate-limiter",
+		submittedAt: NOV_29,
+	});
+	await models.assessments.evaluations.save({
+		applicationId,
+		version: 1,
+		report: {
+			skipped: null,
+			rubric: ["Limits each client to 10 requests a second."],
+			summary: {
+				tree: {
+					files: 3,
+					sourceFiles: 1,
+					testFiles: 1,
+					docsFiles: 1,
+					ci: [],
+					secrets: [".env"],
+					dependencyUpdates: false,
+					securityPolicy: false,
+					truncated: false,
+				},
+				files: { read: 3, unread: 0 },
+				commits: { total: 2, conventional: { level: "too-few", commits: 2, conventional: 2 } },
+				pullRequests: { total: 0, merged: 0 },
+				issues: { total: 0, closed: 0 },
+			},
+			answers: { "rubric-1": { met: 0.9, "not-met": 0.1 } },
+			prompt: null,
+		},
+		createdAt: NOV_29,
+	});
+	await models.applications.saveProgress(applicationId, {
+		stage: "assessment",
+		state: "evaluated",
+	});
+	await summarized(applicationId, "assessment", "Covers every check.");
+}
+
+describe("get-applicant-overview", () => {
+	it("reads each stage's state, date, facts and summary in the session's language, and the flags", async () => {
+		const { context, jobId, applicationId } = await applied();
+		await analysed(applicationId);
+		await screened(applicationId);
+		await assessed(applicationId);
+
+		const { output } = await getApplicantOverview.run(context, { jobId, applicationId });
+
+		expect(output).toMatchObject({ stage: "assessment", state: "evaluated" });
+		expect(output.stages).toEqual([
+			{
+				stage: "analysis",
+				state: "analyzed",
+				at: NOV_29_ISO,
+				facts: [{ kind: "seniority", level: "senior" }],
+				summary: { cv: "Built two APIs.", linkedin: null, github: null },
+			},
+			{
+				stage: "screening",
+				state: "invited",
+				at: NOV_29_ISO,
+				facts: [],
+				summary: "Explains the rewrite in numbers.",
+			},
+			{
+				stage: "assessment",
+				state: "evaluated",
+				at: NOV_29_ISO,
+				facts: [
+					{ kind: "title", title: "API rate limiter" },
+					{ kind: "checks", met: 1, total: 1 },
+				],
+				summary: "Covers every check.",
+			},
+			{ stage: "technical", state: null, at: null, facts: [], summary: null },
+		]);
+		expect(output.flags).toEqual([
+			{
+				kind: "committed-secret",
+				details: { path: ".env" },
+				found: { tab: "assessment", view: "code" },
+			},
+		]);
+	});
+
+	it("reads the summaries in Arabic for an Arabic session", async () => {
+		const { context, jobId, applicationId } = await applied("ar");
+		await analysed(applicationId);
+
+		const { output } = await getApplicantOverview.run(context, { jobId, applicationId });
+
+		expect(output.stages.at(0)?.summary).toEqual({
+			cv: "(Built two APIs., in Arabic)",
+			linkedin: null,
+			github: null,
+		});
+	});
+
+	it("refuses an applicant to another job", async () => {
+		const { context, applicationId } = await applied();
+
+		await expect(
+			getApplicantOverview.run(context, { jobId: newJobId(), applicationId }),
+		).rejects.toThrow("No such applicant");
+	});
+});
+
+describe("get-applicant-analysis", () => {
+	it("reads what each source showed, Clef's likeliest answers and the summaries", async () => {
+		const { context, jobId, applicationId } = await applied();
+		await analysed(applicationId);
+
+		const { output } = await getApplicantAnalysis.run(context, { jobId, applicationId });
+
+		expect(output).toEqual({
+			state: "analyzed",
+			cv: {
+				skipped: null,
+				summary: "Built two APIs.",
+				answerByQuestion: { seniority: { option: "senior", probability: 0.8 } },
+			},
+			linkedin: null,
+			github: null,
+		});
+	});
+
+	it("refuses an applicant to another organisation's job", async () => {
+		const { context, jobId, applicationId } = await applied();
+		/** The same recruiter's call, from a session in an organisation of its own. */
+		const elsewhere = { ...context, session: session() };
+
+		await expect(getApplicantAnalysis.run(elsewhere, { jobId, applicationId })).rejects.toThrow(
+			"No such applicant",
+		);
+	});
+});
+
+describe("get-applicant-interview", () => {
+	it("reads the screening interview's questions, notes, summary and what Clef found", async () => {
+		const { context, jobId, applicationId } = await applied();
+		await screened(applicationId);
+
+		const { output } = await getApplicantInterview.run(context, {
+			jobId,
+			applicationId,
+			kind: "screening",
+		});
+
+		expect(output).toMatchObject({
+			state: "invited",
+			interview: {
+				invitedAt: NOV_29_ISO,
+				startedAt: null,
+				talked: { seconds: 0 },
+				summary: "Explains the rewrite in numbers.",
+				sections: [
+					{
+						name: "resume-walkthrough",
+						questions: [{ question: "Walk me through the refunds rewrite.", status: "pending" }],
+					},
+				],
+				notes: [
+					{
+						text: "Vague on on-call.",
+						at: NOV_29_ISO,
+						question: "Walk me through the refunds rewrite.",
+					},
+				],
+				findings: { experience: { option: "concrete", probability: 0.7 } },
+				coding: null,
+			},
+		});
+	});
+
+	it("has no technical interview before the invitation", async () => {
+		const { context, jobId, applicationId } = await applied();
+
+		const { output } = await getApplicantInterview.run(context, {
+			jobId,
+			applicationId,
+			kind: "technical",
+		});
+
+		expect(output).toEqual({ state: null, interview: null });
+	});
+});
+
+describe("get-applicant-assessment", () => {
+	it("reads the submission, its checks, how it is built, its secrets and summary", async () => {
+		const { context, jobId, applicationId } = await applied();
+		await assessed(applicationId);
+
+		const { output } = await getApplicantAssessment.run(context, { jobId, applicationId });
+
+		expect(output).toMatchObject({
+			state: "evaluated",
+			assessment: {
+				title: "API rate limiter",
+				assignedAt: NOV_29_ISO,
+				submittedAt: NOV_29_ISO,
+				repository: "https://github.com/galal/rate-limiter",
+				summary: "Covers every check.",
+				evaluation: {
+					skipped: null,
+					checks: [
+						{
+							text: "Limits each client to 10 requests a second.",
+							answer: { option: "met", probability: 0.9 },
+						},
+					],
+					met: 1,
+					secrets: [".env"],
+				},
+			},
+		});
+	});
+
+	it("has no assessment before it is assigned", async () => {
+		const { context, jobId, applicationId } = await applied();
+
+		const { output } = await getApplicantAssessment.run(context, { jobId, applicationId });
+
+		expect(output).toEqual({ state: null, assessment: null });
 	});
 });

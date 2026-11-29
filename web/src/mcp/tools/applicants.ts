@@ -1,22 +1,28 @@
 /**
  * What a recruiter can do with a job's applicants from Claude, ChatGPT or any MCP client, as the
- * applicants' page shows them, and as our own agent's list-applicants and get-applicant do
- * (engine/src/agent/tools/applicants.ts), with the same inputs and outputs. list-applicants reads
- * them a page at a time, each with how far they got (their stage, their state in it, and since
+ * applicants' page and an application's page show them, and as our own agent's tools of the same
+ * names do (engine/src/agent/tools/applicants.ts), with the same inputs and outputs. list-applicants
+ * reads them a page at a time, each with how far they got (their stage, their state in it, and since
  * when), counted per stage, narrowed by the page's filters and a search of their names, in the
- * page's sorts; get-applicant reads one in full. Both read the very models the page reads
- * (models.applications) and Clerk for names (server/people.ts), inside the recruiter's own
- * organization. Read-only, as the dashboard is today.
+ * page's sorts; get-applicant reads one in full. Then one application stage by stage, as its page's
+ * tabs show it: get-applicant-overview, get-applicant-analysis, get-applicant-interview and
+ * get-applicant-assessment, read through the page's own loaders (server/overview.ts,
+ * server/analysis.ts, server/interview.ts, server/assessments/report.ts) and drawn with the same
+ * functions as the agent's (@xhire/db, schemas/review.ts). All read inside the recruiter's own
+ * organization, and Clerk for names (server/people.ts). Read-only, as the dashboard is today.
  *
  * An MCP client tells us no language, so places and skills read in English (MCP_LOCALE), which
- * the client's model translates as it talks.
+ * the client's model translates as it talks; summaries, written in English and Arabic, read in the
+ * language the call asks for, English unless it asks.
  */
 import "server-only";
 
 import {
 	ApplicationIdSchema,
+	INTERVIEW_KINDS,
 	type JobId,
 	JobIdSchema,
+	LOCALES,
 	type OrgId,
 	STAGES,
 	type Stage,
@@ -29,19 +35,30 @@ import {
 	ApplicantFiltersSchema,
 	type ApplicantPlace,
 	CursorSchema,
+	describeAnalysis,
+	describeAssessment,
+	describeInterview,
+	describeOverview,
 	EXPERIENCE_RANGES,
+	type Job,
 	type ListedApplicant,
 	locationLabel,
 	models,
 	NO_APPLICANT_FILTERS,
 	SALARY_RANGES,
 	skillLabel,
+	summariesOf,
+	type ViewedApplicant,
 } from "@xhire/db/worker";
 import { sum } from "remeda";
 import { z } from "zod";
 
 import { OrganizationInput, resolveOrganization } from "@/mcp/organizations";
 import { defineTool, type Tool } from "@/mcp/tool";
+import { loadFindingsIn, readSummaries } from "@/server/analysis";
+import { loadAssessmentRecordIn } from "@/server/assessments/report";
+import { loadCallIn } from "@/server/interview";
+import { loadOverview } from "@/server/overview";
 import { readPeople, searchPeople } from "@/server/people";
 
 /** How many applicants a page of list-applicants holds; `total` says how many there are. */
@@ -255,6 +272,89 @@ async function getApplicant(orgId: OrgId, input: z.output<typeof GetInput>) {
 	};
 }
 
+/**
+ * What each get-applicant-… tool reads: one application to one of the organization's jobs, and the
+ * language its summaries read in.
+ */
+const ApplicationInput = z.strictObject({
+	jobId: JobIdSchema.describe("The job's id."),
+	applicationId: ApplicationIdSchema.describe("The application's id, from list-applicants."),
+	organizationId: OrganizationInput,
+	locale: z
+		.enum(LOCALES)
+		.default(MCP_LOCALE)
+		.describe("The language summaries read in: en or ar; English unless asked."),
+});
+
+/** get-applicant-interview's input: the application, and which interview. */
+const InterviewInput = ApplicationInput.extend({
+	kind: z.enum(INTERVIEW_KINDS).describe("Which interview: screening or technical."),
+});
+
+/** One application, as its tools are asked for it. */
+type ApplicationRef = z.output<typeof ApplicationInput>;
+
+/**
+ * The application, with how far it got and its state in each stage, and its job; refused for one
+ * not to the organization's job, as its page is, so every read after it may go by its id alone.
+ */
+async function readApplication(
+	orgId: OrgId,
+	ref: ApplicationRef,
+): Promise<{ applicant: ViewedApplicant; job: Job }> {
+	const [job, applicant] = await Promise.all([
+		models.jobs.readOrgJob(orgId, ref.jobId),
+		models.applications.viewForOrg({ orgId, jobId: ref.jobId, id: ref.applicationId }),
+	]);
+	if (job === null || applicant === null) throw new Error("No such applicant to this job.");
+	return { applicant, job };
+}
+
+/** An application's stages, each stage's summary, and its flags, as its overview shows them. */
+async function getApplicantOverview(orgId: OrgId, input: ApplicationRef) {
+	const { applicant, job } = await readApplication(orgId, input);
+	const scope = { orgId, applicationId: input.applicationId, assessmentId: job.assessmentId };
+	const [overview, summaries] = await Promise.all([
+		loadOverview(scope),
+		readSummaries(input.applicationId),
+	]);
+	return describeOverview({
+		progress: applicant.progress,
+		states: applicant.states,
+		overview,
+		summaries: summariesOf(summaries, input.locale),
+	});
+}
+
+/** What candidate analysis found of the CV, LinkedIn and GitHub, as its tab shows it. */
+async function getApplicantAnalysis(orgId: OrgId, input: ApplicationRef) {
+	const { applicant } = await readApplication(orgId, input);
+	const findings = await loadFindingsIn(input.applicationId, input.locale);
+	return describeAnalysis({ states: applicant.states, findings });
+}
+
+/** The screening or technical interview, question by question, as its tab shows it. */
+async function getApplicantInterview(orgId: OrgId, input: z.output<typeof InterviewInput>) {
+	const { applicant } = await readApplication(orgId, input);
+	const [held, question] = await Promise.all([
+		loadCallIn({ applicationId: input.applicationId, kind: input.kind, locale: input.locale }),
+		models.questions.ofApplication(input.applicationId),
+	]);
+	return describeInterview({ state: applicant.states[input.kind], held, question });
+}
+
+/** The submission, and what evaluating it found, as the assessment's tab shows it. */
+async function getApplicantAssessment(orgId: OrgId, input: ApplicationRef) {
+	const { applicant, job } = await readApplication(orgId, input);
+	const assessment = await loadAssessmentRecordIn({
+		orgId,
+		applicationId: input.applicationId,
+		assessmentId: job.assessmentId,
+		locale: input.locale,
+	});
+	return describeAssessment({ state: applicant.states.assessment, assessment });
+}
+
 /** The recruiter's tools for their jobs' applicants, acting as `userId`. */
 export function applicantTools(userId: UserId): Tool[] {
 	return [
@@ -274,6 +374,41 @@ export function applicantTools(userId: UserId): Tool[] {
 			readOnly: true,
 			run: async (input) =>
 				getApplicant(await resolveOrganization(userId, input.organizationId), input),
+		}),
+		defineTool({
+			name: "get-applicant-overview",
+			description: `Read an application's overview, as its page opens on it: how far the applicant got (their stage, their state in it, since when), then each stage (${STAGES.join(", ")}) with their state in it (null for one not reached), when it last moved, its key facts (seniority, flags, GitHub activity, the interview's length, questions done and notes, the assessment's title and checks met) and its summary (candidate analysis has one each for the CV, LinkedIn and GitHub), then every flag raised, with its details and where it was found. Summaries are in the language asked. For a stage in full, read get-applicant-analysis, get-applicant-interview or get-applicant-assessment.`,
+			input: ApplicationInput,
+			readOnly: true,
+			run: async (input) =>
+				getApplicantOverview(await resolveOrganization(userId, input.organizationId), input),
+		}),
+		defineTool({
+			name: "get-applicant-analysis",
+			description:
+				"Read what candidate analysis found of an applicant, as its tab shows it: their state in it, then for each of their CV, LinkedIn and GitHub (null for one not analysed yet) why it was not read, if so, its summary in the language asked, and Clef's likeliest answer to each question about it, with its probability. LinkedIn adds its flags and each recommendation with who wrote it and how specific it is; GitHub adds its flags, how regularly they contribute, their work on others' repositories, and each repository read closely: their commits there, its counts and how it is built.",
+			input: ApplicationInput,
+			readOnly: true,
+			run: async (input) =>
+				getApplicantAnalysis(await resolveOrganization(userId, input.organizationId), input),
+		}),
+		defineTool({
+			name: "get-applicant-interview",
+			description:
+				"Read an applicant's screening or technical interview, as its tab shows it: their state in the stage, then the interview (null before they were invited): when they were invited, until when, when it began and ended and why, the time talked, its summary in the language asked, each section's questions with where each stands, the interviewer's recap and which points the answer showed, and the interviewer's notes. A screening interview adds Clef's likeliest answer to each thing the call tests; a technical one adds its coding question and the solutions the interviewer saved, with their complexity and whether they work. Never the video.",
+			input: InterviewInput,
+			readOnly: true,
+			run: async (input) =>
+				getApplicantInterview(await resolveOrganization(userId, input.organizationId), input),
+		}),
+		defineTool({
+			name: "get-applicant-assessment",
+			description:
+				"Read an applicant's assessment, as its tab shows it: their state in the stage, then the assessment (null before it is assigned, or for a job with none): its title, when it was assigned, opened and submitted, the repository submitted, its summary in the language asked, and what evaluating it found (null until then): each of the recruiter's checks with Clef's likeliest answer and how many were met, how it is built, the paths of files that look like committed secrets, and what our code counted of its files, commits, pull requests and issues.",
+			input: ApplicationInput,
+			readOnly: true,
+			run: async (input) =>
+				getApplicantAssessment(await resolveOrganization(userId, input.organizationId), input),
 		}),
 	];
 }

@@ -1752,6 +1752,26 @@
 				"done": "Read <b>{name}</b>'s application",
 				"do": "Read an application to <b>{role}</b>"
 			},
+			"get-applicant-overview": {
+				"doing": "Reading the overview of an application to <b>{role}</b>",
+				"done": "Read the overview of an application to <b>{role}</b>",
+				"do": "Read the overview of an application to <b>{role}</b>"
+			},
+			"get-applicant-analysis": {
+				"doing": "Reading the candidate analysis of an applicant to <b>{role}</b>",
+				"done": "Read the candidate analysis of an applicant to <b>{role}</b>",
+				"do": "Read the candidate analysis of an applicant to <b>{role}</b>"
+			},
+			"get-applicant-interview": {
+				"doing": "Reading the {kind, select, technical {technical} other {screening}} interview of an applicant to <b>{role}</b>",
+				"done": "Read the {kind, select, technical {technical} other {screening}} interview of an applicant to <b>{role}</b>",
+				"do": "Read the {kind, select, technical {technical} other {screening}} interview of an applicant to <b>{role}</b>"
+			},
+			"get-applicant-assessment": {
+				"doing": "Reading the assessment of an applicant to <b>{role}</b>",
+				"done": "Read the assessment of an applicant to <b>{role}</b>",
+				"do": "Read the assessment of an applicant to <b>{role}</b>"
+			},
 			"get-billing": {
 				"doing": "Checking the credit",
 				"done": "Checked the credit",
