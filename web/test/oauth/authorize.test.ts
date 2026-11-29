@@ -1,4 +1,4 @@
-import { CHATGPT, CHATGPT_REDIRECT, ORIGIN, serveDocument } from "@test/oauth";
+import { CHATGPT, CHATGPT_REDIRECT, ORIGIN, serveDocument, unlimited } from "@test/oauth";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { buildCallbackUrl, checkAuthorization } from "@/oauth/authorize";
@@ -29,11 +29,16 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
+/** The query checked for us, at ORIGIN, the limit on reading documents never reached unless told. */
+function check(query: unknown, allowFetch = unlimited) {
+	return checkAuthorization({ query, origin: ORIGIN, allowFetch });
+}
+
 describe("checkAuthorization", () => {
 	it("gives the request to ask the user about", async () => {
 		serveDocument();
 
-		expect(await checkAuthorization({ query: QUERY, origin: ORIGIN })).toEqual({
+		expect(await check(QUERY)).toEqual({
 			status: "valid",
 			request: {
 				client: expect.objectContaining({ id: CHATGPT, name: "ChatGPT" }),
@@ -47,7 +52,7 @@ describe("checkAuthorization", () => {
 		serveDocument();
 		const query = { ...QUERY, state: undefined, resource: undefined };
 
-		expect(await checkAuthorization({ query, origin: ORIGIN })).toMatchObject({
+		expect(await check(query)).toMatchObject({
 			status: "valid",
 			request: { callback: { state: null } },
 		});
@@ -64,18 +69,22 @@ describe("checkAuthorization", () => {
 			{ redirect_uri: "data:text/html,<script>alert(1)</script>" },
 		],
 		["an http redirect off the machine", { redirect_uri: "http://evil.com/callback" }],
+		["a client_id on our own origin", { client_id: `${ORIGIN}/oauth/client.json` }],
 	])("shows an unknown app for %s", async (_, change) => {
 		serveDocument();
-		expect(await checkAuthorization({ query: { ...QUERY, ...change }, origin: ORIGIN })).toEqual({
-			status: "unknown-app",
-		});
+		expect(await check({ ...QUERY, ...change })).toEqual({ status: "unknown-app" });
 	});
 
 	it("shows an unknown app when its document can't be read", async () => {
 		serveDocument({ body: "", status: 404 });
-		expect(await checkAuthorization({ query: QUERY, origin: ORIGIN })).toEqual({
-			status: "unknown-app",
-		});
+		expect(await check(QUERY)).toEqual({ status: "unknown-app" });
+	});
+
+	it("shows an unknown app, its document unread, over the limit", async () => {
+		const fetch = serveDocument();
+
+		expect(await check(QUERY, async () => false)).toEqual({ status: "unknown-app" });
+		expect(fetch).not.toHaveBeenCalled();
 	});
 
 	it.each([
@@ -85,7 +94,7 @@ describe("checkAuthorization", () => {
 		["another resource", { resource: "https://other.com/mcp" }, "invalid_target"],
 	])("refuses %s back to the app", async (_, change, error) => {
 		serveDocument();
-		expect(await checkAuthorization({ query: { ...QUERY, ...change }, origin: ORIGIN })).toEqual({
+		expect(await check({ ...QUERY, ...change })).toEqual({
 			status: "refused",
 			redirect: refusedWith(error),
 		});

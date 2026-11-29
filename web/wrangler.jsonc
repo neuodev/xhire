@@ -135,16 +135,23 @@
 			"new_sqlite_classes": ["Session"]
 		}
 	],
-	// Sign-in's limits (src/auth/limit.ts), counted per Cloudflare location: 10 requests a minute
-	// from one IP, enough for an office behind one, and 5 for one key, so no one floods an inbox
-	// (an email's) or guesses at a code (a pending code's id). Invitations have their own
-	// (src/server/invitations.ts): 20 emails a minute from one company, enough to invite a team, and
-	// none of them spends the invitee's sign-in limit. The namespace ids are ours to pick, unique in
-	// the account; the key's kept 1002 when it was the email's alone.
+	// Our limits (src/auth/limit.ts), counted per Cloudflare location. Sign-in's: 10 requests a
+	// minute from one IP, enough for an office behind one, and 5 for one key, so no one floods an
+	// inbox (an email's) or guesses at a code (a pending code's id). The namespace ids are ours to
+	// pick, unique in the account; the key's kept 1002 when it was the email's alone.
 	"ratelimits": [
 		{ "name": "AUTH_IP_LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
 		{ "name": "AUTH_KEY_LIMIT", "namespace_id": "1002", "simple": { "limit": 5, "period": 60 } },
-		{ "name": "INVITE_LIMIT", "namespace_id": "1003", "simple": { "limit": 20, "period": 60 } }
+		// Invitations (src/server/invitations.ts): 20 emails a minute from one company, enough to
+		// invite a team, none of them spending the invitee's sign-in limit.
+		{ "name": "INVITE_LIMIT", "namespace_id": "1003", "simple": { "limit": 20, "period": 60 } },
+		// The apps' Client ID Metadata Documents the consent page reads for anyone, signed out
+		// included (src/oauth/client.ts): 20 a minute from one IP, the documents it keeps not counted.
+		{
+			"name": "CLIENT_DOCUMENT_LIMIT",
+			"namespace_id": "1004",
+			"simple": { "limit": 20, "period": 60 }
+		}
 	],
 	// Cloudflare Email Service, which sends our emails from xhire.net (src/server/email.ts) with no
 	// token to keep. Under `next dev` it only logs each email, unless SEND_EMAILS=true asks for it to

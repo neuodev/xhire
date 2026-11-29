@@ -5,18 +5,19 @@ import type { OrgId } from "@xhire/common";
 import { headers } from "next/headers";
 
 /**
- * The limits on requests that email someone or guess at a code (wrangler.jsonc, `ratelimits`):
- * signing in, and inviting to a company, each counted apart, so inviting someone never spends
- * their own sign-in limit.
+ * How many requests of a kind we take a minute (wrangler.jsonc, `ratelimits`), counted by what
+ * they are about and by the IP they come from: signing in, inviting to a company and reading an
+ * app's document, each counted apart, so inviting someone never spends their own sign-in limit.
+ * The IP is Cloudflare's `cf-connecting-ip`, which `next dev` does not send, so there an IP's
+ * limits never apply.
  */
 
 /**
- * Whether a sign-in request about `key` is within its limits (wrangler.jsonc, `ratelimits`): 5 a
- * minute for one key, and 10 from one IP. The key is what the request is about: the email asking
- * for a code or signing in, or the pending code's id a guess is for, so guesses at one code are
- * limited wherever they come from. An email and a code's id (a UUID) never look alike, so they
- * share the one limit without counting against each other. The IP is Cloudflare's
- * `cf-connecting-ip`, which `next dev` does not send, so there only the key's limit applies.
+ * Whether a sign-in request about `key` is within its limits: 5 a minute for one key, and 10 from
+ * one IP. The key is what the request is about: the email asking for a code or signing in, or the
+ * pending code's id a guess is for, so guesses at one code are limited wherever they come from.
+ * An email and a code's id (a UUID) never look alike, so they share the one limit without counting
+ * against each other.
  *   withinLimits("galal@xhire.net"), its 6th this minute → false
  *   withinLimits("0b6f…"), a code's 3rd guess this minute, the IP's 4th request → true
  */
@@ -24,10 +25,22 @@ export async function withinLimits(key: string): Promise<boolean> {
 	const env = getCloudflareContext().env;
 	const byKey = await env.AUTH_KEY_LIMIT.limit({ key });
 	if (!byKey.success) return false;
+	return withinIpLimit(env.AUTH_IP_LIMIT);
+}
 
+/**
+ * Whether the request's IP may have us read one more app's Client ID Metadata Document
+ * (oauth/client.ts): 20 a minute, as the consent page reads them for anyone, signed out included.
+ */
+export function withinDocumentLimit(): Promise<boolean> {
+	return withinIpLimit(getCloudflareContext().env.CLIENT_DOCUMENT_LIMIT);
+}
+
+/** Whether the request's IP is within `limit`; always, with no IP to count, under `next dev`. */
+async function withinIpLimit(limit: RateLimit): Promise<boolean> {
 	const ip = (await headers()).get("cf-connecting-ip");
 	if (ip === null) return true;
-	const byIp = await env.AUTH_IP_LIMIT.limit({ key: ip });
+	const byIp = await limit.limit({ key: ip });
 	return byIp.success;
 }
 
