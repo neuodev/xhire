@@ -387,7 +387,8 @@
 			"label": "الطلب",
 			"pager": {
 				"previous": "المتقدم السابق",
-				"next": "المتقدم التالي"
+				"next": "المتقدم التالي",
+				"place": "{place} من {total}"
 			},
 			"noActivity": "لا يوجد نشاط",
 			"timeline": "المراحل",
@@ -720,9 +721,11 @@
 			"assessment": {
 				"summary": "الملخص",
 				"checks": "المعايير",
+				"met": "{met} من {total}",
 				"built": "طريقة التنفيذ",
 				"repository": "الـ Repository",
 				"filesRead": "الملفات المقروءة",
+				"read": "{read} من {total}",
 				"secrets": "بيانات سرية محتملة",
 				"failed": "لم نتمكن من تحميل الكود.",
 				"missing": "الكود غير جاهز بعد",

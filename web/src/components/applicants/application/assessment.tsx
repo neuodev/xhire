@@ -195,7 +195,6 @@ function DatesCard({ submission }: { submission: AssessmentSubmission }) {
  */
 function ChecksCard({ record }: { record: AssessmentRecord }) {
 	const t = useTranslations(COPY);
-	const shared = useTranslations("applicants.application.analysis");
 	const amount = useAmount();
 	if (record.submission.submittedAt === null || record.report === null) return null;
 	const checks = readChecks(record.report);
@@ -205,7 +204,7 @@ function ChecksCard({ record }: { record: AssessmentRecord }) {
 			title={t("checks")}
 			end={
 				<span className="text-body-sm text-mute tabular-nums">
-					{shared("ofTotal", { done: amount(countMet(checks)), total: amount(checks.length) })}
+					{t("met", { met: amount(countMet(checks)), total: amount(checks.length) })}
 				</span>
 			}
 		>
@@ -310,7 +309,7 @@ function Measures({ summary }: { summary: AssessmentReport["summary"] }) {
 				})}
 			</Property>
 			<Property label={t("assessment.filesRead")}>
-				{t("analysis.ofTotal", { done: amount(summary.files.read), total: amount(reviewable) })}
+				{t("assessment.read", { read: amount(summary.files.read), total: amount(reviewable) })}
 			</Property>
 			<Property label={t("answers.commits.name")}>{amount(summary.commits.total)}</Property>
 			<Property label={t("answers.pull-requests.name")}>
