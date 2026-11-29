@@ -19,7 +19,7 @@ import { ApplicationTechnical } from "@/components/applicants/application/techni
 import { DISPLAY_COOKIE, readDisplay, stageOrderOf } from "@/components/applicants/display";
 import { displayName } from "@/components/applicants/person";
 import { ApplicantProperties, ApplicantTitle } from "@/components/applicants/profile";
-import { parseFilters } from "@/components/applicants/query";
+import { parseListFilters } from "@/components/applicants/query";
 import { Document } from "@/components/common/document";
 import type { SearchParams } from "@/components/common/query";
 import { AdvanceCommand } from "@/components/dev/advance";
@@ -65,14 +65,15 @@ export default async function ApplicantPage({
 	if (!ids.success) notFound();
 	const { id, applicationId } = ids.data;
 
-	const [job, applicant] = await Promise.all([
+	const [job, applicant, places] = await Promise.all([
 		models.jobs.readOrgJob(orgId, id),
 		models.applications.viewForOrg({ orgId, jobId: id, id: applicationId }),
+		models.applications.placesForJob(orgId, id),
 	]);
 	if (job === null || applicant === null) notFound();
 
-	/** The list it was opened from: its filters, in the URL, and its display, in the cookie. */
-	const filters = parseFilters(await searchParams);
+	/** The list it was opened from: its filters, in the URL, as it reads them, and its display. */
+	const filters = parseListFilters(await searchParams, places);
 	const display = readDisplay((await cookies()).get(DISPLAY_COOKIE)?.value);
 
 	/** Everything the tabs show, and the list's order for the pager, read together. */

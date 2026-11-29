@@ -7,7 +7,7 @@ import { getTranslations } from "next-intl/server";
 import { requireRecruiter } from "@/auth/recruiter";
 import { DISPLAY_COOKIE, groupingOf, readDisplay } from "@/components/applicants/display";
 import { ApplicantList } from "@/components/applicants/list";
-import { parseFilters } from "@/components/applicants/query";
+import { parseListFilters } from "@/components/applicants/query";
 import type { SearchParams } from "@/components/common/query";
 import { jobTitle } from "@/components/jobs/overview";
 import { Navbar } from "@/components/navbar";
@@ -16,11 +16,11 @@ import { jobLink } from "@/server/links";
 
 /**
  * The people who applied to a published job, under the job's tabs (ApplicantList), in the display
- * the recruiter left (its cookie) and narrowed by the filters in the URL (applicants/query.ts), as
- * a list or a board: the first page of each stage, or of them all ungrouped, the rest read as the
- * list or a column scrolls. A draft has none, so it is not found. The list scrolls the page; a
- * board (data-board) fixes the page to the panel's height instead, so its columns scroll on their
- * own.
+ * the recruiter left (its cookie) and narrowed by the filters in the URL (parseListFilters, which
+ * drops a place none of them lives in), as a list or a board: the first page of each stage, or of
+ * them all ungrouped, the rest read as the list or a column scrolls. A draft has none, so it is not
+ * found. The list scrolls the page; a board (data-board) fixes the page to the panel's height
+ * instead, so its columns scroll on their own.
  */
 export default async function ApplicantsPage({
 	params,
@@ -40,12 +40,7 @@ export default async function ApplicantsPage({
 	]);
 	if (job === null || job.status === "draft") notFound();
 
-	/** The URL's filters, without a place none of the applicants lives in, which no chip names. */
-	const asked = parseFilters(await searchParams);
-	const filters = {
-		...asked,
-		places: asked.places.filter((place) => places.some((each) => each.id === place)),
-	};
+	const filters = parseListFilters(await searchParams, places);
 	const view = await viewApplicants({
 		jobId: id.data,
 		grouping: groupingOf(display),
