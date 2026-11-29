@@ -35,10 +35,7 @@ export function ApplicationPager({
 	return (
 		<div className="flex items-center gap-2">
 			<span className="text-body-sm text-mute tabular-nums">
-				{t("analysis.ofTotal", {
-					done: amount(neighbours.place),
-					total: amount(neighbours.total),
-				})}
+				{t("pager.place", { place: amount(neighbours.place), total: amount(neighbours.total) })}
 			</span>
 			<div className="flex">
 				<Step

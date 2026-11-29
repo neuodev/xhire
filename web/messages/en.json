@@ -387,7 +387,8 @@
 			"label": "Application",
 			"pager": {
 				"previous": "Previous applicant",
-				"next": "Next applicant"
+				"next": "Next applicant",
+				"place": "{place} of {total}"
 			},
 			"noActivity": "No activity",
 			"timeline": "Stages",
@@ -720,9 +721,11 @@
 			"assessment": {
 				"summary": "Summary",
 				"checks": "Checks",
+				"met": "{met} of {total}",
 				"built": "How it's built",
 				"repository": "Repository",
 				"filesRead": "Files read",
+				"read": "{read} of {total}",
 				"secrets": "May contain secrets",
 				"failed": "We couldn't load the code.",
 				"missing": "The code is not ready yet",
