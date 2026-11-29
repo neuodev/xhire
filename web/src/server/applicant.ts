@@ -33,7 +33,7 @@ export const readApplicant = cache(async (jobId: JobId, applicationId: Applicati
 	return { orgId, job, applicant };
 });
 
-/** Who applied, from Clerk; null for a deleted account. */
+/** Who applied; null for a deleted account. */
 export const readPerson = cache(async (userId: UserId): Promise<Person | null> => {
 	const people = await readPeople([userId]);
 	const person = people.get(userId);

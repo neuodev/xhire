@@ -35,7 +35,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const NOW = Date.now();
 
 /** The candidate. */
-const CANDIDATE = asUserId("user_2StorybookCandidate");
+const CANDIDATE = asUserId("8a4e1f03-2b6c-4d9e-a5f7-1c3b5d7e9f0a");
 
 /** The id of the application numbered `n`: 1 → …0001. */
 function applicationIdOf(n: number) {

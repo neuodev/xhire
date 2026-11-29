@@ -100,7 +100,7 @@ function applicationOf(
 	return {
 		id: applicationIdOf(n),
 		jobId: asJobId(`6b1f0c4e-2d3a-4f5b-9c8d-7e6f5a4b${id}`),
-		userId: asUserId("user_2StorybookCandidate"),
+		userId: asUserId("8a4e1f03-2b6c-4d9e-a5f7-1c3b5d7e9f0a"),
 		cvId: asCvId("8e9f0a1b-2c3d-4e4f-9a5b-6c7d8e9f0a1b"),
 		salaryMin: 20_000,
 		salaryMax: 30_000,

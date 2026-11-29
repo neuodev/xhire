@@ -89,7 +89,7 @@ function rowOf(changes: Partial<ApplicantRow>): ApplicantRow {
 	return {
 		id: asApplicationId("0b7c1e2a-3d4f-4a5b-8c6d-9e0f1a2b3c4d"),
 		jobId: asJobId("6b1f0c4e-2d3a-4f5b-9c8d-7e6f5a4b3c2d"),
-		userId: asUserId("user_2Galal"),
+		userId: asUserId("5d2a9c41-6e3b-4f8a-b1c7-9e0f2d4a6b8c"),
 		salaryMin: 20_000,
 		salaryMax: 30_000,
 		createdAt: 1_793_014_620_000,
