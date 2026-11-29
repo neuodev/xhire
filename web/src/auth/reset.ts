@@ -38,8 +38,9 @@ export async function askReset(form: unknown): Promise<ResetResult> {
 }
 
 /**
- * Checks the code typed in this browser; the right one signs the user in here, in the company they
- * joined first, as signing in does, and goes on to the new password:
+ * Checks the code typed in this browser, within its limits (checkCode); the right one signs the
+ * user in here, in the company they joined first, as signing in does, and goes on to the new
+ * password:
  *   from /r/billing → { status: "accepted", next: "/reset-password?redirectUrl=%2Fr%2Fbilling" }
  */
 export async function confirmReset(input: unknown): Promise<ConfirmResult> {

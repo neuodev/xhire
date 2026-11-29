@@ -58,8 +58,8 @@ export async function signIn(input: unknown): Promise<SignInResult> {
 }
 
 /**
- * Checks the code a new browser was emailed; the right one signs the user in there, as signIn
- * does, which confirms the browser, so it asks for no code again:
+ * Checks the code a new browser was emailed, within its limits (checkCode); the right one signs
+ * the user in there, as signIn does, which confirms the browser, so it asks for no code again:
  *   recruiter, from nowhere → { status: "accepted", next: "/r/jobs" }
  */
 export async function confirmLogin(input: unknown): Promise<ConfirmResult> {

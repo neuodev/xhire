@@ -5,7 +5,7 @@ import type { ConfirmResult } from "@/components/auth/schema";
 
 /**
  * The emailed code's screen, just sent, with emails of each length, as a new browser and a reset
- * show it, and locked for the day.
+ * show it, locked for the day, and limited for the minute.
  */
 const meta = {
 	title: "Auth/Code",
@@ -47,6 +47,9 @@ export const ResetPassword: Story = { args: { purpose: "reset-password", onBack:
  * after the first of them.
  */
 export const Locked: Story = { args: { confirm: async () => ({ status: "locked" }) } };
+
+/** Too many guesses this minute: the code stays as typed, with its toast, to confirm again later. */
+export const Limited: Story = { args: { confirm: async () => ({ status: "limited" }) } };
 
 /** An email too long to sit beside the sentence moves, whole, to the line under it. */
 export const LongEmail: Story = { args: { email: "mohamed.abdelrahman.elsayed@xhire.net" } };
