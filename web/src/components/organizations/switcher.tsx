@@ -6,7 +6,7 @@ import type { Membership, ReceivedInvitation } from "@xhire/db/schemas";
 import { Building2, Check, ChevronDown, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useOptimistic, useTransition } from "react";
 import { toast } from "sonner";
 
@@ -84,6 +84,7 @@ export function OrganizationSwitcher({
 	defaultOpen = false,
 }: SwitcherProps) {
 	const t = useTranslations("switcher");
+	const format = useFormatter();
 	const router = useRouter();
 	/** The company shown: `current`, or the one picked while the move is on its way (useOptimistic). */
 	const [picked, showPicked] = useOptimistic(current);
@@ -126,6 +127,16 @@ export function OrganizationSwitcher({
 		});
 	}
 
+	/**
+	 * How many invitations wait, as the trigger's label says it: the count its plural is picked by,
+	 * and the number shown, in Western digits whatever the page's language:
+	 *   3 → { count: 3, shown: "3" } → "Switch company, 3 invitations"
+	 */
+	const waiting = {
+		count: declining.shown.length,
+		shown: format.number(declining.shown.length, { numberingSystem: "latn" }),
+	};
+
 	/** The company picked in the menu, by its id; picking the current one again does nothing. */
 	function pickById(orgId: unknown) {
 		const company = companies.find((each) => each.orgId === orgId);
@@ -136,7 +147,7 @@ export function OrganizationSwitcher({
 	return (
 		<Menu.Root defaultOpen={defaultOpen}>
 			<Menu.Trigger
-				aria-label={t("label", { count: declining.shown.length })}
+				aria-label={t("label", waiting)}
 				data-track="switch-company"
 				className="relative flex h-7 max-w-full cursor-pointer items-center gap-2 rounded-[8px] ps-2 pe-1.5 text-ui-label text-ink transition-colors duration-150 hover:bg-nav-hover focus-visible:outline-2 focus-visible:outline-link data-popup-open:bg-nav-active"
 			>

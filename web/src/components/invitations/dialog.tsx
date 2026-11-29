@@ -8,7 +8,7 @@
 import { safe } from "@xhire/common";
 import { MAX_PENDING_INVITATIONS } from "@xhire/db/schemas";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -24,12 +24,6 @@ import { useForm } from "@/hooks/form";
 
 /** The dialog's form as it opens: no email yet, joining as a member. */
 const NEW_INVITE: InviteForm = { email: "", role: "member" };
-
-/**
- * The most invitations waiting at once, as the toast says it, in Western digits whatever the
- * page's language: 50 → "50"; 1000 → "1,000".
- */
-const MAX_PENDING = MAX_PENDING_INVITATIONS.toLocaleString("en-US");
 
 /** The invite action, as the page hands it down (server/invitations.ts). */
 type Invite = (form: InviteForm) => Promise<InviteResult>;
@@ -120,6 +114,17 @@ function InviteSender({
 	const t = useTranslations("settings.company.invitations");
 	const auth = useTranslations("auth");
 	const form = useForm({ schema: InviteSchema, defaults: NEW_INVITE, onSubmit: send });
+	const format = useFormatter();
+
+	/**
+	 * The most invitations waiting at once, as the "full" toast says it: the count its plural is
+	 * picked by, and the number shown, in Western digits whatever the page's language:
+	 *   50 → { count: 50, shown: "50" };  1000 → { count: 1000, shown: "1,000" }
+	 */
+	const fullValues = {
+		count: MAX_PENDING_INVITATIONS,
+		shown: format.number(MAX_PENDING_INVITATIONS, { numberingSystem: "latn" }),
+	};
 
 	/** Sends it, then closes; any refusal stays in the dialog, to correct and send again. */
 	async function send(values: InviteForm): Promise<void> {
@@ -135,7 +140,7 @@ function InviteSender({
 		const result = sending.unwrap();
 		if (result === "already-member") return form.fail({ email: result });
 		if (result === "limited") return void toast.error(auth("limited"));
-		if (result === "full") return void toast.error(t("full", { max: MAX_PENDING }));
+		if (result === "full") return void toast.error(t("full", fullValues));
 
 		/** Sent: counted, said in a toast naming the email, and the dialog closes. */
 		track("invitation-sent", { role: invitation.role });
