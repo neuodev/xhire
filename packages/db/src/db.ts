@@ -1167,6 +1167,10 @@ export type Tables = {
 		redirectUri: string;
 		/** The app's PKCE code challenge: the SHA-256 of its code verifier, in base64url. */
 		codeChallenge: string;
+		/** When an exchange used it, right or wrong, in milliseconds; null until one does. */
+		usedAt: number | null;
+		/** The connection that exchange made, or would have had it been right (connections). */
+		connectionId: string | null;
 		/** When it stops working, in milliseconds. */
 		expiresAt: number;
 		/** When it was given, in milliseconds. */

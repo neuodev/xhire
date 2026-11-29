@@ -123,6 +123,27 @@ describe("Connections.exchangeCode", () => {
 		expect(await connections.exchangeCode(exchangeOf(code))).toBeNull();
 	});
 
+	it("ends the connection a code made when the code is exchanged again", async () => {
+		const userId = await newUser();
+		const code = await connections.issueCode(consentOf(userId));
+		const tokens = await connections.exchangeCode(exchangeOf(code));
+		if (tokens === null) throw new Error("The exchange should give tokens");
+
+		expect(await connections.exchangeCode(exchangeOf(code))).toBeNull();
+		expect(await connections.read(tokens.access)).toBeNull();
+		expect(await connections.list(userId)).toEqual([]);
+	});
+
+	it("ends no other connection when a refused code is exchanged again", async () => {
+		const userId = await newUser();
+		const tokens = await connectChatGpt(userId);
+		const code = await connections.issueCode(consentOf(userId));
+
+		expect(await connections.exchangeCode({ ...exchangeOf(code), clientId: CLAUDE })).toBeNull();
+		expect(await connections.exchangeCode(exchangeOf(code))).toBeNull();
+		expect(await connections.read(tokens.access)).not.toBeNull();
+	});
+
 	it("refuses an unknown code, or one a minute old", async () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 		const code = await connections.issueCode(consentOf(await newUser()));
@@ -278,5 +299,17 @@ describe("Connections.disconnect", () => {
 		expect(await connections.list(galal)).toEqual([
 			{ clientId: CLAUDE, clientName: "Claude", usedAt: expect.any(Number) },
 		]);
+	});
+
+	it("deletes the app's codes not yet exchanged, and only the user's", async () => {
+		const [galal, omar] = await Promise.all([newUser(), newUser()]);
+		const [galals, omars] = await Promise.all([
+			connections.issueCode(consentOf(galal)),
+			connections.issueCode(consentOf(omar)),
+		]);
+
+		await connections.disconnect({ userId: galal, clientId: CHATGPT });
+		expect(await connections.exchangeCode(exchangeOf(galals))).toBeNull();
+		expect(await connections.exchangeCode(exchangeOf(omars))).not.toBeNull();
 	});
 });
