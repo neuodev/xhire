@@ -81,10 +81,12 @@ export class Members {
 	/**
 	 * Takes a member out of the company, whether an admin removed them or they left, and in the same
 	 * batch moves their sessions there to the company they joined first of those left, or none, so
-	 * no browser works in a company they are no longer in; false, and nothing changed, for someone
-	 * not in it, or its last admin:
+	 * no browser works in a company they are no longer in, and deletes the invitations they sent to
+	 * it, so a removed admin can't come back through one they sent to another address of theirs;
+	 * false, and nothing changed, for someone not in it, or its last admin:
 	 *   in Xhire, then Xsocial, then Zeta; leaves Xsocial → its sessions move to Xhire
 	 *   in Xhire alone; leaves it                       → its sessions move to none
+	 *   admin of Xhire, invited omar@xhire.net; removed → that invitation is deleted too
 	 */
 	async remove({ orgId, userId }: MemberKey): Promise<boolean> {
 		/** The company they joined first, once removed; none when they are in no other. */
@@ -96,13 +98,17 @@ export class Members {
 			.orderBy("orgId")
 			.limit(1);
 
-		/** Still a member, as the last admin is kept: then nothing moves. */
+		/** Still a member, as the last admin is kept: then nothing moves, and nothing is deleted. */
 		const stillMember = db
 			.selectFrom("members")
 			.select("userId")
 			.where("orgId", "=", orgId)
 			.where("userId", "=", userId);
 
+		/**
+		 * The removal, then, once it went through, their sessions moved on and their invitations
+		 * to the company deleted, in that order within one batch.
+		 */
 		const [removed] = await batch([
 			db
 				.deleteFrom("members")
@@ -114,6 +120,11 @@ export class Members {
 				.set({ orgId: next })
 				.where("userId", "=", userId)
 				.where("orgId", "=", orgId)
+				.where((eb) => eb.not(eb.exists(stillMember))),
+			db
+				.deleteFrom("invitations")
+				.where("orgId", "=", orgId)
+				.where("invitedBy", "=", userId)
 				.where((eb) => eb.not(eb.exists(stillMember))),
 		]);
 		return removed?.changes === 1;

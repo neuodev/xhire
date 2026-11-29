@@ -1,15 +1,20 @@
 import { addMember, newOrganization, newUser } from "@test/fixtures";
+import type { OrgId, UserId } from "@xhire/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { Invitations } from "@/models/invitations";
 import { Members } from "@/models/members";
 import { Organizations } from "@/models/organizations";
 import { Sessions } from "@/models/sessions";
 
 /**
  * Who works in each company (src/models/members.ts), which always keeps an admin, and whose
- * sessions move on when they leave one.
+ * sessions move on, and invitations go, when they leave one.
  */
 
 const members = new Members();
+
+/** The invitations a member sent, which a removal deletes. */
+const invitations = new Invitations();
 
 /** The companies' early access, set as /admin does. */
 const organizations = new Organizations();
@@ -132,7 +137,54 @@ describe("Members.remove", () => {
 		expect(await members.remove({ orgId: xhire, userId: galal })).toBe(false);
 		expect(await readOrg(admin)).toBe(xhire);
 	});
+
+	it("deletes the invitations the member sent to the company, but no one else's, nor elsewhere", async () => {
+		const [galal, youssef] = await Promise.all([newUser(), newUser()]);
+		const [xhire, xsocial] = await Promise.all([
+			newOrganization(galal),
+			newOrganization(galal, "Xsocial"),
+		]);
+		await addMember({ orgId: xhire, userId: youssef, role: "admin" });
+		await Promise.all([
+			sendInvitation({ orgId: xhire, email: "omar@xhire.net", invitedBy: galal }),
+			sendInvitation({ orgId: xhire, email: "hassan@xhire.net", invitedBy: youssef }),
+			sendInvitation({ orgId: xsocial, email: "omar@xhire.net", invitedBy: galal }),
+		]);
+
+		await members.remove({ orgId: xhire, userId: galal });
+
+		expect(await readInvitedEmails(xhire)).toEqual(["hassan@xhire.net"]);
+		expect(await readInvitedEmails(xsocial)).toEqual(["omar@xhire.net"]);
+	});
+
+	it("keeps the last admin's invitations, as they stay", async () => {
+		const galal = await newUser();
+		const orgId = await newOrganization(galal);
+		await sendInvitation({ orgId, email: "omar@xhire.net", invitedBy: galal });
+
+		expect(await members.remove({ orgId, userId: galal })).toBe(false);
+		expect(await readInvitedEmails(orgId)).toEqual(["omar@xhire.net"]);
+	});
 });
+
+/** Invites the email to the company as a member, from `invitedBy`. */
+async function sendInvitation({
+	orgId,
+	email,
+	invitedBy,
+}: {
+	orgId: OrgId;
+	email: string;
+	invitedBy: UserId;
+}): Promise<void> {
+	const created = await invitations.create({ orgId, email, role: "member", invitedBy });
+	if (created.status !== "created") throw new Error(`Not invited: ${created.status}`);
+}
+
+/** The emails the company's invitations wait for. */
+async function readInvitedEmails(orgId: OrgId): Promise<string[]> {
+	return (await invitations.listForOrg(orgId)).map((invitation) => invitation.email);
+}
 
 /** The company the session the token opens works in. */
 async function readOrg(token: string) {
