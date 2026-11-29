@@ -5,7 +5,15 @@
 import "server-only";
 
 import { GoogleSignIn, newPkce, type OAuthProfile } from "@xhire/api";
-import { CODE_LIFETIME_MS, photoExtension, route, safe, storage, type UserId } from "@xhire/common";
+import {
+	CODE_LIFETIME_MS,
+	photoExtension,
+	route,
+	safe,
+	secondsOf,
+	storage,
+	type UserId,
+} from "@xhire/common";
 import { type OAuthSignup, type SignUpType, SignUpTypeSchema, type User } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { cookies } from "next/headers";
@@ -89,7 +97,7 @@ async function authorize(start: Start): Promise<string> {
 	/** The trip, kept in a cookie for as long as a code lasts, 10 minutes, to read on its return. */
 	const trip: Trip = { ...start, state: crypto.randomUUID(), verifier: pkce.verifier };
 	const jar = await cookies();
-	jar.set(GOOGLE_COOKIE, JSON.stringify(trip), serverCookie(CODE_LIFETIME_MS / 1000));
+	jar.set(GOOGLE_COOKIE, JSON.stringify(trip), serverCookie(secondsOf(CODE_LIFETIME_MS)));
 	return client.authorizeUrl({ state: trip.state, challenge: pkce.challenge });
 }
 
@@ -180,7 +188,7 @@ async function signUp(profile: OAuthProfile, trip: Trip): Promise<string> {
 async function askType(signup: OAuthSignup): Promise<string> {
 	const token = await models.oauthSignups.start(signup);
 	const jar = await cookies();
-	jar.set(SIGNUP_COOKIE, token, serverCookie(CODE_LIFETIME_MS / 1000));
+	jar.set(SIGNUP_COOKIE, token, serverCookie(secondsOf(CODE_LIFETIME_MS)));
 	return route("googleSignUp");
 }
 

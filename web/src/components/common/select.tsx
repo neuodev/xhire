@@ -142,7 +142,7 @@ export function Select({
 				<Clear show={clearable === true} />
 			</div>
 			<Combobox.Portal>
-				<Combobox.Positioner align="start" sideOffset={4} className="z-50">
+				<Combobox.Positioner align="start" sideOffset={MENU_OFFSET_PX} className="z-50">
 					<Combobox.Popup dir={direction} className={fit === true ? fittedPopup : menuPopup}>
 						<SearchBox show={searchable === true || onSearch !== undefined} />
 						<MenuLoading show={loading === true} />
@@ -395,6 +395,9 @@ export function MenuCheckbox() {
  */
 export const menuSurface =
 	"flex max-h-[min(24rem,var(--available-height))] origin-(--transform-origin) flex-col overflow-hidden rounded-md border border-hairline bg-canvas-elevated text-menu text-ink shadow-[0_2px_2px_rgba(0,0,0,0.04),0_8px_16px_-4px_rgba(0,0,0,0.08)] outline-none transition-[opacity,scale] duration-150 ease-out data-starting-style:scale-98 data-starting-style:opacity-0 data-ending-style:transition-none";
+
+/** The gap between a menu and the field or button that opens it, in px: DESIGN.md's 4px step. */
+export const MENU_OFFSET_PX = 4;
 
 /**
  * The floating menu of options, shared with other Combobox fields (e.g. LocationInput): as wide

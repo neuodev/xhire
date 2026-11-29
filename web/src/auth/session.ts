@@ -6,7 +6,7 @@
  */
 import "server-only";
 
-import { isDev, msOf, type OrgId, safe, type UserId } from "@xhire/common";
+import { isDev, type OrgId, safe, secondsOf, type UserId } from "@xhire/common";
 import type { Session, SignedIn } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { cookies, headers } from "next/headers";
@@ -62,7 +62,7 @@ export const SIGNUP_COOKIE = hostCookie("google-signup");
  * How long the browser keeps either cookie, in seconds: the most browsers allow, 400 days, from
  * the last sign-in. The session's own expiry, in D1, decides when it ends.
  */
-const COOKIE_MAX_AGE_S = msOf("400d") / 1000;
+const COOKIE_MAX_AGE_S = secondsOf("400d");
 
 /**
  * What every cookie only the server reads is set with: hidden from scripts, for the whole site, and

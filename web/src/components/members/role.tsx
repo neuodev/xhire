@@ -7,7 +7,7 @@ import { Check, ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
-import { fittedPopup, menuItem, menuList } from "@/components/common/select";
+import { fittedPopup, MENU_OFFSET_PX, menuItem, menuList } from "@/components/common/select";
 
 /**
  * A role as a menu's trigger: its name and a chevron in a pill, filled while hovered or open. At a
@@ -75,7 +75,7 @@ export function RolePicker({
 				<RoleValue role={role} />
 			</Menu.Trigger>
 			<Menu.Portal>
-				<Menu.Positioner align="end" sideOffset={4} className="z-50">
+				<Menu.Positioner align="end" sideOffset={MENU_OFFSET_PX} className="z-50">
 					<Menu.Popup className={fittedPopup}>
 						<Menu.RadioGroup value={role} onValueChange={pick} className={menuList}>
 							{MEMBER_ROLES.map((each) => (

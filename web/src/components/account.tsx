@@ -9,7 +9,7 @@ import { toast } from "sonner";
 
 import { Avatar } from "@/components/applicants/avatar";
 import { displayName, type Person } from "@/components/applicants/person";
-import { fittedPopup, menuItem, menuList } from "@/components/common/select";
+import { fittedPopup, MENU_OFFSET_PX, menuItem, menuList } from "@/components/common/select";
 import { Spinner } from "@/components/common/spinner";
 import { ToastAction } from "@/components/common/toaster";
 import { isNavigation } from "@/navigation";
@@ -102,7 +102,7 @@ export function AccountMenu({
 				</span>
 			</Menu.Trigger>
 			<Menu.Portal>
-				<Menu.Positioner {...POSITION_BY_PLACE[place]} sideOffset={4} className="z-50">
+				<Menu.Positioner {...POSITION_BY_PLACE[place]} sideOffset={MENU_OFFSET_PX} className="z-50">
 					<Menu.Popup className={fittedPopup}>
 						<Email email={person.email} />
 						<div className={menuList}>
