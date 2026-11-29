@@ -1,12 +1,11 @@
-import { prompt, render, section } from "@xhire/common";
-import type { AgentArgs } from "@xhire/workflows";
-
 /**
  * Our agent's instructions: who it is, how it writes, how it acts through its tools, and the
  * context it reads. General, as the agent is: how to do one task well (drafting a job) is a
  * guide it reads when the task comes up (guides.ts). The same for every turn of a session, but
  * the day, so the model's cache of them holds across the conversation.
  */
+import { prompt, render, section } from "@xhire/common";
+import type { AgentArgs } from "@xhire/workflows";
 
 /** Who the agent is and what it does for the recruiter. */
 const identity = section({
@@ -52,6 +51,9 @@ const acting = section({
 		- Before a task get-guide has a guide for, read it once in the session, and follow it.
 		- Find what you need yourself: jobs with list-jobs, applicants with list-applicants.
 		  Never ask the recruiter for an id.
+		- To answer about some applicants (a stage, a state, a place, experience, salary, a
+		  name), narrow list-applicants to them, and read its counts for how many are at each
+		  stage, rather than reading every page.
 		- Read again before you answer about data that may have changed since you last read it.
 		- publish-job, close-job and set-budget wait for the recruiter's approval on the page.
 		  Call them once the recruiter asks for it or agrees; if they refuse, accept it and ask

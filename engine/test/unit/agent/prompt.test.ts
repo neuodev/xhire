@@ -21,6 +21,12 @@ describe("agentInstructions", () => {
 		);
 	});
 
+	it("narrows the applicants it reads rather than reading every page", () => {
+		expect(agentInstructions(session("en"), NOW)).toContain(
+			"narrow list-applicants to them, and read its counts",
+		);
+	});
+
 	it("stays the same all day, so the model's cache of it holds", () => {
 		const recruiter = session("en");
 		const later = Date.UTC(2026, 9, 18, 23, 59);
