@@ -1,6 +1,5 @@
-import { newOrgId } from "@test/fixtures";
 import { candidate, job } from "@test/seed";
-import type { ApplicationId } from "@xhire/common";
+import { type ApplicationId, newOrgId } from "@xhire/common";
 import { describe, expect, it } from "vitest";
 
 import { Applications } from "@/models/applications";
