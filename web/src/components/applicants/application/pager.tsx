@@ -9,11 +9,11 @@
  */
 
 import { type ApplicationId, type JobId, route } from "@xhire/common";
+import type { ApplicantNeighbours } from "@xhire/db/schemas";
 import { ChevronDown, ChevronUp, type LucideIcon } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 
-import type { Neighbours } from "@/applications/neighbours";
 import { useAmount } from "@/components/applications/salary";
 import { Button, ButtonLink } from "@/components/common/button";
 import { Pending } from "@/components/common/pending";
@@ -26,7 +26,8 @@ export function ApplicationPager({
 	neighbours,
 }: {
 	jobId: JobId;
-	neighbours: Neighbours | null;
+	/** Where the application sits in the list (Applications.neighboursForJob); null outside it. */
+	neighbours: ApplicantNeighbours | null;
 }) {
 	const t = useTranslations("applicants.application");
 	const amount = useAmount();

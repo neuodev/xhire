@@ -82,16 +82,25 @@ export const SavedStatesSchema = z.partialRecord(z.enum(STAGES), z.enum(APPLICAN
 /** See SavedStatesSchema. */
 export type SavedStates = z.infer<typeof SavedStatesSchema>;
 
-/** An applicant's turn in a job's list: their application, and the stage they are grouped under. */
-export const ApplicantTurnSchema = z.strictObject({
-	/** Their application. */
-	id: ApplicationIdSchema,
-	/** The stage the list groups them under. */
-	stage: z.enum(STAGES),
+/**
+ * Where an application sits in its job's list (Applications.neighboursForJob): the applications on
+ * either side of it, and its place among them all.
+ *   [a, b, c], at b → { previous: a, next: c, place: 2, total: 3 }
+ *   [a, b, c], at a → { previous: undefined, next: b, place: 1, total: 3 }
+ */
+export const ApplicantNeighboursSchema = z.strictObject({
+	/** The application above it; undefined for the first. */
+	previous: ApplicationIdSchema.optional(),
+	/** The application below it; undefined for the last. */
+	next: ApplicationIdSchema.optional(),
+	/** Its place in the list, from 1. */
+	place: z.int().positive(),
+	/** How many the list holds. */
+	total: z.int().positive(),
 });
 
-/** See ApplicantTurnSchema. */
-export type ApplicantTurn = z.infer<typeof ApplicantTurnSchema>;
+/** See ApplicantNeighboursSchema. */
+export type ApplicantNeighbours = z.infer<typeof ApplicantNeighboursSchema>;
 
 /** Where an applicant stands in each stage; null for one with no sign of them. */
 export const StageStatesSchema = z.record(z.enum(STAGES), z.enum(APPLICANT_STATES).nullable());
