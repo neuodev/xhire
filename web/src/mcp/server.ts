@@ -1,3 +1,8 @@
+/**
+ * Which MCP tools a caller has, and how they join the server built for their request
+ * (app/mcp/route.ts): a recruiter's tools for their jobs (tools/recruiter.ts) and their jobs'
+ * applicants (tools/applicants.ts).
+ */
 import "server-only";
 
 import type { McpServer } from "@modelcontextprotocol/server";
@@ -5,6 +10,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { hasEarlyAccess } from "@/auth/access";
 import type { Principal } from "@/mcp/principal";
 import type { Tool } from "@/mcp/tool";
+import { applicantTools } from "@/mcp/tools/applicants";
 import { recruiterTools } from "@/mcp/tools/recruiter";
 
 /**
@@ -14,10 +20,14 @@ import { recruiterTools } from "@/mcp/tools/recruiter";
  * (see auth/access.ts).
  */
 export async function listTools({ userId }: Principal): Promise<Tool[]> {
-	if (!(await hasEarlyAccess(userId))) return [];
-	return recruiterTools(userId);
+	const allowed = await hasEarlyAccess(userId);
+	if (!allowed) return [];
+	return [...recruiterTools(userId), ...applicantTools(userId)];
 }
 
+/** Registers each tool on the request's server, for its client to list and call. */
 export function registerTools(server: McpServer, tools: Tool[]): void {
-	for (const tool of tools) tool.register(server);
+	tools.forEach((tool) => {
+		tool.register(server);
+	});
 }

@@ -42,8 +42,10 @@ function importImagesAsNext(): Plugin {
  * web's unit tests, in Node: the code that runs without Cloudflare's bindings (the blog's MDX,
  * how Micropub requests are read and answered, how code is highlighted, and how a submitted
  * repository is checked), and hooks, rendered with Testing Library in jsdom, which such a file
- * asks for in its first line (`// @vitest-environment jsdom`). Pages, actions and anything
- * needing the bindings are not tested here.
+ * asks for in its first line (`// @vitest-environment jsdom`). The MCP tools run here too,
+ * through a real MCP server (test/mcp.ts), on D1 played by SQLite in memory (test/db.ts), with
+ * `cloudflare:workers` and Clerk faked. Pages, actions and anything else needing the bindings are
+ * not tested here.
  */
 export default defineConfig({
 	plugins: [importImagesAsNext()],
@@ -63,6 +65,9 @@ export default defineConfig({
 				"src/blog/**/*.{ts,tsx}",
 				"src/deployment/**/*.ts",
 				"src/micropub/**/*.ts",
+				"src/mcp/organizations.ts",
+				"src/mcp/tool.ts",
+				"src/mcp/tools/applicants.ts",
 				"src/editor/code.ts",
 				"src/editor/find.ts",
 				"src/editor/guides.ts",

@@ -1,10 +1,16 @@
+/**
+ * v0: what a recruiter can do with their jobs from Claude, ChatGPT or any MCP client, as
+ * themselves and inside their own organizations: list their organizations, read and draft jobs,
+ * publish and close them. Their applicants are applicants.ts's. Candidate actions (approve,
+ * reject, advance) come in phase 5.
+ */
 import "server-only";
 
-import { clerkClient } from "@clerk/nextjs/server";
-import { isOrgId, type JobId, JobIdSchema, type OrgId, type UserId } from "@xhire/common";
+import { type JobId, JobIdSchema, type UserId } from "@xhire/common";
 import { models } from "@xhire/db/worker";
 import { z } from "zod";
 
+import { listOrganizations, OrganizationInput, resolveOrganization } from "@/mcp/organizations";
 import { defineTool, type Tool } from "@/mcp/tool";
 import {
 	BudgetInput,
@@ -20,57 +26,20 @@ import {
 	updateJob,
 } from "@/server/drafting";
 
-/**
- * v0: what a recruiter can do from Claude, ChatGPT or any MCP client, as themselves and
- * inside their own organizations: read and draft jobs, publish and close them. Candidate
- * actions (approve, reject, advance) come in phase 5.
- */
+/** How many jobs a page of list-jobs holds. */
+const JOBS_PAGE = 50;
 
-type Organization = { id: OrgId; name: string; role: string };
-
-/** The companies the recruiter belongs to, from Clerk, where memberships live. */
-async function listOrganizations(userId: UserId): Promise<Organization[]> {
-	const clerk = await clerkClient();
-	const { data } = await clerk.users.getOrganizationMembershipList({ userId, limit: 100 });
-	return data.flatMap((membership) => {
-		const id = membership.organization.id;
-		if (!isOrgId(id)) return [];
-		return [{ id, name: membership.organization.name, role: membership.role }];
-	});
-}
-
-/**
- * Clerk's OAuth tokens name the user, not an organization. Most recruiters belong to one,
- * which is then implied; with several, the model must say which, and the choice is checked
- * against the memberships.
- */
-async function resolveOrganization(userId: UserId, requested: string | undefined): Promise<OrgId> {
-	const memberships = await listOrganizations(userId);
-	if (requested !== undefined) {
-		const match = memberships.find((membership) => membership.id === requested);
-		if (match === undefined) throw new Error("You are not a member of that organization.");
-		return match.id;
-	}
-	const [only, ...others] = memberships;
-	if (only === undefined) throw new Error("You are not a member of any organization yet.");
-	if (others.length > 0)
-		throw new Error("You belong to several organizations: call list-organizations and pass one.");
-	return only.id;
-}
-
-const OrganizationInput = z
-	.string()
-	.optional()
-	.describe("The organization's id from list-organizations; only needed if you belong to several.");
-
+/** The input of a tool about one job: the job, and its organization for a recruiter in several. */
 const JobInput = z.strictObject({ jobId: JobIdSchema, organizationId: OrganizationInput });
 
+/** A time in ms as the model reads it, null for none: 0 → "1970-01-01T00:00:00.000Z". */
 function isoDate(timestamp: number | null): string | null {
 	return timestamp === null ? null : new Date(timestamp).toISOString();
 }
 
+/** The recruiter's tools for their organizations and jobs, acting as `userId`. */
 export function recruiterTools(userId: UserId): Tool[] {
-	// A job id from the arguments becomes a scope only inside the recruiter's organization.
+	/** A job id from the arguments, as a scope only inside the recruiter's organization. */
 	async function resolveScope(jobId: JobId, organizationId: string | undefined): Promise<Scope> {
 		return { orgId: await resolveOrganization(userId, organizationId), jobId };
 	}
@@ -96,19 +65,17 @@ export function recruiterTools(userId: UserId): Tool[] {
 			readOnly: true,
 			run: async ({ organizationId, from }) => {
 				const orgId = await resolveOrganization(userId, organizationId);
-				const page = await models.jobs.list({ orgId, from, limit: 50 });
+				const page = await models.jobs.list({ orgId, from, limit: JOBS_PAGE });
 				return {
-					jobs: page.jobs.map(
-						({ id, role, status, seniority, createdAt, publishedAt, closedAt }) => ({
-							id,
-							role,
-							status,
-							seniority,
-							createdAt: isoDate(createdAt),
-							publishedAt: isoDate(publishedAt),
-							closedAt: isoDate(closedAt),
-						}),
-					),
+					jobs: page.jobs.map((job) => ({
+						id: job.id,
+						role: job.role,
+						status: job.status,
+						seniority: job.seniority,
+						createdAt: isoDate(job.createdAt),
+						publishedAt: isoDate(job.publishedAt),
+						closedAt: isoDate(job.closedAt),
+					})),
 					next: page.next,
 				};
 			},
@@ -186,8 +153,8 @@ export function recruiterTools(userId: UserId): Tool[] {
 			destructive: true,
 			run: async ({ jobId, organizationId }) => {
 				const scope = await resolveScope(jobId, organizationId);
-				if ((await models.jobs.close(scope.orgId, scope.jobId)) === null)
-					throw new Error("This job is not open.");
+				const closed = await models.jobs.close(scope.orgId, scope.jobId);
+				if (closed === null) throw new Error("This job is not open.");
 				return readJob(scope);
 			},
 		}),
