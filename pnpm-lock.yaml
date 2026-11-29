@@ -931,6 +931,9 @@ importers:
       remark-rehype:
         specifier: 11.1.2
         version: 11.1.2
+      remeda:
+        specifier: 2.59.0
+        version: 2.59.0
       server-only:
         specifier: 0.0.1
         version: 0.0.1
