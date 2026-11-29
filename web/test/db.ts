@@ -12,10 +12,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import {
 	type ApplicationId,
-	egp,
 	type JobId,
 	type LocationId,
-	newTransactionId,
 	type OrgId,
 	OrgIdSchema,
 	type SkillId,
@@ -140,30 +138,10 @@ export async function applicant(jobId: JobId): Promise<{ id: ApplicationId; user
 	return { id: applied.id, userId };
 }
 
-/** The admin who grants an organization its credit. */
-const ADMIN = UserIdSchema.parse("user_2Zadmin");
-
-/** Credit enough for every stage, in piastres: 10,000 EGP. */
-const CREDIT = egp(10_000).units;
-
 /**
- * Moves the application on to its screening, its invitation on its way: the organization given
- * credit, its CV's analysis charged and settled, and its screening's charge held, with no
- * interview yet, as the workflow leaves it while it writes the interview's plan.
+ * Moves the application on to its screening, its invitation on its way, as the workflow saves it
+ * while it writes the interview's plan: screening, inviting, since now.
  */
-export async function inviting(orgId: OrgId, applicationId: ApplicationId): Promise<void> {
-	await models.transactions.grant({ orgId, actorId: ADMIN, amount: CREDIT, note: "Pilot" });
-	const analysis = await models.transactions.hold({
-		id: newTransactionId(),
-		applicationId,
-		stage: "analysis",
-	});
-	if (analysis === null) throw new Error("the analysis should be held");
-	await models.transactions.settle(analysis.id);
-	const screening = await models.transactions.hold({
-		id: newTransactionId(),
-		applicationId,
-		stage: "screening",
-	});
-	if (screening === null) throw new Error("the screening should be held");
+export async function inviting(applicationId: ApplicationId): Promise<void> {
+	await models.applications.saveProgress(applicationId, { stage: "screening", state: "inviting" });
 }

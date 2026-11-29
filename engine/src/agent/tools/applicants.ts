@@ -107,7 +107,7 @@ function applicantView({
 
 /**
  * A listed applicant as the model reads them: applicantView, and how far they got, as the page
- * shows it, `since` null while they wait for an interview's invitation:
+ * shows it, `since` the moment they reached the stage:
  *   { …, stage: "screening", state: "invited", since: "2026-11-29T09:00:00.000Z" }
  */
 function listedView({
@@ -119,12 +119,11 @@ function listedView({
 	person: Person;
 	locale: Locale;
 }) {
-	const since = applicant.progress.since;
 	return {
 		...applicantView({ applicant, person, locale }),
 		stage: applicant.progress.stage,
 		state: applicant.progress.state,
-		since: since === null ? null : new Date(since).toISOString(),
+		since: new Date(applicant.progress.since).toISOString(),
 	};
 }
 
@@ -182,7 +181,7 @@ function totalOf(counts: Record<Stage, number>, stage: Stage | null): number {
 /** list-applicants: a page of a job's applicants, how far each got, and how many at each stage. */
 export const listApplicants = tool({
 	name: "list-applicants",
-	description: `List the applicants to a job, a page of ${LIST_LIMIT} at most, as the applicants' page does: each with their name, email, location, years of experience, the monthly salary they ask for in EGP, when they applied, and how far they got: their stage (${STAGES.join(", ")}), their state in it (${APPLICANT_STATES.join(", ")}) and since when (null while waiting for an invitation). With them: how many the listing holds in all (total), how many of those the filters and search keep are at each stage (counts), the places the job's applicants live in, to filter by, and the cursor of the next page, null after the last. Narrow by stage, by the page's filters, and by a search of names or emails. Sorted newest first, by most experience, or by lowest salary; read every page in the same sort.`,
+	description: `List the applicants to a job, a page of ${LIST_LIMIT} at most, as the applicants' page does: each with their name, email, location, years of experience, the monthly salary they ask for in EGP, when they applied, and how far they got: their stage (${STAGES.join(", ")}), their state in it (${APPLICANT_STATES.join(", ")}) and since when. With them: how many the listing holds in all (total), how many of those the filters and search keep are at each stage (counts), the places the job's applicants live in, to filter by, and the cursor of the next page, null after the last. Narrow by stage, by the page's filters, and by a search of names or emails. Sorted newest first, by most experience, or by lowest salary; read every page in the same sort.`,
 	input: z.strictObject({
 		jobId: JobIdSchema.describe("The job's id."),
 		stage: z

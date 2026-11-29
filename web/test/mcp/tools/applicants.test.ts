@@ -135,17 +135,20 @@ describe("list-applicants", () => {
 		});
 	});
 
-	it("tells no time for an applicant waiting on their screening's invitation", async () => {
-		const { orgId, jobId, first, call } = await applied();
-		await inviting(orgId, first.id);
+	it("tells when an applicant reached their stage, as an ISO time", async () => {
+		const { jobId, first, call } = await applied();
+		const before = Date.now();
+		await inviting(first.id);
 		clerkKnows([]);
 
-		const listed = jsonOf(await call("list-applicants", { jobId, stage: "screening" }));
+		const listed = await list(call, { jobId, stage: "screening" });
 
 		expect(listed).toMatchObject({
 			counts: { ...NO_COUNTS, screening: 1 },
-			applicants: [{ applicationId: first.id, stage: "screening", state: "inviting", since: null }],
+			applicants: [{ applicationId: first.id, stage: "screening", state: "inviting" }],
 		});
+		const since = Date.parse(String(listed.applicants.at(0)?.since));
+		expect(since).toBeGreaterThanOrEqual(before);
 	});
 
 	it("names no one Clerk no longer has", async () => {
