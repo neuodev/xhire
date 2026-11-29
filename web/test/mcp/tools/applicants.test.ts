@@ -208,7 +208,7 @@ describe("list-applicants", () => {
 
 	it("acts in the organization named, for a recruiter in several", async () => {
 		const { orgId, jobId, first, recruiter } = await applied();
-		await newCompany(recruiter, "Globex");
+		await newCompany(recruiter, { name: "Globex" });
 		const call = await connect(applicantTools(recruiter));
 
 		const listed = await list(call, { jobId, organizationId: orgId });

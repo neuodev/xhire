@@ -95,9 +95,20 @@ export async function newRecruiter(): Promise<UserId> {
 	return account.userId;
 }
 
-/** A company, Acme unless named, with `admin` as its first admin, as onboarding sets one up. */
-export function newCompany(admin: UserId, name = "Acme"): Promise<OrgId> {
-	return models.organizations.create({ admin, details: { name, website: null, size: "11-50" } });
+/**
+ * A company, Acme unless named, with `admin` as its first admin, as onboarding sets one up, and
+ * let in from the waitlist unless `waiting`.
+ */
+export async function newCompany(
+	admin: UserId,
+	{ name = "Acme", waiting = false }: { name?: string; waiting?: boolean } = {},
+): Promise<OrgId> {
+	const id = await models.organizations.create({
+		admin,
+		details: { name, website: null, size: "11-50" },
+	});
+	await models.organizations.setEarlyAccess({ id, on: !waiting });
+	return id;
 }
 
 /** Maadi, where every test candidate lives, seeded by the migrations. */
