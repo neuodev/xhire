@@ -45,6 +45,6 @@ export function buildPlanRequest(message: string, feedback: Feedback): ClaudeReq
 
 /** The plan in Sonnet's answer, the rules it breaks against the files it read, and its tokens. */
 export function readPlanAnswer(message: Message, files: readonly FileText[]): PlanAnswer {
-	const answered = answerOf(message, PlanSchema);
+	const answered = readAnswer(message, PlanSchema);
 	return { ...answered, failed: findBrokenRules(answered.answer, files) };
 }

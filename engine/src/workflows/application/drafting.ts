@@ -4,7 +4,7 @@
  * a rule is sent back with what it broke. `A` is the answer, and each caller brings its own way to ask.
  */
 import { ActivityFailure, ApplicationFailure, log } from "@temporalio/workflow";
-import { type RequestMode, safe } from "@xhire/common";
+import { type ClaudeBatchId, type RequestMode, safe } from "@xhire/common";
 
 import type { Applicant } from "@/activities/application";
 import type { TaskRequest } from "@/analysis/analyzed";
@@ -49,7 +49,7 @@ export type Drafting<A> = {
 	/** Asks Claude for the answer. */
 	ask: (attempt: Attempt<A>) => Promise<Asked<A>>;
 	/** Collects a batched answer. */
-	collect: (batchId: string) => Promise<CheckedAnswer<A>>;
+	collect: (batchId: ClaudeBatchId) => Promise<CheckedAnswer<A>>;
 };
 
 /** Claude's answer, and how its request was sent, which prices it. */

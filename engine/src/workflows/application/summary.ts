@@ -8,7 +8,13 @@
  * where its request is kept, how its usage is recorded, and its activities to read, ask and collect.
  */
 import { log } from "@temporalio/workflow";
-import { type ApplicationId, type ClaudeRequestKeys, safe, storage } from "@xhire/common";
+import {
+	type ApplicationId,
+	type ClaudeBatchId,
+	type ClaudeRequestKeys,
+	safe,
+	storage,
+} from "@xhire/common";
 import type { Summary } from "@xhire/db/schemas";
 
 import type { SummaryAsking } from "@/activities/summary";
@@ -64,7 +70,7 @@ type SummaryWriting<Sources> = {
 	/** Asks Haiku, with the stage's instructions and schema. */
 	ask: (asking: SummaryAsking) => Promise<Asked<SummaryAnswer>>;
 	/** Collects a batched answer. */
-	collect: (batchId: string) => Promise<CheckedAnswer<SummaryAnswer>>;
+	collect: (batchId: ClaudeBatchId) => Promise<CheckedAnswer<SummaryAnswer>>;
 };
 
 /**

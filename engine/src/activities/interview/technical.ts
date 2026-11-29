@@ -22,12 +22,18 @@
  */
 import { gunzipSync } from "node:zlib";
 import { ApplicationFailure } from "@temporalio/activity";
-import { type ApplicationId, type InterviewId, readTarball, storage } from "@xhire/common";
+import {
+	type ApplicationId,
+	type ClaudeBatchId,
+	type InterviewId,
+	readTarball,
+	storage,
+} from "@xhire/common";
 import { type InterviewSection, type InterviewSession, models } from "@xhire/db/node";
 
 import { type Applicant, loadApplication } from "@/activities/application";
 import { readArchivedPlanFiles } from "@/activities/assessment";
-import { received } from "@/clients/anthropic";
+import { collectBatchAnswer } from "@/clients/anthropic";
 import { getObject } from "@/clients/r2";
 import type { FileText } from "@/github/repository";
 import type { Feedback, Plan, PlanAnswer } from "@/interview/technical/plan";

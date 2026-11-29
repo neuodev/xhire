@@ -246,7 +246,7 @@ describe("collectTechnicalPlan", () => {
 	it("reads and reviews the batched answer against the files", async () => {
 		serveClaude(buildPlan());
 
-		const checked = await collectTechnicalPlan({ batchId: "msgbatch_1", files: FILES });
+		const checked = await collectTechnicalPlan({ batchId: BATCH_ID, files: FILES });
 
 		expect(checked).toEqual({ answer: buildPlan(), failed: [], tokens: TOKENS });
 	});

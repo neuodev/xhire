@@ -32,6 +32,7 @@ import type {
 import type { MessageBatchResult } from "@anthropic-ai/sdk/resources/messages/batches";
 import { ApplicationFailure } from "@temporalio/activity";
 import {
+	type ApplicationId,
 	type ClaudeBatchId,
 	ClaudeBatchIdSchema,
 	type InterviewId,
@@ -57,6 +58,12 @@ const client = once(
 /** A request to Claude, as the Messages API takes it, without streaming. */
 export type ClaudeRequest = MessageCreateParamsNonStreaming;
 
+/**
+ * What a request is about, which names it in its batch: the interview an interview's plan is for,
+ * or the application a stage's summary is about.
+ */
+export type RequestSubject = InterviewId | ApplicationId;
+
 /** What sending a request did: answered it at once (`direct`), or put it in a batch. */
 export type Sent =
 	| { kind: "answered"; message: Message }
@@ -81,8 +88,9 @@ export function buildOutputFormat(schema: z.ZodType): JSONOutputFormat {
 }
 
 /**
- * Sends the request the way config.anthropic's mode says. `id`, the interview the request plans,
- * names it in its batch, so the answer can be told apart. Asked directly, the answer is streamed,
+ * Sends the request the way config.anthropic's mode says. `id`, what the request is about (the
+ * interview it plans, the application it summarises), names it in its batch, so the answer can be
+ * told apart. Asked directly, the answer is streamed,
  * and `see` is told of each event as Claude writes it, so a caller that waits minutes on a long
  * answer can show it is alive (an activity heartbeats on it); a batch is submitted in seconds, so
  * it tells `see` nothing:
@@ -94,8 +102,11 @@ export async function sendToClaude({
 	request,
 	see,
 }: {
-	id: InterviewId;
+	/** What the request is about, naming it in its batch. */
+	id: RequestSubject;
+	/** The request, as sent. */
 	request: ClaudeRequest;
+	/** Told of each event Claude streams, asked directly. */
 	see: (event: MessageStreamEvent) => void;
 }): Promise<Sent> {
 	if (config.anthropic().mode === "direct")
@@ -134,7 +145,9 @@ export async function submitBatch({
 	id,
 	request,
 }: {
-	id: InterviewId;
+	/** What the request is about, its `custom_id` in the batch. */
+	id: RequestSubject;
+	/** The request, as sent. */
 	request: ClaudeRequest;
 }): Promise<ClaudeBatchId> {
 	const batch = await callClaude(() =>

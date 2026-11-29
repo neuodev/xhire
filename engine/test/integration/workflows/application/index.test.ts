@@ -1741,7 +1741,7 @@ describe("the analysis's summaries", () => {
 	it("collects a batched summary once its batch has ended, recorded at the batch's price", async () => {
 		const { activities, calls, summaries, usage, invited } = stub({
 			readCvSummarySources: async () => CV_SUMMARY_SOURCES,
-			askForCvSummary: async () => ({ kind: "batched", batchId: "msgbatch_1" }),
+			askForCvSummary: async () => ({ kind: "batched", batchId: BATCH_ID }),
 		});
 
 		await run(activities, APPLIED, () => invited);
@@ -2545,7 +2545,7 @@ describe("the screening interview", () => {
 
 	it("does not invite when every batch ends without answering, and records no cost", async () => {
 		const { activities, interviews, usage, allSaved } = stub({
-			askForPlan: async () => ({ kind: "batched", batchId: "msgbatch_1" }),
+			askForPlan: async () => ({ kind: "batched", batchId: BATCH_ID }),
 			collectPlan: async () => {
 				throw ApplicationFailure.nonRetryable("The request expired", "BatchRequestUnanswered");
 			},

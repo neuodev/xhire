@@ -6,6 +6,7 @@
 import { MockActivityEnvironment } from "@temporalio/testing";
 import { localBucket } from "@test/bucket";
 import { application, memoryDb } from "@test/db";
+import { BATCH_ID } from "@test/ids";
 import { githubReport } from "@test/interview";
 import { githubSummary, HAIKU_TOKENS, serveHaiku, sourcesMessage } from "@test/summary";
 import { type ApplicationId, type ClefQuestions, storage } from "@xhire/common";
@@ -18,8 +19,10 @@ import {
 	collectGithubSummary,
 	readGithubSummarySources,
 } from "@/activities/summary/github";
-import { outputFormat } from "@/clients/anthropic";
+import { buildOutputFormat } from "@/clients/anthropic";
 import { GithubSummarySchema } from "@/summary/github";
+
+vi.mock("@aws-sdk/client-s3", () => import("@test/s3"));
 
 /** The local bucket the engine reads and writes, set before the first read. */
 const { put, text, stubEnv } = await localBucket("xhire");
@@ -128,7 +131,7 @@ afterAll(() => {
 
 describe("readGithubSummarySources", () => {
 	it("gives what our code counted, the pull requests' questions, and each repository with its questions", async () => {
-		const applicationId = await application({ linkedin: null, github: "sara" });
+		const applicationId = await application({ linkedin: null, github: "galal" });
 		const report = await analyzeGithub({ applicationId, pullRequests: true });
 
 		expect(await readGithubSummarySources(applicationId)).toEqual({
@@ -149,7 +152,7 @@ describe("readGithubSummarySources", () => {
 	});
 
 	it("gives no pull requests' questions when Clef was asked nothing about them", async () => {
-		const applicationId = await application({ linkedin: null, github: "sara" });
+		const applicationId = await application({ linkedin: null, github: "galal" });
 		await analyzeGithub({ applicationId, pullRequests: false });
 
 		expect(await readGithubSummarySources(applicationId)).toMatchObject({
@@ -159,7 +162,7 @@ describe("readGithubSummarySources", () => {
 	});
 
 	it("gives nothing for a GitHub not analyzed, skipped, or with no repository to pick from", async () => {
-		const applicationId = await application({ linkedin: null, github: "sara" });
+		const applicationId = await application({ linkedin: null, github: "galal" });
 
 		expect(await readGithubSummarySources(applicationId)).toBeNull();
 
@@ -192,7 +195,7 @@ describe("readGithubSummarySources", () => {
 
 describe("askForGithubSummary", () => {
 	it("keeps the schema, asks Haiku with the GitHub's cached instructions, and reads and checks its answer", async () => {
-		const applicationId = await application({ linkedin: null, github: "sara" });
+		const applicationId = await application({ linkedin: null, github: "galal" });
 		const posted = serveHaiku(githubSummary());
 
 		const asked = await askInActivity({
@@ -208,19 +211,19 @@ describe("askForGithubSummary", () => {
 			checked: { answer: githubSummary(), failed: [], tokens: HAIKU_TOKENS },
 		});
 		expect(JSON.parse(kept(GITHUB_SUMMARY_FILES.schema(applicationId)))).toEqual(
-			outputFormat(GithubSummarySchema).schema,
+			buildOutputFormat(GithubSummarySchema).schema,
 		);
 		const [request] = posted;
 		expect(JSON.parse(kept(GITHUB_SUMMARY_FILES.attempt(applicationId, 1)))).toMatchObject({
 			...request,
 		});
 		expect(request?.system.at(0)?.text).toContain("# The GitHub");
-		expect(request?.output_config.format).toEqual(outputFormat(GithubSummarySchema));
+		expect(request?.output_config.format).toEqual(buildOutputFormat(GithubSummarySchema));
 		expect(request?.messages).toEqual([sourcesMessage("# What the analysis read")]);
 	});
 
 	it("names the rules a summary breaks", async () => {
-		const applicationId = await application({ linkedin: null, github: "sara" });
+		const applicationId = await application({ linkedin: null, github: "galal" });
 		serveHaiku(
 			githubSummary({
 				focused: { rationale: "It judges a repository not read closely.", isSatisfied: false },
@@ -248,7 +251,7 @@ describe("collectGithubSummary", () => {
 	it("reads and checks the answer of a batch that has ended", async () => {
 		serveHaiku(githubSummary());
 
-		expect(await collectGithubSummary("msgbatch_1")).toEqual({
+		expect(await collectGithubSummary(BATCH_ID)).toEqual({
 			answer: githubSummary(),
 			failed: [],
 			tokens: HAIKU_TOKENS,

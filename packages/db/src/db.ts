@@ -230,7 +230,7 @@ export type Tables = {
 		/** When they removed it from their list, in milliseconds; null while it is on it. */
 		removedAt: Generated<number | null>;
 	};
-	/** Candidates' applications, one per candidate per job (0067_application_progress.sql). */
+	/** Candidates' applications, one per candidate per job (0069_application_progress.sql). */
 	applications: {
 		/** A UUID. */
 		id: string;
@@ -262,7 +262,7 @@ export type Tables = {
 		/** JSON: the move the job has ordered and the application has not reported on since; null for none. */
 		advance: string | null;
 	};
-	/** What each stage found, in words, one row per application and subject (0068_summaries.sql). */
+	/** What each stage found, in words, one row per application and subject (0070_summaries.sql). */
 	summaries: {
 		/** The application (applications). */
 		applicationId: string;

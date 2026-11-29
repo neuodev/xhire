@@ -13,7 +13,13 @@
  */
 import type { Message } from "@anthropic-ai/sdk/resources/messages";
 import { ApplicationFailure } from "@temporalio/activity";
-import type { ApplicationId, InterviewEndReason, InterviewId, InterviewKind } from "@xhire/common";
+import type {
+	ApplicationId,
+	ClaudeBatchId,
+	InterviewEndReason,
+	InterviewId,
+	InterviewKind,
+} from "@xhire/common";
 import { models } from "@xhire/db/node";
 import type { NewInterview } from "@xhire/db/schemas";
 import type { InterviewReminderType } from "@xhire/email";
@@ -21,8 +27,13 @@ import type { InterviewReminderType } from "@xhire/email";
 import type { Applicant } from "@/activities/application";
 import { readPdf } from "@/activities/cv/pdf";
 import { type StagePage, sendStageEmail } from "@/activities/email";
-import { answerOf, type ClaudeRequest, outputFormat, received } from "@/clients/anthropic";
-import { countActiveRecordings } from "@/clients/livekit";
+import {
+	buildOutputFormat,
+	type ClaudeRequest,
+	collectBatchAnswer,
+	readAnswer,
+} from "@/clients/anthropic";
+import { countActiveRecordings, type RoomId } from "@/clients/livekit";
 import { getObject, putJson, putText, readR2File } from "@/clients/r2";
 import {
 	type Feedback,
@@ -161,9 +172,9 @@ export async function collectPlan({
 	batchId,
 }: {
 	/** The batch the request went in. */
-	batchId: string;
+	batchId: ClaudeBatchId;
 }): Promise<PlanAnswer> {
-	return read(await received(batchId));
+	return read(await collectBatchAnswer(batchId));
 }
 
 /**
@@ -186,7 +197,7 @@ function planRequest(message: string, feedback: Feedback): ClaudeRequest {
 
 /** The plan in Sonnet's answer, the rules it breaks, and the tokens it took. */
 function read(message: Message): PlanAnswer {
-	const answered = answerOf(message, PlanSchema);
+	const answered = readAnswer(message, PlanSchema);
 	return { ...answered, failed: review(answered.answer) };
 }
 

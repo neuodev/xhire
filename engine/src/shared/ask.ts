@@ -2,7 +2,7 @@
 import type { Message } from "@anthropic-ai/sdk/resources/messages";
 import { heartbeat } from "@temporalio/activity";
 
-import { type ClaudeRequest, send } from "@/clients/anthropic";
+import { type ClaudeRequest, type RequestSubject, sendToClaude } from "@/clients/anthropic";
 import { putJson } from "@/clients/r2";
 import type { Asked, CheckedAnswer } from "@/shared/attempts";
 
@@ -19,8 +19,8 @@ export async function storeRequestAndAsk<A>({
 	requestKey,
 	check,
 }: {
-	/** Names the request in its batch. */
-	id: string;
+	/** Names the request in its batch: the interview a plan is for, the application a summary is. */
+	id: RequestSubject;
 	/** The request, as sent. */
 	request: ClaudeRequest;
 	/** Where to keep it: …/prompts/plan/attempt-2.json. */
@@ -32,7 +32,7 @@ export async function storeRequestAndAsk<A>({
 	await putJson({ key: requestKey, value: request });
 
 	/** Each event Claude streams is a heartbeat, so a slow answer runs on and a stalled one stops. */
-	const sent = await send({ id, request, see: () => heartbeat() });
+	const sent = await sendToClaude({ id, request, see: () => heartbeat() });
 	if (sent.kind === "batched") return sent;
 	return { kind: "answered", checked: check(sent.message) };
 }
