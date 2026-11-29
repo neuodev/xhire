@@ -15,22 +15,16 @@ import {
 	type JobId,
 	type LocationId,
 	newAssessmentId,
+	newUserId,
 	type OrgId,
-	OrgIdSchema,
 	type SkillId,
 	type UserId,
-	UserIdSchema,
 } from "@xhire/common";
 import { local, models, setDb } from "@xhire/db/node";
+import type { SignUpType, UserName } from "@xhire/db/schemas";
 
 /** The schema D1 runs, as numbered SQL files. */
 const MIGRATIONS = new URL("../../packages/db/migrations/", import.meta.url);
-
-/** A Clerk id's random part: 27 base62 characters. */
-const CLERK_ID_LENGTH = 27;
-
-/** The characters of a Clerk id's random part. */
-const BASE62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 
 /** What a test candidate asks to be paid, in EGP a month. */
 const SALARY = { salaryMin: 20_000, salaryMax: 30_000 };
@@ -44,6 +38,15 @@ const CV_BYTES = 1000;
 /** How long a SHA-256 is in hex. */
 const SHA256_LENGTH = 64;
 
+/** The password hash every test account signs up with; nothing checks it. */
+const PASSWORD = "pbkdf2$100000$c2FsdA$aGFzaA";
+
+/** The name a test's candidate goes by, unless the test gives another. */
+const GALAL_AHMED: UserName = { firstName: "Galal", lastName: "Ahmed" };
+
+/** The database memoryDb made last, for what no model does (deleteAccount). */
+let current: DatabaseSync | null = null;
+
 /**
  * A fresh database in memory, every migration run on it in order (0001_init.sql,
  * 0002_egypt.sql, …), plugged in for the models.
@@ -56,24 +59,45 @@ export function memoryDb(): void {
 		.forEach((file) => {
 			sqlite.exec(readFileSync(new URL(file, MIGRATIONS), "utf8"));
 		});
+	current = sqlite;
 	const database = local(sqlite);
 	setDb(() => database);
 }
 
-/** A Clerk id with this prefix: org_2Z8sQ8…, fresh every call. */
-function clerkId(prefix: string): string {
-	const bytes = crypto.getRandomValues(new Uint8Array(CLERK_ID_LENGTH));
-	return prefix + Array.from(bytes, (byte) => BASE62.charAt(byte % BASE62.length)).join("");
+/** Deletes the user's account, which no model does yet, to test what a deleted account leaves. */
+export function deleteAccount(userId: UserId): void {
+	if (current === null) throw new Error("memoryDb should run first");
+	current.prepare("DELETE FROM users WHERE id = ?").run(userId);
 }
 
-/** A new organization's id, so every test works in its own. */
-export function newOrgId(): OrgId {
-	return OrgIdSchema.parse(clerkId("org_"));
+/**
+ * An account of this type, as sign-up makes one, with an email of its own and this name: its id
+ * and email.
+ *   newAccount("candidate", { firstName: "Omar", lastName: null }) → "3f9a…", <id>@xhire.net
+ */
+async function newAccount(
+	type: SignUpType,
+	name: UserName,
+): Promise<{ userId: UserId; email: string }> {
+	const registered = await models.users.register({
+		email: `${newUserId()}@xhire.net`,
+		password: PASSWORD,
+		type,
+	});
+	if (registered === null) throw new Error("A fresh email should register");
+	await models.users.setName(registered.id, name);
+	return { userId: registered.id, email: registered.email };
 }
 
-/** A new person's id. */
-export function newUserId(): UserId {
-	return UserIdSchema.parse(clerkId("user_"));
+/** A recruiter's account, Galal Ahmed's, of no company yet: their id. */
+export async function newRecruiter(): Promise<UserId> {
+	const account = await newAccount("recruiter", GALAL_AHMED);
+	return account.userId;
+}
+
+/** A company, Acme unless named, with `admin` as its first admin, as onboarding sets one up. */
+export function newCompany(admin: UserId, name = "Acme"): Promise<OrgId> {
+	return models.organizations.create({ admin, details: { name, website: null, size: "11-50" } });
 }
 
 /** Maadi, where every test candidate lives, seeded by the migrations. */
@@ -97,10 +121,22 @@ async function react(): Promise<SkillId> {
 	return found.id;
 }
 
-/** A new job: a draft of a new organization's, by a recruiter of its own. */
-export async function newJob(): Promise<{ orgId: OrgId; jobId: JobId }> {
-	const orgId = newOrgId();
-	const job = await models.jobs.create(orgId, newUserId());
+/** A company and one of its recruiters. */
+type Company = { orgId: OrgId; recruiter: UserId };
+
+/**
+ * A new job, a draft by a recruiter of the company: a new company, set up by a new recruiter,
+ * unless one is given.
+ */
+export async function newJob(company?: Company): Promise<{ orgId: OrgId; jobId: JobId }> {
+	if (company !== undefined) return draftIn(company);
+	const recruiter = await newRecruiter();
+	return draftIn({ orgId: await newCompany(recruiter), recruiter });
+}
+
+/** A draft job of the company, by its recruiter. */
+async function draftIn({ orgId, recruiter }: Company): Promise<{ orgId: OrgId; jobId: JobId }> {
+	const job = await models.jobs.create(orgId, recruiter);
 	return { orgId, jobId: job.id };
 }
 
@@ -131,11 +167,15 @@ export async function assessing({ orgId, jobId }: { orgId: OrgId; jobId: JobId }
 }
 
 /**
- * A candidate's application to the job: someone new, onboarded with a CV, living in Maadi with
- * 5 years of experience, React and a phone, asking for 20,000 to 30,000 EGP a month.
+ * A candidate's application to the job: someone new, Galal Ahmed unless named, signed up with an
+ * email of their own, onboarded with a CV, living in Maadi with 5 years of experience, React and
+ * a phone, asking for 20,000 to 30,000 EGP a month.
  */
-export async function applicant(jobId: JobId): Promise<{ id: ApplicationId; userId: UserId }> {
-	const userId = newUserId();
+export async function applicant(
+	jobId: JobId,
+	name: UserName = GALAL_AHMED,
+): Promise<{ id: ApplicationId; userId: UserId; email: string }> {
+	const { userId, email } = await newAccount("candidate", name);
 	const onboarded = await models.candidates.onboard({
 		userId,
 		profile: {
@@ -162,7 +202,7 @@ export async function applicant(jobId: JobId): Promise<{ id: ApplicationId; user
 		cvId: onboarded.cv.id,
 		salary: SALARY,
 	});
-	return { id: applied.id, userId };
+	return { id: applied.id, userId, email };
 }
 
 /**

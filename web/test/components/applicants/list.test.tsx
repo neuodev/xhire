@@ -32,7 +32,7 @@ function row(name: string, progress: Omit<ApplicantProgress, "since">): Applican
 	return {
 		id: newApplicationId(),
 		jobId: JOB_ID,
-		userId: asUserId("user_2Zgalal"),
+		userId: asUserId("5d2a9c41-6e3b-4f8a-b1c7-9e0f2d4a6b8c"),
 		salaryMin: 20000,
 		salaryMax: 30000,
 		createdAt,
