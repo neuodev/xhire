@@ -2,7 +2,7 @@ import { newLocationId } from "@xhire/common";
 import { type ApplicantFilters, NO_APPLICANT_FILTERS } from "@xhire/db/schemas";
 import { describe, expect, it } from "vitest";
 
-import { parseFilters, toQuery } from "@/components/applicants/query";
+import { parseFilters, parseListFilters, toQuery } from "@/components/applicants/query";
 import { isFiltered } from "@/components/common/query";
 
 /** A place an applicant lives in. */
@@ -34,6 +34,26 @@ describe("parseFilters", () => {
 			places: [CAIRO],
 		});
 		expect(parseFilters({})).toEqual(NO_APPLICANT_FILTERS);
+	});
+});
+
+describe("parseListFilters", () => {
+	/** A place no applicant lives in. */
+	const ASWAN = newLocationId();
+
+	/** The places the job's applicants live in: Cairo only. */
+	const PLACES = [{ id: CAIRO, name: { ar: null, en: "Cairo" } }];
+
+	it("keeps the places the applicants live in, and the other filters as asked", () => {
+		expect(parseListFilters({ place: `${CAIRO},${ASWAN}`, experience: "0-2" }, PLACES)).toEqual({
+			...NO_APPLICANT_FILTERS,
+			places: [CAIRO],
+			experience: ["0-2"],
+		});
+	});
+
+	it("drops a place no applicant lives in, keeping everyone", () => {
+		expect(parseListFilters({ place: ASWAN }, PLACES)).toEqual(NO_APPLICANT_FILTERS);
 	});
 });
 

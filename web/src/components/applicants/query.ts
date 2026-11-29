@@ -2,6 +2,7 @@ import { isLocationId, STAGES } from "@xhire/common";
 import {
 	APPLICANT_STATUSES,
 	type ApplicantFilters,
+	type ApplicantPlace,
 	EXPERIENCE_RANGES,
 	SALARY_RANGES,
 } from "@xhire/db/schemas";
@@ -35,6 +36,25 @@ export function parseFilters(params: SearchParams): ApplicantFilters {
 		places: idsOf(params[PARAM_BY_FILTER.places], isLocationId),
 		experience: known(params[PARAM_BY_FILTER.experience], EXPERIENCE_RANGES),
 		salary: known(params[PARAM_BY_FILTER.salary], SALARY_RANGES),
+	};
+}
+
+/**
+ * The filters a job's list is read with: the query's (parseFilters), without a place none of its
+ * applicants lives in (`places`, Applications.placesForJob), which no chip names. The list and an
+ * application's pager both read them so, so the pager steps through the very list it was opened
+ * from.
+ *   ?place=<Cairo>,<Aswan>, places [Cairo, Giza] → places [Cairo]
+ *   ?place=<Aswan>, places [Cairo]               → no place: everyone, as the list shows
+ */
+export function parseListFilters(
+	params: SearchParams,
+	places: readonly ApplicantPlace[],
+): ApplicantFilters {
+	const asked = parseFilters(params);
+	return {
+		...asked,
+		places: asked.places.filter((place) => places.some((each) => each.id === place)),
 	};
 }
 
