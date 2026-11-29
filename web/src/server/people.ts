@@ -8,8 +8,11 @@ import type { Person } from "@/components/applicants/person";
 /** Ids per Clerk call. They go in the URL, so 100 keeps it short. */
 const CLERK_LIMIT = 100;
 
-/** The most accounts a name search finds: Clerk's limit for one call. */
-const SEARCH_LIMIT = 500;
+/** The accounts a name search reads per Clerk call: Clerk's limit for one. */
+const SEARCH_PAGE = 500;
+
+/** Clerk's client, as clerkClient gives it. */
+type Clerk = Awaited<ReturnType<typeof clerkClient>>;
 
 /** The candidates' Clerk accounts by user id. A deleted account is missing. */
 export async function readPeople(userIds: readonly UserId[]): Promise<Map<UserId, Person>> {
@@ -37,11 +40,33 @@ export async function readPeople(userIds: readonly UserId[]): Promise<Map<UserId
 }
 
 /**
- * The accounts whose name or email holds `query`, as Clerk searches them, the first SEARCH_LIMIT
- * only: names live in Clerk, so a search of them starts here.
+ * Every account whose name or email holds `query`, as Clerk searches them: names live in Clerk, so
+ * a search of them starts here. Clerk answers a page at a time, so it is read to the end, or a
+ * common name's applicants past the first page would go unfound:
+ *   "Mohamed", 1,200 accounts → 3 calls, of 500, 500 and 200 → 1,200 ids
+ *   "Galal", 3 accounts       → 1 call → 3 ids
  */
 export async function searchPeople(query: string): Promise<UserId[]> {
-	const clerk = await clerkClient();
-	const found = await clerk.users.getUserList({ query, limit: SEARCH_LIMIT });
-	return found.data.map((user) => asUserId(user.id));
+	return await searchFrom({ clerk: await clerkClient(), query, offset: 0 });
+}
+
+/** The accounts matching `query` from the `offset`-th on, a page of SEARCH_PAGE at a time. */
+async function searchFrom({
+	clerk,
+	query,
+	offset,
+}: {
+	/** Clerk's client. */
+	clerk: Clerk;
+	/** What was typed. */
+	query: string;
+	/** How many matches the pages before have read: 0, 500, 1,000… */
+	offset: number;
+}): Promise<UserId[]> {
+	const found = await clerk.users.getUserList({ query, limit: SEARCH_PAGE, offset });
+	const ids = found.data.map((user) => asUserId(user.id));
+
+	/** A page short of full is the last: 200 of 500 → no more to read. */
+	if (found.data.length < SEARCH_PAGE) return ids;
+	return [...ids, ...(await searchFrom({ clerk, query, offset: offset + SEARCH_PAGE }))];
 }
