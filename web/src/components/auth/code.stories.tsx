@@ -4,7 +4,6 @@ import { userEvent, waitFor } from "storybook/test";
 import { CodeForm } from "@/components/auth/code";
 import type { ConfirmResult, SignUpResult } from "@/components/auth/schema";
 
-
 /** The code Galal types, as the email shows it: 048 213. */
 const CODE = "048213";
 
