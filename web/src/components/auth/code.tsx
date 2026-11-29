@@ -85,7 +85,9 @@ export function CodeForm({
 
 	/**
 	 * Emails a new code: once sent, the boxes clear and the wait starts again. Too many tries waits
-	 * the same minute, as its toast says, rather than offer a button that would only fail again.
+	 * the same minute, as its toast says, rather than offer a button that would only fail again;
+	 * so do the hour's codes all sent, and a code sent under a minute ago, as by someone else
+	 * asking, whose toast says to type that one, which works here.
 	 */
 	function sendAgain() {
 		startResending(async () => {
@@ -95,6 +97,8 @@ export function CodeForm({
 			if (result === "taken") return void toast.error(t("signUp.errors.taken"));
 			setUntil(performance.now() + CODE_RESEND_AFTER_MS);
 			if (result === "limited") return void toast.error(t("limited"));
+			if (result === "capped") return void toast.error(t("code.capped"));
+			if (result === "waiting") return void toast(t("code.waiting"));
 
 			toast.success(t("code.resent"));
 			restart({ invalid: false });

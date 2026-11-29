@@ -1,5 +1,6 @@
 "use server";
 
+import type { User } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { z } from "zod";
 
@@ -10,6 +11,7 @@ import { isConfirmedBrowser, readFirstCompany, startSession } from "@/auth/sessi
 import {
 	type ConfirmResult,
 	ConfirmSchema,
+	type SignInCodePurpose,
 	type SignInResult,
 	SignInSchema,
 } from "@/components/auth/schema";
@@ -32,6 +34,8 @@ const SignInInputSchema = SignInSchema.extend({ back: z.string().nullable() });
  *   recruiter, from /r/billing → { status: "signed-in", next: "/r/billing" }
  *   never verified             → { status: "code", purpose: "verify-email", sent: "sent" }
  *   on a new browser           → { status: "code", purpose: "login", sent: "sent" }
+ *   again 20 s later           → { status: "code", purpose: "login", sent: "waiting" }
+ *   the hour's 5 codes sent    → { status: "capped" }
  */
 export async function signIn(input: unknown): Promise<SignInResult> {
 	const values = SignInInputSchema.parse(input);
@@ -40,21 +44,32 @@ export async function signIn(input: unknown): Promise<SignInResult> {
 
 	const user = await models.users.authenticate({ email: values.email, password: values.password });
 	if (user === null) return { status: "wrong" };
-	if (!user.verified) {
-		const sent = await sendCode({ user, purpose: "verify-email" });
-		return { status: "code", purpose: "verify-email", sent };
-	}
+	if (!user.verified) return askCode({ user, purpose: "verify-email" });
 	const confirmed = await isConfirmedBrowser(user.id);
-	if (!confirmed) {
-		const sent = await sendCode({ user, purpose: "login" });
-		return { status: "code", purpose: "login", sent };
-	}
+	if (!confirmed) return askCode({ user, purpose: "login" });
 
 	await startSession({ userId: user.id, orgId: await readFirstCompany(user.id) });
 	return {
 		status: "signed-in",
 		next: findLanding({ type: user.type, back: readBack(values.back) }),
 	};
+}
+
+/**
+ * Emails the user a code for `purpose` (sendCode), and gives sign-in's answer: the code's step,
+ * sent or waiting; or capped, the hour's codes sent, which has no step to go to.
+ *   → { status: "code", purpose: "login", sent: "waiting" };  6th in the hour → { status: "capped" }
+ */
+async function askCode({
+	user,
+	purpose,
+}: {
+	user: Pick<User, "id" | "email">;
+	purpose: SignInCodePurpose;
+}): Promise<SignInResult> {
+	const sent = await sendCode({ user, purpose });
+	if (sent === "capped") return { status: "capped" };
+	return { status: "code", purpose, sent };
 }
 
 /**

@@ -73,7 +73,11 @@ export function ForgotPassword({
 	);
 }
 
-/** The email's form: asks for the code, then on to it; the server's answers are toasts. */
+/**
+ * The email's form: asks for the code, then on to it; the server's answers are toasts. A code sent
+ * under a minute ago goes on to it too, saying so, as that code works here; the hour's codes all
+ * sent stays, as there is no code to go on to.
+ */
 function ResetEmail({
 	email,
 	ask,
@@ -91,7 +95,10 @@ function ResetEmail({
 	async function submit(values: ResetEmailForm) {
 		const asked = await safe(ask(values));
 		if (asked.errored()) return void toast.error(t("signUp.errors.failed"));
-		if (asked.unwrap() === "limited") return void toast.error(t("limited"));
+		const result = asked.unwrap();
+		if (result === "limited") return void toast.error(t("limited"));
+		if (result === "capped") return void toast.error(t("code.capped"));
+		if (result === "waiting") toast(t("code.waiting"));
 		onSent(values.email);
 	}
 

@@ -29,7 +29,7 @@ function buildForm({
 }
 
 /** The server's answers that show as a toast, as the keys of their copy (auth.*). */
-type AnswerKey = "signUp.errors.failed" | "limited";
+type AnswerKey = "signUp.errors.failed" | "limited" | "code.capped";
 
 /** The server's answer, as the page shows it: a toast, kept on screen. */
 function Answer({ message }: { message: AnswerKey }) {
@@ -148,6 +148,12 @@ export const Taken: Story = {
 export const Limited: Story = {
 	args: { form: buildForm({ state: TYPED }) },
 	decorators: withToast(<Answer message="limited" />),
+};
+
+/** The hour's codes for the email all sent: the toast, the fields kept. */
+export const Capped: Story = {
+	args: { form: buildForm({ state: TYPED }) },
+	decorators: withToast(<Answer message="code.capped" />),
 };
 
 /** Leaving for Google, as Try again after Google failed does: busy until Google's page opens. */

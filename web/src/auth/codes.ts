@@ -1,6 +1,12 @@
 import "server-only";
 
-import { CODE_LIFETIME_MS, EmailCodeIdSchema, type EmailCodePurpose, safe } from "@xhire/common";
+import {
+	CODE_LIFETIME_MS,
+	type EmailCodeId,
+	EmailCodeIdSchema,
+	type EmailCodePurpose,
+	safe,
+} from "@xhire/common";
 import type { CodeCheck, User } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { renderEmail } from "@xhire/email";
@@ -22,12 +28,19 @@ import { sendEmail } from "@/server/email";
 /** The cookie holding the pending code's id. */
 const CODE_COOKIE = "email-code";
 
-/** What sending came to: sent, or waiting, as the last code is under a minute old. */
-export type CodeSend = "sent" | "waiting";
+/**
+ * What sending came to (CodeStart): sent; waiting, as the last code is under a minute old, which
+ * this browser can now take; or capped, as the user was sent the hour's codes for the purpose.
+ */
+export type CodeSend = "sent" | "waiting" | "capped";
 
 /**
  * Emails the user a new code for `purpose`, in the reader's language. One whose email fails to
- * send is discarded, so another can be asked for at once, and the failure is thrown.
+ * send is discarded, so another can be asked for at once, and the failure is thrown. While the
+ * last code is under a minute old, none is sent, but this browser is given that code's id, so the
+ * code already in the inbox works here: someone else asking for it (a reset of another's email)
+ * can no longer leave the inbox's owner with a code their browser cannot use.
+ *   first ask → "sent";  again 20 s later → "waiting", the first code usable here;  6th in an hour → "capped"
  */
 export async function sendCode({
 	user,
@@ -37,7 +50,11 @@ export async function sendCode({
 	purpose: EmailCodePurpose;
 }): Promise<CodeSend> {
 	const started = await models.emailCodes.start({ userId: user.id, purpose });
-	if (started === null) return "waiting";
+	if (started.status === "capped") return "capped";
+	if (started.status === "waiting") {
+		await keepCode(started.id);
+		return "waiting";
+	}
 
 	const email = await renderEmail({
 		template: `auth-${purpose}` as const,
@@ -49,8 +66,13 @@ export async function sendCode({
 	if (sent.errored()) await safe(models.emailCodes.discard(started.id));
 	sent.unwrap();
 
-	(await cookies()).set(CODE_COOKIE, started.id, serverCookie(CODE_LIFETIME_MS / 1000));
+	await keepCode(started.id);
 	return "sent";
+}
+
+/** Keeps the pending code's id in this browser, for as long as a code lasts, to check it here. */
+async function keepCode(id: EmailCodeId): Promise<void> {
+	(await cookies()).set(CODE_COOKIE, id, serverCookie(CODE_LIFETIME_MS / 1000));
 }
 
 /** What checking a code came to (CodeCheck), or limited: too many guesses this minute (auth/limit.ts). */

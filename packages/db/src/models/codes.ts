@@ -3,6 +3,7 @@ import {
 	CODE_LIFETIME_MS,
 	CODE_RESEND_AFTER_MS,
 	type EmailCodeId,
+	EmailCodeIdSchema,
 	type EmailCodePurpose,
 	msOf,
 	newEmailCodeId,
@@ -13,7 +14,7 @@ import { z } from "zod";
 
 import { hashToken, isSameHash } from "@/cipher";
 import { batch, db } from "@/db";
-import type { CodeCheck } from "@/schemas/auth";
+import type { CodeCheck, CodeStart } from "@/schemas/auth";
 
 /** The guesses a code takes before it stops working. */
 export const MAX_ATTEMPTS = 5;
@@ -35,21 +36,39 @@ const MAX_FAILURES = 20;
 const FAILURE_WINDOW_MS = msOf("1d");
 
 /**
+ * The codes a user is sent for one purpose over SEND_WINDOW_MS, whoever asks for them: with the
+ * minute's wait alone, anyone could send 60 an hour to anyone's inbox, each replacing the last.
+ */
+const MAX_SENDS = 5;
+
+/** How far back codes sent count against MAX_SENDS: an hour. */
+const SEND_WINDOW_MS = msOf("1h");
+
+/**
  * The one-time codes we email (email_codes), each kept as a SHA-256 until used. A user has one
  * pending code per purpose: a new one replaces it. Their wrong guesses are kept a day longer
- * (email_code_failures), so a user's codes for one purpose take MAX_FAILURES a day between them.
+ * (email_code_failures), so a user's codes for one purpose take MAX_FAILURES a day between them,
+ * and the codes sent an hour (email_code_sends), so they are sent MAX_SENDS an hour.
  *
- *   await codes.start({ userId, purpose: "login" })              → { id: "0b6f…", code: "048213" }
+ *   await codes.start({ userId, purpose: "login" })              → { status: "started", id, code }
+ *   await codes.start({ userId, purpose: "login" }), 20 s later  → { status: "waiting", id }
  *   await codes.check({ id, purpose: "login", code: "111111" })  → { status: "wrong" }
  *   await codes.check({ id, purpose: "login", code: "048213" })  → { status: "accepted", userId }
  *   await codes.check({ id, purpose: "login", code: "048213" })  → { status: "expired" }
  *   20 wrong guesses at their login codes today, then any guess → { status: "locked" }
+ *   a 6th login code within the hour                            → { status: "capped" }
  */
 export class EmailCodes {
 	/**
-	 * A new code for the user and purpose, shown only now; null while the last one is under a minute
-	 * old. It replaces their pending one, and every expired code, and every wrong guess over a day
-	 * old, is deleted in the same batch.
+	 * A new code for the user and purpose, shown only now (CodeStart); while the last one is under
+	 * a minute old, that one's id instead, so the browser asking can take the code already sent; or
+	 * none past the hour's five. A new one replaces their pending one, and is noted as sent, and
+	 * every expired code, wrong guess over a day old and send over an hour old is deleted, all in
+	 * the same batch. The two caps are read before that batch, so two asks at the same moment may
+	 * both pass them: the most a cap is passed by is the asks that land in that moment, which the
+	 * request limits (web's auth/limit.ts) keep to a handful.
+	 *   last code 30 s ago → { status: "waiting", id: its id };  2 minutes ago → replaced
+	 *   5 codes sent in the last hour → { status: "capped" }
 	 */
 	async start({
 		userId,
@@ -57,17 +76,21 @@ export class EmailCodes {
 	}: {
 		userId: UserId;
 		purpose: EmailCodePurpose;
-	}): Promise<{ id: EmailCodeId; code: string } | null> {
+	}): Promise<CodeStart> {
 		const now = Date.now();
 
-		/** The pending code, sent 30 seconds ago → null; 2 minutes ago → replaced. */
+		/** The pending code, sent 30 seconds ago → waiting for it; 2 minutes ago → replaced. */
 		const pending = await db
 			.selectFrom("emailCodes")
-			.select("createdAt")
+			.select(["id", "createdAt"])
 			.where("userId", "=", userId)
 			.where("purpose", "=", purpose)
 			.executeTakeFirst();
-		if (pending !== undefined && now - pending.createdAt < CODE_RESEND_AFTER_MS) return null;
+		if (pending !== undefined && now - pending.createdAt < CODE_RESEND_AFTER_MS)
+			return { status: "waiting", id: EmailCodeIdSchema.parse(pending.id) };
+
+		const sent = await countSends({ userId, purpose, since: now - SEND_WINDOW_MS });
+		if (sent >= MAX_SENDS) return { status: "capped" };
 
 		const id = newEmailCodeId();
 		const code = newCode();
@@ -81,6 +104,7 @@ export class EmailCodes {
 					]),
 				),
 			db.deleteFrom("emailCodeFailures").where("createdAt", "<=", now - FAILURE_WINDOW_MS),
+			db.deleteFrom("emailCodeSends").where("createdAt", "<=", now - SEND_WINDOW_MS),
 			db.insertInto("emailCodes").values({
 				id,
 				userId,
@@ -89,8 +113,9 @@ export class EmailCodes {
 				expiresAt: now + CODE_LIFETIME_MS,
 				createdAt: now,
 			}),
+			db.insertInto("emailCodeSends").values({ codeId: id, userId, purpose, createdAt: now }),
 		]);
-		return { id, code };
+		return { status: "started", id, code };
 	}
 
 	/**
@@ -123,10 +148,37 @@ export class EmailCodes {
 		return { status: "wrong" };
 	}
 
-	/** Deletes the code, as when its email failed to send, so another can be sent at once. */
+	/**
+	 * Deletes the code, as when its email failed to send, so another can be sent at once; its send
+	 * goes with it in the same batch, as no email went, so it counts against no cap.
+	 */
 	async discard(id: EmailCodeId): Promise<void> {
-		await db.deleteFrom("emailCodes").where("id", "=", id).execute();
+		await batch([
+			db.deleteFrom("emailCodes").where("id", "=", id),
+			db.deleteFrom("emailCodeSends").where("codeId", "=", id),
+		]);
 	}
+}
+
+/** The codes sent to the user for `purpose` since then: 3 in the last hour → 3. */
+async function countSends({
+	userId,
+	purpose,
+	since,
+}: {
+	userId: UserId;
+	purpose: EmailCodePurpose;
+	/** In milliseconds. */
+	since: number;
+}): Promise<number> {
+	const row = await db
+		.selectFrom("emailCodeSends")
+		.select((eb) => eb.fn.countAll().as("sent"))
+		.where("userId", "=", userId)
+		.where("purpose", "=", purpose)
+		.where("createdAt", ">", since)
+		.executeTakeFirstOrThrow();
+	return z.number().int().parse(row.sent);
 }
 
 /** A guess counted against its code: the code's hash, its user, and its guesses with this one. */

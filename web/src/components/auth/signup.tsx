@@ -172,15 +172,19 @@ function Account({
 	}
 
 	/**
-	 * Creates the account and emails its code, then on to it; an email with an account, or too many
-	 * tries, closes the dialog with a toast. A failure is the dialog's to tell.
+	 * Creates the account and emails its code, then on to it; an email with an account, too many
+	 * tries, or the hour's codes all sent, closes the dialog with a toast. A code sent under a minute
+	 * ago goes on too, saying so, to ask for a new one once the wait is over. A failure is the
+	 * dialog's to tell.
 	 */
 	async function create(): Promise<boolean> {
 		const values = SignUpSchema.parse(form.state);
 		const result = await signUp(values);
 		if (result === "limited") toast.error(t("limited"));
+		if (result === "capped") toast.error(t("code.capped"));
 		if (result === "taken") markTaken();
-		if (result === "limited" || result === "taken") setConfirming(null);
+		if (result === "waiting") toast(t("signUp.waiting"));
+		if (result === "limited" || result === "capped" || result === "taken") setConfirming(null);
 		else onSent(values);
 		return true;
 	}

@@ -1,4 +1,4 @@
-import { msOf, newUserId, type UserId } from "@xhire/common";
+import { type EmailCodePurpose, msOf, newUserId, type UserId } from "@xhire/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { hashPassword } from "@/cipher";
@@ -36,10 +36,16 @@ async function newUser({
 	return id;
 }
 
+/** A new code for the user and purpose, which must start: its id and code. */
+async function startFor({ userId, purpose }: { userId: UserId; purpose: EmailCodePurpose }) {
+	const started = await codes.start({ userId, purpose });
+	if (started.status !== "started") throw new Error(`The code came to ${started.status}`);
+	return { id: started.id, code: started.code };
+}
+
 /** Verifies the user's email as signing up does: the code emailed to it, entered. */
 async function verify(userId: UserId): Promise<void> {
-	const started = await codes.start({ userId, purpose: "verify-email" });
-	if (started === null) throw new Error("The code did not start");
+	const started = await startFor({ userId, purpose: "verify-email" });
 	const checked = await codes.check({
 		id: started.id,
 		purpose: "verify-email",
@@ -96,9 +102,8 @@ describe("Users.register", () => {
 		const email = "mahmoud.signup@xhire.net";
 		const user = await users.register({ email, password: "pbkdf2$1$a$b", type: "candidate" });
 		if (user === null) throw new Error("The sign-up was refused");
-		const verify = await codes.start({ userId: user.id, purpose: "verify-email" });
-		const reset = await codes.start({ userId: user.id, purpose: "reset-password" });
-		if (verify === null || reset === null) throw new Error("The codes did not start");
+		const verify = await startFor({ userId: user.id, purpose: "verify-email" });
+		const reset = await startFor({ userId: user.id, purpose: "reset-password" });
 
 		await users.register({ email, password: "pbkdf2$1$c$d", type: "candidate" });
 		await expect(
@@ -114,21 +119,23 @@ describe("Users.register", () => {
 		const email = "ibrahim.signup@xhire.net";
 		const user = await users.register({ email, password: "pbkdf2$1$a$b", type: "candidate" });
 		if (user === null) throw new Error("The sign-up was refused");
-		await codes.start({ userId: user.id, purpose: "verify-email" });
+		const first = await startFor({ userId: user.id, purpose: "verify-email" });
 
 		vi.setSystemTime(Date.now() + msOf("20s"));
 		await users.register({ email, password: "pbkdf2$1$c$d", type: "candidate" });
-		expect(await codes.start({ userId: user.id, purpose: "verify-email" })).toBeNull();
+		expect(await codes.start({ userId: user.id, purpose: "verify-email" })).toEqual({
+			status: "waiting",
+			id: first.id,
+		});
 		vi.setSystemTime(Date.now() + msOf("40s"));
-		expect(await codes.start({ userId: user.id, purpose: "verify-email" })).not.toBeNull();
+		await startFor({ userId: user.id, purpose: "verify-email" });
 	});
 
 	it("refuses a right guess counted before signing up again spent its code", async () => {
 		const email = "yassin.signup@xhire.net";
 		const user = await users.register({ email, password: "pbkdf2$1$a$b", type: "candidate" });
 		if (user === null) throw new Error("The sign-up was refused");
-		const verify = await codes.start({ userId: user.id, purpose: "verify-email" });
-		if (verify === null) throw new Error("The code did not start");
+		const verify = await startFor({ userId: user.id, purpose: "verify-email" });
 
 		/**
 		 * The guess is counted as the sign-up's batch goes out, and compared once it has spent the
@@ -255,8 +262,7 @@ describe("Users.registerWithProvider", () => {
 		const email = "mostafa.google@xhire.net";
 		const pending = await users.register({ email, password: "pbkdf2$1$a$b", type: "recruiter" });
 		if (pending === null) throw new Error("The sign-up was refused");
-		const verify = await codes.start({ userId: pending.id, purpose: "verify-email" });
-		if (verify === null) throw new Error("The code did not start");
+		const verify = await startFor({ userId: pending.id, purpose: "verify-email" });
 
 		expect(await signUp(email, "1047-mostafa")).toBe(pending.id);
 		expect(await readSignUp(pending.id)).toEqual({

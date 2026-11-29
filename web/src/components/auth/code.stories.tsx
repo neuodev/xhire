@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
 import { CodeForm } from "@/components/auth/code";
-import type { ConfirmResult } from "@/components/auth/schema";
+import type { ConfirmResult, SignUpResult } from "@/components/auth/schema";
 
 /**
  * The emailed code's screen, just sent, with emails of each length, as a new browser and a reset
- * show it, locked for the day, and limited for the minute.
+ * show it, locked for the day, limited for the minute, and a new code waited for or capped.
  */
 const meta = {
 	title: "Auth/Code",
@@ -16,7 +16,7 @@ const meta = {
 		purpose: "verify-email",
 		email: "galal@xhire.net",
 		confirm: async (): Promise<ConfirmResult> => ({ status: "wrong" }),
-		resend: async () => "sent",
+		resend: async (): Promise<SignUpResult> => "sent",
 		onBack: () => {},
 	},
 	decorators: [
@@ -50,6 +50,15 @@ export const Locked: Story = { args: { confirm: async () => ({ status: "locked" 
 
 /** Too many guesses this minute: the code stays as typed, with its toast, to confirm again later. */
 export const Limited: Story = { args: { confirm: async () => ({ status: "limited" }) } };
+
+/**
+ * Send a new code, once its wait is up, finding a code sent under a minute ago, as by someone else
+ * asking: its toast says to type that one, and the wait starts again.
+ */
+export const ResendWaiting: Story = { args: { resend: async () => "waiting" } };
+
+/** Send a new code, once its wait is up, finding the hour's codes all sent: its toast. */
+export const ResendCapped: Story = { args: { resend: async () => "capped" } };
 
 /** An email too long to sit beside the sentence moves, whole, to the line under it. */
 export const LongEmail: Story = { args: { email: "mohamed.abdelrahman.elsayed@xhire.net" } };

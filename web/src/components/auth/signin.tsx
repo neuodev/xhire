@@ -87,7 +87,7 @@ export function SignIn({
 	async function resend(): Promise<SignUpResult> {
 		const result = await signIn({ ...account, back });
 		if (result.status === "code") return result.sent;
-		if (result.status === "limited") return "limited";
+		if (result.status === "limited" || result.status === "capped") return result.status;
 		throw new Error(`Signing in again came to ${result.status}`);
 	}
 
@@ -163,13 +163,18 @@ function Account({
 	const form = useForm({ schema: SignInSchema, defaults, onSubmit: submit });
 	const marked = wrong?.email === form.state.email && wrong.password === form.state.password;
 
-	/** Signs in and goes on, busy until the next page shows; anything else is a toast. */
+	/**
+	 * Signs in and goes on, busy until the next page shows; anything else is a toast. A code sent
+	 * under a minute ago goes on to its screen too, saying so, as that code works here.
+	 */
 	async function submit(values: SignInForm) {
 		const sent = await safe(signIn({ ...values, back }));
 		if (sent.errored()) return void toast.error(t("signIn.errors.failed"));
 		const result = sent.unwrap();
+		if (result.status === "code" && result.sent === "waiting") toast(t("code.waiting"));
 		if (result.status === "code") return onCode(values, result.purpose);
 		if (result.status === "limited") return void toast.error(t("limited"));
+		if (result.status === "capped") return void toast.error(t("code.capped"));
 		if (result.status === "signed-in") {
 			track("signed-in", {});
 			return router.replace(result.next);

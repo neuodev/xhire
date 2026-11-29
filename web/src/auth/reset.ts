@@ -23,9 +23,15 @@ import {
  */
 
 /**
- * Emails a reset code to the email's verified account. The answer is the same whether or not it
- * has one, so it never tells which emails are ours:
- *   "galal@xhire.net" → "sent";  "nobody@xhire.net" → "sent"
+ * Emails a reset code to the email's verified account, and says truly what came of it (sendCode):
+ * a code asked for under a minute ago, by anyone, is "waiting", and works in this browser, so the
+ * inbox's owner can use the code they got even when someone else asked for it; the hour's five
+ * sent, "capped" (models/codes.ts), so no one can keep replacing another's code. An email with no
+ * account is "sent", as if it had one:
+ *   "galal@xhire.net" → "sent";  again 20 s later → "waiting";  a 6th in the hour → "capped"
+ *   "nobody@xhire.net" → "sent"
+ * "waiting" and "capped" come only for an account, so they tell that the email has one; sign-up
+ * tells as much already ("taken"), so nothing that was hidden is given away.
  */
 export async function askReset(form: unknown): Promise<ResetResult> {
 	const values = ResetEmailSchema.parse(form);
@@ -33,8 +39,8 @@ export async function askReset(form: unknown): Promise<ResetResult> {
 	if (!allowed) return "limited";
 
 	const user = await models.users.findVerified(values.email);
-	if (user !== null) await sendCode({ user, purpose: "reset-password" });
-	return "sent";
+	if (user === null) return "sent";
+	return sendCode({ user, purpose: "reset-password" });
 }
 
 /**
