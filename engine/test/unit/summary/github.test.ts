@@ -1,7 +1,11 @@
 import { brief } from "@test/linkedin";
 import { describe, expect, it } from "vitest";
 
-import { type GithubSummarySources, renderGithubSummaryMessage } from "@/summary/github";
+import {
+	type GithubSummarySources,
+	type RepositorySummarySources,
+	renderGithubSummaryMessage,
+} from "@/summary/github";
 
 /** What the GitHub's summary reads: weekly work, one repository read closely, one pull request. */
 const SOURCES: GithubSummarySources = {
@@ -20,7 +24,6 @@ const SOURCES: GithubSummarySources = {
 	pullRequestAnswers: { "kind-1": { fix: 0.9, feature: 0.1 } },
 	repositories: [
 		{
-			name: "ledger",
 			commits: 200,
 			conventional: "most",
 			clefQuestions: {
@@ -51,14 +54,30 @@ describe("renderGithubSummaryMessage", () => {
 		);
 	});
 
-	it("lists what Clef found of each repository under its name, then of the pull requests", () => {
+	it("lists what Clef found of each repository under its number, then of the pull requests", () => {
 		const message = renderGithubSummaryMessage(brief, SOURCES);
 
 		expect(message).toContain(
-			"## Repository ledger\n\n- 200 of their commits, conventional commits: most.\n- How well is the repository tested?\n  Answer: thorough, 60% likely. Thorough tests.",
+			"## Repository 1\n\n- 200 of their commits, conventional commits: most.\n- How well is the repository tested?\n  Answer: thorough, 60% likely. Thorough tests.",
 		);
 		expect(message).toContain(
 			"# What the analysis found about their pull requests\n\n- Pull request 1: what kind of change does it make?\n  Answer: fix, 90% likely. A fix.",
+		);
+	});
+
+	it("numbers the repositories from 1, in the order the report keeps them", () => {
+		const [ledger] = SOURCES.repositories;
+		if (ledger === undefined) throw new Error("SOURCES should read a repository closely");
+		const payouts: RepositorySummarySources = { ...ledger, commits: 40, conventional: "some" };
+
+		const message = renderGithubSummaryMessage(brief, {
+			...SOURCES,
+			repositories: [ledger, payouts],
+		});
+
+		expect(message).toContain("## Repository 1\n\n- 200 of their commits");
+		expect(message).toContain(
+			"## Repository 2\n\n- 40 of their commits, conventional commits: some.",
 		);
 	});
 

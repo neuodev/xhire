@@ -51,7 +51,10 @@ const openSourceCounts = section({
 });
 
 /**
- *   ## Repository ledger
+ * A repository read closely, by its number among them, never its name, which the candidate chose, so
+ * no text of theirs reaches Haiku (as Clef's questions number them, github/questions.ts):
+ *
+ *   ## Repository 1
  *
  *   - 200 of their commits, conventional commits: most.
  *   - How well is the repository tested …?
@@ -59,13 +62,13 @@ const openSourceCounts = section({
  */
 const repository = section({
 	level: 2,
-	title: "Repository {name}",
+	title: "Repository {n}",
 	body: `
 		- {commits} of their commits, conventional commits: {conventional}.
 		{findings}
 	`,
 	variables: {
-		name: render.string(),
+		n: render.number(),
 		commits: render.number(),
 		conventional: render.string(),
 		findings: render.array(finding, "(nothing)"),
@@ -134,10 +137,11 @@ export const GithubSummarySchema = buildSummarySchema({
 /** Their work on others' repositories, as the GitHub's report keeps it. */
 type OpenSource = NonNullable<GithubReport["openSource"]>;
 
-/** A repository the analysis read closely: what our code counted, and what Clef was asked and answered. */
+/**
+ * A repository the analysis read closely: what our code counted, and what Clef was asked and answered.
+ * Not its name, which the candidate chose: the message numbers it instead (`repository`).
+ */
 export type RepositorySummarySources = {
-	/** Its name. */
-	name: string;
 	/** The candidate's commits there. */
 	commits: number;
 	/** How many of them follow Conventional Commits. */
@@ -158,9 +162,34 @@ export type GithubSummarySources = {
 	pullRequestQuestions: ClefQuestions | null;
 	/** What Clef answered about them. */
 	pullRequestAnswers: OpenSource["answers"];
-	/** Each repository the analysis read closely. */
+	/** Each repository the analysis read closely, in the order its report keeps them. */
 	repositories: RepositorySummarySources[];
 };
+
+/** A repository as the message lists it: its number from 1, and what it found. */
+type NumberedRepository = {
+	/** Its number among those read closely, from 1. */
+	n: number;
+	/** The candidate's commits there. */
+	commits: number;
+	/** How many of them follow Conventional Commits. */
+	conventional: RepositorySummarySources["conventional"];
+	/** What Clef found of it, each finding with its answer. */
+	findings: ReturnType<typeof listFindings>;
+};
+
+/**
+ * The repositories read closely, numbered from 1 in the order the report keeps them:
+ *   [ledger's, payouts'] → [{ n: 1, … }, { n: 2, … }]
+ */
+function numberRepositories(repositories: RepositorySummarySources[]): NumberedRepository[] {
+	return repositories.map((closelyRead, index) => ({
+		n: index + 1,
+		commits: closelyRead.commits,
+		conventional: closelyRead.conventional,
+		findings: listFindings(closelyRead.clefQuestions, closelyRead.clefAnswers),
+	}));
+}
 
 /** Their contributions over one stretch of the calendar, with the words that name it. */
 type ActivityPeriod = GithubActivity & { period: string };
@@ -186,7 +215,7 @@ function listActivityPeriods(activity: GithubSummarySources["activity"]): Activi
  *     # What the analysis measured of the GitHub
  *     - Contributions over the last year: weekly, 480 on 120 days.
  *     # What the analysis found about each repository it read closely
- *     ## Repository ledger …
+ *     ## Repository 1 …
  *     # What the analysis found about their pull requests
  *     - Pull request 1 (# Their pull requests): what kind of change does it make? …
  */
@@ -195,12 +224,7 @@ export function renderGithubSummaryMessage(job: JobBrief, sources: GithubSummary
 		...buildJobValues(job),
 		activity: listActivityPeriods(sources.activity),
 		openSource: sources.openSource,
-		repositories: sources.repositories.map((closelyRead) => ({
-			name: closelyRead.name,
-			commits: closelyRead.commits,
-			conventional: closelyRead.conventional,
-			findings: listFindings(closelyRead.clefQuestions, closelyRead.clefAnswers),
-		})),
+		repositories: numberRepositories(sources.repositories),
 		pullRequestFindings: listFindings(sources.pullRequestQuestions, sources.pullRequestAnswers),
 	});
 }
