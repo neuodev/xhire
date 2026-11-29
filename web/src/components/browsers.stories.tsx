@@ -1,12 +1,24 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { AuthSessionIdSchema, msOf, newAuthSessionId, newUserId } from "@xhire/common";
 import type { Session } from "@xhire/db/schemas";
+import { keys } from "remeda";
 import { userEvent } from "storybook/test";
 
-import { BrowserList } from "@/components/browsers";
+import { BrowserList, PagedBrowserList } from "@/components/browsers";
 
-/** A session of Galal's, last used `ago` before now, on `device`. */
-function sessionOf({ id, device, ago }: { id: string; device: string; ago: number }): Session {
+/** A session of Galal's, last used `ago` before now, in the browser `device` (its user agent). */
+function sessionOf({
+	id,
+	device,
+	ago,
+}: {
+	/** The session's id. */
+	id: string;
+	/** Its browser's user agent; null when the browser sent none. */
+	device: string | null;
+	/** How long ago it was last used, in ms. */
+	ago: number;
+}): Session {
 	const lastSeenAt = Date.now() - ago;
 	return {
 		id: AuthSessionIdSchema.parse(id),
@@ -23,31 +35,62 @@ function sessionOf({ id, device, ago }: { id: string; device: string; ago: numbe
 /** Whose sessions the stories list. */
 const GALAL = newUserId();
 
-/** This browser, used just now. */
+/** What each browser's user agent carries after its system, as auth/device.ts reads them. */
+const AGENT_BY_BROWSER = {
+	chrome: "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36",
+	edge: "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36 Edg/142.0.0.0",
+	firefox: "Gecko/20100101 Firefox/145.0",
+	opera: "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36 OPR/125.0.0.0",
+	safari: "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/604.1",
+	unknown: "",
+};
+
+/** What each system's user agent carries in its brackets. */
+const AGENT_BY_SYSTEM = {
+	android: "Linux; Android 15",
+	ios: "iPhone; CPU iPhone OS 18_1 like Mac OS X",
+	linux: "X11; Linux x86_64",
+	macos: "Macintosh; Intel Mac OS X 10_15_7",
+	windows: "Windows NT 10.0; Win64; x64",
+	unknown: "",
+};
+
+/**
+ * A user agent naming this browser on this system:
+ *   ("firefox", "windows") → "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Gecko/20100101 Firefox/145.0"
+ */
+function agentOf(browser: keyof typeof AGENT_BY_BROWSER, system: keyof typeof AGENT_BY_SYSTEM) {
+	return `Mozilla/5.0 (${AGENT_BY_SYSTEM[system]}) ${AGENT_BY_BROWSER[browser]}`;
+}
+
+/** This browser, Chrome on macOS, used just now. */
 const THIS = sessionOf({
 	id: "0b6f2c9e-4d1a-4c3b-9a7e-2f5d8c1b6a90",
-	device: "Chrome on macOS",
+	device: agentOf("chrome", "macos"),
 	ago: 0,
 });
 
-/** Another browser of each age: today, yesterday, a few days and weeks ago. */
+/**
+ * Another browser of each age: today, yesterday, a few days and weeks ago; the last sent no user
+ * agent, so it reads as an unknown device.
+ */
 const OTHERS = [
 	sessionOf({
 		id: "1c7a3d0f-5e2b-4d4c-8b8f-3a6e9d2c7b01",
-		device: "Safari on iOS",
+		device: agentOf("safari", "ios"),
 		ago: msOf("3h"),
 	}),
 	sessionOf({
 		id: "2d8b4e1a-6f3c-4e5d-9c9a-4b7f0e3d8c12",
-		device: "Firefox on Windows",
+		device: agentOf("firefox", "windows"),
 		ago: msOf("30h"),
 	}),
 	sessionOf({
 		id: "3e9c5f2b-7a4d-4f6e-8dab-5c8a1f4e9d23",
-		device: "Edge on Windows",
+		device: agentOf("edge", "windows"),
 		ago: msOf("4d"),
 	}),
-	sessionOf({ id: "4fad6a3c-8b5e-4a7f-9ebc-6d9b2a5fae34", device: "Unknown", ago: msOf("27d") }),
+	sessionOf({ id: "4fad6a3c-8b5e-4a7f-9ebc-6d9b2a5fae34", device: null, ago: msOf("27d") }),
 ];
 
 /** A sign-out that works, after a short wait as the server's would. */
@@ -113,21 +156,21 @@ export const Failing: Story = {
 /** Signing this browser out, on its way: its icon is off until the page goes. */
 export const SigningOut: Story = { args: { signOutOf: signOutForever }, play: signOutFirst };
 
-/** Every browser auth/device.ts names, Unknown last. */
-const BROWSERS = ["Chrome", "Edge", "Firefox", "Opera", "Safari", "Unknown"];
+/** Every browser auth/device.ts names, unknown last. */
+const BROWSERS = keys(AGENT_BY_BROWSER);
 
-/** Every system it names, Unknown last. */
-const SYSTEMS = ["Android", "iOS", "Linux", "macOS", "Windows", "Unknown"];
+/** Every system it names, unknown last. */
+const SYSTEMS = keys(AGENT_BY_SYSTEM);
 
 /**
  * A browser of every kind on every system, each a day older than the one before:
- *   6 browsers × 6 systems → 36 rows, "Chrome on Android" used a day ago … "Unknown on Unknown" 36
+ *   6 browsers × 6 systems → 36 rows, Chrome on Android used a day ago … unknown on unknown 36
  */
 const EVERY_KIND = BROWSERS.flatMap((browser, row) =>
 	SYSTEMS.map((system, column) =>
 		sessionOf({
 			id: newAuthSessionId(),
-			device: `${browser} on ${system}`,
+			device: agentOf(browser, system),
 			ago: msOf("1d") * (row * SYSTEMS.length + column + 1),
 		}),
 	),
@@ -135,3 +178,19 @@ const EVERY_KIND = BROWSERS.flatMap((browser, row) =>
 
 /** Signed in on a browser of every kind: a long list, the oldest at its end, then the others' row. */
 export const Many: Story = { args: { sessions: [THIS, ...EVERY_KIND] } };
+
+/** A cursor past the first page, as the server hands one with more sessions after it. */
+const NEXT = "eyJsYXN0U2VlbkF0IjoxfQ";
+
+/** More browsers than a page: a skeleton row at the list's end while the next page is on its way. */
+export const LoadingMore: Story = {
+	render: (args) => (
+		<PagedBrowserList
+			first={{ items: args.sessions, next: NEXT }}
+			loadSessions={() => new Promise(() => {})}
+			current={args.current}
+			signOutOf={args.signOutOf}
+			signOutOthers={args.signOutOthers}
+		/>
+	),
+};

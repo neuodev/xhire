@@ -58,12 +58,6 @@ function DetailsEditor({ company, updateOrganization }: Omit<Props, "admin">) {
 export type StateByField = { [Field in keyof Details]: FieldState<Details[Field]> };
 
 /**
- * StateByField's old name, kept only while details.stories.tsx still imports it.
- * @deprecated Use StateByField.
- */
-export type DetailStates = StateByField;
-
-/**
  * The details as fields, drawn from their states: an admin's, or a story's still. All three are a
  * link's width (256px), so a full address fits and their edges line up, and 32px high: the size's
  * select is as tall as the text fields beside it (size "md").

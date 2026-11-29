@@ -5,7 +5,7 @@ import { userEvent } from "storybook/test";
 
 import { By, ByToken } from "@/components/vault/by";
 import { nameOf } from "@/components/vault/people";
-import type { People } from "@/vault/read";
+import type { PersonByUser } from "@/vault/read";
 
 /** A photo standing for Galal's: his initials on a blue disc, as an SVG. */
 const PHOTO = `data:image/svg+xml,${encodeURIComponent(
@@ -18,11 +18,11 @@ const GALAL = asUserId("9e3b5d71-2a4c-4e6f-b8d0-1c3e5f7a9b2d");
 /** Omar, who has none. */
 const OMAR = asUserId("4c2d8e1f-7a3b-4d5c-9e6f-0a1b2c3d4e5f");
 
-/** Someone whose account was deleted since, and so is in no one's People. */
+/** Someone whose account was deleted since, and so is in no map of people. */
 const DELETED = asUserId("7f6e5d4c-3b2a-4190-8f7e-6d5c4b3a2918");
 
 /** The people the vault names, by user id. */
-const PEOPLE: People = {
+const PERSON_BY_USER: PersonByUser = {
 	[GALAL]: { name: "Galal Adel", email: "galal@xhire.net", imageUrl: PHOTO },
 	[OMAR]: { name: "Omar Nabil", email: "omar@xhire.net", imageUrl: null },
 };
@@ -38,9 +38,9 @@ function Changed({ userId }: { userId: UserId }) {
 	const t = useTranslations("admin.vault");
 	const format = useFormatter();
 	const now = useNow();
-	const who = nameOf({ people: PEOPLE, userId, unknown: t("someone") });
+	const who = nameOf({ people: PERSON_BY_USER, userId, unknown: t("someone") });
 	const when = format.relativeTime(now.getTime() - CHANGED_AGO_MS, now);
-	return <By people={PEOPLE} userId={userId} label={t("changedBy", { who, when })} />;
+	return <By people={PERSON_BY_USER} userId={userId} label={t("changedBy", { who, when })} />;
 }
 
 /**

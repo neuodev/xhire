@@ -3,7 +3,7 @@ import { InvitationIdSchema, OrgIdSchema, UserIdSchema } from "@xhire/common";
 import type { Invitation, Member } from "@xhire/db/schemas";
 import { userEvent, waitFor } from "storybook/test";
 
-import { MemberList } from "@/components/members/list";
+import { MemberList, PagedMemberList } from "@/components/members/list";
 
 /** The company's first admin, who views the list unless a story says otherwise. */
 const GALAL: Member = {
@@ -176,4 +176,18 @@ export const LongNames: Story = {
 			},
 		],
 	},
+};
+
+/** A cursor past the first page, as the server hands one with more members after it. */
+const NEXT = "eyJjcmVhdGVkQXQiOjF9";
+
+/** A team bigger than a page: a skeleton row at the list's end while the next page is on its way. */
+export const LoadingMore: Story = {
+	render: ({ members, ...args }) => (
+		<PagedMemberList
+			first={{ items: members, next: NEXT }}
+			loadMembers={() => new Promise(() => {})}
+			{...args}
+		/>
+	),
 };
