@@ -10,6 +10,7 @@ import {
 	SignUpTypeSchema,
 	type User,
 	type UserName,
+	UserNameWriteSchema,
 	UserSchema,
 } from "@/schemas/auth";
 
@@ -189,7 +190,8 @@ export class Users {
 	 * linked to its account, and their id. An unverified sign-up of the email is taken over, its
 	 * password cleared, as it was never proven theirs, and its pending code deleted: the email is
 	 * verified now, so no code is asked for again, and no wait is left to keep (unlike `register`,
-	 * which spends it). A verified email is taken, and gives null:
+	 * which spends it). A name part the provider sent is kept as setName keeps one, so an empty or
+	 * over-long part throws. A verified email is taken, and gives null:
 	 *   registerWithProvider({ provider: "google", id: "1047…", email: "galal@xhire.net",
 	 *     type: "recruiter", firstName: "Galal", lastName: null }) → "3f9a…"
 	 */
@@ -211,14 +213,16 @@ export class Users {
 		const normalized = EmailSchema.parse(email);
 		const now = Date.now();
 
-		/** What the user is given, new or taken over: verified now, linked, named, no password. */
+		/**
+		 * What the user is given, new or taken over: verified now, linked, named as setName keeps a
+		 * name (UserNameSchema), and no password.
+		 */
 		const user = {
 			password: null,
 			type: SignUpTypeSchema.parse(type),
 			emailVerifiedAt: now,
 			[providerColumn(provider)]: id,
-			firstName,
-			lastName,
+			...UserNameWriteSchema.required().parse({ firstName, lastName }),
 		};
 
 		/** The unverified sign-up of the email, if any, which this one takes over. */
@@ -321,12 +325,14 @@ export class Users {
 
 	/**
 	 * Saves the user's name, both parts or one:
-	 *   setName("3f9a…", { firstName: "Omar" }) → the last name kept
+	 *   setName("3f9a…", { firstName: " Omar " }) → "Omar", the last name kept
+	 * Each part is trimmed and at most MAX_USER_NAME_LENGTH characters (UserNameSchema), whatever
+	 * form sent it; a longer or empty one throws, and nothing is saved.
 	 */
 	async setName(id: UserId, name: Partial<UserName>): Promise<void> {
 		await db
 			.updateTable("users")
-			.set(UserSchema.partial().parse(name))
+			.set(UserNameWriteSchema.parse(name))
 			.where("id", "=", id)
 			.execute();
 	}

@@ -32,6 +32,18 @@ export type OAuthProvider = (typeof OAUTH_PROVIDERS)[number];
 /** The longest first or last name, in characters. */
 export const MAX_USER_NAME_LENGTH = 100;
 
+/**
+ * A first or last name as every write keeps it: trimmed, 1 to MAX_USER_NAME_LENGTH characters;
+ * null for none. Reads parse through UserSchema instead, which holds whatever was kept before.
+ *   " Galal " → "Galal";  null → null;  "" or 101 characters → refused
+ */
+export const UserNameSchema = z.string().trim().min(1).max(MAX_USER_NAME_LENGTH).nullable();
+
+/** A user's name as a write keeps it, both parts or one (UserNameSchema). */
+export const UserNameWriteSchema = z
+	.strictObject({ firstName: UserNameSchema, lastName: UserNameSchema })
+	.partial();
+
 /** What a member may do in their company: an admin also runs its team; a member hires. */
 export const MEMBER_ROLES = ["admin", "member"] as const;
 

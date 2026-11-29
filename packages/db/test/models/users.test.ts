@@ -5,7 +5,7 @@ import { hashPassword } from "@/cipher";
 import { db } from "@/db";
 import { EmailCodes } from "@/models/codes";
 import { Users } from "@/models/users";
-import type { UserType } from "@/schemas/auth";
+import { MAX_USER_NAME_LENGTH, type UserType } from "@/schemas/auth";
 
 /**
  * The users (src/models/users.ts): signed up, signed in and verified, found for a reset and their
@@ -258,6 +258,31 @@ describe("Users.registerWithProvider", () => {
 		});
 	});
 
+	it("keeps the provider's name as setName would, refusing one over MAX_USER_NAME_LENGTH", async () => {
+		const signedUp = await users.registerWithProvider({
+			provider: "google",
+			id: "1047-yassin",
+			email: "yassin.google@xhire.net",
+			type: "recruiter",
+			firstName: " Yassin ",
+			lastName: null,
+		});
+		if (signedUp === null) throw new Error("The sign-up was refused");
+		expect(await users.readName(signedUp)).toEqual({ firstName: "Yassin", lastName: null });
+
+		await expect(
+			users.registerWithProvider({
+				provider: "google",
+				id: "1047-long",
+				email: "long.google@xhire.net",
+				type: "recruiter",
+				firstName: "Y".repeat(MAX_USER_NAME_LENGTH + 1),
+				lastName: null,
+			}),
+		).rejects.toThrow();
+		expect(await users.findVerified("long.google@xhire.net")).toBeNull();
+	});
+
 	it("takes over an unverified sign-up, clearing its password and deleting its code", async () => {
 		const email = "mostafa.google@xhire.net";
 		const pending = await users.register({ email, password: "pbkdf2$1$a$b", type: "recruiter" });
@@ -377,5 +402,16 @@ describe("Users.setName", () => {
 		await users.setName(id, { firstName: "Omar", lastName: "Hassan" });
 		await users.setName(id, { firstName: "Ahmed" });
 		expect(await users.readName(id)).toEqual({ firstName: "Ahmed", lastName: "Hassan" });
+	});
+
+	it("trims each part, and refuses an empty one or one over MAX_USER_NAME_LENGTH", async () => {
+		const id = await newUser({ email: "tarek@xhire.net" });
+
+		await users.setName(id, { firstName: " Tarek ", lastName: "Nabil" });
+		await expect(users.setName(id, { firstName: " " })).rejects.toThrow();
+		await expect(
+			users.setName(id, { lastName: "N".repeat(MAX_USER_NAME_LENGTH + 1) }),
+		).rejects.toThrow();
+		expect(await users.readName(id)).toEqual({ firstName: "Tarek", lastName: "Nabil" });
 	});
 });

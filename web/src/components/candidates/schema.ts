@@ -17,6 +17,7 @@ import {
 	locationLabel,
 	MAX_CANDIDATE_SKILLS,
 	MAX_EXPERIENCE_YEARS,
+	MAX_USER_NAME_LENGTH,
 	normalizeGithubUsername,
 	normalizeLinkedinUsername,
 	normalizePhone,
@@ -96,8 +97,12 @@ const PROFILE_LINK = /^https:\/\/([^/]+\.)?(github|linkedin)\.com(\/|$)/i;
  */
 const SkillEntrySchema = z.union([ChosenSkillSchema, z.strictObject({ typed: z.string().min(1) })]);
 
-/** A name, trimmed, and no longer than 100 characters. */
-const NameSchema = z.string().trim().min(1, buildError("required")).max(100, buildError("tooLong"));
+/** A name, trimmed, and no longer than MAX_USER_NAME_LENGTH (100) characters, as D1 keeps it. */
+const NameSchema = z
+	.string()
+	.trim()
+	.min(1, buildError("required"))
+	.max(MAX_USER_NAME_LENGTH, buildError("tooLong"));
 
 /**
  * A candidate's profile as its form holds it, made at onboarding and edited on their profile
