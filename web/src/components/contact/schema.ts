@@ -8,8 +8,13 @@ import { SignUpSchema } from "@/components/auth/schema";
 /** What can be wrong with the name or the message, as the key of its message (contact.errors.*). */
 export const CONTACT_ERRORS = ["nameRequired", "messageRequired", "tooLong"] as const;
 
+/** One of them: "nameRequired". */
 type ContactError = (typeof CONTACT_ERRORS)[number];
 
+/**
+ * A check's params naming its error by key, which the form turns into the page's language:
+ *   error("tooLong") → { message: "tooLong" } → "2,000 characters at most."
+ */
 const error = (key: ContactError) => ({ message: key });
 
 /** The longest message, in characters. */
@@ -33,6 +38,7 @@ export const ContactSchema = z.strictObject({
 	website: z.string(),
 });
 
+/** The form as typed, before validating trims it. */
 export type ContactForm = z.input<typeof ContactSchema>;
 
 /** An empty form, for someone signed out. */
