@@ -17,7 +17,7 @@ import { nameOf } from "@/components/vault/people";
 import { NEW_WORKSPACE, WorkspaceFormSchema } from "@/components/vault/schema";
 import { useForm } from "@/hooks/form";
 import { addWorkspace, removeWorkspace } from "@/server/vault";
-import type { People } from "@/vault/read";
+import type { PersonByUser } from "@/vault/read";
 
 /**
  * Declares a workspace, in every environment: the page's primary action, in its navbar at its size
@@ -140,7 +140,7 @@ export function WorkspaceRow({
 	/** The workspace shown. */
 	workspace: VaultWorkspace;
 	/** Everyone the list names, by their user id. */
-	people: People;
+	people: PersonByUser;
 }) {
 	const t = useTranslations("admin.vault");
 	const router = useRouter();

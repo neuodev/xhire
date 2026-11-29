@@ -1,6 +1,6 @@
 import type { UserId } from "@xhire/common";
 
-import type { People } from "@/vault/read";
+import type { PersonByUser } from "@/vault/read";
 
 /**
  * Who someone is, as the vault's pages name them: their name, else their email, else `unknown`
@@ -12,7 +12,7 @@ export function nameOf({
 	userId,
 	unknown,
 }: {
-	people: People;
+	people: PersonByUser;
 	userId: UserId | null;
 	unknown: string;
 }): string {

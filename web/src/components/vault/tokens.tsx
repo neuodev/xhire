@@ -16,7 +16,7 @@ import { EmptyTokens } from "@/components/posts/tokens";
 import { By } from "@/components/vault/by";
 import { nameOf } from "@/components/vault/people";
 import { CreateToken, RevokeToken } from "@/components/vault/token";
-import type { People } from "@/vault/read";
+import type { PersonByUser } from "@/vault/read";
 
 /**
  * The vault's tokens in /admin/vault/tokens, as a Linear list across the page: one dense row per
@@ -32,7 +32,7 @@ export function TokenList({
 	env,
 }: {
 	tokens: VaultToken[];
-	people: People;
+	people: PersonByUser;
 	/** The environment the new token's dialog starts with picked, when the link names one. */
 	env: VaultEnv | null;
 }) {
@@ -76,7 +76,7 @@ function NoTokens({ env }: { env: VaultEnv | null }) {
  * token), then the environments it pulls and when it last pulled, or was revoked, in grey; on
  * hover, the way to revoke a live one; who made it; and the day they did.
  */
-function TokenRow({ token, people }: { token: VaultToken; people: People }) {
+function TokenRow({ token, people }: { token: VaultToken; people: PersonByUser }) {
 	const t = useTranslations("admin.vault");
 	const format = useFormatter();
 	const now = useNow();

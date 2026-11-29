@@ -46,16 +46,22 @@ export function CompanyDetails({ company, admin, updateOrganization }: Props) {
 /** The details as fields, for an admin, each saving itself. */
 function DetailsEditor({ company, updateOrganization }: Omit<Props, "admin">) {
 	/** Each detail's field, starting from what the company has: no website is an empty field. */
-	const fields: DetailStates = {
+	const stateByField: StateByField = {
 		name: useDetail({ field: "name", initial: company.name, updateOrganization }),
 		website: useDetail({ field: "website", initial: toText(company.website), updateOrganization }),
 		size: useDetail({ field: "size", initial: company.size, updateOrganization }),
 	};
-	return <DetailFields fields={fields} />;
+	return <DetailFields fields={stateByField} />;
 }
 
-/** Each detail's field, with its state. */
-export type DetailStates = { [Field in keyof Details]: FieldState<Details[Field]> };
+/** Each detail's state, by its field. */
+export type StateByField = { [Field in keyof Details]: FieldState<Details[Field]> };
+
+/**
+ * StateByField's old name, kept only while details.stories.tsx still imports it.
+ * @deprecated Use StateByField.
+ */
+export type DetailStates = StateByField;
 
 /**
  * The details as fields, drawn from their states: an admin's, or a story's still. All three are a
@@ -66,7 +72,7 @@ export function DetailFields({
 	fields,
 }: {
 	/** Each detail's value, error and saving state, by its field. */
-	fields: DetailStates;
+	fields: StateByField;
 }) {
 	const t = useTranslations("organization");
 	/** The sizes the select offers, each named in the page's language: "11 to 50 employees". */

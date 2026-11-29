@@ -25,8 +25,8 @@ import { originOf } from "@/vault/origin";
  * under the member and the request's origin. Everyone who acted comes with their name.
  */
 
-/** People by user id; one whose account is gone is missing. */
-export type People = Record<string, Person>;
+/** Each person, by their user id; one whose account is gone is missing. */
+export type PersonByUser = Record<string, Person>;
 
 /**
  * One environment's settings page: its entries, every declared workspace (to pick from when
@@ -35,20 +35,20 @@ export type People = Record<string, Person>;
 export type VaultPage = {
 	entries: VaultEntry[];
 	workspaces: VaultWorkspace[];
-	people: People;
+	people: PersonByUser;
 };
 
 /** The tokens page: every token, the newest first, and who made or revoked them. */
-export type TokensPage = { tokens: VaultToken[]; people: People };
+export type TokensPage = { tokens: VaultToken[]; people: PersonByUser };
 
 /** The workspaces page: every declared workspace, by name, and who declared them. */
-export type WorkspacesPage = { workspaces: VaultWorkspace[]; people: People };
+export type WorkspacesPage = { workspaces: VaultWorkspace[]; people: PersonByUser };
 
 /** A page of the log, whether there is a later one, and the people and tokens it names. */
 export type LogPage = {
 	accesses: VaultAccess[];
 	more: boolean;
-	people: People;
+	people: PersonByUser;
 	tokens: Record<string, VaultToken>;
 };
 
@@ -109,7 +109,7 @@ export async function readLog({
  * The people with these ids, each once; nulls are skipped. Management's members come from D1
  * (readManagement); only someone who has left our team since is looked up.
  */
-async function peopleOf(ids: (string | null)[]): Promise<People> {
+async function peopleOf(ids: (string | null)[]): Promise<PersonByUser> {
 	const members = await readManagement();
 	const userIds = [...new Set(ids)].map(userIdOf).filter((id) => id !== null);
 	const former = await formerMembers(userIds.filter((id) => !members.has(id)));
