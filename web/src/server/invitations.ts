@@ -1,7 +1,7 @@
 "use server";
 
 import { InvitationIdSchema, route, safe } from "@xhire/common";
-import type { Invitation } from "@xhire/db/schemas";
+import { fullName, type Invitation } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { renderEmail } from "@xhire/email";
 import { getLocale } from "next-intl/server";
@@ -50,7 +50,12 @@ export async function cancelInvitation(id: string): Promise<void> {
 	await models.invitations.cancel({ orgId: admin.orgId, id: InvitationIdSchema.parse(id) });
 }
 
-/** Emails the invitation, in the admin's language, the only one we know. */
+/**
+ * Emails the invitation, in the admin's language, the only one we know, from the admin by their
+ * full name: "Galal Mohamed", or "Galal" alone for one with no last name, as Google sends none for
+ * some. An admin gave a first name before setting up a company (auth/recruiter.ts), so one with
+ * no name at all, or no company, is an error.
+ */
 async function sendInvitation({
 	admin,
 	invitation,
@@ -62,13 +67,13 @@ async function sendInvitation({
 		models.users.readName(admin.userId),
 		models.organizations.read(admin.orgId),
 	]);
-	if (name.firstName === null || name.lastName === null || company === null)
-		throw new Error("An admin has a name and a company");
+	const inviter = fullName(name);
+	if (inviter === null || company === null) throw new Error("An admin has a name and a company");
 
 	const email = await renderEmail({
 		template: "company-invitation",
 		locale: toLocale(await getLocale()),
-		inviter: `${name.firstName} ${name.lastName}`,
+		inviter,
 		company: company.name,
 		email: invitation.email,
 		link: route("signUp", {}, { origin: appOrigin() }),
