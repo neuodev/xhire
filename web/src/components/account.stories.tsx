@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
-import { AccountMenu } from "@/components/account";
+import type { ReactNode } from "react";
+
+import { AccountMenu, type AccountProps } from "@/components/account";
 import type { Person } from "@/components/applicants/person";
 
 /** A photo as an image's address: a blue square, as a JPG of one would show. */
@@ -11,21 +13,35 @@ const PHOTO =
 const GALAL: Person = { name: "Galal Qassas", email: "galal@xhire.net", imageUrl: null };
 
 /**
- * The account at the sidebar's foot, as stills, in a 192px sidebar's foot (12px around it), the
- * menu opening above it.
+ * The account, as stills, where it sits (Place): in a 192px sidebar's foot, the menu opening above
+ * it, or at a page's head.
  */
 const meta = {
 	title: "Sidebar/Account",
 	component: AccountMenu,
 	args: { person: GALAL, signOut: async () => {} },
 	decorators: [
-		(Story) => (
-			<div className="flex h-dvh w-48 flex-col justify-end bg-app p-3">
+		(Story, { args }) => (
+			<Place place={args.place}>
 				<Story />
-			</div>
+			</Place>
 		),
 	],
 } satisfies Meta<typeof AccountMenu>;
+
+/**
+ * Where the account sits, as the app places it: a 192px sidebar's foot (12px around it), or the
+ * end of the waitlist's head (join/header.tsx), as wide as its name, up to 192px.
+ */
+function Place({ place, children }: { place: AccountProps["place"]; children: ReactNode }) {
+	if (place === "head")
+		return (
+			<div className="flex h-dvh justify-end bg-canvas px-3 pt-2">
+				<div className="min-w-0 max-w-48">{children}</div>
+			</div>
+		);
+	return <div className="flex h-dvh w-48 flex-col justify-end bg-app p-3">{children}</div>;
+}
 
 export default meta;
 
@@ -43,6 +59,12 @@ export const WithPhoto: Story = { args: { person: { ...GALAL, imageUrl: PHOTO } 
 
 /** No name yet: the email in its place. */
 export const NoName: Story = { args: { person: { ...GALAL, name: null } } };
+
+/**
+ * At a page's head, the waitlist's, at its end: the menu opens below it, its end lined up with
+ * the account's.
+ */
+export const AtHead: Story = { args: { place: "head", defaultOpen: true } };
 
 /** A name longer than the sidebar, cut at its end; the menu shows the email whole. */
 export const LongName: Story = {
