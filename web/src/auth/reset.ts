@@ -6,7 +6,7 @@ import { z } from "zod";
 import { findLanding, readBack, routeBack } from "@/auth/back";
 import { checkCode, sendCode } from "@/auth/codes";
 import { withinLimits } from "@/auth/limit";
-import { isRecentSignIn, protect, readFirstCompany, startSession } from "@/auth/session";
+import { canReset, protect, readFirstCompany, startSession } from "@/auth/session";
 import {
 	type ConfirmResult,
 	ConfirmSchema,
@@ -48,7 +48,8 @@ export async function confirmReset(input: unknown): Promise<ConfirmResult> {
 	const checked = await checkCode({ purpose: "reset-password", code: values.code });
 	if (checked.status !== "accepted") return { status: checked.status };
 
-	await startSession({ userId: checked.userId, orgId: await readFirstCompany(checked.userId) });
+	const orgId = await readFirstCompany(checked.userId);
+	await startSession({ userId: checked.userId, orgId, reset: true });
 	return { status: "accepted", next: routeBack("resetPassword", readBack(values.back)) };
 }
 
@@ -56,19 +57,24 @@ export async function confirmReset(input: unknown): Promise<ConfirmResult> {
 const SaveSchema = NewPasswordSchema.extend({ back: z.string().nullable() });
 
 /**
- * Sets the signed-in user's new password and signs out every other browser, while the session is
- * one the reset code just started (isRecentSignIn); either way, gives the page to go on to
- * (findLanding):
+ * Sets the signed-in user's new password and signs out every other browser, with the reset grant
+ * the code gave this session (canReset), used up in the same batch, so it sets one password, once
+ * (Sessions.resetPassword); either way, gives the page to go on to (findLanding):
  *   recruiter, 3 minutes after the code  → { status: "saved", next: "/r/jobs" }
  *   recruiter, 12 minutes after the code → { status: "expired", next: "/r/jobs" }, nothing changed
+ *   saved already, or a password's session → { status: "expired", next: "/r/jobs" }, nothing changed
  */
 export async function savePassword(input: unknown): Promise<NewPasswordResult> {
 	const values = SaveSchema.parse(input);
 	const signedIn = await protect();
 	const next = findLanding({ type: signedIn.user.type, back: readBack(values.back) });
-	if (!isRecentSignIn(signedIn.session)) return { status: "expired", next };
+	if (!canReset(signedIn.session)) return { status: "expired", next };
 
-	await models.users.setPassword(signedIn.user.id, await hashPassword(values.password));
-	await models.sessions.endOthers({ userId: signedIn.user.id, id: signedIn.session.id });
+	const saved = await models.sessions.resetPassword({
+		id: signedIn.session.id,
+		userId: signedIn.user.id,
+		password: await hashPassword(values.password),
+	});
+	if (!saved) return { status: "expired", next };
 	return { status: "saved", next };
 }

@@ -1,4 +1,11 @@
-import { msOf, newAuthSessionId, type OrgId, safe, type UserId } from "@xhire/common";
+import {
+	CODE_LIFETIME_MS,
+	msOf,
+	newAuthSessionId,
+	type OrgId,
+	safe,
+	type UserId,
+} from "@xhire/common";
 
 import { hashToken, newToken } from "@/cipher";
 import { batch, db } from "@/db";
@@ -14,6 +21,12 @@ const LIFETIME_MS = msOf("30d");
 const EXTEND_EVERY_MS = msOf("1d");
 
 /**
+ * How long a reset code's session may set a new password without the old one: as long as a code
+ * lasts, 10 minutes, time enough to type one.
+ */
+const RESET_LIFETIME_MS = CODE_LIFETIME_MS;
+
+/**
  * The signed-in browsers (sessions), each opened by its token, the session cookie's value. Only
  * the token's hash is kept, so a session is found from its cookie and never read back as one.
  *
@@ -26,14 +39,20 @@ const EXTEND_EVERY_MS = msOf("1d");
 export class Sessions {
 	/**
 	 * Starts a session for the user on this browser, in their organization (null for none), and
-	 * gives its token, shown only now. Every expired session is deleted in the same batch, so the
-	 * table keeps only live ones.
+	 * gives its token, shown only now. One a reset code starts (`reset`) is granted 10 minutes to set
+	 * a new password without the old one, once (resetPassword); no other session is. Every expired
+	 * session is deleted in the same batch, so the table keeps only live ones.
+	 *   started at 1761500000000, reset → resetExpiresAt 1761500000000 + 600,000 = 1761500600000
 	 */
 	async start({
 		userId,
 		orgId,
 		device,
-	}: Pick<Session, "userId" | "orgId" | "device">): Promise<string> {
+		reset = false,
+	}: Pick<Session, "userId" | "orgId" | "device"> & {
+		/** Whether a reset code starts it, which grants it a new password. */
+		reset?: boolean;
+	}): Promise<string> {
 		const { token } = newToken(TOKEN_PREFIX);
 		const now = Date.now();
 		await batch([
@@ -47,9 +66,58 @@ export class Sessions {
 				createdAt: now,
 				lastSeenAt: now,
 				expiresAt: now + LIFETIME_MS,
+				resetExpiresAt: reset ? now + RESET_LIFETIME_MS : null,
 			}),
 		]);
 		return token;
+	}
+
+	/**
+	 * Sets the user's new password (its hash) with the session's reset grant, using it up, and ends
+	 * every other session of theirs, signing out every other browser: all three in one batch, each
+	 * held to the grant being live, so either all happen or none. True when they did; false, and
+	 * nothing changed, for a session with no live grant: none given, past its 10 minutes, or used,
+	 * as by a save sent twice at once, which only the first makes.
+	 *   a reset code's session, 3 minutes on   → true; from now on → false
+	 *   a reset code's session, 12 minutes on  → false
+	 *   a password's session                   → false
+	 */
+	async resetPassword({
+		id,
+		userId,
+		password,
+	}: Pick<Session, "id" | "userId"> & {
+		/** Its hash: "pbkdf2$100000$<salt>$<hash>". */
+		password: string;
+	}): Promise<boolean> {
+		const now = Date.now();
+
+		/** The session's grant, while it is live: what each write in the batch is held to. */
+		const grant = db
+			.selectFrom("sessions")
+			.select("id")
+			.where("id", "=", id)
+			.where("userId", "=", userId)
+			.where("resetExpiresAt", ">", now);
+
+		const [, , used] = await batch([
+			db
+				.updateTable("users")
+				.set({ password })
+				.where("id", "=", userId)
+				.where((eb) => eb.exists(grant)),
+			db
+				.deleteFrom("sessions")
+				.where("userId", "=", userId)
+				.where("id", "!=", id)
+				.where((eb) => eb.exists(grant)),
+			db
+				.updateTable("sessions")
+				.set({ resetExpiresAt: null })
+				.where("id", "in", grant)
+				.returning("id"),
+		]);
+		return used?.rows.at(0) !== undefined;
 	}
 
 	/**
@@ -85,6 +153,7 @@ export class Sessions {
 				"sessions.createdAt",
 				"sessions.lastSeenAt",
 				"sessions.expiresAt",
+				"sessions.resetExpiresAt",
 				"users.email",
 				"users.type",
 				"users.firstName",

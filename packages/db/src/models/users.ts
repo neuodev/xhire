@@ -222,11 +222,6 @@ export class Users {
 		return UserSchema.shape.id.parse(row.id);
 	}
 
-	/** Replaces the user's password with its hash: "pbkdf2$100000$<salt>$<hash>". */
-	async setPassword(id: UserId, password: string): Promise<void> {
-		await db.updateTable("users").set({ password }).where("id", "=", id).execute();
-	}
-
 	/** Our staff, who run the platform from /admin (users.type "staff", set by hand in D1). */
 	async listStaff(): Promise<User[]> {
 		const rows = await db

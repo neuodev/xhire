@@ -1,6 +1,6 @@
 import "server-only";
 
-import { CODE_LIFETIME_MS, isDev, msOf, type OrgId, safe, type UserId } from "@xhire/common";
+import { isDev, msOf, type OrgId, safe, type UserId } from "@xhire/common";
 import type { Session, SignedIn } from "@xhire/db/schemas";
 import { models } from "@xhire/db/worker";
 import { cookies, headers } from "next/headers";
@@ -42,17 +42,21 @@ export function serverCookie(maxAge: number) {
 /**
  * Signs the user in on this browser, in their organization (null for none): starts their session,
  * confirms the browser for them, and sets both cookies. Every session starts after a proof (an
- * emailed code, Google, or a browser confirmed before), so it confirms the browser too. For a
- * server action.
+ * emailed code, Google, or a browser confirmed before), so it confirms the browser too. One a
+ * reset code starts (`reset`) may set a new password, once (canReset). For a server action.
  */
 export async function startSession({
 	userId,
 	orgId,
-}: Pick<Session, "userId" | "orgId">): Promise<void> {
+	reset,
+}: Pick<Session, "userId" | "orgId"> & {
+	/** Whether a reset code starts it, which grants it a new password. */
+	reset?: boolean;
+}): Promise<void> {
 	const jar = await cookies();
 	const device = describeDevice((await headers()).get("user-agent"));
 	const [sessionToken, deviceToken] = await Promise.all([
-		models.sessions.start({ userId, orgId, device }),
+		models.sessions.start({ userId, orgId, device, reset }),
 		models.devices.confirm({ userId, token: jar.get(DEVICE_COOKIE)?.value }),
 	]);
 	jar.set(SESSION_COOKIE, sessionToken, serverCookie(COOKIE_MAX_AGE_S));
@@ -77,13 +81,15 @@ export async function readFirstCompany(userId: UserId): Promise<OrgId | null> {
 }
 
 /**
- * Whether the session was signed in within a code's lifetime, as one a reset code just started is:
- * only such a session may set a new password without the old one, so an old session, stolen or
- * left open, cannot. Extending a session never changes when it started.
- *   started 3 minutes ago → true;  12 minutes ago → false
+ * Whether the session holds a live reset grant, as one a reset code started does for 10 minutes
+ * until it is used (models/sessions.ts): only such a session may set a new password without the
+ * old one, so any other session, stolen or left open, cannot, however recently it signed in. For a
+ * page to show the form; saving uses the grant up in the same batch (Sessions.resetPassword).
+ *   a reset code's, 3 minutes on → true;  12 minutes on, or used → false;  a password's → false
  */
-export function isRecentSignIn(session: Pick<Session, "createdAt">): boolean {
-	return Date.now() - session.createdAt < CODE_LIFETIME_MS;
+export function canReset(session: Pick<Session, "resetExpiresAt">): boolean {
+	if (session.resetExpiresAt === null) return false;
+	return session.resetExpiresAt > Date.now();
 }
 
 /** Signs out on this browser: ends its session and clears its cookie. For a server action. */

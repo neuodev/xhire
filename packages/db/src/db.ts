@@ -1048,6 +1048,11 @@ export type Tables = {
 		lastSeenAt: number;
 		/** When it stops working, in milliseconds. */
 		expiresAt: number;
+		/**
+		 * Until when it may set a new password without the old one, once, in milliseconds: a reset
+		 * code's session's; null for any other, and once used (0077_reset_grants.sql).
+		 */
+		resetExpiresAt: number | null;
 	};
 	/** The browsers a login code confirmed, per user (0072_auth.sql). */
 	devices: {

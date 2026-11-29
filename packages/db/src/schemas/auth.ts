@@ -110,6 +110,11 @@ export const SessionSchema = z.strictObject({
 	/** When it was last used, to the day: it is noted at most once a day. */
 	lastSeenAt: z.number().int(),
 	expiresAt: z.number().int(),
+	/**
+	 * Until when it may set a new password without the old one, once: 10 minutes from the reset
+	 * code that started it (Sessions.resetPassword); null for any other session, and once used.
+	 */
+	resetExpiresAt: z.number().int().nullable(),
 });
 
 export type Session = z.infer<typeof SessionSchema>;

@@ -2,16 +2,22 @@ import { newOrganization, newUser } from "@test/fixtures";
 import { msOf } from "@xhire/common";
 import { sql } from "kysely";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { hashPassword } from "@/cipher";
 import { db } from "@/db";
 import { Organizations } from "@/models/organizations";
 import { Sessions } from "@/models/sessions";
+import { Users } from "@/models/users";
 
 /**
  * The sessions (src/models/sessions.ts): started, read from their token with the user's place in
- * their company, moved between companies, extended, ended.
+ * their company, moved between companies, extended, a reset's password set, ended.
  */
 
 const sessions = new Sessions();
+
+/** The users a reset's password is set for. */
+const users = new Users();
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -188,6 +194,71 @@ describe("Sessions.endOne", () => {
 		expect(await sessions.read(token)).not.toBeNull();
 		await sessions.endOne({ userId: galal, id: signedIn.session.id });
 		expect(await sessions.read(token)).toBeNull();
+	});
+});
+
+describe("Sessions.resetPassword", () => {
+	/** A user with a password, the browser a reset code signed in, and another browser of theirs. */
+	async function newReset() {
+		const user = await users.register({
+			email: `${crypto.randomUUID()}@xhire.net`,
+			password: await hashPassword("correct horse"),
+			type: "candidate",
+		});
+		if (user === null) throw new Error("The sign-up was refused");
+		const [reset, other] = await Promise.all([
+			sessions.start({ userId: user.id, orgId: null, device: "Chrome on macOS", reset: true }),
+			sessions.start({ userId: user.id, orgId: null, device: "Safari on iOS" }),
+		]);
+		const signedIn = await sessions.read(reset);
+		if (signedIn === null) throw new Error("The session did not start");
+		return { user, reset, other, session: signedIn.session };
+	}
+
+	/** Whether the password signs the user in. */
+	async function signsIn(email: string, password: string): Promise<boolean> {
+		return (await users.authenticate({ email, password })) !== null;
+	}
+
+	it("grants only a reset code's session, for 10 minutes", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		const { session, other } = await newReset();
+
+		expect(session.resetExpiresAt).toBe(Date.now() + msOf("10m"));
+		expect((await sessions.read(other))?.session.resetExpiresAt).toBeNull();
+	});
+
+	it("sets the password and ends every other session, once", async () => {
+		const { user, reset, other, session } = await newReset();
+		const password = await hashPassword("battery staple");
+
+		expect(await sessions.resetPassword({ id: session.id, userId: user.id, password })).toBe(true);
+		expect(await signsIn(user.email, "correct horse")).toBe(false);
+		expect(await signsIn(user.email, "battery staple")).toBe(true);
+		expect(await sessions.read(other)).toBeNull();
+		expect((await sessions.read(reset))?.session.resetExpiresAt).toBeNull();
+
+		const again = await hashPassword("horse battery");
+		expect(await sessions.resetPassword({ id: session.id, userId: user.id, password: again })).toBe(
+			false,
+		);
+		expect(await signsIn(user.email, "battery staple")).toBe(true);
+	});
+
+	it("changes nothing past the grant's 10 minutes, or for a session with none", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		const { user, other, session } = await newReset();
+		const password = await hashPassword("battery staple");
+		const unreset = await sessions.read(other);
+		if (unreset === null) throw new Error("The session did not start");
+
+		expect(
+			await sessions.resetPassword({ id: unreset.session.id, userId: user.id, password }),
+		).toBe(false);
+		vi.setSystemTime(Date.now() + msOf("10m"));
+		expect(await sessions.resetPassword({ id: session.id, userId: user.id, password })).toBe(false);
+		expect(await signsIn(user.email, "correct horse")).toBe(true);
+		expect(await sessions.read(other)).not.toBeNull();
 	});
 });
 
