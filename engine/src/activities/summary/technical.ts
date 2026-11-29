@@ -7,10 +7,10 @@
  *                               └─ batched → collectTechnicalSummary
  *     → saveSummary
  */
-import { type ApplicationId, storage } from "@xhire/common";
+import { type ApplicationId, type ClaudeBatchId, storage } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import type { SummaryAsking } from "@/activities/summary";
-import { outputFormat, received } from "@/clients/anthropic";
+import { buildOutputFormat, collectBatchAnswer } from "@/clients/anthropic";
 import { putJson } from "@/clients/r2";
 import { storeRequestAndAsk } from "@/shared/ask";
 import type { Asked, CheckedAnswer } from "@/shared/attempts";
@@ -69,7 +69,7 @@ export async function askForTechnicalSummary({
 		message,
 		feedback,
 	});
-	await putJson({ key: schemaKey, value: outputFormat(TechnicalSummarySchema).schema });
+	await putJson({ key: schemaKey, value: buildOutputFormat(TechnicalSummarySchema).schema });
 	return await storeRequestAndAsk({
 		id: applicationId,
 		request,
@@ -83,7 +83,7 @@ export async function askForTechnicalSummary({
  * while the batch runs: the activity's retry policy is the poll.
  */
 export async function collectTechnicalSummary(
-	batchId: string,
+	batchId: ClaudeBatchId,
 ): Promise<CheckedAnswer<SummaryAnswer>> {
-	return readSummaryAnswer(await received(batchId), TechnicalSummarySchema);
+	return readSummaryAnswer(await collectBatchAnswer(batchId), TechnicalSummarySchema);
 }

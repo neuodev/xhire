@@ -7,11 +7,11 @@
  *                            └─ batched → collectGithubSummary
  *     → saveSummary
  */
-import { type ApplicationId, storage } from "@xhire/common";
+import { type ApplicationId, type ClaudeBatchId, storage } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import type { GithubReport } from "@xhire/db/schemas";
 import type { SummaryAsking } from "@/activities/summary";
-import { outputFormat, received } from "@/clients/anthropic";
+import { buildOutputFormat, collectBatchAnswer } from "@/clients/anthropic";
 import { putJson } from "@/clients/r2";
 import { storeRequestAndAsk } from "@/shared/ask";
 import type { Asked, CheckedAnswer } from "@/shared/attempts";
@@ -105,7 +105,7 @@ export async function askForGithubSummary({
 		message,
 		feedback,
 	});
-	await putJson({ key: schemaKey, value: outputFormat(GithubSummarySchema).schema });
+	await putJson({ key: schemaKey, value: buildOutputFormat(GithubSummarySchema).schema });
 	return await storeRequestAndAsk({
 		id: applicationId,
 		request,
@@ -118,6 +118,8 @@ export async function askForGithubSummary({
  * The batched answer, read and checked, once its batch has ended. Throws the retryable BatchPending
  * while the batch runs: the activity's retry policy is the poll.
  */
-export async function collectGithubSummary(batchId: string): Promise<CheckedAnswer<SummaryAnswer>> {
-	return readSummaryAnswer(await received(batchId), GithubSummarySchema);
+export async function collectGithubSummary(
+	batchId: ClaudeBatchId,
+): Promise<CheckedAnswer<SummaryAnswer>> {
+	return readSummaryAnswer(await collectBatchAnswer(batchId), GithubSummarySchema);
 }

@@ -92,7 +92,7 @@ export async function getObject(
  */
 export async function readR2File(key: string | null | undefined): Promise<string | null> {
 	if (key === null || key === undefined) return null;
-	const body = await read(key);
+	const body = await read(key, readDeploymentBucket());
 	if (body === null) return null;
 	return await body.transformToString();
 }

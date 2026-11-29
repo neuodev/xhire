@@ -3,7 +3,7 @@ import type { Message } from "@anthropic-ai/sdk/resources/messages";
 import { failedChecks, type Prompt } from "@xhire/common";
 import type { z } from "zod";
 
-import { answerOf, type ClaudeRequest, outputFormat } from "@/clients/anthropic";
+import { buildOutputFormat, type ClaudeRequest, readAnswer } from "@/clients/anthropic";
 import { buildConversation, type CheckedAnswer, type Feedback } from "@/shared/attempts";
 import { SUMMARY_MODEL, type SummaryAnswer, summaryRevision } from "@/summary/shared";
 
@@ -37,7 +37,7 @@ export function buildSummaryRequest({
 		max_tokens: SUMMARY_MAX_TOKENS,
 		system: [{ type: "text", text: instructions.render(), cache_control: { type: "ephemeral" } }],
 		messages: buildConversation({ message, feedback, revision: summaryRevision }),
-		output_config: { effort: SUMMARY_EFFORT, format: outputFormat(schema) },
+		output_config: { effort: SUMMARY_EFFORT, format: buildOutputFormat(schema) },
 	};
 }
 
@@ -46,6 +46,6 @@ export function readSummaryAnswer(
 	reply: Message,
 	schema: z.ZodType<SummaryAnswer>,
 ): CheckedAnswer<SummaryAnswer> {
-	const parsed = answerOf(reply, schema);
+	const parsed = readAnswer(reply, schema);
 	return { ...parsed, failed: failedChecks(parsed.answer.checks) };
 }

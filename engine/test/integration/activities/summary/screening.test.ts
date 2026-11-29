@@ -6,6 +6,7 @@
 import { MockActivityEnvironment } from "@temporalio/testing";
 import { localBucket } from "@test/bucket";
 import { application, memoryDb } from "@test/db";
+import { BATCH_ID } from "@test/ids";
 import { HAIKU_TOKENS, screeningSummary, serveHaiku, sourcesMessage } from "@test/summary";
 import {
 	type ApplicationId,
@@ -23,8 +24,10 @@ import {
 	collectScreeningSummary,
 	readScreeningSummarySources,
 } from "@/activities/summary/screening";
-import { outputFormat } from "@/clients/anthropic";
+import { buildOutputFormat } from "@/clients/anthropic";
 import { ScreeningSummarySchema } from "@/summary/screening";
+
+vi.mock("@aws-sdk/client-s3", () => import("@test/s3"));
 
 /** The local bucket the engine reads and writes, set before the first read. */
 const { put, text, stubEnv } = await localBucket("xhire");
@@ -183,14 +186,14 @@ describe("askForScreeningSummary", () => {
 			checked: { answer: screeningSummary(), failed: [], tokens: HAIKU_TOKENS },
 		});
 		expect(JSON.parse(kept(SCREENING_SUMMARY_FILES.schema(applicationId)))).toEqual(
-			outputFormat(ScreeningSummarySchema).schema,
+			buildOutputFormat(ScreeningSummarySchema).schema,
 		);
 		const [request] = posted;
 		expect(JSON.parse(kept(SCREENING_SUMMARY_FILES.attempt(applicationId, 1)))).toMatchObject({
 			...request,
 		});
 		expect(request?.system.at(0)?.text).toContain("# The screening interview");
-		expect(request?.output_config.format).toEqual(outputFormat(ScreeningSummarySchema));
+		expect(request?.output_config.format).toEqual(buildOutputFormat(ScreeningSummarySchema));
 		expect(request?.messages).toEqual([sourcesMessage("# What the analysis read")]);
 	});
 
@@ -221,7 +224,7 @@ describe("collectScreeningSummary", () => {
 	it("reads and checks the answer of a batch that has ended", async () => {
 		serveHaiku(screeningSummary());
 
-		expect(await collectScreeningSummary("msgbatch_1")).toEqual({
+		expect(await collectScreeningSummary(BATCH_ID)).toEqual({
 			answer: screeningSummary(),
 			failed: [],
 			tokens: HAIKU_TOKENS,

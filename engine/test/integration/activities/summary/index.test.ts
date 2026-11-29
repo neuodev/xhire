@@ -4,9 +4,11 @@ import { application, memoryDb } from "@test/db";
 import { cvSummary } from "@test/summary";
 import { storage } from "@xhire/common";
 import { models } from "@xhire/db/node";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { saveSummary, storeSummaryPrompt } from "@/activities/summary";
+
+vi.mock("@aws-sdk/client-s3", () => import("@test/s3"));
 
 /** The local bucket the engine writes, set before the first write. */
 const { text, stubEnv } = await localBucket("xhire");

@@ -56,7 +56,8 @@
  * Every key is joined onto its folder's (`join`), never pasted together, and every file has a function
  * named for it, so no caller writes a path.
  */
-import type { ApplicationId, CvId, SessionId, UserId } from "@/ids";
+import type { Deployment } from "@/hosts";
+import type { ApplicationId, CvId, PlaygroundCallId, SessionId, UserId } from "@/ids";
 import type { InterviewKind } from "@/interview";
 
 /** The folder of everything an application keeps of its own. */

@@ -6,15 +6,18 @@
 import { MockActivityEnvironment } from "@temporalio/testing";
 import { localBucket } from "@test/bucket";
 import { application, memoryDb } from "@test/db";
+import { BATCH_ID } from "@test/ids";
 import { cvSummary, HAIKU_TOKENS, serveHaiku, sourcesMessage } from "@test/summary";
 import { type ApplicationId, storage } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { askForCvSummary, collectCvSummary, readCvSummarySources } from "@/activities/summary/cv";
-import { outputFormat } from "@/clients/anthropic";
+import { buildOutputFormat } from "@/clients/anthropic";
 import { CvSummarySchema } from "@/summary/cv";
 import { summaryRevision } from "@/summary/shared";
+
+vi.mock("@aws-sdk/client-s3", () => import("@test/s3"));
 
 /** The local bucket the engine reads and writes, set before the first read. */
 const { text, stubEnv } = await localBucket("xhire");
@@ -112,7 +115,7 @@ describe("askForCvSummary", () => {
 			checked: { answer: cvSummary(), failed: [], tokens: HAIKU_TOKENS },
 		});
 		expect(JSON.parse(kept(CV_SUMMARY_FILES.schema(applicationId)))).toEqual(
-			outputFormat(CvSummarySchema).schema,
+			buildOutputFormat(CvSummarySchema).schema,
 		);
 		const [request] = posted;
 		expect(JSON.parse(kept(CV_SUMMARY_FILES.attempt(applicationId, 1)))).toMatchObject({
@@ -124,7 +127,7 @@ describe("askForCvSummary", () => {
 		expect(request?.system.at(0)?.cache_control).toEqual({ type: "ephemeral" });
 		expect(request?.output_config).toEqual({
 			effort: "low",
-			format: outputFormat(CvSummarySchema),
+			format: buildOutputFormat(CvSummarySchema),
 		});
 		expect(request?.messages).toEqual([sourcesMessage("# What the analysis read")]);
 	});
@@ -172,7 +175,7 @@ describe("collectCvSummary", () => {
 	it("reads and checks the answer of a batch that has ended", async () => {
 		serveHaiku(cvSummary());
 
-		expect(await collectCvSummary("msgbatch_1")).toEqual({
+		expect(await collectCvSummary(BATCH_ID)).toEqual({
 			answer: cvSummary(),
 			failed: [],
 			tokens: HAIKU_TOKENS,

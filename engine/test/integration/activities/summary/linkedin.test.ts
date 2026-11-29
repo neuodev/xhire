@@ -6,6 +6,7 @@
 import { MockActivityEnvironment } from "@temporalio/testing";
 import { localBucket } from "@test/bucket";
 import { application, memoryDb } from "@test/db";
+import { BATCH_ID } from "@test/ids";
 import { linkedinReport } from "@test/interview";
 import { HAIKU_TOKENS, linkedinSummary, serveHaiku, sourcesMessage } from "@test/summary";
 import { type ApplicationId, type ClefQuestions, storage } from "@xhire/common";
@@ -17,8 +18,10 @@ import {
 	collectLinkedinSummary,
 	readLinkedinSummarySources,
 } from "@/activities/summary/linkedin";
-import { outputFormat } from "@/clients/anthropic";
+import { buildOutputFormat } from "@/clients/anthropic";
 import { LinkedinSummarySchema } from "@/summary/linkedin";
+
+vi.mock("@aws-sdk/client-s3", () => import("@test/s3"));
 
 /** The local bucket the engine reads and writes, set before the first read. */
 const { put, text, stubEnv } = await localBucket("xhire");
@@ -95,7 +98,7 @@ afterAll(() => {
 
 describe("readLinkedinSummarySources", () => {
 	it("gives the questions Clef was asked and its answers, each recommendation's, and the flags", async () => {
-		const applicationId = await application({ linkedin: "sara-ahmed" });
+		const applicationId = await application({ linkedin: "galal-ahmed" });
 		await analyzeLinkedin(applicationId);
 
 		expect(await readLinkedinSummarySources(applicationId)).toEqual({
@@ -113,7 +116,7 @@ describe("readLinkedinSummarySources", () => {
 	});
 
 	it("gives nothing for a LinkedIn not analyzed, or one Clef read nothing of", async () => {
-		const applicationId = await application({ linkedin: "sara-ahmed" });
+		const applicationId = await application({ linkedin: "galal-ahmed" });
 
 		expect(await readLinkedinSummarySources(applicationId)).toBeNull();
 
@@ -130,7 +133,7 @@ describe("readLinkedinSummarySources", () => {
 
 describe("askForLinkedinSummary", () => {
 	it("keeps the schema, asks Haiku with the LinkedIn's cached instructions, and reads and checks its answer", async () => {
-		const applicationId = await application({ linkedin: "sara-ahmed" });
+		const applicationId = await application({ linkedin: "galal-ahmed" });
 		const posted = serveHaiku(linkedinSummary());
 
 		const asked = await askInActivity({
@@ -146,21 +149,21 @@ describe("askForLinkedinSummary", () => {
 			checked: { answer: linkedinSummary(), failed: [], tokens: HAIKU_TOKENS },
 		});
 		expect(JSON.parse(kept(LINKEDIN_SUMMARY_FILES.schema(applicationId)))).toEqual(
-			outputFormat(LinkedinSummarySchema).schema,
+			buildOutputFormat(LinkedinSummarySchema).schema,
 		);
 		const [request] = posted;
 		expect(JSON.parse(kept(LINKEDIN_SUMMARY_FILES.attempt(applicationId, 1)))).toMatchObject({
 			...request,
 		});
 		expect(request?.system.at(0)?.text).toContain("# The LinkedIn");
-		expect(request?.output_config.format).toEqual(outputFormat(LinkedinSummarySchema));
+		expect(request?.output_config.format).toEqual(buildOutputFormat(LinkedinSummarySchema));
 		expect(request?.messages).toEqual([sourcesMessage("# What the analysis read")]);
 	});
 
 	it("names the rules a summary breaks", async () => {
-		const applicationId = await application({ linkedin: "sara-ahmed" });
+		const applicationId = await application({ linkedin: "galal-ahmed" });
 		serveHaiku(
-			linkedinSummary({ fair: { rationale: "It describes her look.", isSatisfied: false } }),
+			linkedinSummary({ fair: { rationale: "It describes his look.", isSatisfied: false } }),
 		);
 
 		const asked = await askInActivity({
@@ -173,7 +176,7 @@ describe("askForLinkedinSummary", () => {
 
 		expect(asked).toMatchObject({
 			kind: "answered",
-			checked: { failed: [{ key: "fair", rationale: "It describes her look." }] },
+			checked: { failed: [{ key: "fair", rationale: "It describes his look." }] },
 		});
 	});
 });
@@ -182,7 +185,7 @@ describe("collectLinkedinSummary", () => {
 	it("reads and checks the answer of a batch that has ended", async () => {
 		serveHaiku(linkedinSummary());
 
-		expect(await collectLinkedinSummary("msgbatch_1")).toEqual({
+		expect(await collectLinkedinSummary(BATCH_ID)).toEqual({
 			answer: linkedinSummary(),
 			failed: [],
 			tokens: HAIKU_TOKENS,

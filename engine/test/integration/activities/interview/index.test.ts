@@ -466,7 +466,7 @@ describe("collectPlan", () => {
 	it("reads and reviews the answer of a batch that has ended", async () => {
 		serve(plan());
 
-		expect(await collectPlan({ batchId: "msgbatch_1" })).toEqual({
+		expect(await collectPlan({ batchId: BATCH_ID })).toEqual({
 			answer: plan(),
 			failed: [],
 			tokens: TOKENS,

@@ -7,10 +7,10 @@
  *                        └─ batched → collectCvSummary
  *     → saveSummary
  */
-import type { ApplicationId } from "@xhire/common";
+import type { ApplicationId, ClaudeBatchId } from "@xhire/common";
 import { models } from "@xhire/db/node";
 import type { SummaryAsking } from "@/activities/summary";
-import { outputFormat, received } from "@/clients/anthropic";
+import { buildOutputFormat, collectBatchAnswer } from "@/clients/anthropic";
 import { putJson } from "@/clients/r2";
 import { storeRequestAndAsk } from "@/shared/ask";
 import type { Asked, CheckedAnswer } from "@/shared/attempts";
@@ -49,7 +49,7 @@ export async function askForCvSummary({
 		message,
 		feedback,
 	});
-	await putJson({ key: schemaKey, value: outputFormat(CvSummarySchema).schema });
+	await putJson({ key: schemaKey, value: buildOutputFormat(CvSummarySchema).schema });
 	return await storeRequestAndAsk({
 		id: applicationId,
 		request,
@@ -62,6 +62,8 @@ export async function askForCvSummary({
  * The batched answer, read and checked, once its batch has ended. Throws the retryable BatchPending
  * while the batch runs: the activity's retry policy is the poll.
  */
-export async function collectCvSummary(batchId: string): Promise<CheckedAnswer<SummaryAnswer>> {
-	return readSummaryAnswer(await received(batchId), CvSummarySchema);
+export async function collectCvSummary(
+	batchId: ClaudeBatchId,
+): Promise<CheckedAnswer<SummaryAnswer>> {
+	return readSummaryAnswer(await collectBatchAnswer(batchId), CvSummarySchema);
 }
