@@ -1,3 +1,4 @@
+/** DESIGN.md's buttons: Button for actions, ButtonLink for navigation, in shared variants. */
 import { cva, type VariantProps } from "class-variance-authority";
 import Link from "next/link";
 import type { ComponentProps } from "react";
@@ -49,8 +50,11 @@ export const buttonVariants = cva(
 	},
 );
 
-/** `track` is the stable id analytics reports a click under (join-waitlist), as data-track. */
-type ButtonStyle = VariantProps<typeof buttonVariants> & { track?: string };
+/** A button's or a link's look (buttonVariants), and its analytics id. */
+type ButtonStyle = VariantProps<typeof buttonVariants> & {
+	/** The stable id analytics reports a click under (join-waitlist), as data-track. */
+	track?: string;
+};
 
 /**
  * `busy` is for a button whose action is under way (a form submitting): it spins a loader before
@@ -67,7 +71,11 @@ export function Button({
 	disabled,
 	children,
 	...props
-}: ButtonStyle & ComponentProps<"button"> & { busy?: boolean }) {
+}: ButtonStyle &
+	ComponentProps<"button"> & {
+		/** Whether its action is under way: it spins and is disabled; false when not given. */
+		busy?: boolean;
+	}) {
 	return (
 		<button
 			type={type}
@@ -84,7 +92,12 @@ export function Button({
 }
 
 /** The spinner a busy button shows before its label (common/spinner.tsx); nothing while idle. */
-function BusySpinner({ show }: { show: boolean }) {
+function BusySpinner({
+	show,
+}: {
+	/** Whether the button is busy. */
+	show: boolean;
+}) {
 	if (!show) return null;
 	return <Spinner className="size-4 shrink-0" />;
 }

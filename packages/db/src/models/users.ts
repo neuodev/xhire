@@ -41,18 +41,26 @@ export class Users {
 		password,
 		type,
 	}: {
+		/** The email they sign up with, normalized here: " Galal@Xhire.net" → "galal@xhire.net". */
 		email: string;
 		/** Its hash: "pbkdf2$100000$<salt>$<hash>". */
 		password: string;
+		/** The type sign-up picked. */
 		type: SignUpType;
 	}): Promise<Pick<User, "id" | "email"> | null> {
 		const normalized = EmailSchema.parse(email);
+
+		/** The unverified sign-up of the email, if any: the one signing up again takes over. */
 		const unverified = db
 			.selectFrom("users")
 			.select("id")
 			.where("email", "=", normalized)
 			.where("emailVerifiedAt", "is", null);
 
+		/**
+		 * Its pending code spent, then the user added, or the unverified one given the new password
+		 * and type; a verified email's row is left alone, so nothing is returned.
+		 */
 		const [, registered] = await batch([
 			db
 				.updateTable("emailCodes")
@@ -95,7 +103,9 @@ export class Users {
 		email,
 		password,
 	}: {
+		/** The email typed, normalized here. */
 		email: string;
+		/** The password typed, in plain text, checked against the hash kept. */
 		password: string;
 	}): Promise<(Pick<User, "id" | "email" | "type"> & { verified: boolean }) | null> {
 		const row = await db
@@ -105,6 +115,7 @@ export class Users {
 			.executeTakeFirst();
 		if (row === undefined || row.password === null) return null;
 
+		/** The password checked against its hash; a wrong one signs nobody in. */
 		const matches = await checkPassword({ password, stored: row.password });
 		if (!matches) return null;
 		const user = UserSchema.pick({ id: true, email: true, type: true }).parse({
@@ -139,7 +150,9 @@ export class Users {
 		provider,
 		id,
 	}: {
+		/** The provider that signed them in. */
 		provider: OAuthProvider;
+		/** Their id there: Google's `sub`. */
 		id: string;
 	}): Promise<Pick<User, "id" | "type"> | null> {
 		const row = await db
@@ -157,8 +170,11 @@ export class Users {
 		id,
 		userId,
 	}: {
+		/** The provider whose account is linked. */
 		provider: OAuthProvider;
+		/** Their id there: Google's `sub`. */
 		id: string;
+		/** The user it is linked to. */
 		userId: UserId;
 	}): Promise<void> {
 		await db
@@ -184,12 +200,18 @@ export class Users {
 		type,
 		firstName,
 		lastName,
-	}: { provider: OAuthProvider; id: string; type: SignUpType } & Pick<
-		User,
-		"email" | "firstName" | "lastName"
-	>): Promise<UserId | null> {
+	}: {
+		/** The provider that signed them in. */
+		provider: OAuthProvider;
+		/** Their id there: Google's `sub`. */
+		id: string;
+		/** The type sign-up picked, or the one they picked after (auth/google.ts). */
+		type: SignUpType;
+	} & Pick<User, "email" | "firstName" | "lastName">): Promise<UserId | null> {
 		const normalized = EmailSchema.parse(email);
 		const now = Date.now();
+
+		/** What the user is given, new or taken over: verified now, linked, named, no password. */
 		const user = {
 			password: null,
 			type: SignUpTypeSchema.parse(type),
@@ -198,12 +220,18 @@ export class Users {
 			firstName,
 			lastName,
 		};
+
+		/** The unverified sign-up of the email, if any, which this one takes over. */
 		const unverified = db
 			.selectFrom("users")
 			.select("id")
 			.where("email", "=", normalized)
 			.where("emailVerifiedAt", "is", null);
 
+		/**
+		 * Its pending code deleted, then the user added, or the unverified one taken over; a verified
+		 * email's row is left alone, so nothing is returned.
+		 */
 		const [, registered] = await batch([
 			db
 				.deleteFrom("emailCodes")
@@ -305,7 +333,7 @@ export class Users {
 
 	/**
 	 * The user's photo's key, null for none; throws for an unknown user:
-	 *   readPhoto("3f9a…") → "photos/3f9a…/8c2e….webp"
+	 *   readPhoto("3f9a…") → "photos/3f9a…/8c2e….jpg"
 	 */
 	async readPhoto(id: UserId): Promise<string | null> {
 		const row = await db
@@ -316,7 +344,7 @@ export class Users {
 		return row.photo;
 	}
 
-	/** Sets the user's photo to the key, or none for null. */
+	/** Sets the user's photo to its key in the private bucket, or none for null. */
 	async setPhoto(id: UserId, photo: string | null): Promise<void> {
 		await db.updateTable("users").set({ photo }).where("id", "=", id).execute();
 	}

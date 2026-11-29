@@ -33,6 +33,7 @@ export class Invitations {
 		role,
 		invitedBy,
 	}: Pick<Invitation, "orgId" | "email" | "role"> & {
+		/** The admin who sends it. */
 		invitedBy: UserId;
 	}): Promise<InvitationResult> {
 		const invitee = EmailSchema.parse(email);
@@ -58,6 +59,10 @@ export class Invitations {
 		if (member !== undefined) return { status: "already-member" };
 		if (waiting.count >= MAX_PENDING_INVITATIONS) return { status: "full" };
 
+		/**
+		 * The invitation, lasting 7 days from now: created at 1761500000000 → expires at
+		 * 1761500000000 + 604,800,000 = 1762104800000.
+		 */
 		const invitation = InvitationSchema.parse({
 			id: newInvitationId(),
 			orgId,
@@ -67,6 +72,8 @@ export class Invitations {
 			createdAt: now,
 			expiresAt: now + INVITATION_LIFETIME_MS,
 		});
+
+		/** Added, or put in place of the email's earlier invitation, which takes its id and times. */
 		await db
 			.insertInto("invitations")
 			.values(invitation)
@@ -132,7 +139,15 @@ export class Invitations {
 	}
 
 	/** Declines an invitation to the user's email; another's stays. */
-	async decline({ id, userId }: { id: Invitation["id"]; userId: UserId }): Promise<void> {
+	async decline({
+		id,
+		userId,
+	}: {
+		/** The invitation declined. */
+		id: Invitation["id"];
+		/** The user declining it, whose email it must be sent to. */
+		userId: UserId;
+	}): Promise<void> {
 		await db
 			.deleteFrom("invitations")
 			.where("id", "=", id)
@@ -145,13 +160,28 @@ export class Invitations {
 	 * role, and deletes it, in one batch. Gives the company, or null when nothing was accepted.
 	 * Someone already in the company keeps their role.
 	 */
-	async accept({ id, userId }: { id: Invitation["id"]; userId: UserId }): Promise<OrgId | null> {
+	async accept({
+		id,
+		userId,
+	}: {
+		/** The invitation accepted. */
+		id: Invitation["id"];
+		/** The user accepting it, whose email it must be sent to. */
+		userId: UserId;
+	}): Promise<OrgId | null> {
 		const now = Date.now();
+
+		/** The invitation, while it is live and sent to the user's email: what both writes hold to. */
 		const acceptable = expr.and([
 			expr("invitations.id", "=", id),
 			expr("invitations.expiresAt", ">", now),
 			expr("invitations.email", "=", inviteeEmail(userId)),
 		]);
+
+		/**
+		 * The user added with its company and role, unless already in it, then the invitation
+		 * deleted, giving its company: no row deleted, nothing was accepted.
+		 */
 		const [, accepted] = await batch([
 			db
 				.insertInto("members")

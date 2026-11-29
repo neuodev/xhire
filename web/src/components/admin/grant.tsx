@@ -14,6 +14,8 @@ import { Modal, ModalNote } from "@/components/common/modal";
 import { useForm } from "@/hooks/form";
 import { grantCredit } from "@/server/admin";
 
+/** Giving a company free credit from /admin (GrantCredit): a button, and the dialog it opens. */
+
 /** The grant form, as the fields read and write it. */
 type GrantFormState = ReturnType<typeof useForm<typeof GrantFormSchema>>;
 
@@ -39,7 +41,9 @@ type GrantCreditProps = {
 export function GrantCredit({ companyId, name }: GrantCreditProps) {
 	const t = useTranslations("admin.grant");
 	const router = useRouter();
+	/** Whether the dialog shows. */
 	const [open, setOpen] = useState(false);
+	/** How many grants were made here, the dialog's key, so each opens on a fresh form. */
 	const [granted, setGranted] = useState(0);
 
 	/** Closes on the new form, and reads the page again. */
@@ -83,8 +87,10 @@ type GrantDialogProps = GrantCreditProps & {
  */
 function GrantDialog({ companyId, name, open, onOpenChange, onGranted }: GrantDialogProps) {
 	const t = useTranslations("admin.grant");
+	/** Whether the last grant failed outright, which the dialog says under its fields. */
 	const [failed, setFailed] = useState(false);
 
+	/** The form: grants once its values parse, and says whether that failed. */
 	const form = useForm({
 		schema: GrantFormSchema,
 		defaults: NEW_GRANT,
@@ -119,7 +125,12 @@ function GrantDialog({ companyId, name, open, onOpenChange, onGranted }: GrantDi
 }
 
 /** How much to add, formatted as it is typed. */
-function AmountField({ form }: { form: GrantFormState }) {
+function AmountField({
+	form,
+}: {
+	/** The grant form the field reads and writes. */
+	form: GrantFormState;
+}) {
 	const t = useTranslations("admin.grant");
 	const message = useErrorMessage();
 	return (
@@ -136,7 +147,12 @@ function AmountField({ form }: { form: GrantFormState }) {
 }
 
 /** Why it is given, kept on the transaction. */
-function NoteField({ form }: { form: GrantFormState }) {
+function NoteField({
+	form,
+}: {
+	/** The grant form the field reads and writes. */
+	form: GrantFormState;
+}) {
 	const t = useTranslations("admin.grant");
 	const message = useErrorMessage();
 	return (
@@ -153,16 +169,26 @@ function NoteField({ form }: { form: GrantFormState }) {
 }
 
 /** Granting failed outright: the network, or the server. */
-function Failed({ show }: { show: boolean }) {
+function Failed({
+	show,
+}: {
+	/** Whether the last grant failed. */
+	show: boolean;
+}) {
 	const t = useTranslations("admin.grant.errors");
 	if (!show) return null;
 	return <ModalNote text={t("failed")} tone="error" />;
 }
 
-/** A field's error, as its message in the page's language. */
+/**
+ * A field's error, as its message in the page's language, the most a grant may be in Western
+ * digits; none for a field without one:
+ *   "tooLarge" → "Add at most 100,000 EGP at a time.";  undefined → undefined
+ */
 function useErrorMessage() {
 	const t = useTranslations("admin.grant.errors");
 	return (message: string | undefined) => {
+		/** The schema's error, as one of the messages' keys; none for no error or an unknown one. */
 		const key = GRANT_ERRORS.find((error) => error === message);
 		if (key === undefined) return undefined;
 		return t(key, { max: MAX_GRANT_EGP.toLocaleString("en-US") });

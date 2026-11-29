@@ -25,9 +25,16 @@ import { Button } from "@/components/common/button";
 import { Field } from "@/components/common/field";
 import { useForm } from "@/hooks/form";
 
+/**
+ * Resetting a forgotten password: the email and its emailed code, from sign-in (ForgotPassword),
+ * then the new password once the code signed the browser in (NewPassword).
+ */
+
 /** The reset's actions, as the sign-in page hands them down (auth/reset.ts). */
 export type ResetActions = {
+	/** Emails the reset code to the email. */
 	ask(form: ResetEmailForm): Promise<ResetResult>;
+	/** Checks the code, signing the browser in to set a new password. */
 	confirm: ConfirmAction;
 };
 
@@ -53,9 +60,13 @@ export function ForgotPassword({
 	reset,
 	onSignIn,
 }: {
+	/** Sign-in's email as typed, the form's to start with. */
 	email: string;
+	/** The page to go on to once the new password is saved; null for the account's home. */
 	back: string | null;
+	/** The reset's actions. */
 	reset: ResetActions;
+	/** Back to sign-in. */
 	onSignIn(): void;
 }) {
 	/** The email the code went to; null until it is sent. */
@@ -84,17 +95,24 @@ function ResetEmail({
 	onSent,
 	onSignIn,
 }: {
+	/** The email to start with. */
 	email: string;
+	/** Emails the reset code. */
 	ask: ResetActions["ask"];
+	/** Told the email once its code is on its way. */
 	onSent(email: string): void;
+	/** Back to sign-in. */
 	onSignIn(): void;
 }) {
 	const t = useTranslations("auth");
+	/** The form: asks for the code once the email reads right. */
 	const form = useForm({ schema: ResetEmailSchema, defaults: { email }, onSubmit: submit });
 
+	/** Asks for the code, then on to it, unless there is none to go on to. */
 	async function submit(values: ResetEmailForm) {
 		const asked = await safe(ask(values));
 		if (asked.errored()) return void toast.error(t("signUp.errors.failed"));
+		/** The server's answer: too many tries and the hour's codes stay; any other goes on. */
 		const result = asked.unwrap();
 		if (result === "limited") return void toast.error(t("limited"));
 		if (result === "capped") return void toast.error(t("code.capped"));
@@ -120,7 +138,9 @@ export function ResetEmailCard({
 	form,
 	onSignIn,
 }: {
+	/** The form the card draws. */
 	form: ResetEmailFormState;
+	/** Back to sign-in. */
 	onSignIn(): void;
 }) {
 	const t = useTranslations("auth.reset");
@@ -142,7 +162,12 @@ export function ResetEmailCard({
 }
 
 /** Under the card: back to sign-in, for someone who remembered their password. */
-function SignInInstead({ onClick }: { onClick(): void }) {
+function SignInInstead({
+	onClick,
+}: {
+	/** Back to sign-in. */
+	onClick(): void;
+}) {
 	const t = useTranslations("auth.reset");
 	return (
 		<AuthFoot text={t("remembered")}>
@@ -163,16 +188,21 @@ export function NewPassword({
 	back,
 	save,
 }: {
+	/** The page to go on to once saved; null for the account's home. */
 	back: string | null;
+	/** Saves the new password, and gives the page to go on to (auth/reset.ts). */
 	save(input: NewPasswordForm & { back: string | null }): Promise<NewPasswordResult>;
 }) {
 	const t = useTranslations("auth");
 	const router = useRouter();
+	/** The form: saves the password once it reads right. */
 	const form = useForm({ schema: NewPasswordSchema, defaults: { password: "" }, onSubmit: submit });
 
+	/** Saves the password, then on to the next page, saved or expired alike. */
 	async function submit(values: NewPasswordForm) {
 		const sent = await safe(save({ ...values, back }));
 		if (sent.errored()) return void toast.error(t("reset.failed"));
+		/** What saving came to, and the page to go on to either way. */
 		const result = sent.unwrap();
 		announce(result.status);
 		router.replace(result.next);
@@ -198,8 +228,14 @@ export function NewPassword({
  *   │ (           Save password          ) │
  *   ╰──────────────────────────────────────╯
  */
-export function NewPasswordCard({ form }: { form: NewPasswordFormState }) {
+export function NewPasswordCard({
+	form,
+}: {
+	/** The form the card draws. */
+	form: NewPasswordFormState;
+}) {
 	const t = useTranslations("auth.reset");
+	/** The password's error, as its message in the page's language. */
 	const message = useFieldError();
 	return (
 		<AuthCard title={t("title")}>

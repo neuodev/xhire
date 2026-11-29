@@ -4,8 +4,9 @@ import { ListSkeleton } from "@/components/common/list";
 import { Skeleton } from "@/components/common/skeleton";
 import { NavbarSkeleton } from "@/components/navbar";
 
-/** Keys for the placeholder chips and rows, which have no ids of their own. */
+/** Keys for the placeholder chips, one per status filter, which have no ids of their own. */
 const CHIPS = ["all", "draft", "scheduled", "published"];
+/** Keys for the six placeholder rows, which have no ids of their own. */
 const ROWS = ["one", "two", "three", "four", "five", "six"];
 
 /**

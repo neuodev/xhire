@@ -10,7 +10,6 @@
  *     recruiter who created the job, in its organization, to /r/jobs/:id/applicants/:applicationId.
  * Each signs the one signed in now out first.
  */
-
 import type { ApplicationId, JobId } from "@xhire/common";
 import { useTranslations } from "next-intl";
 
@@ -22,11 +21,31 @@ import { viewAsCandidate, viewAsRecruiter } from "@/server/accounts";
  * application, the candidate's the application alone.
  */
 type Side =
-	| { side: "recruiter"; jobId: JobId; applicationId: ApplicationId }
-	| { side: "candidate"; applicationId: ApplicationId };
+	| {
+			/** The recruiter's applicant page. */
+			side: "recruiter";
+			/** The job applied to. */
+			jobId: JobId;
+			/** The application shown. */
+			applicationId: ApplicationId;
+	  }
+	| {
+			/** The candidate's application page. */
+			side: "candidate";
+			/** The application shown. */
+			applicationId: ApplicationId;
+	  };
 
-/** The command switching to the other side, registered while the page is open; nothing where the development tools are off. */
-export function SideCommand({ target }: { target: Side }) {
+/**
+ * The command switching to the other side, registered while the page is open; nothing where the
+ * development tools are off.
+ */
+export function SideCommand({
+	target,
+}: {
+	/** The application the page shows, and from whose side. */
+	target: Side;
+}) {
 	const devTools = useDevTools();
 	if (!devTools) return null;
 	return <Command target={target} />;
@@ -36,8 +55,14 @@ export function SideCommand({ target }: { target: Side }) {
  * Registers the command, which signs in as the other side on the server, then goes to the
  * application's page on that side.
  */
-function Command({ target }: { target: Side }) {
+function Command({
+	target,
+}: {
+	/** The application the page shows, and from whose side. */
+	target: Side;
+}) {
 	const t = useTranslations("commands");
+	/** The side it switches to: "candidate" from the recruiter's page. */
 	const other = otherSide(target);
 	useCommand({
 		id: `view-as-${other}`,

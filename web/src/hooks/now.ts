@@ -11,6 +11,7 @@ const TICK_MS = 1000;
  */
 export function useNow(): number {
 	const [now, setNow] = useState(() => performance.now());
+	/** Reads the time again every TICK_MS while mounted, and stops once unmounted. */
 	useEffect(() => {
 		const tick = setInterval(() => setNow(performance.now()), TICK_MS);
 		return () => clearInterval(tick);

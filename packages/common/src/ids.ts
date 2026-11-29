@@ -10,7 +10,9 @@ declare const crypto: { randomUUID(): string };
  * Everything lives in D1, each under a UUID. Branded, so a JobId cannot be passed where an
  * ApplicationId is expected, and no plain string can be either.
  */
+/** A company that hires (organizations), its recruiters' workspace. */
 export const OrgIdSchema = z.uuid().brand("OrgId");
+/** Anyone with an account (users): a candidate, a recruiter or one of our team. */
 export const UserIdSchema = z.uuid().brand("UserId");
 export const ApplicationIdSchema = z.uuid().brand("ApplicationId");
 export const JobIdSchema = z.uuid().brand("JobId");
@@ -84,7 +86,9 @@ export const ClaudeBatchIdSchema = z
 	.regex(/^msgbatch_[0-9A-Za-z]{1,60}$/u)
 	.brand("ClaudeBatchId");
 
+/** A company's id (OrgIdSchema). */
 export type OrgId = z.infer<typeof OrgIdSchema>;
+/** A user's id (UserIdSchema). */
 export type UserId = z.infer<typeof UserIdSchema>;
 export type ApplicationId = z.infer<typeof ApplicationIdSchema>;
 export type JobId = z.infer<typeof JobIdSchema>;
@@ -107,8 +111,11 @@ export type VaultEntryId = z.infer<typeof VaultEntryIdSchema>;
 export type VaultTokenId = z.infer<typeof VaultTokenIdSchema>;
 export type VaultAccessId = z.infer<typeof VaultAccessIdSchema>;
 export type UsageId = z.infer<typeof UsageIdSchema>;
+/** A signed-in browser's id (AuthSessionIdSchema). */
 export type AuthSessionId = z.infer<typeof AuthSessionIdSchema>;
+/** An emailed code's id (EmailCodeIdSchema). */
 export type EmailCodeId = z.infer<typeof EmailCodeIdSchema>;
+/** An invitation's id (InvitationIdSchema). */
 export type InvitationId = z.infer<typeof InvitationIdSchema>;
 export type LiveKitRoomId = z.infer<typeof LiveKitRoomIdSchema>;
 export type PlaygroundCallId = z.infer<typeof PlaygroundCallIdSchema>;
@@ -117,24 +124,29 @@ export type ClaudeBatchId = z.infer<typeof ClaudeBatchIdSchema>;
 
 /**
  * New ids, each random, for anything but a Temporal workflow, which must replay the same and has its
- * own (engine/src/workflows/ids.ts).
+ * own (engine/src/workflows/ids.ts):
+ *   newOrgId() → "7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f"
  */
 export function newOrgId(): OrgId {
 	return asOrgId(crypto.randomUUID());
 }
 
+/** A new user's id, as sign-up gives one (models/users.ts). */
 export function newUserId(): UserId {
 	return asUserId(crypto.randomUUID());
 }
 
+/** A new signed-in browser's id, as a sign-in starts one (models/sessions.ts). */
 export function newAuthSessionId(): AuthSessionId {
 	return AuthSessionIdSchema.parse(crypto.randomUUID());
 }
 
+/** A new emailed code's id, as sending one gives it (models/codes.ts). */
 export function newEmailCodeId(): EmailCodeId {
 	return EmailCodeIdSchema.parse(crypto.randomUUID());
 }
 
+/** A new invitation's id, as inviting an email gives it (models/invitations.ts). */
 export function newInvitationId(): InvitationId {
 	return InvitationIdSchema.parse(crypto.randomUUID());
 }

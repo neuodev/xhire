@@ -29,12 +29,13 @@ import { createBlogToken, revokeBlogToken } from "@/server/tokens";
  */
 export function CreateBlogToken({ size }: Pick<ComponentProps<typeof Button>, "size">) {
 	const t = useTranslations("admin.blog.tokens");
+	/** Whether the dialog is open. */
 	const [open, setOpen] = useState(false);
 
 	/** How many times it was opened, which keys the dialog's steps so each opening starts empty. */
 	const [opened, setOpened] = useState(0);
 
-	/** Opens the dialog afresh: one more opening, so its steps start empty. */
+	/** Opens a fresh dialog: opened 2 → 3, a new key, an empty name. */
 	function start() {
 		setOpened((count) => count + 1);
 		setOpen(true);
@@ -52,7 +53,16 @@ export function CreateBlogToken({ size }: Pick<ComponentProps<typeof Button>, "s
 }
 
 /** Naming the token, then the token made; closing forgets it. */
-function TokenSteps({ open, onOpenChange }: { open: boolean; onOpenChange(open: boolean): void }) {
+function TokenSteps({
+	open,
+	onOpenChange,
+}: {
+	/** Whether the dialog is open. */
+	open: boolean;
+	/** Told the dialog opened or closed. */
+	onOpenChange(open: boolean): void;
+}) {
+	/** The token made, shown this once; null until it is. */
 	const [secret, setSecret] = useState<string | null>(null);
 	if (secret !== null) return <TokenMade open={open} onOpenChange={onOpenChange} secret={secret} />;
 	return <TokenForm open={open} onOpenChange={onOpenChange} onSecret={setSecret} />;
@@ -71,13 +81,17 @@ function TokenForm({
 	onOpenChange,
 	onSecret,
 }: {
+	/** Whether the dialog is open. */
 	open: boolean;
+	/** Told the dialog opened or closed. */
 	onOpenChange(open: boolean): void;
+	/** Told the token once it is made, to show it. */
 	onSecret(secret: string): void;
 }) {
 	const t = useTranslations("admin.blog.tokens");
 	const router = useRouter();
 	const message = useErrorMessage();
+	/** Whether the last try at making it failed. */
 	const [failed, setFailed] = useState(false);
 
 	/** The name's field, which the dialog focuses as it opens. */
@@ -90,6 +104,7 @@ function TokenForm({
 	const form = useForm({
 		schema: TokenFormSchema,
 		defaults: NEW_TOKEN,
+		/** Makes the token, then shows it and reads the list again; a failure says so in the note. */
 		onSubmit: async (values) => {
 			const made = await safe(createBlogToken({ form: values }));
 			setFailed(made.errored());
@@ -144,8 +159,11 @@ export function TokenMade({
 	onOpenChange,
 	secret,
 }: {
+	/** Whether the dialog is open. */
 	open: boolean;
+	/** Told the dialog opened or closed: Done closes it. */
 	onOpenChange(open: boolean): void;
+	/** The token made: "xb_Lr7Wq0aP…". */
 	secret: string;
 }) {
 	const t = useTranslations("admin.blog.tokens");
@@ -175,9 +193,15 @@ export function TokenMade({
 }
 
 /** Copies the token, its icon a check for a moment after. */
-function CopyToken({ secret }: { secret: string }) {
+function CopyToken({
+	secret,
+}: {
+	/** The token it copies. */
+	secret: string;
+}) {
 	const t = useTranslations("admin.blog.tokens");
 	const { copied, copy } = useCopy();
+	/** What it does, or that it did, for a moment after: "Copy", then "Copied". */
 	const label = t(copied ? "copied" : "copy");
 	return (
 		<Button
@@ -193,8 +217,13 @@ function CopyToken({ secret }: { secret: string }) {
 	);
 }
 
-/** The button's icon: a check for a moment after copying, the copy icon otherwise. */
-function CopyIcon({ copied }: { copied: boolean }) {
+/** The copy button's icon: a check for a moment after copying, the copy icon otherwise. */
+function CopyIcon({
+	copied,
+}: {
+	/** Whether it was just copied. */
+	copied: boolean;
+}) {
 	if (copied) return <Check className="size-4" aria-hidden />;
 	return <Copy className="size-4" aria-hidden />;
 }
@@ -203,15 +232,23 @@ function CopyIcon({ copied }: { copied: boolean }) {
  * Revokes a token, once the member confirms: it publishes nothing from then on. Its button shows
  * on its row's hover, as Linear's row actions do.
  */
-export function RevokeBlogToken({ token }: { token: BlogToken }) {
+export function RevokeBlogToken({
+	token,
+}: {
+	/** The token it revokes. */
+	token: BlogToken;
+}) {
 	const t = useTranslations("admin.blog.tokens");
 	const router = useRouter();
+	/** Whether the dialog asking first is open. */
 	const [open, setOpen] = useState(false);
+	/** Whether revoking is under way. */
 	const [busy, setBusy] = useState(false);
+	/** Whether the last try failed, which the dialog says. */
 	const [failed, setFailed] = useState(false);
 	const failure = failed ? t("failed") : null;
 
-	/** Revokes it, then reads the list again; a failure stays in the dialog. */
+	/** Revokes it, then closes and reads the list again; a failure stays in the dialog. */
 	async function revoke(event: SubmitEvent<HTMLFormElement>) {
 		event.preventDefault();
 		setBusy(true);

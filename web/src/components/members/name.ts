@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
  */
 export function useMemberName(member: Member): string {
 	const t = useTranslations("admin.company");
+	/** The names they gave, first then last: ("Galal", null) → ["Galal"]. */
 	const parts = [member.firstName, member.lastName].filter((part) => part !== null);
 	if (parts.length === 0) return t("noName");
 	return parts.join(" ");

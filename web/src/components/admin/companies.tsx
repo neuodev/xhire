@@ -18,6 +18,8 @@ import {
 import { NextPage } from "@/components/jobs/paging";
 import type { CompanyPage, CompanyRow } from "@/server/companies";
 
+/** /admin's list of every company on the platform (CompanyList), scrolled a page at a time. */
+
 /**
  * Every company on the platform in /admin, as a Linear list across the page (DESIGN.md §7): one 36px
  * row per company, the newest first, each opening its own page, how many there are being in the navbar
@@ -35,11 +37,16 @@ export function CompanyList({
 	query,
 	loadCompanies,
 }: {
+	/** The first page, read by the server. */
 	initial: CompanyPage;
+	/** The search the list is of; empty for every company. */
 	query: string;
+	/** Loads the page after a cursor, for the same search (server/admin.ts). */
 	loadCompanies(search: { query: string; after: string }): Promise<CompanyPage>;
 }) {
+	/** The companies shown so far, a page added each time the end comes into view. */
 	const [companies, setCompanies] = useState(initial.companies);
+	/** Where the next page starts; null after the last. */
 	const [next, setNext] = useState(initial.next);
 
 	/** The same function while the search is, so NextPage does not watch the end afresh. */
@@ -98,7 +105,12 @@ function Companies({ companies, next, load, onLoad }: CompaniesProps) {
  * A company as one row, opening its page: its name, how many members it has, its available credit, and
  * the day it joined.
  */
-function CompanyItem({ company }: { company: CompanyRow }) {
+function CompanyItem({
+	company,
+}: {
+	/** The company the row shows. */
+	company: CompanyRow;
+}) {
 	const t = useTranslations("admin.companies");
 	return (
 		<li>

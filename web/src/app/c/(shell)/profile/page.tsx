@@ -19,6 +19,7 @@ import { toLocale } from "@/i18n/config";
 export default async function ProfilePage() {
 	const reader = await readCandidate();
 	const t = await getTranslations("profile");
+	/** A signed-out visitor is asked to create an account. */
 	if (reader === null)
 		return (
 			<div className="flex min-h-full shrink-0 flex-col">
@@ -27,15 +28,18 @@ export default async function ProfilePage() {
 			</div>
 		);
 	const userId = reader.userId;
+	/** Everything the profile shows, read at once: their name, photo, skills and CVs. */
 	const [identity, photo, skills, cvs] = await Promise.all([
 		models.users.readName(userId),
 		models.users.readPhoto(userId),
 		models.candidates.skills(userId),
 		models.cvs.list(userId),
 	]);
+	/** Where they live, which is always one of our places: one gone from the list is a bug. */
 	const place = await models.locations.get(null, reader.profile.locationId);
 	if (place === null) throw new Error(`The place of ${userId} is not on our list`);
 
+	/** The form as they left it, its place named in the page's language. */
 	const defaults = buildProfileForm({
 		identity,
 		candidate: reader.profile,

@@ -26,15 +26,19 @@ import { toLocale } from "@/i18n/config";
 export default async function CandidateOnboardingPage({
 	searchParams,
 }: {
+	/** The page's query: where they signed up from (?redirectUrl=/c/jobs/so6qEt0). */
 	searchParams: Promise<{ redirectUrl?: string | string[] }>;
 }) {
 	const { userId } = await requireCandidateAccount();
+	/** Where they go at the end: the page they signed up from, or the jobs; at once, once done. */
 	const next = findReturn({
 		type: "candidate",
 		back: readBack((await searchParams).redirectUrl),
 	});
 	const onboarded = await models.candidates.getOnboarded(userId);
 	if (onboarded !== null) redirect(next);
+
+	/** What is saved so far, which decides the step they carry on from, and their photo. */
 	const [candidate, skills, photo] = await Promise.all([
 		models.candidates.get(userId),
 		models.candidates.skills(userId),
@@ -57,13 +61,19 @@ export default async function CandidateOnboardingPage({
 }
 
 /** What the steps start from: what is saved so far, or their name alone. */
-async function readDefaults(userId: UserId): Promise<ProfileForm> {
+async function readDefaults(
+	/** The candidate onboarding. */
+	userId: UserId,
+): Promise<ProfileForm> {
+	/** Their name, and their profile and skills; with no profile yet, the form starts from the name. */
 	const [identity, candidate, skills] = await Promise.all([
 		models.users.readName(userId),
 		models.candidates.get(userId),
 		models.candidates.skills(userId),
 	]);
 	if (candidate === null) return buildNewProfileForm(identity);
+
+	/** Where they live, which is always one of our places: one gone from the list is a bug. */
 	const place = await models.locations.get(null, candidate.locationId);
 	if (place === null) throw new Error(`The place of ${userId} is not on our list`);
 	return buildProfileForm({

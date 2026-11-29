@@ -38,6 +38,7 @@ type Props = {
 	removeMember(userId: string): Promise<void>;
 	/** Invites an email, or sends its invitation again (server/invitations.ts). */
 	invite(form: InviteForm): Promise<InviteResult>;
+	/** Cancels an invitation still waiting (server/invitations.ts). */
 	cancelInvitation(id: string): Promise<void>;
 };
 
@@ -71,6 +72,7 @@ export function MemberList({
 	const t = useTranslations("settings.company");
 	/** The member the remove dialog asks about, kept while it closes so its words stay. */
 	const [removing, setRemoving] = useState<Member | null>(null);
+	/** Whether the remove dialog is open. */
 	const [open, setOpen] = useState(false);
 
 	/** Asks whether to remove the member. */
@@ -124,12 +126,18 @@ function MemberRow({
 	setRole,
 	onRemove,
 }: {
+	/** The member shown. */
 	member: Member;
+	/** Whether they are the recruiter viewing. */
 	you: boolean;
+	/** Whether the recruiter viewing is an admin. */
 	admin: boolean;
+	/** Changes their role. */
 	setRole: Props["setRole"];
+	/** Asks whether to remove them. */
 	onRemove(): void;
 }) {
+	/** Their name, or "No name" with none: "Galal Mohamed". */
 	const name = useMemberName(member);
 	return (
 		<SettingRow label={<MemberName name={name} you={you} />} hint={member.email}>
@@ -145,7 +153,15 @@ function MemberRow({
 }
 
 /** A member's name, read in its own direction, and "You" in grey after the viewer's. */
-function MemberName({ name, you }: { name: string; you: boolean }) {
+function MemberName({
+	name,
+	you,
+}: {
+	/** Their name: "Galal Mohamed". */
+	name: string;
+	/** Whether they are the recruiter viewing. */
+	you: boolean;
+}) {
 	return (
 		<>
 			<bdi>{name}</bdi>
@@ -155,7 +171,12 @@ function MemberName({ name, you }: { name: string; you: boolean }) {
 }
 
 /** "You", after the viewer's own name. */
-function You({ show }: { show: boolean }) {
+function You({
+	show,
+}: {
+	/** Whether the row is the viewer's own. */
+	show: boolean;
+}) {
 	const t = useTranslations("settings.company");
 	if (!show) return null;
 	return <span className="ms-2 text-mute">{t("you")}</span>;
@@ -169,10 +190,15 @@ function Role({
 	setRole,
 	onRemove,
 }: {
+	/** The member whose role it is. */
 	member: Member;
+	/** Their name, as the failure toast says it. */
 	name: string;
+	/** Whether the viewer may change it: an admin, on another member's row. */
 	editable: boolean;
+	/** Changes their role. */
 	setRole: Props["setRole"];
+	/** Asks whether to remove them. */
 	onRemove(): void;
 }) {
 	const t = useTranslations("admin.company.roles");
@@ -193,9 +219,13 @@ function RoleMenu({
 	setRole,
 	onRemove,
 }: {
+	/** The member whose role it changes. */
 	member: Member;
+	/** Their name, as the failure toast says it. */
 	name: string;
+	/** Changes their role. */
 	setRole: Props["setRole"];
+	/** Asks whether to remove them: the menu's Remove from company. */
 	onRemove(): void;
 }) {
 	const t = useTranslations("settings.company");
@@ -206,12 +236,18 @@ function RoleMenu({
 	/** The id of the row's failure toast, so it shows once, gone once tried again. */
 	const toastId = `change-role-${member.userId}`;
 
-	/** Changes the role, then reads the list afresh. */
+	/**
+	 * Shows the role picked at once and changes it, then reads the list afresh. Each outcome:
+	 *   failed      → the role goes back, and a toast naming them tries again
+	 *   needs-admin → the role goes back, and a toast says the company needs an admin
+	 *   done        → tracked, and the list read afresh shows it for good
+	 */
 	function change(next: MemberRole) {
 		toast.dismiss(toastId);
 		startTransition(async () => {
 			showRole(next);
 			const changed = await safe(setRole({ userId: member.userId, role: next }));
+			/** Failed: the transition ends, putting the role back, and a toast tries again. */
 			if (changed.errored()) {
 				const retryButton = (
 					<ToastAction track="retry-change-role" onClick={() => change(next)}>
@@ -221,6 +257,7 @@ function RoleMenu({
 				toast.error(t("roleFailed", { name }), { id: toastId, action: retryButton });
 				return;
 			}
+			/** Done, or refused as the last admin's; either way the list is read afresh. */
 			const outcome = changed.unwrap();
 			if (outcome === "needs-admin") toast.error(t("needsAdmin"), { id: toastId });
 			if (outcome === "done") track("member-role-changed", { role: next });
@@ -247,10 +284,15 @@ function RemoveDialog({
 	member,
 	...props
 }: {
+	/** The member asked about; null before anyone was. */
 	member: Member | null;
+	/** Whether the dialog is open. */
 	open: boolean;
+	/** The company's name, as the dialog says it. */
 	company: string;
+	/** Takes the member out of the company. */
 	removeMember: Props["removeMember"];
+	/** Closes the dialog. */
 	onClose(): void;
 }) {
 	if (member === null) return null;
@@ -268,17 +310,26 @@ function RemoveConfirm({
 	removeMember,
 	onClose,
 }: {
+	/** The member asked about. */
 	member: Member;
+	/** Whether the dialog is open. */
 	open: boolean;
+	/** The company's name, as the dialog says it. */
 	company: string;
+	/** Takes the member out of the company. */
 	removeMember: Props["removeMember"];
+	/** Closes the dialog. */
 	onClose(): void;
 }) {
 	const t = useTranslations("settings.company");
 	const router = useRouter();
+	/** Their name, as the dialog and its toasts say it: "Remove Omar Khaled?". */
 	const name = useMemberName(member);
 
-	/** Removes them, then reads the list afresh. */
+	/**
+	 * Removes them, then reads the list afresh. A failure throws, which ConfirmDialog tells in its
+	 * toast while it stays open; true tells it to close.
+	 */
 	async function remove() {
 		await removeMember(member.userId);
 		track("member-removed", {});

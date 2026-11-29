@@ -1,5 +1,9 @@
 "use client";
 
+/**
+ * DESIGN.md's select (Select), and the menu parts other fields share: its surfaces, rows, search
+ * box, checkbox, loading and empty notes.
+ */
 import { Combobox } from "@base-ui/react/combobox";
 import { useDirection } from "@base-ui/react/direction-provider";
 import { cva, cx } from "class-variance-authority";
@@ -11,7 +15,14 @@ import { Skeleton } from "@/components/common/skeleton";
 import { Spinner } from "@/components/common/spinner";
 
 /** An option, with an icon drawn beside its label in the list and, once chosen, in the field. */
-export type Option = { value: string; label: string; icon?: LucideIcon };
+export type Option = {
+	/** What it stands for, lower kebab-case: "full-time". */
+	value: string;
+	/** Its text, in the page's language. */
+	label: string;
+	/** Its icon, 14px; none for a plain option. */
+	icon?: LucideIcon;
+};
 
 /** What the field shows while nothing is chosen: an option without its value. */
 export type Placeholder = Omit<Option, "value">;
@@ -169,7 +180,8 @@ export type SelectLook = "field" | "property";
  *              (as control's property look, common/input.tsx). It is as wide as its value, not
  *              its column, its value inset 8px at the start and 10px at the end, and fully
  *              rounded, a pill as Linear's property chips are (DESIGN.md: 9999 for chips):
- *              "هجين" with its icon → 8 + 14 + 6 + 30 + 10 = 68px, however wide the column.
+ *              Arabic "hybrid" (30px) with its icon → 8 + 14 + 6 + 30 + 10 = 68px, however wide
+ *              the column.
  *              Shared with MultiSelect, whose filter chips are drawn the same.
  */
 export const propertyTrigger =
@@ -194,7 +206,15 @@ const HEIGHTS: Record<SelectLook, Record<NonNullable<Props["size"]>, string>> = 
  * The trigger's end: a spinner while the choice is saving (`busy`), whatever the look; otherwise the
  * field look's chevron, Linear's 10px one, and nothing for a property.
  */
-function TriggerEnd({ busy, look }: { busy: boolean; look: SelectLook }) {
+function TriggerEnd({
+	busy,
+	look,
+}: {
+	/** Whether the choice is saving. */
+	busy: boolean;
+	/** How the trigger draws itself. */
+	look: SelectLook;
+}) {
 	if (busy) return <Spinner className="size-3 shrink-0 text-mute" />;
 	if (look !== "field") return null;
 	return <ChevronDown className="size-2.5 shrink-0 text-mute" strokeWidth={2.5} aria-hidden />;
@@ -203,6 +223,7 @@ function TriggerEnd({ busy, look }: { busy: boolean; look: SelectLook }) {
 /**
  * Filtering only by what is typed in our own search box: null turns Base UI's off. Without
  * a box it would filter by the chosen option's label, and reopening would hide the others.
+ *   searchable, no onSearch → undefined, Base UI's own filter;  anything else → null, none
  */
 function filters(searchable: boolean | undefined, onSearch: Props["onSearch"]): undefined | null {
 	if (searchable === true && onSearch === undefined) return undefined;
@@ -224,7 +245,10 @@ function withAny(options: readonly Option[], any: string | undefined): readonly 
 	return [{ value: ANY_VALUE, label: any }, ...options];
 }
 
-/** The value an option picked tells: null for none, or for the "any" option, else its own. */
+/**
+ * The value an option picked tells: null for none, or for the "any" option, else its own:
+ *   Backend → "backend";  All categories → null;  none → null
+ */
 function chosenValue(option: Option | null): string | null {
 	if (option === null || option.value === ANY_VALUE) return null;
 	return option.value;
@@ -241,7 +265,16 @@ function findOption(options: readonly Option[], value: string | null): Option | 
  * What the field shows: the chosen option with its icon, or else the placeholder's, faint
  * like its text (the trigger's colour while nothing is chosen).
  */
-function Chosen({ option, placeholder }: { option: Option | null; placeholder?: Placeholder }) {
+function Chosen({
+	option,
+	placeholder,
+}: {
+	/** The option chosen; null while none is. */
+	option: Option | null;
+	/** What shows while none is; nothing when not given. */
+	placeholder?: Placeholder;
+}) {
+	/** The chosen option, or the placeholder while none is. */
 	const shown = option === null ? placeholder : option;
 	if (shown === undefined) return null;
 	return (
@@ -258,7 +291,12 @@ function Chosen({ option, placeholder }: { option: Option | null; placeholder?: 
  * An option's icon, 14px as Linear's in menus and property chips, muted (faint for the
  * placeholder's); nothing for an option without one.
  */
-function OptionIcon({ icon: Icon }: { icon: LucideIcon | undefined }) {
+function OptionIcon({
+	icon: Icon,
+}: {
+	/** The option's icon; undefined for none. */
+	icon: LucideIcon | undefined;
+}) {
 	if (Icon === undefined) return null;
 	return (
 		<Icon className="size-3.5 shrink-0 text-mute group-data-placeholder:text-faint" aria-hidden />
@@ -266,7 +304,12 @@ function OptionIcon({ icon: Icon }: { icon: LucideIcon | undefined }) {
 }
 
 /** Clears the choice; only there while something is chosen. */
-function Clear({ show }: { show: boolean }) {
+function Clear({
+	show,
+}: {
+	/** Whether the select is clearable. */
+	show: boolean;
+}) {
 	const t = useTranslations("select");
 	if (!show) return null;
 	return (
@@ -291,8 +334,11 @@ export function SearchBox({
 	autoFocus,
 	onKeyDown,
 }: {
+	/** Whether the menu searches; nothing shows when not. */
 	show: boolean;
+	/** Whether it takes the focus as its menu opens. */
 	autoFocus?: boolean;
+	/** Sees the keys typed in it first. */
 	onKeyDown?(event: KeyboardEvent<HTMLInputElement>): void;
 }) {
 	const t = useTranslations("select");
@@ -341,11 +387,11 @@ export function MenuCheckbox() {
 
 /**
  * A DESIGN.md floating surface for a menu, sized by menuPopup or fittedPopup, or by its own width
- * (the applicants' display menu, applicants/menu.tsx). It opens as Linear's
- * menus do (DESIGN.md §5): fading in while it grows from 98% to its size over 150ms, decelerating,
- * from the corner nearest its field (Base UI's --transform-origin). It closes instantly: with no
- * transition while ending, Base UI unmounts it at once (on a click outside, Escape, or a pick).
- * Its text is Linear's menus' 13px.
+ * (the applicants' display menu, applicants/menu.tsx). It opens as Linear's menus do (DESIGN.md
+ * §5): fading in while it grows from 98% to its size over 150ms, decelerating, from the corner
+ * nearest its field (Base UI's --transform-origin). It closes instantly: with no transition while
+ * ending, Base UI unmounts it at once (on a click outside, Escape, or a pick). Its text is
+ * Linear's menus' 13px.
  */
 export const menuSurface =
 	"flex max-h-[min(24rem,var(--available-height))] origin-(--transform-origin) flex-col overflow-hidden rounded-md border border-hairline bg-canvas-elevated text-menu text-ink shadow-[0_2px_2px_rgba(0,0,0,0.04),0_8px_16px_-4px_rgba(0,0,0,0.08)] outline-none transition-[opacity,scale] duration-150 ease-out data-starting-style:scale-98 data-starting-style:opacity-0 data-ending-style:transition-none";
@@ -395,7 +441,12 @@ export const menuItem = cva(
 );
 
 /** Option-shaped rows while the options arrive. */
-export function MenuLoading({ show }: { show: boolean }) {
+export function MenuLoading({
+	show,
+}: {
+	/** Whether the options are still arriving. */
+	show: boolean;
+}) {
 	const t = useTranslations("select");
 	if (!show) return null;
 	return (
@@ -412,7 +463,12 @@ export function MenuLoading({ show }: { show: boolean }) {
  * The note that nothing matches what was searched; hidden while options load. Shared with the
  * other menus that search a Combobox (the agent's history).
  */
-export function MenuEmpty({ show }: { show: boolean }) {
+export function MenuEmpty({
+	show,
+}: {
+	/** Whether it may show: not while the options load. */
+	show: boolean;
+}) {
 	const t = useTranslations("select");
 	if (!show) return null;
 	return (
@@ -425,11 +481,16 @@ export function MenuEmpty({ show }: { show: boolean }) {
 /**
  * One option in the menu, as Linear lists them: its icon and label, and at the row's end a check
  * while it is chosen; shared with MultiSelect. Each row takes its direction from its label, so an
- * Arabic one reads from the right in a left-to-right menu: «متوسط الخبرة» ✓ ← ✓ Mid-level. Its
- * label, cut to the row, gets a 20px line, so Arabic letters falling below the menu's 16px one
- * («ي») are not clipped; the row stays 32px: 6 + 20 + 6.
+ * Arabic one reads from the right in a left-to-right menu, its check on the left. Its label, cut
+ * to the row, gets a 20px line, so Arabic letters falling below the menu's 16px one (a final yeh)
+ * are not clipped; the row stays 32px: 6 + 20 + 6.
  */
-export function OptionItem({ option }: { option: Option }) {
+export function OptionItem({
+	option,
+}: {
+	/** The option the row shows. */
+	option: Option;
+}) {
 	return (
 		<Combobox.Item value={option} dir="auto" className={menuItem({ columns: "check" })}>
 			<span className="col-start-1 flex min-w-0 items-center gap-2.5">

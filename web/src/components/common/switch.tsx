@@ -1,12 +1,13 @@
 "use client";
 
+/** Linear's on/off switch (Switch). */
 import { Switch as Base } from "@base-ui/react/switch";
 
 /**
  * An on/off switch, as Linear's (DESIGN.md §7, Switch; measured from its preferences): a 30×20
  * pill, Linear's grey while off and our primary once on (black, white in dark mode), with a 14px
- * knob in the colour on it 3px in from its edges. Base UI makes it a switch to the keyboard and to screen readers; its label is
- * the text it sits beside, by id, or `aria-label`.
+ * knob in the colour on it 3px in from its edges. Base UI makes it a switch to the keyboard and to
+ * screen readers; its label is the text it sits beside, by id, or `aria-label`.
  *
  *   off  ( ●     )      on  (     ● )      pressed  ( ━━●   ) widening toward the middle
  *
@@ -28,11 +29,15 @@ export function Switch({
 	track,
 	"aria-label": label,
 }: {
+	/** Its id, for the text beside it to label it by. */
 	id?: string;
+	/** Whether it is on. */
 	checked: boolean;
+	/** Told it was flipped, and to which. */
 	onChange(checked: boolean): void;
 	/** The stable id analytics reports a flip under, as data-track. */
 	track: string;
+	/** What it turns on, for screen readers, when no text beside it says so. */
 	"aria-label"?: string;
 }) {
 	return (

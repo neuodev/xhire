@@ -19,11 +19,13 @@ import { QuestionList } from "@/components/questions/curated/list";
 export default async function AdminQuestionsPage({
 	searchParams,
 }: {
+	/** The page's query, its filters and page: ?status=draft&page=2. */
 	searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
 	await requireManagement();
 	const t = await getTranslations("admin.questions");
 	const tl = await getTranslations("question.library");
+	/** The filters the address asks for, the page of questions they keep, and every topic. */
 	const filters = FiltersSchema.parse(await searchParams);
 	const [list, topics] = await Promise.all([
 		models.questions.curated.list(filters),

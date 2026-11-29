@@ -11,6 +11,7 @@ import { BrowserList } from "@/components/browsers";
 export async function Sessions() {
 	const signedIn = await auth();
 	if (signedIn === null) return null;
+	/** The user's sessions, the most recently used first. */
 	const sessions = await models.sessions.list(signedIn.user.id);
 	return (
 		<BrowserList

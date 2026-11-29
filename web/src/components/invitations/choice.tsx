@@ -26,16 +26,22 @@ export function ChooseCompany({
 	acceptInvitation,
 	createOrganization,
 }: {
+	/** The invitations waiting for the recruiter's email, the newest first. */
 	invitations: ReceivedInvitation[];
 	/** Where either way goes on to: the page they signed up from, or their jobs. */
 	next: string;
+	/** Joins the invitation's company (server/organizations.ts). */
 	acceptInvitation: AcceptInvitation;
+	/** Sets up a company of their own from the company form (server/organizations.ts). */
 	createOrganization(form: unknown): Promise<void>;
 }) {
 	const t = useTranslations();
+	/** Whether the company form shows instead of the invitations. */
 	const [creating, setCreating] = useState(false);
+	/** Which invitation is joining, and how to join one, going on to `next` once in. */
 	const accepting = useAcceptInvitation({ acceptInvitation, next, from: "onboarding" });
 
+	/** Creating one: the company form, its foot a way back to the invitations. */
 	if (creating) {
 		const back = (
 			<Button
@@ -86,10 +92,13 @@ export function ChoiceCard({
 	onAccept,
 	onCreate,
 }: {
+	/** The invitations waiting, a row each. */
 	invitations: ReceivedInvitation[];
 	/** The invitation joining, null while none is. */
 	joining: ReceivedInvitation["id"] | null;
+	/** Joins the invitation's company. */
 	onAccept(invitation: ReceivedInvitation): void;
+	/** Opens the company form instead. */
 	onCreate(): void;
 }) {
 	const t = useTranslations("invitation");
@@ -128,8 +137,11 @@ function Choice({
 	joining,
 	onAccept,
 }: {
+	/** The invitation the row shows. */
 	invitation: ReceivedInvitation;
+	/** The invitation joining, null while none is: this one's Join spins, the others wait. */
 	joining: ReceivedInvitation["id"] | null;
+	/** Joins the invitation's company. */
 	onAccept(invitation: ReceivedInvitation): void;
 }) {
 	const t = useTranslations("invitation");
@@ -154,7 +166,12 @@ function Choice({
 }
 
 /** A choice's icon on a raised 32px square. */
-function Tile({ icon: Icon }: { icon: LucideIcon }) {
+function Tile({
+	icon: Icon,
+}: {
+	/** The icon on the square: the company's building, or Create's plus. */
+	icon: LucideIcon;
+}) {
 	return (
 		<span className="grid size-8 shrink-0 place-items-center rounded-[8px] bg-card text-tertiary shadow-card">
 			<Icon className="size-4" aria-hidden />

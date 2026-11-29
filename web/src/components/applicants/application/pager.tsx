@@ -26,11 +26,13 @@ export function ApplicationPager({
 	jobId,
 	neighbours,
 }: {
+	/** The job whose applicants it steps through. */
 	jobId: JobId;
 	/** Where the application sits in the list (Applications.neighboursForJob); null outside it. */
 	neighbours: ApplicantNeighbours | null;
 }) {
 	const t = useTranslations("applicants.application");
+	/** Formats the place and the total in Western digits: 1200 → "1,200". */
 	const amount = useAmount();
 	if (neighbours === null) return null;
 	return (
@@ -66,12 +68,18 @@ function Step({
 	jobId,
 	to,
 }: {
+	/** Its arrow: up to the previous applicant, down to the next. */
 	icon: LucideIcon;
+	/** What it does, in its tooltip and for screen readers. */
 	label: string;
+	/** Its analytics id (data-track). */
 	track: string;
+	/** The job whose applicants it steps through. */
 	jobId: JobId;
+	/** The application it opens; undefined at the list's end. */
 	to: ApplicationId | undefined;
 }) {
+	/** The page's whole query, kept on the step: ?tab=cv&view=board → the same on the next one. */
 	const query = Object.fromEntries(useSearchParams());
 	if (to === undefined)
 		return (

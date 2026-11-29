@@ -1,5 +1,6 @@
 "use client";
 
+/** A list's search, as Linear's "Find in view" (FindField), shown by ⌘F. */
 import { cva, type VariantProps } from "class-variance-authority";
 import { Search } from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
@@ -27,14 +28,22 @@ export function FindField({
 }: VariantProps<typeof input> & {
 	/** What it searches, for screen readers, as nothing labels it on screen. */
 	label: string;
+	/** A sample of what is searched: "LIVEKIT_URL". */
 	placeholder: string;
+	/** The search as typed. */
 	value: string;
+	/** Told the search as it is typed. */
 	onValue(value: string): void;
+	/** Runs the search on Enter, for one the server runs; Enter does nothing without it. */
 	onEnter?(): void;
+	/** Told once Escape empties it. */
 	onClear?(): void;
 }) {
+	/** The input, focused as ⌘F shows it. */
 	const field = useRef<HTMLInputElement>(null);
+	/** Whether ⌘F asked for it, until it loses the focus or Escape hides it. */
 	const [asked, setAsked] = useState(false);
+	/** Shown while asked for, or while it holds a search. */
 	const open = asked || value !== "";
 
 	/** ⌘F or Ctrl+F shows the field and focuses it, instead of the browser's find. */

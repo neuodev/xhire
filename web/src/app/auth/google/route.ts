@@ -1,3 +1,4 @@
+/** /auth/google: sends the browser to Google's sign-in page (auth/google.ts). */
 import type { NextRequest } from "next/server";
 
 import { startGoogle } from "@/auth/google";

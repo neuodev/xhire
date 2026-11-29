@@ -14,6 +14,8 @@ import { Tooltip } from "@/components/common/tooltip";
 import { SettingRow, SettingsSection } from "@/components/settings";
 import { isNavigation } from "@/navigation";
 
+/** The settings' list of browsers the user is signed in on (BrowserList), each signed out here. */
+
 /** A day: when a browser was last used is told to the day, as it is noted at most once a day. */
 const DAY_MS = msOf("1d");
 
@@ -69,11 +71,15 @@ function Browser({
 	current,
 	signOut,
 }: {
+	/** The browser's session. */
 	session: Session;
+	/** Whether it is this browser's. */
 	current: boolean;
+	/** Signs it out. */
 	signOut(): Promise<void>;
 }) {
 	const t = useTranslations("settings.sessions");
+	/** When it was last used, to the day: "yesterday". */
 	const when = useDaysAgo(session.lastSeenAt);
 	return (
 		<SettingRow label={session.device} hint={current ? t("current") : t("used", { when })}>
@@ -83,7 +89,15 @@ function Browser({
 }
 
 /** The row signing out every other browser; none while this is the only one. */
-function Others({ show, signOutOthers }: { show: boolean; signOutOthers(): Promise<void> }) {
+function Others({
+	show,
+	signOutOthers,
+}: {
+	/** Whether there are other browsers. */
+	show: boolean;
+	/** Signs every other browser out. */
+	signOutOthers(): Promise<void>;
+}) {
 	const t = useTranslations("settings.sessions");
 	if (!show) return null;
 	return (
@@ -104,12 +118,16 @@ function SignOut({
 	track,
 	signOut,
 }: {
+	/** What it does, in its tooltip and for screen readers. */
 	label: string;
+	/** Its analytics id (data-track). */
 	track: string;
+	/** Signs the row's browsers out. */
 	signOut(): Promise<void>;
 }) {
 	const t = useTranslations("settings.sessions");
 	const router = useRouter();
+	/** Whether signing out is on its way, which disables the button. */
 	const [busy, setBusy] = useState(false);
 	/** The id of the row's failure toast, so it shows once however often signing out fails. */
 	const toastId = useId();
@@ -118,9 +136,12 @@ function SignOut({
 		toast.dismiss(toastId);
 		setBusy(true);
 		const done = await safe(signOut());
+		/** This browser signed out: on the way to sign-in (Next's redirect throws), so it stays busy. */
 		if (done.errored() && isNavigation(done.error())) return;
 		setBusy(false);
+		/** Another signed out: the list as it is now. */
 		if (done.succeeded()) return router.refresh();
+		/** A failure: the toast's Try again signs out again. */
 		const retryButton = (
 			<ToastAction track="retry-sign-out-session" onClick={run}>
 				{t("retry")}
@@ -153,7 +174,12 @@ function SignOut({
 function useDaysAgo(at: number): string {
 	const now = useNow();
 	const locale = useLocale();
+	/**
+	 * Whole days ago, never below 0: 30 hours → floor(30 / 24) = 1; a time 2 s ahead of this
+	 * clock → max(0, floor(−0.00002)) = max(0, −1) = 0.
+	 */
 	const days = Math.max(0, Math.floor((now.getTime() - at) / DAY_MS));
+	/** In the page's language with Western digits, "yesterday" for −1 day (numeric: auto). */
 	const format = new Intl.RelativeTimeFormat(`${locale}-u-nu-latn`, { numeric: "auto" });
 	return format.format(-days, "day");
 }

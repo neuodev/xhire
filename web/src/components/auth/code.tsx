@@ -14,6 +14,8 @@ import { Button } from "@/components/common/button";
 import { Tooltip } from "@/components/common/tooltip";
 import { useNow } from "@/hooks/now";
 
+/** The emailed code's screen (CodeForm): the six boxes, Confirm, and sending a new code. */
+
 /** How many boxes a group holds: half the code, 3. */
 const GROUP_SIZE = CODE_DIGITS / 2;
 
@@ -46,20 +48,33 @@ export function CodeForm({
 	resend,
 	onBack,
 }: {
+	/** What the code is for, which names the screen's title and line. */
 	purpose: EmailCodePurpose;
+	/** The email the code went to. */
 	email: string;
+	/** Checks the code typed (auth/actions.ts). */
 	confirm(code: string): Promise<ConfirmResult>;
+	/** Emails a new code. */
 	resend(): Promise<SignUpResult>;
 	/** Back to the form, to change the email; no pencil without it. */
 	onBack?(): void;
 }) {
 	const t = useTranslations("auth");
 	const router = useRouter();
+	/** The digits typed so far: "048" after three. */
 	const [code, setCode] = useState("");
+	/** Whether the boxes show red: short of six, or wrong. */
 	const [invalid, setInvalid] = useState(false);
+	/**
+	 * When a new code may be sent, on this page's clock (performance.now): a minute after the last
+	 * one, at once for an expired one.
+	 */
 	const [until, setUntil] = useState(() => performance.now() + CODE_RESEND_AFTER_MS);
+	/** Whether the code is being checked, which dims the boxes and busies Confirm. */
 	const [checking, startChecking] = useTransition();
+	/** Whether a new code is on its way. */
 	const [resending, startResending] = useTransition();
+	/** The first box, focused for the next code. */
 	const first = useRef<HTMLInputElement>(null);
 
 	/**
@@ -73,10 +88,12 @@ export function CodeForm({
 		startChecking(async () => {
 			const checked = await safe(confirm(value));
 			if (checked.errored()) return void toast.error(t("code.failed"));
+			/** The server's answer: on to `next`, or too many tries, the code kept as typed. */
 			const result = checked.unwrap();
 			if (result.status === "accepted") return router.replace(result.next);
 			if (result.status === "limited") return void toast.error(t("limited"));
 
+			/** Wrong, expired or locked: the boxes clear, red; an expired one can be replaced now. */
 			toast.error(t(`code.${result.status}`));
 			restart({ invalid: true });
 			if (result.status === "expired") setUntil(performance.now());
@@ -93,6 +110,7 @@ export function CodeForm({
 		startResending(async () => {
 			const sent = await safe(resend());
 			if (sent.errored()) return void toast.error(t("signUp.errors.failed"));
+			/** The server's answer: taken leaves the wait as it was; any other starts it again. */
 			const result = sent.unwrap();
 			if (result === "taken") return void toast.error(t("signUp.errors.taken"));
 			setUntil(performance.now() + CODE_RESEND_AFTER_MS);
@@ -100,13 +118,19 @@ export function CodeForm({
 			if (result === "capped") return void toast.error(t("code.capped"));
 			if (result === "waiting") return void toast(t("code.waiting"));
 
+			/** Sent: the boxes clear for it. */
 			toast.success(t("code.resent"));
 			restart({ invalid: false });
 		});
 	}
 
 	/** Empties the boxes, red or not, and focuses the first for the next code. */
-	function restart({ invalid }: { invalid: boolean }) {
+	function restart({
+		invalid,
+	}: {
+		/** Whether the empty boxes show red, after a wrong code. */
+		invalid: boolean;
+	}) {
 		setCode("");
 		setInvalid(invalid);
 		first.current?.focus();
@@ -171,9 +195,13 @@ function Sent({
 	disabled,
 	onBack,
 }: {
+	/** The sentence before the email: "We sent a code to". */
 	sentence: string;
+	/** The email the code went to. */
 	email: string;
+	/** Whether the pencil is disabled, while the code is checked. */
 	disabled: boolean;
+	/** Back to the form; no pencil without it. */
 	onBack: (() => void) | undefined;
 }) {
 	return (
@@ -196,7 +224,9 @@ function ChangeEmail({
 	disabled,
 	onBack,
 }: {
+	/** Whether it is disabled, while the code is checked. */
 	disabled: boolean;
+	/** Back to the form; none without one. */
 	onBack: (() => void) | undefined;
 }) {
 	const t = useTranslations("auth.code");
@@ -224,8 +254,11 @@ function Group({
 	invalid,
 	first,
 }: {
+	/** Its boxes' places in the code: [0, 1, 2] or [3, 4, 5]. */
 	indexes: number[];
+	/** Whether the boxes show red. */
 	invalid: boolean;
+	/** The ref the code's first box holds. */
 	first: RefObject<HTMLInputElement | null>;
 }) {
 	return (
@@ -248,11 +281,15 @@ function Box({
 	invalid,
 	first,
 }: {
+	/** Its place in the code, from 0. */
 	index: number;
+	/** Whether it shows red. */
 	invalid: boolean;
+	/** The ref the code's first box holds. */
 	first: RefObject<HTMLInputElement | null>;
 }) {
 	const t = useTranslations("auth.code");
+	/** Only the code's first box holds `first`, and takes the focus as the screen opens. */
 	const isFirst = index === 0;
 	const ref = isFirst ? first : undefined;
 	return (
@@ -270,7 +307,18 @@ function Box({
  * Sends a new code: disabled, counting down, while the last one is under a minute old, then ready;
  * busy while it sends.
  */
-function Resend({ until, busy, onClick }: { until: number; busy: boolean; onClick(): void }) {
+function Resend({
+	until,
+	busy,
+	onClick,
+}: {
+	/** When a new code may be sent, on the page's clock (performance.now), in ms. */
+	until: number;
+	/** Whether a new code is on its way. */
+	busy: boolean;
+	/** Sends a new code. */
+	onClick(): void;
+}) {
 	const t = useTranslations("auth.code");
 	const now = useNow();
 	/** The wait left, in whole seconds: 26.2 s → 27. */

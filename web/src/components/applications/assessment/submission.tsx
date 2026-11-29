@@ -20,6 +20,8 @@ import { useForm } from "@/hooks/form";
 import { submitAssessment } from "@/server/assessments/submissions";
 import type { RepositoryProblem } from "@/server/repository";
 
+/** Submitting an assessment's GitHub repository (SubmitDialog): a button, and the dialog it opens. */
+
 /** Each refusal's error, by why the server refused the repository or that it failed. */
 const REFUSALS = {
 	invalid: "invalid",
@@ -61,7 +63,9 @@ export function SubmitDialog({
 }) {
 	const t = useTranslations("application.assessment.submission");
 	const router = useRouter();
+	/** The repository's field, focused as the dialog opens. */
 	const field = useRef<HTMLInputElement>(null);
+	/** Whether the dialog shows. */
 	const [open, setOpen] = useState(false);
 	/** Whether the repository was accepted, which swaps this dialog for the notice saying so. */
 	const [accepted, setAccepted] = useState(false);
@@ -76,6 +80,10 @@ export function SubmitDialog({
 		onSubmit: async (values) => {
 			const repositoryUrl = SubmissionSchema.parse(values).repository;
 			const submitted = await safe(submitAssessment({ applicationId, repositoryUrl }));
+			/**
+			 * Why it was refused: the server's problem, or "failed" when it could not be reached;
+			 * null once accepted.
+			 */
 			const refused = submitted.errored() ? "failed" : submitted.unwrap();
 			if (refused === null) {
 				setOpen(false);
@@ -85,6 +93,7 @@ export function SubmitDialog({
 			form.fail({ repository: REFUSALS[refused] });
 		},
 	});
+	/** The repository's error, as its message; none without one. */
 	const error = useErrorMessage(form.errors.repository);
 
 	return (
@@ -135,9 +144,13 @@ export function SubmitDialog({
 	);
 }
 
-/** The message of the repository's error, its key one of SUBMISSION_ERRORS; none without one. */
+/**
+ * The message of the repository's error, its key one of SUBMISSION_ERRORS; none without one:
+ *   "tooLarge" → "…up to 200 MB…";  undefined → undefined
+ */
 function useErrorMessage(key: string | undefined): string | undefined {
 	const t = useTranslations("application.assessment.submission.errors");
+	/** The key, as one of the messages' own; none for no error or an unknown one. */
 	const error = SUBMISSION_ERRORS.find((known) => known === key);
 	if (error === undefined) return undefined;
 	return t(error, { max: MAX_REPOSITORY_MB });

@@ -30,7 +30,12 @@ export default async function NewCompanyPage() {
 }
 
 /** Back to the jobs, an icon at the page's top start; its arrow points the way back in Arabic too. */
-function Back({ label }: { label: string }) {
+function Back({
+	label,
+}: {
+	/** What it does, in its tooltip and to screen readers: "Back to jobs". */
+	label: string;
+}) {
 	return (
 		<Tooltip content={label}>
 			<ButtonLink

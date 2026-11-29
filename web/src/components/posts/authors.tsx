@@ -41,17 +41,26 @@ export function AuthorsProperty({
 	team,
 	onChange,
 }: {
+	/** The trigger's id, which its property's label points at. */
 	id: string;
+	/** The authors, in the byline's order. */
 	value: UserId[];
+	/** Everyone who can be one: management, and the authors who have left it. */
 	team: TeamMember[];
+	/** Told the authors once they change. */
 	onChange(authors: UserId[]): void;
 }) {
 	const t = useTranslations("admin.blog.editor");
+	/** What is typed in the menu's search. */
 	const [text, setText] = useState("");
+	/** The row of pills, which the menu opens under. */
 	const row = useRef<HTMLDivElement>(null);
+	/** Each member of the team by their id, to name a pill or a row. */
 	const byId = new Map(team.map((member) => [member.id, member]));
+	/** The ids the menu lists for what is typed (menuMembers). */
 	const entries = menuMembers({ value, team, text });
 
+	/** Takes the authors checked, up to MAX_AUTHORS: one more is ignored. */
 	function choose(chosen: UserId[]) {
 		if (chosen.length > MAX_AUTHORS) return;
 		onChange(chosen);
@@ -123,11 +132,16 @@ function menuMembers({
 	team,
 	text,
 }: {
+	/** The authors, in the byline's order. */
 	value: UserId[];
+	/** Everyone who can be one. */
 	team: TeamMember[];
+	/** What is typed in the search. */
 	text: string;
 }): UserId[] {
+	/** What is typed, as names are compared: " Gá " → "ga". */
 	const query = searchable(text.trim());
+	/** Who matches it, by name or email; everyone while nothing is typed. */
 	const matching = new Set(
 		team
 			.filter(
@@ -139,18 +153,32 @@ function menuMembers({
 			)
 			.map((member) => member.id),
 	);
+	/** The authors first, then the rest of the team, kept to those who match. */
 	const others = team.map((member) => member.id).filter((memberId) => !value.includes(memberId));
 	return [...value, ...others].filter((memberId) => matching.has(memberId));
 }
 
 /** What names someone: their name, else their email, else their id (a deleted account). */
-function labelOf(member: TeamMember | undefined, id: string): string {
+function labelOf(
+	/** Who it is; undefined for an account deleted since. */
+	member: TeamMember | undefined,
+	/** Their user id. */
+	id: string,
+): string {
 	if (member === undefined) return id;
 	return member.name ?? member.email ?? id;
 }
 
 /** An author as a pill: their photo and name, lit up under the pointer. */
-function Pill({ member, id }: { member: TeamMember | undefined; id: string }) {
+function Pill({
+	member,
+	id,
+}: {
+	/** The author; undefined for an account deleted since. */
+	member: TeamMember | undefined;
+	/** Their user id. */
+	id: string;
+}) {
 	return (
 		<span className="flex h-7 items-center gap-1.5 rounded-pill border border-hairline ps-1 pe-2.5 text-body-sm text-ink transition-colors hover:border-faint hover:bg-hairline-soft">
 			<Avatar person={member ?? null} size={PILL_AVATAR_PX} />
@@ -162,13 +190,29 @@ function Pill({ member, id }: { member: TeamMember | undefined; id: string }) {
 }
 
 /** The +'s words, beside it only while the post has no author: "Add authors". */
-function AddLabel({ show, label }: { show: boolean; label: string }) {
+function AddLabel({
+	show,
+	label,
+}: {
+	/** Whether the post has no author. */
+	show: boolean;
+	/** The words: "Add authors". */
+	label: string;
+}) {
 	if (!show) return null;
 	return <span>{label}</span>;
 }
 
 /** Someone in the menu: checked while they are an author, then their photo and name. */
-function MenuMember({ id, member }: { id: string; member: TeamMember | undefined }) {
+function MenuMember({
+	id,
+	member,
+}: {
+	/** Their user id, the item's value. */
+	id: string;
+	/** Who it is; undefined for an account deleted since. */
+	member: TeamMember | undefined;
+}) {
 	return (
 		<Combobox.Item value={id} className={menuItem({ columns: "checkbox" })}>
 			<MenuCheckbox />

@@ -48,11 +48,15 @@ export function CreateToken({
 	startOpen,
 	size,
 }: {
+	/** The environment the dialog starts with picked; null for none. */
 	env: VaultEnv | null;
+	/** Whether the dialog opens with the page (?token=new). */
 	startOpen: boolean;
+	/** The button's size: sm (24px) in the navbar; the app's 28px when left out. */
 	size?: ComponentProps<typeof Button>["size"];
 }) {
 	const t = useTranslations("admin.vault.tokens");
+	/** Whether the dialog is open. */
 	const [open, setOpen] = useState(startOpen);
 
 	/** How many times it was opened, which keys the dialog's steps so each opening starts empty. */
@@ -64,7 +68,7 @@ export function CreateToken({
 		if (!next && startOpen) window.history.replaceState(null, "", route("adminVaultTokens"));
 	}
 
-	/** Opens the dialog afresh: one more opening, so its steps start empty. */
+	/** Opens a fresh dialog: opened 2 → 3, a new key, an empty form. */
 	function start() {
 		setOpened((count) => count + 1);
 		change(true);
@@ -87,10 +91,14 @@ function TokenSteps({
 	open,
 	onOpenChange,
 }: {
+	/** The environment the form starts with picked; null for none. */
 	env: VaultEnv | null;
+	/** Whether the dialog is open. */
 	open: boolean;
+	/** Told the dialog opened or closed. */
 	onOpenChange(open: boolean): void;
 }) {
+	/** The token made, shown this once; null until it is. */
 	const [secret, setSecret] = useState<string | null>(null);
 	if (secret !== null) return <TokenMade open={open} onOpenChange={onOpenChange} secret={secret} />;
 	return <TokenForm env={env} open={open} onOpenChange={onOpenChange} onSecret={setSecret} />;
@@ -111,14 +119,19 @@ function TokenForm({
 	onOpenChange,
 	onSecret,
 }: {
+	/** The environment it starts with picked; null for none. */
 	env: VaultEnv | null;
+	/** Whether the dialog is open. */
 	open: boolean;
+	/** Told the dialog opened or closed. */
 	onOpenChange(open: boolean): void;
+	/** Told the token once it is made, to show it. */
 	onSecret(secret: string): void;
 }) {
 	const t = useTranslations("admin.vault");
 	const router = useRouter();
 	const message = useErrorMessage();
+	/** Whether the last try at making it failed. */
 	const [failed, setFailed] = useState(false);
 
 	/** The name's field, which the dialog focuses as it opens. */
@@ -131,6 +144,7 @@ function TokenForm({
 	const form = useForm({
 		schema: VaultTokenFormSchema,
 		defaults: newVaultToken(env),
+		/** Makes the token, then shows it and reads the list again; a failure says so in the note. */
 		onSubmit: async (values) => {
 			const made = await safe(createToken({ form: values }));
 			setFailed(made.errored());
@@ -191,7 +205,9 @@ function EnvChips({
 	chosen,
 	onChosen,
 }: {
+	/** The environments picked. */
 	chosen: readonly VaultEnv[];
+	/** Told the environments picked once one is pressed. */
 	onChosen(chosen: VaultEnv[]): void;
 }) {
 	const t = useTranslations("admin.vault");
@@ -211,7 +227,15 @@ function EnvChips({
 }
 
 /** The environments picked once `env` is pressed, in VAULT_ENVS' order (see EnvChips). */
-function toggledEnv({ chosen, env }: { chosen: readonly VaultEnv[]; env: VaultEnv }): VaultEnv[] {
+function toggledEnv({
+	chosen,
+	env,
+}: {
+	/** The environments picked before. */
+	chosen: readonly VaultEnv[];
+	/** The one pressed. */
+	env: VaultEnv;
+}): VaultEnv[] {
 	if (chosen.includes(env)) return chosen.filter((each) => each !== env);
 	return VAULT_ENVS.filter((each) => each === env || chosen.includes(each));
 }
@@ -230,8 +254,11 @@ export function TokenMade({
 	onOpenChange,
 	secret,
 }: {
+	/** Whether the dialog is open. */
 	open: boolean;
+	/** Told the dialog opened or closed: Done closes it. */
 	onOpenChange(open: boolean): void;
+	/** The token made: "xv_3fA9kQ2z…". */
 	secret: string;
 }) {
 	const t = useTranslations("admin.vault");
@@ -261,9 +288,15 @@ export function TokenMade({
 }
 
 /** Copies the token, its icon a check for a moment after. */
-function CopyToken({ secret }: { secret: string }) {
+function CopyToken({
+	secret,
+}: {
+	/** The token it copies. */
+	secret: string;
+}) {
 	const t = useTranslations("admin.vault");
 	const { copied, copy } = useCopy();
+	/** What it does, or that it did, for a moment after: "Copy", then "Copied". */
 	const label = t(copied ? "copied" : "copy");
 	return (
 		<Button
@@ -280,7 +313,12 @@ function CopyToken({ secret }: { secret: string }) {
 }
 
 /** The button's icon: a check for a moment after copying, the copy icon otherwise. */
-function CopyIcon({ copied }: { copied: boolean }) {
+function CopyIcon({
+	copied,
+}: {
+	/** Whether it was just copied. */
+	copied: boolean;
+}) {
 	if (copied) return <Check className="size-4" aria-hidden />;
 	return <Copy className="size-4" aria-hidden />;
 }
@@ -289,13 +327,22 @@ function CopyIcon({ copied }: { copied: boolean }) {
  * Revokes a token, once the admin confirms: it pulls nothing from then on, in any environment. Its
  * button is one of its row's actions (RowActions), showing on hover.
  */
-export function RevokeToken({ token }: { token: VaultToken }) {
+export function RevokeToken({
+	token,
+}: {
+	/** The token it revokes. */
+	token: VaultToken;
+}) {
 	const t = useTranslations("admin.vault");
 	const router = useRouter();
+	/** Whether the dialog asking first is open. */
 	const [open, setOpen] = useState(false);
+	/** Whether revoking is under way. */
 	const [busy, setBusy] = useState(false);
+	/** Whether the last try failed, which the dialog says. */
 	const [failed, setFailed] = useState(false);
 	const failure = failed ? t("errors.failed") : null;
+	/** The button's label, naming the token: "Revoke Ahmed's laptop". */
 	const label = t("tokens.revokeName", { name: token.name });
 
 	/** Revokes it, then reads the list again; a failure stays in the dialog. */

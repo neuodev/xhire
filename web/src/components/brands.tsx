@@ -15,7 +15,15 @@ import { Masked } from "@/components/common/mask";
  * LinkedIn in its own blue, the same on every background; `mono` draws it in the text colour
  * around it instead, beside other one-colour icons (an applicant's links, greyed with the rest).
  */
-export function LinkedIn({ className, mono }: { className?: string; mono?: boolean }) {
+export function LinkedIn({
+	className,
+	mono,
+}: {
+	/** Its size and place. */
+	className?: string;
+	/** Whether it takes the text colour around it, not its blue. */
+	mono?: boolean;
+}) {
 	if (mono === true) return <Masked src={linkedin} className={className} />;
 	return <Image src={linkedin} alt="" className={className} />;
 }
@@ -24,11 +32,21 @@ export function LinkedIn({ className, mono }: { className?: string; mono?: boole
  * GitHub's mark is a single colour, so it is drawn through a mask and takes the text colour
  * around it: ink on the page, white on an ink chip.
  */
-export function GitHub({ className }: { className?: string }) {
+export function GitHub({
+	className,
+}: {
+	/** Its size and place. */
+	className?: string;
+}) {
 	return <Masked src={github} className={className} />;
 }
 
 /** Google's "G" in its own four colours, as its sign-in branding asks, the same on every background. */
-export function Google({ className }: { className?: string }) {
+export function Google({
+	className,
+}: {
+	/** Its size and place. */
+	className?: string;
+}) {
 	return <Image src={google} alt="" className={className} />;
 }

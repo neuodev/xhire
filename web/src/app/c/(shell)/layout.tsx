@@ -15,7 +15,13 @@ import { CandidateSidebar } from "@/components/sidebar";
  * application just sent) would wait on it with nothing on screen. The sidebar's foot, the account
  * or a visitor's ways in, loads beside the page for the same reason (Suspense).
  */
-export default function CandidateLayout({ children }: { children: ReactNode }) {
+export default function CandidateLayout({
+	children,
+}: {
+	/** The candidate's page open beside the sidebar. */
+	children: ReactNode;
+}) {
+	/** The sidebar's foot, loading beside the page rather than holding it up. */
 	const foot = (
 		<Suspense>
 			<SidebarFoot />

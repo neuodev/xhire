@@ -32,6 +32,8 @@ import { ResizeHandle } from "@/components/common/resize";
 import { Logo } from "@/components/logo";
 import { OrganizationSwitcher, type SwitcherProps } from "@/components/organizations/switcher";
 
+/** Each side's sidebar: the recruiter's, the candidate's and our own team's (/admin). */
+
 /**
  * The recruiter's navigation. The company switcher heads it: everything below is that
  * company's. Our staff (`staff`) also find the way to /admin, at the foot of the links; their
@@ -41,8 +43,14 @@ export function RecruiterSidebar({
 	staff,
 	account,
 	...switcherProps
-}: { staff: boolean; account: AccountProps } & SwitcherProps) {
+}: {
+	/** Whether the recruiter is one of our staff, who also find the way to /admin. */
+	staff: boolean;
+	/** Their account, at the sidebar's foot. */
+	account: AccountProps;
+} & SwitcherProps) {
 	const t = useTranslations("sidebar");
+	/** The company switcher, the sidebar's head. */
 	const switcher = <OrganizationSwitcher {...switcherProps} />;
 
 	return (
@@ -62,7 +70,12 @@ export function RecruiterSidebar({
 }
 
 /** The way from the platform to /admin, at the foot of the links, for our staff only. */
-function ToAdmin({ show }: { show: boolean }) {
+function ToAdmin({
+	show,
+}: {
+	/** Whether the user is one of our staff. */
+	show: boolean;
+}) {
 	const t = useTranslations("sidebar");
 	if (!show) return null;
 	return (
@@ -77,7 +90,12 @@ function ToAdmin({ show }: { show: boolean }) {
  * public page counts as browsing the jobs. `foot` holds their account, or the ways in for a
  * visitor (candidates/signup.tsx).
  */
-export function CandidateSidebar({ foot }: { foot: ReactNode }) {
+export function CandidateSidebar({
+	foot,
+}: {
+	/** Their account, or a visitor's ways in. */
+	foot: ReactNode;
+}) {
 	const t = useTranslations("sidebar");
 
 	return (
@@ -102,7 +120,12 @@ export function CandidateSidebar({ foot }: { foot: ReactNode }) {
  * our logo heads it, leading back to the companies; the way back to the platform sits at the foot
  * of the links, and the `account` at the sidebar's foot.
  */
-export function AdminSidebar({ account }: { account: AccountProps }) {
+export function AdminSidebar({
+	account,
+}: {
+	/** The staff member's account, at the sidebar's foot. */
+	account: AccountProps;
+}) {
 	const t = useTranslations("sidebar");
 
 	return (
@@ -193,8 +216,11 @@ function Frame({
 	foot,
 	children,
 }: {
+	/** What heads it: the company switcher, or our logo. */
 	head: ReactNode;
+	/** What sits at its foot: the account, or a visitor's ways in. */
 	foot: ReactNode;
+	/** Its links. */
 	children: ReactNode;
 }) {
 	const t = useTranslations("sidebar");
@@ -212,7 +238,12 @@ function Frame({
 }
 
 /** Our logo in the page's language, leading back to the side's first page: the jobs, unless told. */
-function Brand({ to = "cJobs" }: { to?: StaticRouteName }) {
+function Brand({
+	to = "cJobs",
+}: {
+	/** The page it leads back to; the jobs by default. */
+	to?: StaticRouteName;
+}) {
 	return (
 		<Link href={route(to)} data-track="home" className="px-2 text-base">
 			<Logo />
@@ -226,7 +257,12 @@ function Brand({ to = "cJobs" }: { to?: StaticRouteName }) {
  *   Blog
  *   │ Publishing tokens
  */
-function SubLinks({ children }: { children: ReactNode }) {
+function SubLinks({
+	children,
+}: {
+	/** The links nested under the one above. */
+	children: ReactNode;
+}) {
 	return <div className="ms-4 flex flex-col gap-1 border-s border-hairline ps-2">{children}</div>;
 }
 
@@ -260,6 +296,7 @@ function NavLink({ to, current, except = [], icon: Icon, label }: NavLinkProps) 
 	 */
 	const matches = (names: readonly RouteName[]) => names.some((name) => matchRoute(name, pathname));
 	const active = matches(current) && !matches(except);
+	/** Marked for screen readers and its fill while shown: aria-current="page". */
 	const marked = active ? "page" : undefined;
 
 	return (

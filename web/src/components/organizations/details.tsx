@@ -18,6 +18,7 @@ type Details = z.input<typeof OrganizationFormSchema>;
 
 /** CompanyDetails' props. */
 type Props = {
+	/** The company the recruiter works in. */
 	company: Organization;
 	/** Whether the recruiter is its admin, who edits the details; a member reads them. */
 	admin: boolean;
@@ -44,6 +45,7 @@ export function CompanyDetails({ company, admin, updateOrganization }: Props) {
 
 /** The details as fields, for an admin, each saving itself. */
 function DetailsEditor({ company, updateOrganization }: Omit<Props, "admin">) {
+	/** Each detail's field, starting from what the company has: no website is an empty field. */
 	const fields: DetailStates = {
 		name: useDetail({ field: "name", initial: company.name, updateOrganization }),
 		website: useDetail({ field: "website", initial: toText(company.website), updateOrganization }),
@@ -60,8 +62,14 @@ export type DetailStates = { [Field in keyof Details]: FieldState<Details[Field]
  * link's width (256px), so a full address fits and their edges line up, and 32px high: the size's
  * select is as tall as the text fields beside it (size "md").
  */
-export function DetailFields({ fields }: { fields: DetailStates }) {
+export function DetailFields({
+	fields,
+}: {
+	/** Each detail's value, error and saving state, by its field. */
+	fields: DetailStates;
+}) {
 	const t = useTranslations("organization");
+	/** The sizes the select offers, each named in the page's language: "11 to 50 employees". */
 	const sizes = useSizeOptions();
 	return (
 		<SettingsSection title={t("details")}>
@@ -88,13 +96,18 @@ function TextField({
 	type = "text",
 	autoComplete,
 }: {
+	/** The detail it edits. */
 	field: "name" | "website";
+	/** Its value, error and saving state. */
 	state: FieldState<string>;
+	/** The input's type: url for the website, so the browser offers addresses. */
 	type?: "text" | "url";
+	/** What the browser may fill it with: "organization", "url". */
 	autoComplete: string;
 }) {
 	const t = useTranslations("organization");
 	const message = useErrorMessage();
+	/** The input's id, which its label points at: "website" → "company-website". */
 	const id = `company-${field}`;
 	return (
 		<SettingField id={id} label={t(`fields.${field}`)} width="link" error={message(state.error)}>
@@ -122,8 +135,11 @@ function useDetail<Field extends keyof Details>({
 	initial,
 	updateOrganization,
 }: {
+	/** The detail it saves. */
 	field: Field;
+	/** What the company has now. */
 	initial: Details[Field];
+	/** Saves one detail (server/organizations.ts). */
 	updateOrganization: Props["updateOrganization"];
 }) {
 	const t = useTranslations("organization.errors");
@@ -131,6 +147,7 @@ function useDetail<Field extends keyof Details>({
 	return useAutosave({
 		initial,
 		schema: OrganizationFormSchema.shape[field],
+		/** Saves the detail alone, { website: "https://xhire.net" }, then a name reads the page again. */
 		save: async (value) => {
 			await updateOrganization({ [field]: value });
 			track("company-updated", { field });
@@ -142,13 +159,21 @@ function useDetail<Field extends keyof Details>({
 }
 
 /** A website as its field holds it: none is an empty field. */
-function toText(website: string | null): string {
+function toText(
+	/** The company's website; null for none. */
+	website: string | null,
+): string {
 	if (website === null) return "";
 	return website;
 }
 
 /** The details as text, for a member; no website row when the company has none. */
-function DetailsText({ company }: { company: Organization }) {
+function DetailsText({
+	company,
+}: {
+	/** The company the member works in. */
+	company: Organization;
+}) {
 	const t = useTranslations("organization");
 	return (
 		<SettingsSection title={t("details")}>
@@ -164,7 +189,12 @@ function DetailsText({ company }: { company: Organization }) {
 }
 
 /** The website's row, for a company that gave one. */
-function WebsiteText({ website }: { website: string | null }) {
+function WebsiteText({
+	website,
+}: {
+	/** The company's website; null for none. */
+	website: string | null;
+}) {
 	const t = useTranslations("organization.fields");
 	if (website === null) return null;
 	return (
@@ -175,7 +205,12 @@ function WebsiteText({ website }: { website: string | null }) {
 }
 
 /** A detail's value at its row's end, read in its own direction: "Xhire" reads left to right in Arabic too. */
-function Value({ children }: { children: string }) {
+function Value({
+	children,
+}: {
+	/** The detail's value: "Xhire", "https://xhire.net". */
+	children: string;
+}) {
 	return (
 		<span dir="auto" className="min-w-0 truncate text-menu text-body">
 			{children}

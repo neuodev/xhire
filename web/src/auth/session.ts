@@ -1,3 +1,9 @@
+/**
+ * Who is signed in on this browser, and the cookies that say so: the session's (its token,
+ * models/sessions.ts), the device's (a browser confirmed once, models/devices.ts), and those the
+ * sign-in flows keep for a while (an emailed code's id, a trip to Google). Every page and guard
+ * reads who is signed in through auth(), once a request.
+ */
 import "server-only";
 
 import { isDev, msOf, type OrgId, safe, type UserId } from "@xhire/common";
@@ -66,7 +72,10 @@ function serverOptions() {
 	return { httpOnly: true, secure: !isDev(), sameSite: "lax", path: "/" } as const;
 }
 
-/** Options for a cookie only the server reads, kept `maxAge` seconds (serverOptions). */
+/**
+ * Options for a cookie only the server reads, kept `maxAge` seconds (serverOptions):
+ *   serverCookie(600) → { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 600 }
+ */
 export function serverCookie(maxAge: number) {
 	return { ...serverOptions(), maxAge } as const;
 }
@@ -95,7 +104,12 @@ export async function startSession({
 	reset?: boolean;
 }): Promise<void> {
 	const jar = await cookies();
+	/** The browser and system, from its user agent, as the session lists them (auth/device.ts). */
 	const device = describeDevice((await headers()).get("user-agent"));
+	/**
+	 * The session started and the browser confirmed at once, then both tokens set as cookies for
+	 * 400 days; the browser's token is the one it had, when it was confirmed before.
+	 */
 	const [sessionToken, deviceToken] = await Promise.all([
 		models.sessions.start({ userId, orgId, device, reset }),
 		models.devices.confirm({ userId, token: jar.get(DEVICE_COOKIE)?.value }),
@@ -138,6 +152,7 @@ export async function endSession(): Promise<void> {
 	const jar = await cookies();
 	const token = jar.get(SESSION_COOKIE)?.value;
 	if (token === undefined) return;
+	/** The session ended first, so a failure leaves the cookie for signing out again. */
 	await models.sessions.end(token);
 	jar.delete(clearedCookie(SESSION_COOKIE));
 }

@@ -1,5 +1,22 @@
 "use client";
 
+/**
+ * The development tools' command palette, like Zed's: ⌘K (Ctrl+K elsewhere) lists the commands the
+ * mounted components registered with useCommand, filtered as you type. It is there under
+ * `next dev`, and on preview for the accounts on its allowlist (auth/preview.ts, hasDevTools),
+ * which the root layout tells it as `enabled`. Each command exists only while the component that
+ * registered it is on screen, so the list fits the page. The palette's own commands (theme,
+ * language, sign out, and sign in as each account it may switch to: server/accounts.ts) are there
+ * on every page.
+ *
+ * A dangerous command, one that deletes what cannot be got back (rewinding an application),
+ * asks first in a dialog of its own once the palette closes; choosing it with Shift held runs it
+ * at once.
+ *
+ * Space, with nothing typed, stars the highlighted command, or unstars it: starred commands are
+ * listed first, under their own heading, in this browser across reloads (useStarred). With
+ * something typed, Space is the search's, as labels have spaces.
+ */
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { Dialog } from "@base-ui/react/dialog";
@@ -33,27 +50,11 @@ import { listAccounts, signInAs } from "@/server/accounts";
 import { themes } from "@/theme/config";
 import { switchTheme } from "@/theme/switch";
 
-/**
- * The development tools' command palette, like Zed's: ⌘K (Ctrl+K elsewhere) lists the commands the
- * mounted components registered with useCommand, filtered as you type. It is there under
- * `next dev`, and on preview for the accounts on its allowlist (auth/preview.ts, hasDevTools),
- * which the root layout tells it as `enabled`. Each command exists only while the component that
- * registered it is on screen, so the list fits the page. The palette's own commands (theme,
- * language, sign out, and sign in as each account it may switch to: server/accounts.ts) are there
- * on every page.
- *
- * A dangerous command, one that deletes what cannot be got back (rewinding an application),
- * asks first in a dialog of its own once the palette closes; choosing it with Shift held runs it
- * at once.
- *
- * Space, with nothing typed, stars the highlighted command, or unstars it: starred commands are
- * listed first, under their own heading, in this browser across reloads (useStarred). With
- * something typed, Space is the search's, as labels have spaces.
- */
-
 /** A line of the palette, wherever it is listed. */
 export type Line = {
+	/** Its stable id, which stars and highlights it: "theme-dark". */
 	id: string;
+	/** What it does, as the palette lists it: "Switch to the dark theme". */
 	label: string;
 	/** What the palette shows after the label, quieter, and finds the line by too. */
 	hint?: string;
@@ -63,6 +64,7 @@ export type Line = {
 export type Action = Line & {
 	/** Whether it deletes what cannot be got back, so the palette asks before running it. */
 	dangerous?: boolean;
+	/** Does it; the palette shows it running until a promise it returns settles. */
 	run(): void | Promise<void>;
 };
 
@@ -83,13 +85,26 @@ export const COMMAND_SECTIONS = [
 export type CommandSection = (typeof COMMAND_SECTIONS)[number];
 
 /** A command of the palette's own list: what it does, and the section it is listed under. */
-export type Command = Action & { section: CommandSection };
+export type Command = Action & {
+	/** The section it is listed under. */
+	section: CommandSection;
+};
 
 /** A heading in the list, and the commands under it, as Base UI's list groups them. */
-type CommandGroup = { id: string; title: string; items: readonly Action[] };
+type CommandGroup = {
+	/** The section's id, or "starred". */
+	id: string;
+	/** The heading, in the page's language. */
+	title: string;
+	/** The commands under it. */
+	items: readonly Action[];
+};
 
 /** Where a mounted component adds its command; what `register` returns takes it away again. */
-type Registry = { register(command: Command): () => void };
+type Registry = {
+	/** Adds the command, replacing one with its id; what it returns takes it away. */
+	register(command: Command): () => void;
+};
 
 /** The palette's registry; null where the development tools are off, and there is no palette. */
 const CommandsContext = createContext<Registry | null>(null);
@@ -104,7 +119,15 @@ const PALETTE_KEYS: Keys = { letter: "k" };
  * The palette around the page where the development tools are on (`enabled`, from hasDevTools);
  * only the page anywhere else.
  */
-export function Commands({ enabled, children }: { enabled: boolean; children: ReactNode }) {
+export function Commands({
+	enabled,
+	children,
+}: {
+	/** Whether the development tools are on for this visitor. */
+	enabled: boolean;
+	/** The page. */
+	children: ReactNode;
+}) {
 	if (!enabled) return children;
 	return <Palette>{children}</Palette>;
 }
@@ -127,6 +150,7 @@ export function useCommand(command: Command): void {
 	const latest = useLatest(command.run);
 
 	const { id, label, hint, dangerous, section } = command;
+	/** Registered again only when what the palette lists of it changes, not on every render. */
 	useEffect(() => {
 		if (registry === null) return;
 		return registry.register({ id, label, hint, dangerous, section, run: () => latest.current() });
@@ -134,15 +158,24 @@ export function useCommand(command: Command): void {
 }
 
 /** The page with the palette over it, opened and closed by ⌘K, and the commands it lists. */
-function Palette({ children }: { children: ReactNode }) {
+function Palette({
+	children,
+}: {
+	/** The page. */
+	children: ReactNode;
+}) {
 	const t = useTranslations("commands");
 	const sections = useTranslations("commands.sections");
+	/** A heading's title, in the page's language: "starred" → "Starred". */
 	const readSectionTitle = (section: CommandSection | "starred") => sections(section);
 	const stars = useStarred();
+	/** Whether the palette is open. */
 	const [open, setOpen] = useState(false);
+	/** The commands the mounted components registered, the last registered last. */
 	const [commands, setCommands] = useState<Command[]>([]);
 	const globals = useGlobalCommands();
 	const accounts = useAccountCommands(open);
+	/** The registry, made once: a command registered again with its id replaces the one before. */
 	const [registry] = useState<Registry>(() => ({
 		register(command) {
 			setCommands((current) => [...current.filter(({ id }) => id !== command.id), command]);
@@ -150,6 +183,7 @@ function Palette({ children }: { children: ReactNode }) {
 		},
 	}));
 
+	/** ⌘K or Ctrl+K opens the palette, or closes it, instead of the browser's own. */
 	useEffect(() => {
 		function onKeyDown(event: KeyboardEvent) {
 			if (!isShortcut(event, PALETTE_KEYS)) return;
@@ -162,9 +196,13 @@ function Palette({ children }: { children: ReactNode }) {
 
 	const { running, track } = useRunning();
 	const shift = useShiftHeld();
+	/** The dangerous command asking before it runs; null while none is. */
 	const [confirming, setConfirming] = useState<Action | null>(null);
 
-	/** Closes the palette and runs the chosen command, or asks first for a dangerous one without Shift. */
+	/**
+	 * Closes the palette and runs the chosen command, or asks first for a dangerous one without
+	 * Shift.
+	 */
 	function choose(command: Action) {
 		setOpen(false);
 		if (command.dangerous === true && !shift.current) return setConfirming(command);
@@ -221,12 +259,19 @@ function Palette({ children }: { children: ReactNode }) {
  * The commands starred in this browser, by id, and how to star or unstar one. They are read once
  * the palette mounts, as the server has no browser storage to render them from.
  */
-function useStarred(): { starred: ReadonlySet<string>; toggle(id: string): void } {
+function useStarred(): {
+	/** The starred commands' ids. */
+	starred: ReadonlySet<string>;
+	/** Stars the command, or unstars a starred one. */
+	toggle(id: string): void;
+} {
 	const [starred, setStarred] = useState<ReadonlySet<string>>(new Set());
+	/** The stars this browser kept, read once mounted. */
 	useEffect(() => setStarred(new Set(browserStorage.starred.read())), []);
 
 	/** Stars the command, or unstars a starred one, and keeps the stars for the next visit. */
 	function toggle(id: string) {
+		/** The stars with this one flipped: { a } and "b" → { a, b }; { a, b } and "b" → { a }. */
 		const next = new Set(starred);
 		if (next.has(id)) next.delete(id);
 		else next.add(id);
@@ -282,15 +327,17 @@ function useGlobalCommands(): Command[] {
 
 /**
  * "Sign in as …" for each user in D1 (see server/accounts.ts): signs out of this browser's session
- * and into the chosen user's, with no email or code to type,
- * then goes to the jobs, which send each user where they belong. The list is fetched each time
- * the palette opens, so a user made since shows up, and the one signed in now drops out. The
- * palette lists these last, so the page's commands and the preferences stay on top.
+ * and into the chosen user's, with no email or code to type, then goes to the jobs, which send
+ * each user where they belong. The list is fetched each time the palette opens, so a user made
+ * since shows up, and the one signed in now drops out. The palette lists these last, so the page's
+ * commands and the preferences stay on top.
  */
 function useAccountCommands(open: boolean): Command[] {
 	const t = useTranslations("commands");
+	/** The users it may switch to, as last fetched. */
 	const [users, setUsers] = useState<User[]>([]);
 
+	/** Fetches them afresh each time the palette opens; a failure is logged, the last list kept. */
 	useEffect(() => {
 		if (!open) return;
 		listAccounts().then(setUsers, (error: unknown) => {
@@ -310,6 +357,7 @@ function useAccountCommands(open: boolean): Command[] {
 	 *   Sign in as ahmed@xhire.net
 	 */
 	function labelUser({ firstName, lastName, email }: User): string {
+		/** The names given, joined: ("Omar", null) → "Omar"; (null, null) → "". */
 		const name = [firstName, lastName].filter((part) => part !== null).join(" ");
 		if (name === "") return t("signInAs", { email });
 		return t("signInAsNamed", { name, email });
@@ -332,6 +380,7 @@ function useAccountCommands(open: boolean): Command[] {
  */
 function useShiftHeld() {
 	const held = useRef(false);
+	/** Each key pressed or released says whether Shift is down; leaving the window lets it go. */
 	useEffect(() => {
 		const press = (event: KeyboardEvent) => {
 			held.current = event.shiftKey;
@@ -362,8 +411,11 @@ function Confirm({
 	onRun,
 	onCancel,
 }: {
+	/** The command asking; null while none is, and the dialog is closed. */
 	command: Action | null;
+	/** Runs the command. */
 	onRun(command: Action): void;
+	/** Runs nothing, and closes the dialog. */
 	onCancel(): void;
 }) {
 	const t = useTranslations("commands.confirm");
@@ -391,14 +443,27 @@ function Confirm({
 }
 
 /** "Run “Rewind the application”?"; nothing while no command is asking. */
-function ConfirmTitle({ command }: { command: Action | null }) {
+function ConfirmTitle({
+	command,
+}: {
+	/** The command asking; null while none is. */
+	command: Action | null;
+}) {
 	const t = useTranslations("commands.confirm");
 	if (command === null) return null;
 	return t("title", { label: command.label });
 }
 
 /** The dialog's button that runs the command; nothing while no command is asking. */
-function RunButton({ command, onRun }: { command: Action | null; onRun(command: Action): void }) {
+function RunButton({
+	command,
+	onRun,
+}: {
+	/** The command asking; null while none is. */
+	command: Action | null;
+	/** Runs the command. */
+	onRun(command: Action): void;
+}) {
 	const t = useTranslations("commands.confirm");
 	if (command === null) return null;
 	return (
@@ -409,13 +474,25 @@ function RunButton({ command, onRun }: { command: Action | null; onRun(command: 
 }
 
 /** One run of a command, numbered, so the same command run twice shows twice. */
-type Run = { key: number; label: string };
+type Run = {
+	/** Its number, counted from 1 as runs start. */
+	key: number;
+	/** The command's label. */
+	label: string;
+};
 
 /** The commands still running, and track(), which adds one and returns what removes it. */
-function useRunning(): { running: Run[]; track(command: Action): () => void } {
+function useRunning(): {
+	/** The runs still under way, the first started first. */
+	running: Run[];
+	/** Adds a run of the command; what it returns removes it. */
+	track(command: Action): () => void;
+} {
 	const [running, setRunning] = useState<Run[]>([]);
+	/** How many runs have started, the next one's number less one. */
 	const count = useRef(0);
 
+	/** Adds a run, numbered next: after runs 1 and 2, this one is 3. */
 	function track(command: Action): () => void {
 		count.current += 1;
 		const key = count.current;
@@ -430,7 +507,12 @@ function useRunning(): { running: Run[]; track(command: Action): () => void } {
  * The commands still running, at the foot of the screen above the agent's bar: the palette closes
  * as a command starts, and some take a while (filling a job looks up each of its skills).
  */
-function Running({ runs }: { runs: Run[] }) {
+function Running({
+	runs,
+}: {
+	/** The runs still under way. */
+	runs: Run[];
+}) {
 	if (runs.length === 0) return null;
 	return (
 		<div
@@ -445,7 +527,12 @@ function Running({ runs }: { runs: Run[] }) {
 }
 
 /** One command still running: a spinner, and its name. */
-function RunningCommand({ label }: { label: string }) {
+function RunningCommand({
+	label,
+}: {
+	/** The command's label. */
+	label: string;
+}) {
 	return (
 		<div className="flex items-center gap-2 rounded-md border border-hairline bg-canvas-elevated px-3 py-2 text-body-sm text-ink shadow-float">
 			<Spinner className="size-4 shrink-0 text-mute" />
@@ -474,10 +561,14 @@ function groupCommands({
 	starred,
 	readTitle,
 }: {
+	/** Every command on screen, the page's and the palette's own. */
 	every: readonly Command[];
+	/** The starred commands' ids. */
 	starred: ReadonlySet<string>;
+	/** A heading's title, in the page's language. */
 	readTitle: (section: CommandSection | "starred") => string;
 }): readonly CommandGroup[] {
+	/** The starred commands, under their own heading, then every other under its section. */
 	const first = {
 		id: "starred",
 		title: readTitle("starred"),
@@ -493,7 +584,15 @@ function groupCommands({
 }
 
 /** A heading, and the commands under it. */
-function CommandGroupRows({ group, onRun }: { group: CommandGroup; onRun(command: Action): void }) {
+function CommandGroupRows({
+	group,
+	onRun,
+}: {
+	/** The heading and its commands. */
+	group: CommandGroup;
+	/** Runs the command chosen. */
+	onRun(command: Action): void;
+}) {
 	return (
 		<Autocomplete.Group items={group.items}>
 			<Autocomplete.GroupLabel className="flex h-7 items-center px-2 text-body-sm text-mute">
@@ -532,11 +631,15 @@ function CommandList({
 	onStar,
 	onRun,
 }: {
+	/** The headings and their commands, in the order listed. */
 	groups: readonly CommandGroup[];
+	/** Stars the command, or unstars it. */
 	onStar(command: Action): void;
+	/** Runs the command chosen. */
 	onRun(command: Action): void;
 }) {
 	const t = useTranslations("commands");
+	/** The command highlighted now, which Space stars; undefined while none is. */
 	const highlighted = useRef<Action | undefined>(undefined);
 
 	/** Space, with nothing typed, stars; with something typed, it is the search's. */
@@ -587,7 +690,10 @@ function CommandList({
 	);
 }
 
-/** What typing in the palette matches a line by: its label, and its hint when it has one. */
+/**
+ * What typing in the palette matches a line by: its label, and its hint when it has one:
+ *   { label: "Sign in as Omar", hint: "Xhire" } → "Sign in as Omar Xhire";  no hint → its label
+ */
 function readSearchText({ label, hint }: Line): string {
 	if (hint === undefined) return label;
 	return `${label} ${hint}`;
@@ -597,7 +703,15 @@ function readSearchText({ label, hint }: Line): string {
  * A command's line. A long label wraps rather than being cut off, as its end may be what tells it
  * from the next.
  */
-function CommandItem({ command, onRun }: { command: Action; onRun(command: Action): void }) {
+function CommandItem({
+	command,
+	onRun,
+}: {
+	/** The command the line shows. */
+	command: Action;
+	/** Runs it. */
+	onRun(command: Action): void;
+}) {
 	return (
 		<Autocomplete.Item
 			value={command}
@@ -620,7 +734,12 @@ function CommandItem({ command, onRun }: { command: Action; onRun(command: Actio
  * inside, so an Arabic name still sits at the row's end: on the span pushed there, dir="rtl" would
  * turn its start margin to the other side.
  */
-function Hint({ text }: { text: string | undefined }) {
+function Hint({
+	text,
+}: {
+	/** The hint; undefined for a command with none. */
+	text: string | undefined;
+}) {
 	if (text === undefined) return null;
 	return (
 		<span className="ms-auto max-w-1/3 shrink-0 truncate text-body-sm text-mute">

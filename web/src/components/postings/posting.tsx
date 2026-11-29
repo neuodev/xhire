@@ -26,8 +26,11 @@ export function JobPosting({
 	step,
 	crumbs,
 }: {
+	/** The published job. */
 	posting: Posting;
+	/** The visitor's step on the way to applying; null for a recruiter, or a closed job. */
 	step: Step | null;
+	/** The navbar's crumbs before the step: "Open jobs › Backend engineer". */
 	crumbs: readonly Crumb[];
 }) {
 	return (
@@ -42,7 +45,12 @@ export function JobPosting({
 }
 
 /** That the job no longer takes applications, across the top of the page; nothing while it does. */
-async function Closed({ show }: { show: boolean }) {
+async function Closed({
+	show,
+}: {
+	/** Whether the job is closed. */
+	show: boolean;
+}) {
 	const t = await getTranslations("posting");
 	if (!show) return null;
 	return (
@@ -59,7 +67,15 @@ async function Closed({ show }: { show: boolean }) {
  * The step's button, at the header's size (sm, 24px): the way to the application made, the one
  * opening the form, or the way to get there; nothing without a step.
  */
-async function StepAction({ step, posting }: { step: Step | null; posting: Posting }) {
+async function StepAction({
+	step,
+	posting,
+}: {
+	/** The visitor's step; null for none. */
+	step: Step | null;
+	/** The job it is a step towards. */
+	posting: Posting;
+}) {
 	const t = await getTranslations();
 	if (step === null) return null;
 	if (step.name === "applied")

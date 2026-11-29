@@ -9,6 +9,8 @@ import { Input } from "@/components/common/input";
 import { textSide } from "@/components/common/saving";
 import { Tooltip } from "@/components/common/tooltip";
 
+/** The password's input of the auth screens, with the eye showing what was typed (PasswordInput). */
+
 /**
  * A password's input, hidden as dots until the eye at its end shows it, for checking what was
  * typed; the eye's tooltip says what it does. Like every input, it runs in its text's direction
@@ -22,9 +24,12 @@ export function PasswordInput(
 	props: Omit<ComponentProps<typeof Input>, "type" | "className" | "dir">,
 ) {
 	const t = useTranslations("auth");
+	/** Whether the password shows as typed, not as dots. */
 	const [shown, setShown] = useState(false);
+	/** The eye's tooltip, and the input's type, by whether it shows. */
 	const label = shown ? t("hidePassword") : t("showPassword");
 	const type = shown ? "text" : "password";
+	/** The text's direction: "ltr" for "correct horse", "rtl" for Arabic, the page's when empty. */
 	const side = textSide(undefined, props.value);
 	return (
 		<span className="relative block" dir={side}>
@@ -46,7 +51,12 @@ export function PasswordInput(
 }
 
 /** The eye: open while the password is hidden, to show it; struck through once shown. */
-function EyeIcon({ shown }: { shown: boolean }) {
+function EyeIcon({
+	shown,
+}: {
+	/** Whether the password shows. */
+	shown: boolean;
+}) {
 	if (shown) return <EyeOff className="size-3.5" aria-hidden />;
 	return <Eye className="size-3.5" aria-hidden />;
 }

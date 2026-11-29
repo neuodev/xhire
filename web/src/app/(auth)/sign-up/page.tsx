@@ -18,14 +18,22 @@ import { SignUp } from "@/components/auth/signup";
 export default async function SignUpPage({
 	searchParams,
 }: {
+	/** The page's query: the way back, the side Google's return was for, and what it came to. */
 	searchParams: Promise<{
+		/** The page they came from: "/c/jobs/so6qEt0". */
 		redirectUrl?: string | string[];
+		/** The side Google's return was for: "candidate". */
 		type?: string | string[];
+		/** What Google's sign-up came to, when it signed no one in: "failed". */
 		google?: string | string[];
 	}>;
 }) {
 	const query = await searchParams;
 	const back = readBack(query.redirectUrl);
+	/**
+	 * The side it opens on: the one Google's return names, else the page they came from's, else
+	 * For companies: ?type=candidate → candidate; ?redirectUrl=/c/jobs → candidate; none → recruiter.
+	 */
 	const picked = SignUpTypeSchema.safeParse(query.type);
 	const type = picked.success ? picked.data : (findPageType(back) ?? "recruiter");
 	const signedIn = await auth();

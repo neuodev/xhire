@@ -12,7 +12,12 @@ import { readAccount } from "@/server/people";
  * auth/management.ts). Each page and action checks again, as a layout does not guard what it wraps
  * on its own.
  */
-export default async function AdminLayout({ children }: { children: ReactNode }) {
+export default async function AdminLayout({
+	children,
+}: {
+	/** The /admin page open beside the sidebar. */
+	children: ReactNode;
+}) {
 	await requireManagement();
 	const person = await readAccount();
 	return <Shell sidebar={<AdminSidebar account={{ person, signOut }} />}>{children}</Shell>;

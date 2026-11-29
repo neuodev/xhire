@@ -5,6 +5,8 @@ import { Properties, Property, PropertyCard } from "@/components/common/document
 import { ListSkeleton } from "@/components/common/list";
 import { Skeleton } from "@/components/common/skeleton";
 
+/** A company's /admin tabs while they load, each in the shape of what it shows (CompanyTabSkeleton). */
+
 /** Keys for the placeholder rows of a long list, which have no ids of their own. */
 const ROWS = ["one", "two", "three", "four", "five", "six"];
 
@@ -21,7 +23,12 @@ const USAGE_ROW = ["icon", "name", "details", "date", "amount"] as const;
 const TRANSACTION_ROW = ["icon", "name", "details", "amount", "time"] as const;
 
 /** The tab on its way, in its shape, under the company's navbar and chips, which stay. */
-export function CompanyTabSkeleton({ tab }: { tab: CompanyTab }) {
+export function CompanyTabSkeleton({
+	tab,
+}: {
+	/** The tab on its way. */
+	tab: CompanyTab;
+}) {
 	if (tab === "usage") return <UsageSkeleton />;
 	if (tab === "transactions") return <TransactionsSkeleton />;
 	return <MembersSkeleton />;

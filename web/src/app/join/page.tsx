@@ -53,20 +53,29 @@ export default async function JoinPage() {
  * The visitor, when they are a recruiter in a company that is set up, waiting for early access;
  * null for anyone else. One whose company has it goes on to their jobs.
  */
-function readWaiting(signedIn: SignedIn | null): Waiting | null {
+function readWaiting(
+	/** Whoever is signed in on this browser; null for a visitor. */
+	signedIn: SignedIn | null,
+): Waiting | null {
 	if (signedIn === null || signedIn.member === null) return null;
 	if (hasEarlyAccess(signedIn.member)) redirect(route("rJobs"));
 	return { ...signedIn, member: signedIn.member };
 }
 
 /** The invitations waiting for a recruiter on the waitlist, the newest first. */
-async function readInvitations(waiting: Waiting | null): Promise<ReceivedInvitation[]> {
+async function readInvitations(
+	/** The recruiter waiting; null for anyone else. */
+	waiting: Waiting | null,
+): Promise<ReceivedInvitation[]> {
 	if (waiting === null) return [];
 	return models.invitations.listForUser(waiting.user.id);
 }
 
 /** A recruiter on the waitlist's companies, the earliest joined first, for their switcher. */
-async function readCompanies(waiting: Waiting | null): Promise<Membership[]> {
+async function readCompanies(
+	/** The recruiter waiting; null for anyone else. */
+	waiting: Waiting | null,
+): Promise<Membership[]> {
 	if (waiting === null) return [];
 	return models.members.listForUser(waiting.user.id);
 }
@@ -80,11 +89,15 @@ function Header({
 	companies,
 	invitations,
 }: {
+	/** The recruiter waiting; null for anyone else. */
 	waiting: Waiting | null;
+	/** Their companies, the earliest joined first. */
 	companies: Membership[];
+	/** The invitations waiting for them, the newest first. */
 	invitations: ReceivedInvitation[];
 }) {
 	if (waiting === null) return null;
+	/** The company this browser works in, which their session's member row says they are in. */
 	const current = companies.find((company) => company.orgId === waiting.member.orgId);
 	if (current === undefined) throw new Error("The session's company is not among the recruiter's");
 	return (

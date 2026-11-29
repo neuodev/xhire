@@ -1,3 +1,4 @@
+/** The New job button (NewJob), opening the new job's page. */
 import { route } from "@xhire/common";
 import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";

@@ -1,3 +1,7 @@
+/**
+ * The candidate side's ways in for a signed-out visitor: the prompt on a page of their own
+ * (SignUpPrompt), and the sidebar's foot (SidebarFoot).
+ */
 import { route, type StaticRouteName } from "@xhire/common";
 import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
@@ -22,8 +26,11 @@ export function SignUpPrompt({
 	intro,
 	page,
 }: {
+	/** What the page is, as its empty state's title. */
 	title: string;
+	/** Why it needs an account. */
 	intro: string;
+	/** The page, which signing up or in comes back to: "cApplications". */
 	page: StaticRouteName;
 }) {
 	const t = useTranslations("sidebar");
@@ -56,6 +63,7 @@ export function SignUpPrompt({
  */
 export async function SidebarFoot() {
 	const signedIn = await auth();
+	/** Signed in: their account, whose menu signs them out. */
 	if (signedIn !== null) return <AccountMenu person={personOf(signedIn.user)} signOut={signOut} />;
 	const t = await getTranslations("sidebar");
 	return (

@@ -19,6 +19,7 @@ export type CompanyInvitationProps = {
 	locale: Locale;
 	/** The admin who sent it: "Galal Mohamed". */
 	inviter: string;
+	/** The company they are invited to: "Xhire". */
 	company: string;
 	/** The invitee's email, the only account that can accept it. */
 	email: string;

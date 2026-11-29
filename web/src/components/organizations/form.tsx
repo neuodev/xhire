@@ -34,7 +34,16 @@ export type OrganizationFormState = Pick<
  * What the page says the form is for: its title, the line under it, and its button; and what goes
  * under the card, such as onboarding's way back to its invitations.
  */
-type Copy = { title: string; description?: string; submit: string; foot?: ReactNode };
+type Copy = {
+	/** The card's title: "Set up your company". */
+	title: string;
+	/** The line under it; none for no line. */
+	description?: string;
+	/** The button's label: "Save and continue". */
+	submit: string;
+	/** What goes under the card; none for nothing. */
+	foot?: ReactNode;
+};
 
 /** The form's id, which the failure toast's Try again sends it by. */
 const FORM_ID = "company-form";
@@ -52,13 +61,22 @@ export function OrganizationForm({
 	next,
 	createOrganization,
 	...copy
-}: Copy & { next: string; createOrganization(form: unknown): Promise<void> }) {
+}: Copy & {
+	/** Where the recruiter goes once the company is set up: their jobs, or the page they came from. */
+	next: string;
+	/** Sets the company up, with the recruiter its admin (server/organizations.ts). */
+	createOrganization(form: unknown): Promise<void>;
+}) {
 	const t = useTranslations("organization");
 	const router = useRouter();
 
 	const form = useForm({
 		schema: OrganizationFormSchema,
 		defaults: NEW_ORGANIZATION,
+		/**
+		 * Sets the company up once valid, then goes on; a failure is a toast whose Try again sends
+		 * the form again.
+		 */
 		onSubmit: async (values) => {
 			toast.dismiss(FAILED_TOAST_ID);
 			const created = await safe(createOrganization(values));
@@ -104,6 +122,7 @@ export function OrganizationCard({
 	form,
 	busy,
 }: Copy & {
+	/** The form's values and errors, and how it changes and sends. */
 	form: OrganizationFormState;
 	/** Sending, the button spinning. */
 	busy: boolean;
@@ -129,7 +148,12 @@ export function OrganizationCard({
 }
 
 /** The company's name. */
-function NameField({ form }: { form: OrganizationFormState }) {
+function NameField({
+	form,
+}: {
+	/** The form the field is part of. */
+	form: OrganizationFormState;
+}) {
 	const t = useTranslations("organization");
 	const message = useErrorMessage();
 	return (
@@ -150,7 +174,12 @@ function NameField({ form }: { form: OrganizationFormState }) {
  * Like every Input, the placeholder follows the page (on the right in Arabic) and the website,
  * once typed, takes its own direction: "xhire.net" reads left to right from the left.
  */
-function WebsiteField({ form }: { form: OrganizationFormState }) {
+function WebsiteField({
+	form,
+}: {
+	/** The form the field is part of. */
+	form: OrganizationFormState;
+}) {
 	const t = useTranslations("organization");
 	const message = useErrorMessage();
 	return (
@@ -169,7 +198,12 @@ function WebsiteField({ form }: { form: OrganizationFormState }) {
 }
 
 /** The company's size, picked from its ranges; 11-50 as the sample. */
-function SizeField({ form }: { form: OrganizationFormState }) {
+function SizeField({
+	form,
+}: {
+	/** The form the field is part of. */
+	form: OrganizationFormState;
+}) {
 	const t = useTranslations("organization");
 	const message = useErrorMessage();
 	const options = useSizeOptions();
@@ -189,7 +223,10 @@ function SizeField({ form }: { form: OrganizationFormState }) {
 }
 
 /** The size a picked option stands for; null while none is picked. */
-export function toSize(value: string | null): CompanySize | null {
+export function toSize(
+	/** The option's value: "11-50"; null for none. */
+	value: string | null,
+): CompanySize | null {
 	const size = COMPANY_SIZES.find((candidate) => candidate === value);
 	if (size === undefined) return null;
 	return size;
@@ -204,6 +241,7 @@ export function useSizeOptions(): Option[] {
 /** A field's error, as its message in the page's language. */
 export function useErrorMessage() {
 	const t = useTranslations("organization.errors");
+	/** The message of a known error's key, none for no error or an unknown one: "url" → "…". */
 	return (message: string | undefined) => {
 		const key = ORGANIZATION_ERRORS.find((error) => error === message);
 		if (key === undefined) return undefined;

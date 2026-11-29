@@ -45,6 +45,7 @@ export async function GET(request: Request): Promise<Response> {
 	if (!names.success || !workspace.success || !env.success)
 		return answer({ error: MALFORMED }, BAD_REQUEST);
 
+	/** The settings the token may pull, logged; null when it may not, ambiguous with no env. */
 	const pulled = await models.vault.pull({
 		token: bearerOf(request.headers),
 		env: env.data,
@@ -68,13 +69,22 @@ const REFUSED = "Unknown or revoked token, or one that does not pull this enviro
 /** What a token for several environments is told when the query names none. */
 const AMBIGUOUS = `This token pulls several environments: name one, ?env=${VAULT_ENVS.join("|")}`;
 
+/** HTTP's status for settings pulled. */
 const OK = 200;
+/** HTTP's status for a malformed query, or one naming no environment for a token of several. */
 const BAD_REQUEST = 400;
+/** HTTP's status for a token that may not pull. */
 const UNAUTHORIZED = 401;
+/** HTTP's status while the vault has no key to decrypt with. */
 const UNAVAILABLE = 503;
 
 /** The body as JSON, with the status, never cached. */
-function answer(body: unknown, status: number): Response {
+function answer(
+	/** What the response says: the settings, or `{ error }`. */
+	body: unknown,
+	/** Its HTTP status: OK, BAD_REQUEST, UNAUTHORIZED or UNAVAILABLE. */
+	status: number,
+): Response {
 	return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 }
 
@@ -83,7 +93,10 @@ function answer(body: unknown, status: number): Response {
  *   ?names=APP_URL,GITHUB_TOKEN,APP_URL → ["APP_URL", "GITHUB_TOKEN"]
  *   ?names=, none                       → []
  */
-function namesOf(url: URL): string[] {
+function namesOf(
+	/** The request's address. */
+	url: URL,
+): string[] {
 	const listed = url.searchParams.get("names");
 	if (listed === null) return [];
 	return [...new Set(listed.split(",").filter((name) => name !== ""))];
@@ -94,7 +107,10 @@ function namesOf(url: URL): string[] {
  * the attempt is still pulled, denied and logged.
  *   "Bearer xv_3fA9…" → "xv_3fA9…";  "Basic …", none → ""
  */
-function bearerOf(headers: Headers): string {
+function bearerOf(
+	/** The request's headers. */
+	headers: Headers,
+): string {
 	const token = headers
 		.get("authorization")
 		?.match(/^Bearer\s+(\S+)$/u)

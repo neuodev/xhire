@@ -25,11 +25,13 @@ import type { People } from "@/vault/read";
  */
 export function AddWorkspace() {
 	const t = useTranslations("admin.vault.workspaces");
+	/** Whether the dialog is open. */
 	const [open, setOpen] = useState(false);
 
 	/** How many times it was opened, which keys the form so each opening starts empty. */
 	const [opened, setOpened] = useState(0);
 
+	/** Opens a fresh dialog: opened 2 → 3, a new key, an empty form. */
 	function start() {
 		setOpened((count) => count + 1);
 		setOpen(true);
@@ -58,12 +60,15 @@ function WorkspaceForm({
 	open,
 	onOpenChange,
 }: {
+	/** Whether the dialog is open. */
 	open: boolean;
+	/** Told the dialog opened or closed: closed once the workspace is saved, or cancelled. */
 	onOpenChange(open: boolean): void;
 }) {
 	const t = useTranslations("admin.vault");
 	const router = useRouter();
 	const message = useErrorMessage();
+	/** Why the last save failed, in the note; null while none has. */
 	const [failure, setFailure] = useState<string | null>(null);
 
 	/** The name's field, which the dialog focuses as it opens. */
@@ -72,6 +77,10 @@ function WorkspaceForm({
 	const form = useForm({
 		schema: WorkspaceFormSchema,
 		defaults: NEW_WORKSPACE,
+		/**
+		 * Declares the workspace, then reads the list again and closes; a failure, or a name declared
+		 * already, says so in the note and stays open.
+		 */
 		onSubmit: async (values) => {
 			const added = await safe(addWorkspace({ form: values }));
 			if (added.errored()) return setFailure(t("errors.failed"));
@@ -81,6 +90,7 @@ function WorkspaceForm({
 		},
 	});
 
+	/** The name's error as its message, and the note: the error, else the failure, else the hint. */
 	const error = message(form.errors.name);
 	const note = noteOf({ errors: [error], failed: failure, hint: t("workspaces.nameHint") });
 
@@ -123,13 +133,24 @@ function WorkspaceForm({
  *   ▣  engine                                                          🗑  (A)  20 Oct
  *   ▣  web   A setting is for it. Move or remove that setting first.  🗑  (S)  22 Oct
  */
-export function WorkspaceRow({ workspace, people }: { workspace: VaultWorkspace; people: People }) {
+export function WorkspaceRow({
+	workspace,
+	people,
+}: {
+	/** The workspace shown. */
+	workspace: VaultWorkspace;
+	/** Everyone the list names, by their user id. */
+	people: People;
+}) {
 	const t = useTranslations("admin.vault");
 	const router = useRouter();
 	const format = useFormatter();
 	const now = useNow();
+	/** Whether removing it is under way, which turns its button off. */
 	const [busy, setBusy] = useState(false);
+	/** Whether the last removal was refused, as a setting is for it. */
 	const [kept, setKept] = useState(false);
+	/** The remove button's label, and who declared it when, on its avatar: "Declared by Galal 3 days ago". */
 	const label = t("workspaces.remove", { name: workspace.name });
 	const who = nameOf({ people, userId: workspace.createdBy, unknown: t("someone") });
 	const declared = t("workspaces.declared", {
@@ -179,7 +200,12 @@ export function WorkspaceRow({ workspace, people }: { workspace: VaultWorkspace;
 }
 
 /** Why a workspace stayed, in red: a setting is for it. */
-function InUse({ show }: { show: boolean }) {
+function InUse({
+	show,
+}: {
+	/** Whether the last removal was refused. */
+	show: boolean;
+}) {
 	const t = useTranslations("admin.vault.workspaces");
 	if (!show) return null;
 	return (

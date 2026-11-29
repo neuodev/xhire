@@ -1,5 +1,9 @@
 "use client";
 
+/**
+ * The candidate's profile page's sections: their profile, each field saving itself (ProfileEditor),
+ * and their CVs (CvList).
+ */
 import type { Cv } from "@xhire/db/schemas";
 import { FileText, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -23,9 +27,12 @@ export function ProfileEditor({
 	defaults,
 	photo,
 }: {
+	/** Each field as it is saved. */
 	defaults: ProfileForm;
+	/** Their photo's key: "photos/3f9a…/8c2e….jpg"; null for none. */
 	photo: string | null;
 }) {
+	/** Each field's state, saving itself, as ProfileFields draws them. */
 	const fields: ProfileFieldStates = {
 		firstName: useProfileField("firstName", defaults.firstName),
 		lastName: useProfileField("lastName", defaults.lastName),
@@ -62,16 +69,26 @@ function useProfileField<K extends keyof ProfileForm>(
  * first, opening in a new tab and removable while another remains; then a row holding the drop
  * zone, adding one as soon as it is picked.
  */
-export function CvList({ cvs }: { cvs: Cv[] }) {
+export function CvList({
+	cvs,
+}: {
+	/** The candidate's CVs, the newest first. */
+	cvs: Cv[];
+}) {
 	const t = useTranslations("profile");
+	/** What is wrong with the CV last picked, as the drop zone says it; undefined for nothing. */
 	const [problem, setProblem] = useState<ProfileError | undefined>(undefined);
+	/** Whether a CV is on its way up, which keeps the drop zone from taking another. */
 	const [busy, setBusy] = useState(false);
 
 	/** Adds the CV picked, once it is a PDF we take; says what is wrong with it otherwise. */
 	async function pick(file: File | null) {
+		/** Checked here first: none picked, not a PDF, or too large, stops before sending. */
 		const found = pickedProblem(file);
 		setProblem(found);
 		if (file === null || found !== undefined) return;
+
+		/** Sent, then what the server refused it for, if anything. */
 		setBusy(true);
 		const data = new FormData();
 		data.set("cv", file);
@@ -96,8 +113,17 @@ export function CvList({ cvs }: { cvs: Cv[] }) {
  * One CV's row, as tall as a settings row (60px): its name, opening the PDF; its size and when it
  * was added; and removing it.
  */
-function CvRow({ cv, removable }: { cv: Cv; removable: boolean }) {
+function CvRow({
+	cv,
+	removable,
+}: {
+	/** The CV the row shows. */
+	cv: Cv;
+	/** Whether it can be removed: not while it is the only one. */
+	removable: boolean;
+}) {
 	const t = useTranslations("profile");
+	/** Whether it is being removed. */
 	const [busy, setBusy] = useState(false);
 
 	/** Removes the CV, the button waiting until it is gone. */
@@ -129,7 +155,11 @@ function CvRow({ cv, removable }: { cv: Cv; removable: boolean }) {
 	);
 }
 
-/** Why the last CV cannot go: there must be one to apply with. */
+/**
+ * The remove button's title: what it does, or, on the last CV, why it cannot go, as there must be
+ * one to apply with:
+ *   (true, …, "Remove cv.pdf") → "Remove cv.pdf";  (false, "Keep one CV", …) → "Keep one CV"
+ */
 function removeTitle(removable: boolean, keepOne: string, remove: string): string {
 	if (removable) return remove;
 	return keepOne;

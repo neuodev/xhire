@@ -17,10 +17,12 @@ import { SignIn } from "@/components/auth/signin";
 export default async function SignInPage({
 	searchParams,
 }: {
+	/** The page's query: the way back (?redirectUrl=/c/jobs), and what Google came to (?google=). */
 	searchParams: Promise<{ redirectUrl?: string | string[]; google?: string | string[] }>;
 }) {
 	const query = await searchParams;
 	const back = readBack(query.redirectUrl);
+	/** Anyone signed in already goes straight to where they asked, or their landing. */
 	const signedIn = await auth();
 	if (signedIn !== null) redirect(findLanding({ type: signedIn.user.type, back }));
 

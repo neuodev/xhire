@@ -30,13 +30,23 @@ import { addEntry } from "@/server/vault";
  * 24px), and the dialog it opens, fresh each time (a new key), so a value typed and cancelled is
  * gone.
  */
-export function AddEntry({ env, workspaces }: { env: VaultEnv; workspaces: VaultWorkspace[] }) {
+export function AddEntry({
+	env,
+	workspaces,
+}: {
+	/** The environment the setting is added to. */
+	env: VaultEnv;
+	/** The workspaces it can be for. */
+	workspaces: VaultWorkspace[];
+}) {
 	const t = useTranslations("admin.vault");
+	/** Whether the dialog is open. */
 	const [open, setOpen] = useState(false);
 
 	/** How many times it was opened, which keys the form so each opening starts empty. */
 	const [opened, setOpened] = useState(0);
 
+	/** Opens a fresh dialog: opened 2 → 3, a new key, an empty form. */
 	function start() {
 		setOpened((count) => count + 1);
 		setOpen(true);
@@ -73,14 +83,19 @@ function AddForm({
 	open,
 	onOpenChange,
 }: {
+	/** The environment the setting is added to. */
 	env: VaultEnv;
+	/** The workspaces it can be for. */
 	workspaces: VaultWorkspace[];
+	/** Whether the dialog is open. */
 	open: boolean;
+	/** Told the dialog opened or closed: closed once the setting is saved, or cancelled. */
 	onOpenChange(open: boolean): void;
 }) {
 	const t = useTranslations("admin.vault");
 	const router = useRouter();
 	const message = useErrorMessage();
+	/** Why the last save failed, in the note; null while none has. */
 	const [failure, setFailure] = useState<string | null>(null);
 
 	/** The name's field, which the dialog focuses as it opens. */
@@ -89,6 +104,10 @@ function AddForm({
 	const form = useForm({
 		schema: EntryFormSchema,
 		defaults: NEW_ENTRY,
+		/**
+		 * Saves the setting, its value's line breaks escaped, then reads the list again and closes;
+		 * a failure, or a name the environment has already, says so in the note and stays open.
+		 */
 		onSubmit: async (values) => {
 			const sent = { ...values, value: escapeBreaks(values.value) };
 			const added = await safe(addEntry({ env, form: sent }));
@@ -101,6 +120,10 @@ function AddForm({
 	});
 
 	const { kind } = form.state;
+	/**
+	 * The fields' errors as messages, in the fields' order, and the note under them: the first
+	 * error, else the failure, else what the kind means.
+	 */
 	const errors = [form.errors.name, form.errors.value, form.errors.note].map(message);
 	const note = noteOf({ errors, failed: failure, hint: t(`kindHints.${kind}`) });
 

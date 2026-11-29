@@ -1,5 +1,9 @@
 "use client";
 
+/**
+ * A candidate's profile as settings rows (ProfileFields), the same on onboarding and on their
+ * profile page: their photo, who they are, their experience and skills, and their work online.
+ */
 import type { ChosenLocation } from "@xhire/db/schemas";
 import { useTranslations } from "next-intl";
 import type { ChangeEvent, ReactNode } from "react";
@@ -43,8 +47,11 @@ export function ProfileFields({
 	photo,
 	layout = "step",
 }: {
+	/** Every field's state. */
 	fields: ProfileFieldStates;
+	/** The photo's key: "photos/3f9a…/8c2e….jpg"; null for none. */
 	photo: string | null;
+	/** How the rows lay out (FieldsLayout); a step of onboarding's when not given. */
 	layout?: FieldsLayout;
 }) {
 	return (
@@ -58,7 +65,9 @@ export function ProfileFields({
 
 /** What a part of the profile is given: its own fields' states, and how they lay themselves out. */
 type PartProps<Field extends keyof ProfileForm> = {
+	/** The part's own fields' states. */
 	fields: Pick<ProfileFieldStates, Field>;
+	/** How the rows lay out (FieldsLayout); a step of onboarding's when not given. */
 	layout?: FieldsLayout;
 };
 
@@ -67,7 +76,10 @@ export function AboutFields({
 	fields,
 	photo,
 	layout = "step",
-}: PartProps<"firstName" | "lastName" | "phone" | "location"> & { photo: string | null }) {
+}: PartProps<"firstName" | "lastName" | "phone" | "location"> & {
+	/** The photo's key: "photos/3f9a…/8c2e….jpg"; null for none. */
+	photo: string | null;
+}) {
 	const t = useTranslations("profile");
 	return (
 		<Group layout={layout} title={t("about")}>
@@ -115,8 +127,11 @@ function Group({
 	title,
 	children,
 }: {
+	/** How the rows lay out (FieldsLayout). */
 	layout: FieldsLayout;
+	/** The part's heading, shown on the profile page only. */
 	title: string;
+	/** The part's rows. */
 	children: ReactNode;
 }) {
 	if (layout === "settings") return <SettingsSection title={title}>{children}</SettingsSection>;
@@ -124,7 +139,12 @@ function Group({
 }
 
 /** The candidate's photo, a row of its own: its hint under its name, the photo and buttons at the end. */
-function PhotoField({ photo }: { photo: string | null }) {
+function PhotoField({
+	photo,
+}: {
+	/** The photo's key; null for none. */
+	photo: string | null;
+}) {
 	const t = useTranslations("profile.photo");
 	return (
 		<SettingRow label={t("label")} hint={t("hint")}>
@@ -133,10 +153,15 @@ function PhotoField({ photo }: { photo: string | null }) {
 	);
 }
 
-/** A field's error, as its message in the page's language. */
+/**
+ * A field's error, as its message in the page's language, from the key the form keeps; none for a
+ * key that is not one of PROFILE_ERRORS, or no error:
+ *   "required" → profile.errors.required;  "nope" → undefined;  undefined → undefined
+ */
 export function useErrorMessage() {
 	const t = useTranslations("profile.errors");
 	return (message: string | undefined) => {
+		/** The key, when it is one of PROFILE_ERRORS. */
 		const key = PROFILE_ERRORS.find((error) => error === message);
 		if (key === undefined) return undefined;
 		return t(key);
@@ -155,18 +180,27 @@ function TextField({
 	ltr,
 	optional = false,
 }: {
+	/** The field. */
 	name: TextName;
+	/** Its value, error and saving state. */
 	state: FieldState<string>;
+	/** The input's type: a URL's field is wider; text when not given. */
 	type?: "text" | "url";
+	/** What the browser may fill it with: "given-name". */
 	autoComplete?: string;
+	/** Whether it reads left to right whatever the page's language. */
 	ltr?: boolean;
+	/** Whether it may stay empty, which its hint says. */
 	optional?: boolean;
 }) {
 	const t = useTranslations("profile");
 	const message = useErrorMessage();
+	/** A username's fixed part, "github.com/"; undefined for any other field. */
 	const prefix = PREFIXES[name];
 	const label = t(`fields.${name}`);
+	/** "Optional" under an optional field's name; no hint otherwise. */
 	const hint = optional ? t("optional") : undefined;
+	/** What either input takes, plain or prefixed. */
 	const shared = {
 		id: name,
 		type,
@@ -178,6 +212,7 @@ function TextField({
 		saving: state.saving,
 		saved: state.saved,
 	};
+	/** A username's field: its fixed part before what is typed, as wide as a link's. */
 	if (prefix !== undefined)
 		return (
 			<SettingField id={name} label={label} hint={hint} width="link" error={message(state.error)}>
@@ -210,7 +245,12 @@ function direction(ltr: boolean | undefined): "ltr" | undefined {
 }
 
 /** Their phone number, grouped as it is typed. */
-function PhoneField({ state }: { state: FieldState<string> }) {
+function PhoneField({
+	state,
+}: {
+	/** Its value, error and saving state. */
+	state: FieldState<string>;
+}) {
 	const t = useTranslations("profile");
 	const message = useErrorMessage();
 	return (
@@ -234,7 +274,12 @@ function PhoneField({ state }: { state: FieldState<string> }) {
  * keyboard rather than as a number input, so Arabic digits are accepted (see ExperienceSchema)
  * and the field never steps on a scroll. Narrow: it holds two digits.
  */
-function ExperienceField({ state }: { state: FieldState<string> }) {
+function ExperienceField({
+	state,
+}: {
+	/** Its value as typed, in Western or Arabic-Indic digits, its error and saving state. */
+	state: FieldState<string>;
+}) {
 	const t = useTranslations("profile");
 	const message = useErrorMessage();
 	return (
@@ -262,7 +307,12 @@ function ExperienceField({ state }: { state: FieldState<string> }) {
  * What they work with, strongest first, from our catalogue (searchCandidateSkills): the same
  * skills jobs ask for, so the two can be matched.
  */
-function SkillsField({ state }: { state: FieldState<ProfileForm["skills"]> }) {
+function SkillsField({
+	state,
+}: {
+	/** The skills picked, strongest first, its error and saving state. */
+	state: FieldState<ProfileForm["skills"]>;
+}) {
 	const t = useTranslations("profile");
 	const message = useErrorMessage();
 	return (
@@ -290,6 +340,7 @@ function SkillsField({ state }: { state: FieldState<ProfileForm["skills"]> }) {
 function PlaceField({
 	state,
 }: {
+	/** What is typed and the place picked (null until one is), its error and saving state. */
 	state: FieldState<{ text: string; picked: ChosenLocation | null }>;
 }) {
 	const t = useTranslations("profile");

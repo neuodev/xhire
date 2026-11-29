@@ -16,7 +16,10 @@ import { listCompanies } from "@/server/companies";
  *   ?query=xhire → { query: "xhire" }
  *   ?page=2      → { query: "" }
  */
-const SearchSchema = z.object({ query: z.string().trim().catch("") });
+const SearchSchema = z.object({
+	/** The words a company's name holds, trimmed; empty for every company. */
+	query: z.string().trim().catch(""),
+});
 
 /**
  * Every company on the platform, newest first, as a Linear list across the page that loads more as
@@ -25,6 +28,7 @@ const SearchSchema = z.object({ query: z.string().trim().catch("") });
 export default async function AdminPage({
 	searchParams,
 }: {
+	/** The page's query: the search (?query=xhire). */
 	searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
 	await requireManagement();

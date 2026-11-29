@@ -14,6 +14,7 @@ import { NewPassword } from "@/components/auth/reset";
 export default async function ResetPasswordPage({
 	searchParams,
 }: {
+	/** The page's query: where to go once the password is set (?redirectUrl=/r/jobs). */
 	searchParams: Promise<{ redirectUrl?: string | string[] }>;
 }) {
 	const signedIn = await protect();

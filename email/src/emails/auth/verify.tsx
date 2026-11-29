@@ -2,6 +2,10 @@
 import { CODE_PREVIEW, CodeEmail, type CodeProps, codeSubject } from "@/components/code";
 import type { Template } from "@/templates";
 
+/**
+ * Says the code confirms the email, then the code, then when it expires (CodeEmail):
+ *   "Confirm your email" · "Enter this code to confirm your email." · 048 213
+ */
 export default function Verify(props: CodeProps) {
 	return <CodeEmail purpose="verify-email" {...props} />;
 }
