@@ -20,10 +20,9 @@ const DEMO = `${route("home")}#demo`;
  * DESIGN.md's footer, in two rows. Above, what we are at the start (the logo over our tagline)
  * and the links at the end, in two even columns side by side: the landing page's sections with
  * the way in, and how to reach us. Below, the year and our privacy policy at the start, and the
- * language at the end. On
- * phones the brand sits over the columns. Neither the blog nor sign in and sign up is linked
- * here or in the top bar: the blog is reached from search and the sitemap, sign in from the
- * dashboard.
+ * language at the end. On phones the brand sits over the columns. Neither the blog nor sign in
+ * and sign up is linked here or in the top bar: the blog is reached from search and the sitemap,
+ * sign in from the dashboard.
  *
  * Every link is here once: the demo section is Contact's "Talk to the team", not a section too.
  */
