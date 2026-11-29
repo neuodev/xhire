@@ -31,7 +31,7 @@ export function AuthCard({
 	children: ReactNode;
 }) {
 	return (
-		<div className="flex w-full max-w-[360px] flex-col items-center gap-4">
+		<div className="flex w-full max-w-90 flex-col items-center gap-4">
 			<header className="flex max-w-full flex-col gap-1 text-center">
 				<h1 className="text-title text-ink">{title}</h1>
 				<Description text={description} />
