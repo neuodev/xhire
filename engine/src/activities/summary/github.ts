@@ -68,7 +68,10 @@ export async function readGithubSummarySources(
 	};
 }
 
-/** A repository read closely, with the questions Clef was asked about it. */
+/**
+ * A repository read closely, with the questions Clef was asked about it, found under its name, which
+ * stays here: the message numbers repositories, so nothing the candidate named reaches Haiku.
+ */
 async function readRepositorySources(
 	applicationId: ApplicationId,
 	closelyRead: GithubReport["repositories"][number],
@@ -78,7 +81,6 @@ async function readRepositorySources(
 		closelyRead.name,
 	);
 	return {
-		name: closelyRead.name,
 		commits: closelyRead.commits,
 		conventional: closelyRead.conventional.level,
 		clefQuestions: await readClefQuestions(questionsKey),

@@ -8,6 +8,7 @@ import { localBucket } from "@test/bucket";
 import { application, memoryDb } from "@test/db";
 import { BATCH_ID } from "@test/ids";
 import { githubReport } from "@test/interview";
+import { brief } from "@test/linkedin";
 import { githubSummary, HAIKU_TOKENS, serveHaiku, sourcesMessage } from "@test/summary";
 import { type ApplicationId, type ClefQuestions, storage } from "@xhire/common";
 import { models } from "@xhire/db/node";
@@ -20,7 +21,7 @@ import {
 	readGithubSummarySources,
 } from "@/activities/summary/github";
 import { buildOutputFormat } from "@/clients/anthropic";
-import { GithubSummarySchema } from "@/summary/github";
+import { GithubSummarySchema, renderGithubSummaryMessage } from "@/summary/github";
 
 vi.mock("@aws-sdk/client-s3", () => import("@test/s3"));
 
@@ -141,7 +142,6 @@ describe("readGithubSummarySources", () => {
 			pullRequestAnswers: { "kind-1": { fix: 0.9, feature: 0.1 } },
 			repositories: [
 				{
-					name: "ledger",
 					commits: 200,
 					conventional: "most",
 					clefQuestions: REPOSITORY_QUESTIONS,
@@ -149,6 +149,19 @@ describe("readGithubSummarySources", () => {
 				},
 			],
 		});
+	});
+
+	it("gives nothing the candidate named, so the message never shows their repository's name", async () => {
+		const applicationId = await application({ linkedin: null, github: "galal" });
+		await analyzeGithub({ applicationId, pullRequests: true });
+
+		const sources = await readGithubSummarySources(applicationId);
+		if (sources === null) throw new Error("the GitHub should be summarised");
+
+		expect(JSON.stringify(sources)).not.toContain("ledger");
+		const message = renderGithubSummaryMessage(brief, sources);
+		expect(message).not.toContain("ledger");
+		expect(message).toContain("## Repository 1");
 	});
 
 	it("gives no pull requests' questions when Clef was asked nothing about them", async () => {
