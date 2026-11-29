@@ -289,15 +289,12 @@ function QuestionLine({
 /** How the answer went: its mark, how many points it showed on hover, or else where it stands. */
 function Outcome({ question }: { question: InterviewQuestion }) {
 	const t = useTranslations(COPY);
-	const shared = useTranslations("applicants.application.analysis");
 	const amount = useAmount();
 	const points = pointsOf(question);
 	const mark = <StatusIcon status={outcomeStatus(question.status, points)} />;
 	if (points === null) return <NamedMark name={t(`status.${question.status}`)}>{mark}</NamedMark>;
 	return (
-		<NamedMark
-			name={shared("ofTotal", { done: amount(points.shown), total: amount(points.total) })}
-		>
+		<NamedMark name={t("ofTotal", { done: amount(points.shown), total: amount(points.total) })}>
 			{mark}
 		</NamedMark>
 	);
@@ -375,7 +372,6 @@ function Rail({
 }) {
 	const t = useTranslations();
 	const copy = useTranslations(COPY);
-	const shared = useTranslations("applicants.application.analysis");
 	const format = useFormatter();
 	const amount = useAmount();
 	const questions = countQuestions(record.sections);
@@ -396,11 +392,11 @@ function Rail({
 					})}
 				</Property>
 				<Property label={copy("length")}>
-					{shared("ofTotal", { done: talked, total: limit })}
+					{copy("ofTotal", { done: talked, total: limit })}
 				</Property>
 				<Property label={copy("ended")}>{ended}</Property>
 				<Property label={copy("questions")}>
-					{shared("ofTotal", { done: amount(questions.done), total: amount(questions.total) })}
+					{copy("ofTotal", { done: amount(questions.done), total: amount(questions.total) })}
 				</Property>
 				{children}
 			</PropertyCard>

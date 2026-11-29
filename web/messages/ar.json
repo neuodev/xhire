@@ -670,6 +670,7 @@
 				"general": "عامة",
 				"video": "الفيديو",
 				"videoWaiting": "غير جاهز بعد",
+				"ofTotal": "{done} من {total}",
 				"shown": "ظهر",
 				"missed": "لم يظهر",
 				"endReasons": {
