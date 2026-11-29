@@ -5,7 +5,6 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 
-import { neighboursOf } from "@/applications/neighbours";
 import { requireRecruiter } from "@/auth/recruiter";
 import { ADDRESSES, type Address, addressKey } from "@/components/applicants/application/address";
 import { ApplicationAnalysis } from "@/components/applicants/application/analysis";
@@ -78,16 +77,24 @@ export default async function ApplicantPage({
 
 	/** Everything the tabs show, and the list's order for the pager, read together. */
 	const scope = { orgId, applicationId, assessmentId: job.assessmentId };
-	const [people, overview, findings, screening, record, technical, turns, t] = await Promise.all([
-		readPeople([applicant.userId]),
-		loadOverview(scope),
-		loadFindings(applicationId),
-		loadCall(applicationId, "screening"),
-		loadAssessmentRecord(scope),
-		loadTechnical(applicationId),
-		models.applications.turnsForJob({ orgId, jobId: id, filters, sort: display.sort }),
-		getTranslations(),
-	]);
+	const [people, overview, findings, screening, record, technical, neighbours, t] =
+		await Promise.all([
+			readPeople([applicant.userId]),
+			loadOverview(scope),
+			loadFindings(applicationId),
+			loadCall(applicationId, "screening"),
+			loadAssessmentRecord(scope),
+			loadTechnical(applicationId),
+			models.applications.neighboursForJob({
+				orgId,
+				jobId: id,
+				id: applicationId,
+				filters,
+				sort: display.sort,
+				stages: stageOrderOf(display),
+			}),
+			getTranslations(),
+		]);
 
 	/** Who applied, from Clerk; null for a deleted account. */
 	const person = people.get(applicant.userId) ?? null;
@@ -175,10 +182,7 @@ export default async function ApplicantPage({
 					{ label: name },
 				]}
 			>
-				<ApplicationPager
-					jobId={job.id}
-					neighbours={neighboursOf(turns, stageOrderOf(display), applicationId)}
-				/>
+				<ApplicationPager jobId={job.id} neighbours={neighbours} />
 			</Navbar>
 			<ApplicationTabs jobId={job.id} applicationId={applicationId} states={applicant.states} />
 			<OpenPanel

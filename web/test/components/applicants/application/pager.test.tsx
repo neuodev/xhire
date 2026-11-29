@@ -1,8 +1,8 @@
 import { renderInEnglish } from "@test/intl";
 import { newApplicationId, newJobId, route } from "@xhire/common";
+import type { ApplicantNeighbours } from "@xhire/db/schemas";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Neighbours } from "@/applications/neighbours";
 import {
 	ApplicationPager,
 	ApplicationPagerSkeleton,
@@ -28,7 +28,7 @@ function pageOf(applicationId: typeof NEXT): string {
 }
 
 /** The pager, as markup. */
-function pager(neighbours: Neighbours | null): string {
+function pager(neighbours: ApplicantNeighbours | null): string {
 	return renderInEnglish(<ApplicationPager jobId={JOB_ID} neighbours={neighbours} />);
 }
 

@@ -736,55 +736,102 @@ async function inviteTo({
 	return id;
 }
 
-describe("Applications.turnsForJob", () => {
-	it("reads every applicant with their stage, in each sort as the list orders them", async () => {
+describe("Applications.neighboursForJob", () => {
+	/**
+	 * Three applicants to a fresh job, applied in this order: `low` (no experience given, the
+	 * lowest salary), `mid` (2 years, the middle salary) and `senior` (5 years, the highest), the
+	 * senior moved on to screening.
+	 */
+	async function threeApplicants() {
 		const orgId = newOrgId();
 		const open = await job(orgId);
 		const low = await applicant(open.id, {
 			experienceYears: null,
 			range: { salaryMin: 12000, salaryMax: 15000 },
 		});
+		const mid = await applicant(open.id, {
+			experienceYears: 2,
+			range: { salaryMin: 20000, salaryMax: 25000 },
+		});
 		const senior = await applicant(open.id, {
 			experienceYears: 5,
 			range: { salaryMin: 30000, salaryMax: 40000 },
 		});
 		await applications.saveProgress(senior.id, { stage: "screening", state: "started" });
+		return { orgId, jobId: open.id, low: low.id, mid: mid.id, senior: senior.id };
+	}
 
-		/** The turns in a sort. */
-		const turns = (sort: ApplicantSort) =>
-			applications.turnsForJob({ orgId, jobId: open.id, sort });
+	it("reads the ones on either side and its place, in each sort as the list orders them", async () => {
+		const { orgId, jobId, low, mid, senior } = await threeApplicants();
 
-		expect(await turns("newest")).toEqual([
-			{ id: senior.id, stage: "screening" },
-			{ id: low.id, stage: "analysis" },
-		]);
-		expect((await turns("experience")).map(({ id }) => id)).toEqual([senior.id, low.id]);
-		expect((await turns("salary")).map(({ id }) => id)).toEqual([low.id, senior.id]);
+		/** Where `id` sits in the ungrouped list, in `sort`. */
+		const around = (id: ApplicationId, sort: ApplicantSort) =>
+			applications.neighboursForJob({ orgId, jobId, id, sort, stages: null });
+
+		/** Newest first: senior, mid, low. */
+		expect(await around(mid, "newest")).toEqual({
+			previous: senior,
+			next: low,
+			place: 2,
+			total: 3,
+		});
+		expect(await around(senior, "newest")).toEqual({ next: mid, place: 1, total: 3 });
+		expect(await around(low, "newest")).toEqual({ previous: mid, place: 3, total: 3 });
+
+		/** Most experienced first, who gave none last: senior, mid, low. */
+		expect(await around(low, "experience")).toEqual({ previous: mid, place: 3, total: 3 });
+
+		/** Lowest salary first: low, mid, senior. */
+		expect(await around(low, "salary")).toEqual({ next: mid, place: 1, total: 3 });
+		expect(await around(senior, "salary")).toEqual({ previous: mid, place: 3, total: 3 });
 	});
 
-	it("keeps only those the filters keep", async () => {
-		const orgId = newOrgId();
-		const open = await job(orgId);
-		await applicant(open.id, { experienceYears: 1 });
-		const kept = await applicant(open.id, { experienceYears: 4 });
+	it("runs stage by stage when the list is grouped, in the stages' order", async () => {
+		const { orgId, jobId, low, mid, senior } = await threeApplicants();
 
-		expect(
-			await applications.turnsForJob({
-				orgId,
-				jobId: open.id,
-				filters: { ...NO_APPLICANT_FILTERS, experience: ["3-5"] },
-				sort: "newest",
-			}),
-		).toEqual([{ id: kept.id, stage: "analysis" }]);
+		/** Where `id` sits in the list grouped under `stages`, the lowest salary first in each. */
+		const around = (id: ApplicationId, stages: readonly Stage[]) =>
+			applications.neighboursForJob({ orgId, jobId, id, sort: "salary", stages });
+
+		/** Analysis first: low, mid (by salary), then senior at screening. */
+		expect(await around(senior, STAGES)).toEqual({ previous: mid, place: 3, total: 3 });
+
+		/** Screening first: senior, then low, mid. */
+		expect(await around(senior, ["screening", "analysis"])).toEqual({
+			next: low,
+			place: 1,
+			total: 3,
+		});
+
+		/** A stage the order leaves out comes after them all: low, mid, then senior. */
+		expect(await around(senior, ["analysis"])).toEqual({ previous: mid, place: 3, total: 3 });
 	});
 
-	it("reads none of another organization's job", async () => {
-		const open = await job(newOrgId());
-		await applicant(open.id);
+	it("counts only those the filters keep, and none for one they leave out", async () => {
+		const { orgId, jobId, low, mid, senior } = await threeApplicants();
+		const filters: ApplicantFilters = { ...NO_APPLICANT_FILTERS, experience: ["0-2", "3-5"] };
 
-		expect(
-			await applications.turnsForJob({ orgId: newOrgId(), jobId: open.id, sort: "newest" }),
-		).toEqual([]);
+		/** Where `id` sits among those who gave 0 to 5 years (mid and senior), newest first. */
+		const around = (id: ApplicationId) =>
+			applications.neighboursForJob({ orgId, jobId, id, filters, sort: "newest", stages: null });
+
+		expect(await around(mid)).toEqual({ previous: senior, place: 2, total: 2 });
+		expect(await around(low)).toBeNull();
+	});
+
+	it("holds nothing for an unknown id, another job, or another organization's job", async () => {
+		const { orgId, jobId, mid } = await threeApplicants();
+		const refs = [
+			{ orgId, jobId, id: UNKNOWN_APPLICATION },
+			{ orgId, jobId: (await job(orgId)).id, id: mid },
+			{ orgId: newOrgId(), jobId, id: mid },
+		];
+
+		for (const ref of refs) {
+			expect(
+				await applications.neighboursForJob({ ...ref, sort: "newest", stages: null }),
+			).toBeNull();
+		}
 	});
 });
 

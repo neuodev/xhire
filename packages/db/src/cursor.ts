@@ -60,10 +60,34 @@ export function filterAfter(
 	return sql<SqlBool>`(${sql.join([...keys])}) > (${sql.join([...values])})`;
 }
 
+/**
+ * Filters a query to the rows that come before a place in an order (OrderKeys), as filterAfter
+ * does those after it: their keys, as one row value, are less than the place's values.
+ *   keys (-created_at, id), place (-900, "b"):
+ *   (-950, "a") → before: -950 < -900, a newer one
+ *   (-900, "a") → before: only the id differs, and "a" < "b"
+ *   (-800, "a") → not before: -800 > -900, an older one
+ */
+export function filterBefore(
+	keys: OrderKeys,
+	values: readonly (string | number)[],
+): RawBuilder<SqlBool> {
+	return sql<SqlBool>`(${sql.join([...keys])}) < (${sql.join([...values])})`;
+}
+
 /** Sorts a query by an order's keys (OrderKeys), key by key: `.$call(sortBy(keys))`. */
 export function sortBy(keys: OrderKeys) {
 	return <Query extends { orderBy(key: RawBuilder<unknown>): Query }>(query: Query): Query =>
 		keys.reduce((ordered, key) => ordered.orderBy(key), query);
+}
+
+/**
+ * Sorts a query by an order's keys from its end, each key descending, so the row just before a
+ * place (filterBefore) comes first: `.$call(sortBackBy(keys)).limit(1)`.
+ *   keys (-created_at, id) → ORDER BY -created_at DESC, id DESC
+ */
+export function sortBackBy(keys: OrderKeys) {
+	return sortBy(keys.map((key) => sql`${key} DESC`));
 }
 
 /**

@@ -18,7 +18,16 @@ import { type ExpressionBuilder, sql } from "kysely";
 import { jsonArrayFrom, jsonObjectFrom } from "kysely/helpers/sqlite";
 import { z } from "zod";
 
-import { CursorError, cutPage, decodeCursor, filterAfter, type OrderKeys, sortBy } from "@/cursor";
+import {
+	CursorError,
+	cutPage,
+	decodeCursor,
+	filterAfter,
+	filterBefore,
+	type OrderKeys,
+	sortBackBy,
+	sortBy,
+} from "@/cursor";
 import { batch, db, rowid, type Tables } from "@/db";
 import { countOf } from "@/models/budgets";
 import { listedSkills } from "@/models/candidates";
@@ -52,13 +61,13 @@ import { json, NameSchema } from "@/schemas/names";
 import { CursorSchema, type Page } from "@/schemas/page";
 import {
 	APPLICANT_STATES,
+	type ApplicantNeighbours,
+	ApplicantNeighboursSchema,
 	ApplicantProgressSchema,
 	type ApplicantStanding,
 	ApplicantStandingSchema,
 	type ApplicantState,
 	type ApplicantStatus,
-	type ApplicantTurn,
-	ApplicantTurnSchema,
 	type ListedApplicant,
 	STATUS_BY_STATE,
 	type StageStates,
@@ -468,39 +477,120 @@ const APPLICANT_KEYS: Record<ApplicantSort, OrderKeys> = {
 	],
 };
 
+/** What an applicant's keys in every sort are read from (APPLICANT_KEYS). */
+type Keyed = Pick<Applicant, "id" | "createdAt" | "experienceYears" | "salaryMin" | "salaryMax">;
+
 /**
  * An applicant's keys in a sort's order, as its cursor keeps them.
+ *   "newest", { createdAt: 900, id }                           → { sort, createdAt: 900, id }
  *   "experience", { experienceYears: null, createdAt: 900, id } → { unknown: 1, years: 0, … }
+ *   "experience", { experienceYears: 4, createdAt: 900, id }    → { unknown: 0, years: 4, … }
+ *   "salary", { salaryMin: 20000, salaryMax: 30000, … }         → { min: 20000, max: 30000, … }
  */
-function cursorOf(sort: ApplicantSort, applicant: Applicant): ApplicantCursor {
-	const { createdAt, id } = applicant;
-	switch (sort) {
-		case "newest":
-			return { sort, createdAt, id };
-		case "experience": {
-			const years = applicant.experienceYears;
-			if (years === null) return { sort, unknown: 1, years: 0, createdAt, id };
-			return { sort, unknown: 0, years, createdAt, id };
-		}
-		case "salary":
-			return { sort, min: applicant.salaryMin, max: applicant.salaryMax, createdAt, id };
-	}
+function cursorOf(sort: ApplicantSort, applicant: Keyed): ApplicantCursor {
+	if (sort === "newest") return { sort, createdAt: applicant.createdAt, id: applicant.id };
+	if (sort === "salary")
+		return {
+			sort,
+			min: applicant.salaryMin,
+			max: applicant.salaryMax,
+			createdAt: applicant.createdAt,
+			id: applicant.id,
+		};
+
+	/** Experience: who gave none comes last (unknown 1), their years read as 0. */
+	const years = applicant.experienceYears;
+	if (years === null)
+		return { sort, unknown: 1, years: 0, createdAt: applicant.createdAt, id: applicant.id };
+	return { sort, unknown: 0, years, createdAt: applicant.createdAt, id: applicant.id };
 }
 
 /**
  * A cursor's values in its sort's key order (APPLICANT_KEYS), negated where the key is.
+ *   { sort: "newest", createdAt: 900, id }                         → [-900, id]
+ *   { sort: "experience", unknown: 0, years: 4, createdAt: 900, id } → [0, -4, -900, id]
  *   { sort: "salary", min: 20000, max: 30000, createdAt: 900, id } → [20000, 30000, -900, id]
  */
 function valuesOf(cursor: ApplicantCursor): (string | number)[] {
-	switch (cursor.sort) {
-		case "newest":
-			return [-cursor.createdAt, cursor.id];
-		case "experience":
-			return [cursor.unknown, -cursor.years, -cursor.createdAt, cursor.id];
-		case "salary":
-			return [cursor.min, cursor.max, -cursor.createdAt, cursor.id];
-	}
+	if (cursor.sort === "newest") return [-cursor.createdAt, cursor.id];
+	if (cursor.sort === "experience")
+		return [cursor.unknown, -cursor.years, -cursor.createdAt, cursor.id];
+	return [cursor.min, cursor.max, -cursor.createdAt, cursor.id];
 }
+
+/**
+ * The order a job's list runs in: its sort's keys (APPLICANT_KEYS), under the stages' when it is
+ * grouped, each stage's applicants together, the stages in `stages`' order; null for one
+ * ungrouped list.
+ *   "newest", null                               → -created_at, id
+ *   "newest", [technical, assessment, …, analysis] → the stage's rank (technical 0), -created_at, id
+ */
+function orderOf(sort: ApplicantSort, stages: readonly Stage[] | null): OrderKeys {
+	if (stages === null) return APPLICANT_KEYS[sort];
+	return [stageRank(stages), ...APPLICANT_KEYS[sort]];
+}
+
+/**
+ * A stage's rank in a grouped list, in SQL: its index in `stages`, a stage they leave out after
+ * them all, as rankOf reads it. The stages are our own constants, so they are written into the
+ * SQL rather than bound, as D1 takes only 100 parameters a query.
+ *   [technical, analysis] → CASE applications.stage WHEN 'technical' THEN 0
+ *                           WHEN 'analysis' THEN 1 ELSE 2 END
+ */
+function stageRank(stages: readonly Stage[]) {
+	const ranks = stages.map((stage, rank) => sql`WHEN ${sql.lit(stage)} THEN ${sql.lit(rank)}`);
+	return sql`CASE applications.stage ${sql.join(ranks, sql` `)} ELSE ${sql.lit(stages.length)} END`;
+}
+
+/**
+ * A stage's rank in a grouped list, as stageRank writes it in SQL.
+ *   [technical, analysis], analysis  → 1
+ *   [technical, analysis], screening → 2, after them all
+ */
+function rankOf(stages: readonly Stage[], stage: Stage): number {
+	const rank = stages.indexOf(stage);
+	if (rank === -1) return stages.length;
+	return rank;
+}
+
+/** Where an application sits in its job's list, as read to page around it: its keys and stage. */
+const ListPlaceSchema = z.strictObject({
+	...ApplicantSchema.pick({
+		id: true,
+		createdAt: true,
+		experienceYears: true,
+		salaryMin: true,
+		salaryMax: true,
+	}).shape,
+	/** The stage the list groups it under. */
+	stage: z.enum(STAGES),
+});
+
+/** See ListPlaceSchema. */
+type ListPlace = z.infer<typeof ListPlaceSchema>;
+
+/**
+ * An application's values in a list's order (orderOf), for filterAfter and filterBefore.
+ *   "newest", null, { createdAt: 900, id }                       → [-900, id]
+ *   "newest", [technical, analysis], { stage: "analysis", … }    → [1, -900, id]
+ */
+function placeOf(
+	sort: ApplicantSort,
+	stages: readonly Stage[] | null,
+	place: ListPlace,
+): (string | number)[] {
+	const values = valuesOf(cursorOf(sort, place));
+	if (stages === null) return values;
+	return [rankOf(stages, place.stage), ...values];
+}
+
+/** How many a job's list holds, and how many of them come before an application in it. */
+const CountsSchema = z.strictObject({
+	/** How many the list holds. */
+	total: z.int(),
+	/** How many come before the application. */
+	before: z.int(),
+});
 
 /**
  * The cursor `after` names, for a page in this sort; a CursorError for one read in another sort,
@@ -561,20 +651,75 @@ export class Applications {
 	}
 
 	/**
-	 * Every applicant `filters` keep, in the sort asked for, as pageForJob lists them: only who and
-	 * at which stage, to page through them on the application's page. None for another
-	 * organization's job.
+	 * Where one application sits in its job's list, as the list runs (pageForJob's sort, grouped
+	 * under `stages` in their order, or ungrouped for null), of `people` and of those `filters` keep
+	 * when given: the applications just before and after it, and its place among them all, for the
+	 * pager on its page. Read by its keys (keyset), so it costs the same in a list of 10 or 10,000:
+	 *   [a, b, c], at b → { previous: a, next: c, place: 2, total: 3 }
+	 * Null when the list does not hold it: an unknown id, another job, another organization's job,
+	 * or one the filters leave out.
 	 */
-	async turnsForJob({
+	async neighboursForJob({
+		id,
 		sort,
+		stages,
 		...scope
-	}: JobApplicants & { sort: ApplicantSort }): Promise<ApplicantTurn[]> {
-		const rows = await selectForJob(scope)
+	}: JobApplicants & {
+		id: ApplicationId;
+		sort: ApplicantSort;
+		stages: readonly Stage[] | null;
+	}): Promise<ApplicantNeighbours | null> {
+		const row = await selectForJob(scope)
 			.clearSelect()
-			.select(["applications.id", "applications.stage"])
-			.$call(sortBy(APPLICANT_KEYS[sort]))
-			.execute();
-		return rows.map((row) => ApplicantTurnSchema.parse(row));
+			.select([
+				"applications.id",
+				"applications.createdAt",
+				"applications.salaryMin",
+				"applications.salaryMax",
+				"candidates.experienceYears",
+				"applications.stage",
+			])
+			.where("applications.id", "=", id)
+			.executeTakeFirst();
+		if (row === undefined) return null;
+
+		/** The list's order, and the application's place in it, which the others are read around. */
+		const keys = orderOf(sort, stages);
+		const here = placeOf(sort, stages, ListPlaceSchema.parse(row));
+
+		/** The one just before it (the last of those before), the one just after it, and the counts. */
+		const [previous, next, counts] = await Promise.all([
+			selectForJob(scope)
+				.clearSelect()
+				.select("applications.id")
+				.where(filterBefore(keys, here))
+				.$call(sortBackBy(keys))
+				.limit(1)
+				.executeTakeFirst(),
+			selectForJob(scope)
+				.clearSelect()
+				.select("applications.id")
+				.where(filterAfter(keys, here))
+				.$call(sortBy(keys))
+				.limit(1)
+				.executeTakeFirst(),
+			selectForJob(scope)
+				.clearSelect()
+				.select((eb) => [
+					eb.fn.countAll<number>().as("total"),
+					sql<number>`count(*) FILTER (WHERE ${filterBefore(keys, here)})`.as("before"),
+				])
+				.executeTakeFirstOrThrow(),
+		]);
+
+		/** Its place counts from 1: none before it → 1. */
+		const counted = CountsSchema.parse(counts);
+		return ApplicantNeighboursSchema.parse({
+			previous: previous?.id,
+			next: next?.id,
+			place: counted.before + 1,
+			total: counted.total,
+		});
 	}
 
 	/**
