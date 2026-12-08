@@ -62,3 +62,5 @@ entry in the root `package.json` scripts.
 - [VOICE.md](VOICE.md): how Xhire speaks, and how copy describes the product.
 - [DESIGN.md](DESIGN.md): the UI's colours, type and components.
 - [docs/roadmap.md](docs/roadmap.md): the content libraries we want next.
+
+![](https://ahmedghait.com/api/visit/xhire)
