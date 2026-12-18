@@ -17,7 +17,7 @@
 ## Workspaces
 
 The workspaces, what each one is and how to run their scripts are in
-[README.md](README.md#workspaces). Read it before working in one.
+[docs/workspaces.md](docs/workspaces.md). Read it before working in one.
 
 ## Code style
 
