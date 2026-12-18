@@ -17,6 +17,9 @@ for dark ones).
 lockup on the dark canvas (#0a0a0a), 571px wide for Arabic (292px for English, the same letter
 height), centred so a square crop keeps it whole.
 
+`banner.png` heads the repository's README: 2560×800 (1280×400 at 2×), "ATS is dead." centred
+in Rubik 600 at 260px, in DESIGN.md's warning colour (`lch(80 90 85)`), on #0a0a0a.
+
 The SVGs are outlined, so none needs a font. Both lockups draw their tallest letters (the h,
 the alef) 100 units tall, which every size below and `Logo` rely on. The web app's icons live
 in `web/src/app` (`icon.svg`, `favicon.ico`, `apple-icon.png`) and the mark as a component in
